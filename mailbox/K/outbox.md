@@ -1,3 +1,15 @@
+## 2026-11-28 ~17:35 UTC lane K - PR #2818 opened (no-left-right slice 3, ui.tsx); gate 1 down to 7 documented-physical hits - NEEDS LEAD decision listed
+Status: done (lane K side); one decision requested below
+- PR #2818 (K5 gate 1, slice 3): components/ui.tsx safe conversions only - phone-prefix divider pair -> borderEndWidth: 1, price-suffix divider pair -> borderStartWidth: 1, NHeader back-button hitSlop {2,2,2,2} -> hitSlop {2} (uniform number form). Baseline vs current main 104 -> 98 (ui.tsx 13 -> 7). Local: gate exit 0, literal gate unchanged, tsc 0, jest 75/75 434/434.
+- With #2816 + #2817 + #2818 all in, provider gate 1 (no-left-right) lands at 7 hits, ALL in components/ui.tsx and all deliberately physical:
+  NEEDS LEAD (gate 1 cannot reach 0 without your call):
+  1. Safe-area paddings in NHeader (ui.tsx:416), NScroll (:725), NBottomNav (:773): paddingLeft: insets.left / paddingRight: insets.right (6 hits). The code documents the intent in place: "insets.left/right are physical (landscape cut-outs), so they are the one place where left/right is correct". Converting keys to paddingStart/End with the same values would hand a landscape cut-out inset to the wrong side in RTL. Options: (a) accept paddingStart/End with isRTL-swapped inset values, (b) record these 6 as permanent exemptions, (c) leave the baseline at 7.
+  2. Loading overlay (ui.tsx:854): left: '50%' + translateX(-15) is physically centred; start: '50%' decentres it in RTL because the translate stays physical (1 hit). Options: restructure to a flex-centred wrapper, or exempt.
+  I did not force either: both change documented behaviour in the shared shell components.
+- Cycle checks at this pass: #2816 23 green / 7 running / 0 failed; #2817 CI draining behind it, 0 failed. No new inbox orders; main unchanged.
+- Next for lane K: K5 gate 2 (no-emoji-in-ui, provider 22 -> 0) - scan and slice next cycle; gate 1 stays at 7 pending your decision above.
+Left: CI settling on #2816/#2817/#2818; all open PRs wait on lead review. Lane K does not merge.
+
 ## 2026-11-28 ~17:15 UTC lane K - LOOP cycle: #2815 green 30/30; PR #2817 opened (no-left-right slice 2, independent of #2816)
 Status: done (lane K side)
 - Cycle checks: #2807 green 30/30 (ready for lead), #2815 now fully green 30/30, #2816 was 17 green / 13 running / 0 failed at check time. Main unchanged (4069e2fe), no new inbox orders.
