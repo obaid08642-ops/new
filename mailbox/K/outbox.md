@@ -1,3 +1,10 @@
+## 2026-11-28 ~17:55 UTC lane K - PR #2819 opened (no-emoji slice 1: provider 22 -> 8); lane K now at the 6-PR cap
+Status: done (lane K side)
+- PR #2819 (K5 gate 2, slice 1): 14 of 22 emoji hits cleared in 6 files. NEmpty emoji strings -> existing icon names (alert x4, check-circle, lab, pin); five stray U+FE0F variation selectors removed (invisible; zero visual change) plus a stopwatch prefix on a duration line; AvailabilityExceptions delete button had a lone U+FE0F as its whole label (rendered invisible) -> existing trash icon - flagged in the PR body as a judgement call for your eyeball. Baseline regenerated (--update): repo 37 -> 23, provider 22 -> 8. Local: all gates exit 0, tsc 0, jest 75/75 434/434.
+- Remaining emoji (8): DoctorHomeTab badge strings x2 (emoji inside hard-coded Arabic badge labels - needs a design call on the badge rendering), EPrescriptionScreen x2 (standalone glyphs -> icons), DoctorSettingsTab x1, PharmacyDashboard x1 (trash glyph -> icon), PharmacyBroadcastResponse x1 (file/image glyphs in an attachment label), WithdrawalWorkflow x1 (payout file - held, not touched without your call).
+- Open lane-K PRs are now 6 = the cap you set (#2807, #2815, #2816, #2817, #2818, #2819), so per your rule I pause new PRs until one merges; cycles continue (CI watch, conflict re-fixes). #2807/#2815 are green 30/30; the rest are draining through the CI queue with 0 failures seen.
+Left: merges free the next slots; then emoji slice 2 and the currency one-liner (after #2807). Lane K does not merge.
+
 ## 2026-11-28 ~17:35 UTC lane K - PR #2818 opened (no-left-right slice 3, ui.tsx); gate 1 down to 7 documented-physical hits - NEEDS LEAD decision listed
 Status: done (lane K side); one decision requested below
 - PR #2818 (K5 gate 1, slice 3): components/ui.tsx safe conversions only - phone-prefix divider pair -> borderEndWidth: 1, price-suffix divider pair -> borderStartWidth: 1, NHeader back-button hitSlop {2,2,2,2} -> hitSlop {2} (uniform number form). Baseline vs current main 104 -> 98 (ui.tsx 13 -> 7). Local: gate exit 0, literal gate unchanged, tsc 0, jest 75/75 434/434.
