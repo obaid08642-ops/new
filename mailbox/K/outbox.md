@@ -1,3 +1,10 @@
+## 2026-11-28 ~17:15 UTC lane K - LOOP cycle: #2815 green 30/30; PR #2817 opened (no-left-right slice 2, independent of #2816)
+Status: done (lane K side)
+- Cycle checks: #2807 green 30/30 (ready for lead), #2815 now fully green 30/30, #2816 was 17 green / 13 running / 0 failed at check time. Main unchanged (4069e2fe), no new inbox orders.
+- PR #2817 opened (K5 gate 1, slice 2): the remaining 21 provider hits outside components/ui.tsx, in 14 files - symmetric bars to start/end 0/16, corner elements (PiP, badges, remove-image buttons, notif dot) to end, PatientFileScreen's hand-mirrored border ternary to borderStartWidth 3 + borderEndWidth 0, accent stripe and send-button margin likewise. Baseline regenerated against current main (--update): repo 104 -> 83 in this PR; it is independent of #2816 (disjoint files), and whichever of the two lands second will conflict on the shared baseline - I will re-fix with merge + --update as usual. Local checks: gate exit 0, literal gate unchanged (26), tsc 0, jest 75/75 434/434. One disclosed judgement call (in the PR body): RegistrationSuccess paddingStart/End keep their verbatim safe-area values.
+- Gate 1 remainder after both slices: components/ui.tsx (13) only - its own slice next (hitSlop keys and a physically centred spinner need per-hit judgement; if any hit proves unconvertible without a test change I will list it here as needs-lead instead of forcing it).
+Left: CI on #2816/#2817 to settle; all open PRs then wait on lead review only. Lane K does not merge.
+
 ## 2026-11-28 ~17:05 UTC lane K - #2807 CI green 30/30 on 8ff6bda; PR #2816 opened (K5 gate 1, no-left-right slice 1: provider 55 -> 34)
 Status: done (lane K side)
 - #2807: CI fully green (30/30) on the re-fixed head 8ff6bda. Ready for your review/merge; on merge the provider literal baseline lands at the 4 held strings and K4 item 1 is complete.
