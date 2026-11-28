@@ -184,7 +184,7 @@ export default function MasterDashboard() {
                 { key: 'kind', header: 'النوع', className: 'font-bold', render: ({ o }) => KIND_AR[o.kind] || o.kind },
                 { key: 'state', header: 'الحالة', render: ({ o, isDelayed }) => (
                   <span className={`px-2 py-1 border rounded-full text-xs font-bold ${isDelayed ? 'bg-red-100 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                    {STATE_AR[o.universal_state] || o.universal_state || o.domain_state}
+                    {STATE_AR[o.universal_state] || o.universal_state || o.domain_state} {isDelayed ? '⚠️' : ''}
                   </span>
                 ) },
                 { key: 'elapsed', header: 'المنقضي', render: ({ isDelayed, elapsedLabel }) => <span className={`font-bold ${isDelayed ? 'text-red-600' : 'text-slate-500'}`}>{elapsedLabel}</span> },
@@ -217,7 +217,7 @@ export default function MasterDashboard() {
             <div className="relative w-full h-full min-h-[400px]">
               {/* Interactive heat density visualization */}
               {heatmapData.map((cluster, index) => (
-                <button key={index} onClick={() => setSelectedCluster(cluster)} className="absolute flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 cursor-pointer" style={{ insetInlineStart: `${cluster.coordinates?.[0] ?? 50}%`, top: `${cluster.coordinates?.[1] ?? 50}%` }}>
+                <button key={index} onClick={() => setSelectedCluster(cluster)} className="absolute flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 cursor-pointer" style={{ left: `${cluster.coordinates?.[0] ?? 50}%`, top: `${cluster.coordinates?.[1] ?? 50}%` }}>
                   <div className={`rounded-full animate-ping opacity-75 absolute ${cluster.demandType === 'home_nursing' || cluster.demandType === 'nursing' ? 'bg-indigo-400' : cluster.demandType === 'pharmacy' || cluster.demandType === 'pharmacy_broadcasts' ? 'bg-amber-400' : 'bg-teal-400'}`} style={{ width: `${cluster.density}px`, height: `${cluster.density}px` }}></div>
                   <div className={`rounded-full relative z-10 flex items-center justify-center text-xs font-bold text-white ${cluster.demandType === 'home_nursing' || cluster.demandType === 'nursing' ? 'bg-indigo-600' : cluster.demandType === 'pharmacy' || cluster.demandType === 'pharmacy_broadcasts' ? 'bg-amber-600' : 'bg-teal-600'}`} style={{ width: `${Math.max(28, cluster.density / 2)}px`, height: `${Math.max(28, cluster.density / 2)}px` }}>
                     {cluster.count ?? cluster.density}
@@ -238,7 +238,7 @@ export default function MasterDashboard() {
           <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-bold text-slate-900">تفاصيل بؤرة الطلب</h3>
-              <button onClick={() => setSelectedCluster(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+              <button onClick={() => setSelectedCluster(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">المنطقة:</span><span className="font-bold">{selectedCluster.region}</span></div>
