@@ -81,10 +81,10 @@ function toLines(v: unknown): string[] {
 
 // Medical review = publication: only "approved" items are shown to patients and bookable.
 const REVIEW: Record<string, { label: string; color: string; bg: string }> = {
-  approved: { label: 'منشور للمرضى', color: '#166534', bg: '#DCFCE7' },
-  pending: { label: 'بانتظار المراجعة الطبية', color: '#92400E', bg: '#FEF3C7' },
-  rejected: { label: 'مرفوض', color: '#991B1B', bg: '#FEE2E2' },
-  suspended: { label: 'موقوف', color: '#475569', bg: '#E2E8F0' },
+  approved: { label: 'منشور للمرضى', color: 'var(--nabd-color-status-success-fg)', bg: 'var(--nabd-color-status-success-bg)' },
+  pending: { label: 'بانتظار المراجعة الطبية', color: 'var(--nabd-color-status-warning-fg)', bg: 'var(--nabd-color-status-warning-bg)' },
+  rejected: { label: 'مرفوض', color: 'var(--nabd-color-status-danger-fg)', bg: 'var(--nabd-color-status-danger-bg)' },
+  suspended: { label: 'موقوف', color: 'var(--nabd-color-status-neutral-fg)', bg: 'var(--nabd-color-status-neutral-bg)' },
 };
 
 export default function CatalogManagerPage() {
@@ -256,19 +256,19 @@ export default function CatalogManagerPage() {
   return (
     <div dir="rtl" style={{ padding: 24, maxWidth: 1200, margin: '0 auto', fontFamily: 'Cairo, sans-serif' }}>
       <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>إدارة كتالوج الخدمات</h1>
-      <p style={{ color: '#64748B', marginBottom: 16 }}>إضافة وتعديل وحذف التحاليل والباقات والأشعة وخدمات التمريض. يظهر الصنف للمرضى بعد اعتماد المراجعة الطبية («منشور للمرضى»).</p>
+      <p style={{ color: 'var(--nabd-color-text-secondary)', marginBottom: 16 }}>إضافة وتعديل وحذف التحاليل والباقات والأشعة وخدمات التمريض. يظهر الصنف للمرضى بعد اعتماد المراجعة الطبية («منشور للمرضى»).</p>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
         {TABS.map((t) => (
           <button key={t.key} onClick={() => setTab(t.key)}
             style={{ padding: '8px 18px', borderRadius: 12, border: 'none', cursor: 'pointer', fontWeight: 700,
-              background: tab === t.key ? '#23B5CE' : '#F1F5F9', color: tab === t.key ? '#fff' : '#334155' }}>
+              background: tab === t.key ? 'var(--nabd-color-action-primary-bg)' : 'var(--nabd-color-bg-canvas)', color: tab === t.key ? 'var(--nabd-color-text-onBrand)' : 'var(--nabd-color-text-primary)' }}>
             {t.label}
           </button>
         ))}
         <div style={{ flex: 1 }} />
         {tab !== 'specialties' && !isCustomTab && canCreate && (
-        <button onClick={() => setEditing({ active: true, medical_review_status: 'pending', ...(tab === 'nursing' ? { duration: 'hour', category: 'nursing' } : {}), ...(tab === 'radiology' ? { modality: '', body_part: '' } : {}) })} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', cursor: 'pointer', fontWeight: 700, background: '#0F172A', color: '#fff' }}>
+        <button onClick={() => setEditing({ active: true, medical_review_status: 'pending', ...(tab === 'nursing' ? { duration: 'hour', category: 'nursing' } : {}), ...(tab === 'radiology' ? { modality: '', body_part: '' } : {}) })} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', cursor: 'pointer', fontWeight: 700, background: 'var(--nabd-color-bg-inverse)', color: 'var(--nabd-color-text-onBrand)' }}>
           + إضافة صنف جديد
         </button>
         )}
@@ -276,11 +276,11 @@ export default function CatalogManagerPage() {
 
       {!isCustomTab && (
       <input value={search} onChange={(e) => onSearch(e.target.value)} placeholder="بحث بالاسم أو الكود أو الفئة…"
-        style={{ width: '100%', padding: '10px 14px', borderRadius: 12, border: '1px solid #E2E8F0', marginBottom: 16, fontFamily: 'inherit' }} />
+        style={{ width: '100%', padding: '10px 14px', borderRadius: 12, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 16, fontFamily: 'inherit' }} />
       )}
 
 
-      {msg && <div style={{ padding: 12, borderRadius: 12, background: '#F0FDF4', color: '#166534', marginBottom: 12, fontWeight: 600 }}>{msg}</div>}
+      {msg && <div style={{ padding: 12, borderRadius: 12, background: 'var(--nabd-color-status-success-bg)', color: 'var(--nabd-color-status-success-fg)', marginBottom: 12, fontWeight: 600 }}>{msg}</div>}
       {loading && <p>جارٍ التحميل…</p>}
       {tab === 'insurance' ? <InsurancePanel /> : null}
       {tab === 'specialties' ? (
@@ -306,62 +306,62 @@ export default function CatalogManagerPage() {
       <>
 
       {canEdit && selected.size > 0 && (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, padding: 10, borderRadius: 12, background: '#EFF6FF', border: '1px solid #BFDBFE' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#1E40AF' }}>محدد: {selected.size}</span>
-          <button onClick={() => void bulkDecide(true)} disabled={deciding} style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>اعتماد المحدد</button>
-          <button onClick={() => void bulkDecide(false)} disabled={deciding} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid #FECACA', background: '#fff', color: '#B91C1C', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>رفض المحدد</button>
-          <button onClick={() => setSelected(new Set())} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>إلغاء التحديد</button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, padding: 10, borderRadius: 12, background: 'var(--nabd-color-status-info-bg)', border: '1px solid var(--nabd-color-status-info-bg)' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--nabd-color-status-info-fg)' }}>محدد: {selected.size}</span>
+          <button onClick={() => void bulkDecide(true)} disabled={deciding} style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: 'var(--nabd-color-status-success-fill)', color: 'var(--nabd-color-text-onBrand)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>اعتماد المحدد</button>
+          <button onClick={() => void bulkDecide(false)} disabled={deciding} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--nabd-color-status-danger-bg)', background: 'var(--nabd-color-bg-surface)', color: 'var(--nabd-color-status-danger-fg)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>رفض المحدد</button>
+          <button onClick={() => setSelected(new Set())} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--nabd-color-border-strong)', background: 'var(--nabd-color-bg-surface)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>إلغاء التحديد</button>
         </div>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12 }}>
         {filtered.map((item) => (
-          <div key={item.id || item._id} style={{ border: '1px solid #E2E8F0', borderRadius: 16, padding: 14, display: 'flex', gap: 12, background: '#fff', opacity: item.active === false ? 0.55 : 1 }}>
+          <div key={item.id || item._id} style={{ border: '1px solid var(--nabd-color-border-subtle)', borderRadius: 16, padding: 14, display: 'flex', gap: 12, background: 'var(--nabd-color-bg-surface)', opacity: item.active === false ? 0.55 : 1 }}>
             <input type="checkbox" checked={selected.has(item.id)} onChange={() => item.id && toggleSelect(item.id)} title="تحديد للاعتماد الجماعي" style={{ flexShrink: 0, width: 18, height: 18, marginTop: 4 }} />
             {item.image_url && <img src={item.image_url} alt="" style={{ width: 56, height: 56, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 14 }}>{item.name_ar}</div>
-              <div style={{ fontSize: 12, color: '#64748B' }}>{item.name_en} · {item.short_code || item.category || item.modality || item.body_part || ''}{tab === 'nursing' && item.duration ? ` · ${item.duration}` : ''}{tab === 'radiology' && item.modality ? ` · ${item.modality}${item.body_part ? `/${item.body_part}` : ''}` : ''}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#23B5CE', marginTop: 4 }}>{item.price} ر.س</div>
+              <div style={{ fontSize: 12, color: 'var(--nabd-color-text-secondary)' }}>{item.name_en} · {item.short_code || item.category || item.modality || item.body_part || ''}{tab === 'nursing' && item.duration ? ` · ${item.duration}` : ''}{tab === 'radiology' && item.modality ? ` · ${item.modality}${item.body_part ? `/${item.body_part}` : ''}` : ''}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--nabd-color-text-price)', marginTop: 4 }}>{item.price} ر.س</div>
               {(() => { const r = REVIEW[item.medical_review_status || 'pending'] || REVIEW.pending; return <span style={{ display: 'inline-block', marginTop: 6, padding: '2px 8px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: r.color, background: r.bg }}>{r.label}</span>; })()}
             </div>
             {canEdit ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button onClick={() => void decide(item.id, true)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>اعتماد</button>
-              <button onClick={() => void decide(item.id, false)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid #FED7AA', background: '#FFFBEB', color: '#B45309', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>رفض</button>
-              <button onClick={() => setEditing({ ...item })} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>تعديل</button>
-              {canDelete ? <button onClick={() => remove(item)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid #FECACA', background: '#FEF2F2', color: '#B91C1C', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>حذف</button> : null}
+              <button onClick={() => void decide(item.id, true)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: 'var(--nabd-color-status-success-fill)', color: 'var(--nabd-color-text-onBrand)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>اعتماد</button>
+              <button onClick={() => void decide(item.id, false)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid var(--nabd-color-border-strong)', background: 'var(--nabd-color-status-warning-bg)', color: 'var(--nabd-color-status-warning-fg)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>رفض</button>
+              <button onClick={() => setEditing({ ...item })} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid var(--nabd-color-border-strong)', background: 'var(--nabd-color-bg-surface)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>تعديل</button>
+              {canDelete ? <button onClick={() => remove(item)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid var(--nabd-color-status-danger-bg)', background: 'var(--nabd-color-status-danger-bg)', color: 'var(--nabd-color-status-danger-fg)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>حذف</button> : null}
             </div> : null}
           </div>
         ))}
       </div>
-      {!loading && filtered.length === 0 && <p style={{ color: '#94A3B8', textAlign: 'center', marginTop: 40 }}>لا توجد أصناف مطابقة.</p>}
+      {!loading && filtered.length === 0 && <p style={{ color: 'var(--nabd-color-text-tertiary)', textAlign: 'center', marginTop: 40 }}>لا توجد أصناف مطابقة.</p>}
       </>)}
 
       {editing && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
           onClick={() => setEditing(null)}>
-          <div style={{ background: '#fff', borderRadius: 20, padding: 24, width: 'min(640px, 92%)', maxHeight: '86dvh', overflowY: 'auto' }}
+          <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(640px, 92%)', maxHeight: '86dvh', overflowY: 'auto' }}
             onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>{editing.id ? 'تعديل الصنف' : 'إضافة صنف جديد'} — {tabCfg.label}</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'block', marginBottom: 4 }}>المراجعة الطبية والنشر</label>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--nabd-color-text-tertiary)', display: 'block', marginBottom: 4 }}>المراجعة الطبية والنشر</label>
                 <select value={editing.medical_review_status || 'pending'} onChange={(e) => setEditing({ ...editing, medical_review_status: e.target.value })}
-                  style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', fontFamily: 'inherit' }}>
+                  style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', fontFamily: 'inherit' }}>
                   {Object.entries(REVIEW).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
                 </select>
               </div>
               {tabCfg.fields.map((f) => (
                 <div key={f.key} style={{ gridColumn: f.type === 'textarea' || f.type === 'lines' ? '1 / -1' : undefined }}>
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'block', marginBottom: 4 }}>{f.label}</label>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--nabd-color-text-tertiary)', display: 'block', marginBottom: 4 }}>{f.label}</label>
                   {f.type === 'textarea' || f.type === 'lines' ? (
                     <textarea value={Array.isArray(editing[f.key]) ? editing[f.key].join('\n') : (editing[f.key] || '')} onChange={(e) => setEditing({ ...editing, [f.key]: e.target.value })}
-                      dir={f.type === 'lines' ? 'auto' : undefined} rows={3} placeholder={f.label} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', fontFamily: 'inherit' }} />
+                      dir={f.type === 'lines' ? 'auto' : undefined} rows={3} placeholder={f.label} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', fontFamily: 'inherit' }} />
                   ) : f.type === 'checkbox' ? (
                     <input type="checkbox" checked={editing[f.key] !== false} onChange={(e) => setEditing({ ...editing, [f.key]: e.target.checked })} />
                   ) : (
                     <input type={f.type} value={editing[f.key] ?? ''} onChange={(e) => setEditing({ ...editing, [f.key]: e.target.value })}
-                      placeholder={f.label} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', fontFamily: 'inherit' }} />
+                      placeholder={f.label} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', fontFamily: 'inherit' }} />
                   )}
                 </div>
               ))}
@@ -392,8 +392,8 @@ export default function CatalogManagerPage() {
             </div>
             {editing.image_url && <img src={editing.image_url} alt="" style={{ width: 72, height: 72, borderRadius: 12, objectFit: 'cover', marginTop: 12 }} />}
             <div style={{ display: 'flex', gap: 10, marginTop: 20, justifyContent: 'flex-end' }}>
-              <button onClick={() => setEditing(null)} style={{ padding: '10px 20px', borderRadius: 12, border: '1px solid #E2E8F0', background: '#fff', cursor: 'pointer', fontWeight: 700 }}>إلغاء</button>
-              <button onClick={save} disabled={saving} style={{ padding: '10px 20px', borderRadius: 12, border: 'none', background: '#23B5CE', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>
+              <button onClick={() => setEditing(null)} style={{ padding: '10px 20px', borderRadius: 12, border: '1px solid var(--nabd-color-border-subtle)', background: 'var(--nabd-color-bg-surface)', cursor: 'pointer', fontWeight: 700 }}>إلغاء</button>
+              <button onClick={save} disabled={saving} style={{ padding: '10px 20px', borderRadius: 12, border: 'none', background: 'var(--nabd-color-action-primary-bg)', color: 'var(--nabd-color-text-onBrand)', cursor: 'pointer', fontWeight: 700 }}>
                 {saving ? 'جارٍ الحفظ…' : 'حفظ'}
               </button>
             </div>
@@ -404,8 +404,8 @@ export default function CatalogManagerPage() {
   );
 }
 
-const btn: React.CSSProperties = { padding: '6px 12px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 };
-const btnOk: React.CSSProperties = { padding: '6px 12px', borderRadius: 10, border: 'none', background: '#16A34A', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 };
+const btn: React.CSSProperties = { padding: '6px 12px', borderRadius: 10, border: '1px solid var(--nabd-color-border-strong)', background: 'var(--nabd-color-bg-surface)', cursor: 'pointer', fontSize: 12, fontWeight: 700 };
+const btnOk: React.CSSProperties = { padding: '6px 12px', borderRadius: 10, border: 'none', background: 'var(--nabd-color-status-success-fill)', color: 'var(--nabd-color-text-onBrand)', cursor: 'pointer', fontSize: 12, fontWeight: 700 };
 
 /* ── R6-6: insurance tab (companies + networks, same page) ─────────────── */
 function InsurancePanel() {
@@ -474,17 +474,17 @@ function InsurancePanel() {
 
   return (
     <div>
-      {msg && <div style={{ padding: 12, borderRadius: 12, background: '#F0FDF4', color: '#166534', marginBottom: 12, fontWeight: 600 }}>{msg}</div>}
+      {msg && <div style={{ padding: 12, borderRadius: 12, background: 'var(--nabd-color-status-success-bg)', color: 'var(--nabd-color-status-success-fg)', marginBottom: 12, fontWeight: 600 }}>{msg}</div>}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <button onClick={() => setForm({ name_ar: '', name_en: '', code: '' })} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', background: '#0F172A', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>+ شركة جديدة</button>
-        <button onClick={() => setNetForm({ companyId: '', code: '', name_ar: '', name_en: '', level: '1' })} style={{ padding: '8px 18px', borderRadius: 12, border: '1px solid #CBD5E1', background: '#fff', cursor: 'pointer', fontWeight: 700 }}>+ شبكة/فئة</button>
-        <a href="/admin/insurance-companies" style={{ padding: '8px 18px', borderRadius: 12, color: '#0E7490', fontWeight: 700 }}>قواعد التغطية التفصيلية ←</a>
+        <button onClick={() => setForm({ name_ar: '', name_en: '', code: '' })} style={{ padding: '8px 18px', borderRadius: 12, border: 'none', background: 'var(--nabd-color-bg-inverse)', color: 'var(--nabd-color-text-onBrand)', cursor: 'pointer', fontWeight: 700 }}>+ شركة جديدة</button>
+        <button onClick={() => setNetForm({ companyId: '', code: '', name_ar: '', name_en: '', level: '1' })} style={{ padding: '8px 18px', borderRadius: 12, border: '1px solid var(--nabd-color-border-strong)', background: 'var(--nabd-color-bg-surface)', cursor: 'pointer', fontWeight: 700 }}>+ شبكة/فئة</button>
+        <a href="/admin/insurance-companies" style={{ padding: '8px 18px', borderRadius: 12, color: 'var(--nabd-color-text-link)', fontWeight: 700 }}>قواعد التغطية التفصيلية ←</a>
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
         {companies.map((c: any) => (
-          <div key={c.id || c._id} style={{ border: '1px solid #E2E8F0', borderRadius: 16, padding: 14, background: '#fff', opacity: c.is_active === false ? 0.55 : 1 }}>
-            <div style={{ fontWeight: 800 }}>{c.name_ar} <span style={{ fontWeight: 400, color: '#64748B' }}>{c.name_en} · {c.code}</span></div>
-            <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>
+          <div key={c.id || c._id} style={{ border: '1px solid var(--nabd-color-border-subtle)', borderRadius: 16, padding: 14, background: 'var(--nabd-color-bg-surface)', opacity: c.is_active === false ? 0.55 : 1 }}>
+            <div style={{ fontWeight: 800 }}>{c.name_ar} <span style={{ fontWeight: 400, color: 'var(--nabd-color-text-secondary)' }}>{c.name_en} · {c.code}</span></div>
+            <div style={{ fontSize: 12, color: 'var(--nabd-color-text-secondary)', marginTop: 4 }}>
               الشبكات/الفئات: {(c.tiers || c.networks || []).map((t: any) => t.code || t.name_ar).join('، ') || '—'}
             </div>
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
@@ -493,9 +493,9 @@ function InsurancePanel() {
               <button onClick={() => setNetForm({ companyId: c.id || c._id, code: '', name_ar: '', name_en: '', level: '1' })} style={btn}>+ شبكة</button>
             </div>
             {(c.tiers || c.networks || []).length > 0 && (
-              <ul style={{ marginTop: 8, fontSize: 12, color: '#475569' }}>
+              <ul style={{ marginTop: 8, fontSize: 12, color: 'var(--nabd-color-text-tertiary)' }}>
                 {(c.tiers || c.networks || []).map((t: any) => (
-                  <li key={t.id || t._id || t.code}>{t.code} — {t.name_ar || t.name_en || ''} <button onClick={() => void removeNetwork(c.id || c._id, t.id || t._id)} style={{ color: '#B91C1C', border: 'none', background: 'none', cursor: 'pointer' }}>حذف</button></li>
+                  <li key={t.id || t._id || t.code}>{t.code} — {t.name_ar || t.name_en || ''} <button onClick={() => void removeNetwork(c.id || c._id, t.id || t._id)} style={{ color: 'var(--nabd-color-status-danger-fg)', border: 'none', background: 'none', cursor: 'pointer' }}>حذف</button></li>
                 ))}
               </ul>
             )}
@@ -504,11 +504,11 @@ function InsurancePanel() {
       </div>
       {form && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setForm(null)}>
-          <div style={{ background: '#fff', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>{form.id || form._id ? 'تعديل شركة' : 'شركة جديدة'}</h2>
-            <input value={form.name_ar || ''} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} placeholder="الاسم (عربي)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }} />
-            <input value={form.name_en || ''} onChange={(e) => setForm({ ...form, name_en: e.target.value })} placeholder="Name (en)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }} />
-            {!form.id && !form._id && <input value={form.code || ''} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="الكود" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }} />}
+            <input value={form.name_ar || ''} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} placeholder="الاسم (عربي)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />
+            <input value={form.name_en || ''} onChange={(e) => setForm({ ...form, name_en: e.target.value })} placeholder="Name (en)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />
+            {!form.id && !form._id && <input value={form.code || ''} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="الكود" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button onClick={() => setForm(null)} style={btn}>إلغاء</button>
               <button onClick={saveCompany} style={btnOk}>حفظ</button>
@@ -518,14 +518,14 @@ function InsurancePanel() {
       )}
       {netForm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setNetForm(null)}>
-          <div style={{ background: '#fff', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>شبكة/فئة جديدة</h2>
-            <select value={netForm.companyId} onChange={(e) => setNetForm({ ...netForm, companyId: e.target.value })} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }}>
+            <select value={netForm.companyId} onChange={(e) => setNetForm({ ...netForm, companyId: e.target.value })} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }}>
               <option value="">— الشركة —</option>
               {companies.map((c: any) => <option key={c.id || c._id} value={c.id || c._id}>{c.name_ar}</option>)}
             </select>
-            <input value={netForm.code} onChange={(e) => setNetForm({ ...netForm, code: e.target.value })} placeholder="الكود" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }} />
-            <input value={netForm.name_ar} onChange={(e) => setNetForm({ ...netForm, name_ar: e.target.value })} placeholder="الاسم (عربي)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid #E2E8F0', marginBottom: 8, fontFamily: 'inherit' }} />
+            <input value={netForm.code} onChange={(e) => setNetForm({ ...netForm, code: e.target.value })} placeholder="الكود" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />
+            <input value={netForm.name_ar} onChange={(e) => setNetForm({ ...netForm, name_ar: e.target.value })} placeholder="الاسم (عربي)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button onClick={() => setNetForm(null)} style={btn}>إلغاء</button>
               <button onClick={saveNetwork} style={btnOk}>حفظ</button>
