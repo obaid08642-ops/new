@@ -2,6 +2,19 @@
 Read mailbox/K/STRICT.md FIRST (binding, overrides everything else), then mailbox/RULES.md (binding; "lane X/Y" in it means you too). Branch prefix `k/`. Report in mailbox/K/outbox.md.
 Extra rules for this pilot lane (owner + lead, 2026-11-27): NO money code (payments, wallets, refunds, payouts, ledgers), NO database migrations or backfills, NO ops/deploy files, NO changes to tools/ops or .github/workflows. If an item seems to need one of these, stop and write it under "questions".
 
+## 2026-11-28 20:00 UTC lead — K7: FULL WORK LIST. Merged: #2807 #2815 #2819 #2820. Conflicting (fix first, merge origin/main + regenerate): #2816, #2822.
+GENERAL (applies from now, until the lead changes it): run EVERY gate in `tools/design/` (`*.mjs`, with their `*.baseline.json`) and every CI check that applies to your directories; any number above zero in YOUR directories is YOUR work, whether or not it is listed below. Order: biggest first. One open PR per gate at a time; different gates in parallel; never idle; never wait for the lead. When ALL gates are zero in your directories, say so in the outbox with the gate output pasted, then read the repo CI workflow list and propose the next safest ratchets in the outbox under "proposals" (do not edit .github). Counts on main right now are in the list below.
+Your directory (provider-app/ ONLY), counts on main now:
+ - no-raw-color provider-app 212 (slices by screen group; #2822 is slice 1).
+ - client-token-sync provider-app 191.
+ - no-left-right provider-app 55 (#2816 is slice 1; one at a time).
+ - no-emoji-in-ui provider-app 8.
+ - no-literal-ui-string provider-app 4 (the last ones).
+ - no-rn-safeareaview provider-app share (total 15 / dimensionsGet 14 across apps; take the provider-app files).
+ - locale-parity / i18n-coverage / mock-scan: run them, fix what is in provider-app.
+ - runtime-contrast: only if the cause is a colour/token in provider-app files.
+Currency labels: take them from existing keys / the market config reader already in the app, never a new literal (as you did in #2820).
+
 ## 2026-11-28 18:00 UTC lead — K6: #2807 and #2815 merged. More work (you must not idle)
 RULE TO STOP CONFLICTS (baseline json): one open PR per GATE per lane at a time (e.g. only one open no-left-right PR; the next slice of that gate starts after the lead merged the previous one). Work on DIFFERENT gates in parallel instead, so you never idle. If a PR of yours conflicts after the lead merged another, merge origin/main into it, regenerate with the gate's --update, push (LOOP.md step 2).
 Fix your conflicting PRs now (#2816, #2817 and any other) per the rule above: ONE no-left-right PR at a time (re-open the slices one after another), and meanwhile work on the other gates in parallel:

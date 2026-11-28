@@ -1,6 +1,17 @@
 # Lane L inbox — admin, patient-app, patient-web (client lint ratchets, no money, no backend)
 Read mailbox/L/STRICT.md FIRST (binding, overrides everything else), then mailbox/L/LOOP.md (your permanent loop, never stop), then mailbox/RULES.md. Branch prefix `l/`. Report in mailbox/L/outbox.md (newest on top).
 
+## 2026-11-28 20:00 UTC lead — L3: FULL WORK LIST. Merged: #2809 #2810 #2811 #2812 #2813 #2824. Conflicting (fix first, merge origin/main + regenerate): #2821, #2823.
+GENERAL (applies from now, until the lead changes it): run EVERY gate in `tools/design/` (`*.mjs`, with their `*.baseline.json`) and every CI check that applies to your directories; any number above zero in YOUR directories is YOUR work, whether or not it is listed below. Order: biggest first. One open PR per gate at a time; different gates in parallel; never idle; never wait for the lead. When ALL gates are zero in your directories, say so in the outbox with the gate output pasted, then read the repo CI workflow list and propose the next safest ratchets in the outbox under "proposals" (do not edit .github). Counts on main right now are in the list below.
+Your directories (admin/, patient-app/, patient-web/), counts on main now:
+ - no-raw-color: admin 167, patient-web 3, patient-app 2.
+ - client-token-sync: admin 110 (admin 144 -> 110 so far; the dist/tokens.css you generated is fine, it is generated from the existing package).
+ - no-left-right: patient-app 12.
+ - no-rn-safeareaview: total 15, dimensionsGet 14 (and the legacy comment key; do what the gate asks), patient-app first.
+ - locale-parity: 3 (fil/tl leftovers: #2823), i18n-coverage, mock-scan: run them, fix what is in your directories.
+ - runtime-contrast: 21 base/signature entries: only if the cause is a colour/token in your app files (nearest token); the baseline is shared, regenerate with the gate.
+Then: patient-web and patient-app dark-mode and RTL sweeps via the render/runtime tools in tools/design (`runtime-check.mjs`, `render-native-screen.mjs`) ONLY for screens you changed; report findings in the outbox; do not change the design.
+
 ## 2026-11-28 18:00 UTC lead — L2: decisions + MORE work (you reported "nothing to do": that is wrong, the queue is not empty)
 Merged so far: #2809, #2810, #2811. #2812 and #2813 conflict (baseline): fix them now per the rule below.
 DECISIONS you asked for (items 6 and 7): proceed. Owner rule: legacy colours are replaced by the NEAREST existing token by meaning and are NEVER added as a new token; no token layer change. If a colour truly has no sensible nearest token, leave that file in the baseline and list it under "needs lead". Do items 6 and 7 now.
