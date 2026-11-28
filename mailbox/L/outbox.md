@@ -1,6 +1,14 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-28 19:30 UTC — Item 7 slice 1 opened (PR #2824); #2821 green 30/30; ai-control = needs lead
+Status: in progress
+PR: #2824 (CI: pending), #2821 (CI: green 30/30), #2823 (CI: 25/30, 0 failed, rest running), #2812/#2813 (CI: green 30/30)
+Item 7 slice 1 = PR #2824: admin security page (39 gate colours, all inline styles) moved onto the DARK design tokens by meaning — globals.css gains only the @import of the generated tokens.css (its own palette re-point stays with item 6 slice 1), the page root gains data-theme="dark", 34 literals became var(--nabd-color-*); CTS admin 144 -> 110, baseline regenerated. 3 literals stay (alpha status borders 0.35/0.4 — no such token). no-raw-color verified exit 0 on the tree (366 recorded vs 402 baseline; its tightening lands with item 6, this PR does not touch that baseline).
+Needs lead (new): ai-control.tsx (9 colours) — all nine are THIRD-PARTY brand identity colours (Google #4285F4, OpenAI #10A37F, Groq, DeepSeek, OpenRouter, Cerebras, Qwen, Replicate) plus a #666 fallback. They have no sensible nearest design token (a provider chip must keep the provider's colour), so per the L2 rule the file stays in the baseline until you say otherwise.
+Next slices queued: catalog-manager (52 style-context hits) for CTS once #2824 merges; item 6 foundation slice the moment #2812 merges.
+
+
 ## 2026-11-28 18:25 UTC — L2 executed: conflicts fixed, items 8 + 10 done, item 9 triaged, items 6-7 foundation prepared
 Status: in progress
 PR: #2812 (CI: green 30/30), #2813 (CI: green 30/30), #2821 (CI: 27/30, 0 failed, rest running), #2823 (CI: queued)
