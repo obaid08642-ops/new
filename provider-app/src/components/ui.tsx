@@ -219,7 +219,7 @@ export function NPhoneInput({ value, onChange, error, label, required, innerRef 
           )}
           <View style={[s.inputWrap, { flexDirection:isRTL?'row-reverse':'row', backgroundColor:theme.inputBg,
             borderColor:error?theme.borderErr:focused?theme.borderFocus:theme.border, minHeight:52, paddingVertical:0 }]}>
-            <View style={[s.phonePrefix, { borderRightWidth:isRTL?0:1, borderLeftWidth:isRTL?1:0, borderColor:theme.border }]}>
+            <View style={[s.phonePrefix, { borderEndWidth:1, borderColor:theme.border }]}>
               <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.semi }}> +966</Text>
             </View>
             <TextInput ref={inputRef} value={value} onChangeText={onChange} placeholder={tt('phx.b556866c')}
@@ -417,7 +417,7 @@ export function NHeader({ title, sub, step, total, onBack, right, style }:
  {(onBack||step) && (
  <View testID="nheader-bar" style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', justifyContent:'space-between', marginBottom:SP.xs, minHeight:HEADER_BAR_MIN }}>
  {onBack
- ? <TouchableOpacity onPress={onBack} hitSlop={{ top:2, bottom:2, left:2, right:2 }} style={[s.backBtn, { backgroundColor:theme.surface2 }]}>
+ ? <TouchableOpacity onPress={onBack} hitSlop={2} style={[s.backBtn, { backgroundColor:theme.surface2 }]}>
  <Text style={{ fontSize:FS.md, color:theme.text }}>{isRTL?'→':'←'}</Text>
  </TouchableOpacity>
  : <View style={{ width:40 }} />}
@@ -750,7 +750,7 @@ export function NPriceInput({ label, value, onChange, error, required, innerRef 
             <TextInput ref={inputRef} value={value} onChangeText={v=>onChange(v.replace(/[^0-9.]/g,''))}
               placeholder="0" placeholderTextColor={theme.textHint} keyboardType="numeric"
               style={[s.textInput, { flex:1, color:theme.text, paddingHorizontal:SP.lg }]} />
-            <View style={[s.priceSuffix, { borderColor:theme.border, borderLeftWidth:isRTL?0:1, borderRightWidth:isRTL?1:0 }]}>
+            <View style={[s.priceSuffix, { borderColor:theme.border, borderStartWidth:1 }]}>
               <Text style={{ color:theme.textSub, fontSize:FS.sm, fontWeight:FW.semi }}>{tt('mma.0e39e6ca')}</Text>
             </View>
           </View>
