@@ -1,6 +1,13 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-28 19:55 UTC — #2824 fixed (Turbopack root) and re-running green so far; #2823 green 30/30
+Status: in progress
+PR: #2824 (CI: 19/30 success, 11 running, 0 failed on the fix round), #2823 (CI: green 30/30)
+#2824's first CI round failed the Admin build: Turbopack — webpack loader path "packages/design-tokens/dist/css/tokens.css" is outside configured roots (admin's project root is admin/ itself; root cause quoted from the job log). Fix on the same branch: the generated tokens.css is self-hosted verbatim at admin/src/styles/dist/tokens.css (patient-web's committed-mirror pattern; dist/ is the gate's generated-output exemption, verified: no-raw-color 356 vs 392 baseline, exit 0) and globals.css imports ./dist/tokens.css. The PR body carries the full note, including the limitation that no sync check covers the admin mirror yet (extending sync-token-css.mjs is tools/ work).
+#2823 (locale-parity) is fully green 30/30 — item 10 closed. Remaining open Lane L PRs, one per gate: #2812 raw-color, #2813 left-right, #2821 safeareaview, #2823 parity, #2824 client-token-sync.
+
+
 ## 2026-11-28 19:30 UTC — Item 7 slice 1 opened (PR #2824); #2821 green 30/30; ai-control = needs lead
 Status: in progress
 PR: #2824 (CI: pending), #2821 (CI: green 30/30), #2823 (CI: 25/30, 0 failed, rest running), #2812/#2813 (CI: green 30/30)
