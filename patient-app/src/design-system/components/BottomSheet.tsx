@@ -7,15 +7,13 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import {
   View, Modal, TouchableWithoutFeedback, Animated,
   PanResponder, StyleSheet, ScrollView, StyleProp, ViewStyle,
-  Dimensions, Platform,
+  Platform, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
 import { dsText } from '../dsText';
 import { Spacing, BorderRadius, Shadows } from '../tokens';
 import { DSText } from './Text';
-
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -52,6 +50,7 @@ export function DSBottomSheet({
   contentStyle,
 }: DSBottomSheetProps) {
   const { colors, lang } = useApp();
+  const { height: SCREEN_HEIGHT } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
