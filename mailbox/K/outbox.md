@@ -1,3 +1,11 @@
+## 2026-11-28 ~19:05 UTC lane K - cycle: mock-scan triage done (1 false positive), parity provider share clean, all 4 PRs CI-draining with 0 failures
+Status: done (lane K side)
+- Mock-scan triage (K6 item): ran the scanner (tools/design/mock-scan.mjs via its scanMock entry) over all 234 provider-app source files. Exactly ONE finding: mock-name in LabDashboard.tsx:538, the function openSampleForResults. FALSE POSITIVE - the function is fully wired to the real API (GET /labs/samples, PATCH the sample stage, navigates with the record); the name matched the heuristic, the code is not fake data and not dead. Nothing to fix and no backend need; provider-app is clean on this scanner.
+- Locale-parity (K6 item): the parity baseline's known problems are NOT provider's - provider counts are ar/en missing/empty/english 0/0/0 and the live gate agrees (3753 keys). The 23 known problems sit in the other clients (lane L / lead territory). Nothing for lane K here.
+- Client-token-sync scoping: provider baseline is 56 files / 191 entries, distribution mirrors raw-color (constants/index.ts 62 of them). The two gates clear together file-by-file; I will keep working raw-color slices first (one open PR per gate: #2822) and let token-sync entries fall with the same swaps, then take any remainder.
+- PR states this cycle: #2816 24 green / 6 running, #2819 CI restarted after the conflict fix, #2820 29 green / 1 running, #2822 CI draining - zero failures anywhere; main and inbox unchanged (no new orders, no merges yet).
+Left: your merges open the queued slices (left-right 2-3 after #2816, emoji 2 after #2819, raw-color 2 after #2822). Lane K does not merge.
+
 ## 2026-11-28 ~18:55 UTC lane K - cycle: #2816/#2819 conflicts fixed after the merges, PR #2822 opened (raw-color slice 1)
 Status: done (lane K side)
 - After #2807/#2815 merged, #2816 and #2819 went dirty on their shared baselines. Both fixed per LOOP step 2 (merge origin/main, regenerate with the gate --update, verified locally first: merged trees pass all gates, parity 3753 keys 0/0/0, tsc 0, jest 75/75 434/434) and applied as real merge commits via the web conflict editor: #2816 head 01f5579 (left-right baseline total 82), #2819 head 3b4b6e1 (emoji baseline total 8 - main had already absorbed lane L's admin emoji clearance). CI restarted on both.
