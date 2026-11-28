@@ -1,6 +1,13 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-28 16:55 UTC — LOOP cycle: both CI fixes verified
+Status: done
+PR: #2812 (CI: 29/30 success, Patient Mobile build and tests now SUCCESS; only live gate shard 2/5 still running, 0 failed), #2813 (CI: 29/30 success, Patient Mobile build and tests now SUCCESS; only live gate shard 2/5 still running, 0 failed)
+The job that failed on each PR now passes: #2812 typecheck clean with the SERVICE_ICONS import; #2813 full test suite passes with the Button hitSlop object form kept. All five Lane L PRs (#2809-#2813) are now green on every completed check and await the lead's review/merge. Baseline conflicts between siblings will be repaired per LOOP when merges start landing.
+Left: items 6-7 parked on the token-layer decision (entry below); no new orders in the inbox this cycle.
+
+
 ## 2026-11-28 16:35 UTC — LOOP cycle: #2809/#2810/#2811 green; #2812 and #2813 red, root-caused and fixed on their branches
 Status: in progress
 PR: #2809 (CI: green 30/30), #2810 (CI: green 30/30), #2811 (CI: green 30/30), #2812 (CI: fix pushed, re-running, 0 failed so far), #2813 (CI: fix pushed, re-running, 0 failed so far)
