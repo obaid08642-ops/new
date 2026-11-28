@@ -260,7 +260,7 @@ export function DoctorAvailabilityScreen({ onBack, onNavigate }: { onBack: () =>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
  <View style={{ flex: 1 }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
- ️ {tt('dav.f0bcac69')}
+ {tt('dav.f0bcac69')}
  </Text>
  <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
  {tt('dav.6f8f7ecc')}

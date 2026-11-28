@@ -236,7 +236,7 @@ export function ExpiryTrackingScreen({ onBack }: { onBack: () => void }) {
         </View>
       ) : loadErr ? (
         <NEmpty
-          icon="⚠️"
+          icon="alert"
           title={tt('rse.af3afde6')}
           sub={tt('rse.baeab35e')}
           actionLabel={tt('rse.cf333076')}
@@ -244,7 +244,7 @@ export function ExpiryTrackingScreen({ onBack }: { onBack: () => void }) {
         />
       ) : items.length === 0 ? (
         <NEmpty
-          icon="✅"
+          icon="check-circle"
           title={tt('rse.67f82aa1')}
           sub={tt('rse.3aa03dc8')}
         />
@@ -383,7 +383,7 @@ export function LabBundlesScreen({ onBack }: { onBack: () => void }) {
         </View>
       ) : loadErr ? (
         <NEmpty
-          icon="⚠️"
+          icon="alert"
           title={tt('rse.05040658')}
           sub={tt('rse.baeab35e')}
           actionLabel={tt('rse.cf333076')}
@@ -391,7 +391,7 @@ export function LabBundlesScreen({ onBack }: { onBack: () => void }) {
         />
       ) : tests.length === 0 ? (
         <NEmpty
-          icon="🧪"
+          icon="lab"
           title={tt('rse.d2730853')}
           sub={tt('rse.a2a60530')}
         />
@@ -451,7 +451,7 @@ export function LabHomeServiceScreen({ onBack }: { onBack: () => void }) {
         </View>
       ) : loadErr ? (
         <NEmpty
-          icon="⚠️"
+          icon="alert"
           title={tt('rse.f5ac4a2c')}
           sub={tt('rse.baeab35e')}
           actionLabel={tt('rse.cf333076')}
@@ -459,7 +459,7 @@ export function LabHomeServiceScreen({ onBack }: { onBack: () => void }) {
         />
       ) : zones.length === 0 ? (
         <NEmpty
-          icon="📍"
+          icon="pin"
           title={tt('rse.b9338a71')}
           sub={tt('rse.f4c58857')}
         />
