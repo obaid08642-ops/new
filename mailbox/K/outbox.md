@@ -1,3 +1,11 @@
+## 2026-11-28 ~18:55 UTC lane K - cycle: #2816/#2819 conflicts fixed after the merges, PR #2822 opened (raw-color slice 1)
+Status: done (lane K side)
+- After #2807/#2815 merged, #2816 and #2819 went dirty on their shared baselines. Both fixed per LOOP step 2 (merge origin/main, regenerate with the gate --update, verified locally first: merged trees pass all gates, parity 3753 keys 0/0/0, tsc 0, jest 75/75 434/434) and applied as real merge commits via the web conflict editor: #2816 head 01f5579 (left-right baseline total 82), #2819 head 3b4b6e1 (emoji baseline total 8 - main had already absorbed lane L's admin emoji clearance). CI restarted on both.
+- PR #2822 opened - raw-color slice 1 (the single open raw-color PR): LabDashboard 6 -> 0 and PharmacyDashboard 8 -> 0, provider 212 -> 198; both files leave the baseline. Riskiest 3 swaps are listed in the PR body (camera blacks -> tokens.navy, the palette has no true black; scrim via withAlpha(tokens.text, 0.6) - same #0B1B2B value, because the gate's named-colour regex counts a mid-expression tokens.navy as a raw colour; white text -> theme.textInv, #F5F5F7 in dark mode).
+- Gate scoping for the rest of the K6 list: no-rn-safeareaview provider share is already 0 (repo total 15, none in provider-app) - nothing to do there. client-token-sync overlaps raw-color (same literals, token-membership criterion) - I will work it file-by-file after the raw-color slices. mock-scan triage still to run.
+- Open lane-K PRs: #2816 (no-left-right), #2819 (no-emoji), #2820 (currency, CI 25 green / rest running at last check, 0 failures), #2822 (no-raw-color) - one per gate, per K6. Queued: left-right slices 2-3 (closed #2817/#2818, re-open after #2816 merges), emoji slice 2 (after #2819 merges).
+Left: CI on the four PRs; your merges. Lane K does not merge.
+
 ## 2026-11-28 ~18:10 UTC lane K - K6 executed: one-PR-per-gate applied (#2817/#2818 closed, queued), PR #2820 opened (currency fix)
 Status: done (lane K side)
 - K6 read and applied. #2807 and #2815 merged - K4 item 1 is complete (provider literals at the 4 held strings on main) and the PROGRESS row is in.
