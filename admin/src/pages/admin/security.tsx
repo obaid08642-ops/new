@@ -109,16 +109,16 @@ export default function AdminSecurity() {
   return (
     <>
       <Head><title>الأمان ومفاتيح الدخول</title></Head>
-      <div dir="rtl" style={{ padding: 24, maxWidth: 720, margin: '0 auto', color: '#EAF2F6' }}>
+      <div dir="rtl" data-theme="dark" style={{ padding: 24, maxWidth: 720, margin: '0 auto', color: 'var(--nabd-color-text-primary)' }}>
         <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 8 }}>الأمان — مفاتيح الدخول (Passkey)</h1>
-        <p style={{ color: '#93A5B3', fontSize: 14, lineHeight: 1.9, marginBottom: 24 }}>
+        <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 14, lineHeight: 1.9, marginBottom: 24 }}>
           المصادقة الثنائية الإجبارية للوحة التحكم: كلمة المرور ثم تأكيد بالبصمة (Face ID / Touch ID / رمز القفل).
           سجّل أجهزتك المصرّح لها هنا. لجهاز لا يحمل بصمة (مثل Mac قديم): اختر «استخدام هاتف أو جهاز لوحي»
           في نافذة التسجيل وامسح رمز QR بكاميرا الآيفون ثم أكّد بالـ Face ID.
         </p>
 
         {eligible === false ? (
-          <div style={{ padding: 16, borderRadius: 12, fontSize: 14, textAlign: 'center', color: '#93A5B3', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
+          <div style={{ padding: 16, borderRadius: 12, fontSize: 14, textAlign: 'center', color: 'var(--nabd-color-text-secondary)', background: 'var(--nabd-color-glass-scrim)', border: '1px solid var(--nabd-color-border-subtle)' }}>
             مفاتيح الدخول (Passkey) غير متاحة لهذا الحساب.
           </div>
         ) : (
@@ -126,9 +126,9 @@ export default function AdminSecurity() {
         {message && (
           <div style={{
             marginBottom: 16, padding: 12, borderRadius: 12, fontSize: 14, textAlign: 'center',
-            background: message.type === 'ok' ? 'rgba(46,204,113,0.1)' : 'rgba(240,86,122,0.1)',
+            background: message.type === 'ok' ? 'var(--nabd-color-status-success-bg)' : 'var(--nabd-color-status-danger-bg)',
             border: `1px solid ${message.type === 'ok' ? 'rgba(46,204,113,0.35)' : 'rgba(240,86,122,0.35)'}`,
-            color: message.type === 'ok' ? '#2ECC71' : '#F0567A',
+            color: message.type === 'ok' ? 'var(--nabd-color-status-success-fg)' : 'var(--nabd-color-status-danger-fg)',
           }}>
             {message.text}
           </div>
@@ -136,7 +136,7 @@ export default function AdminSecurity() {
 
         <div style={{
           borderRadius: 16, padding: 20, marginBottom: 24,
-          background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
+          background: 'var(--nabd-color-glass-scrim)', border: '1px solid var(--nabd-color-border-subtle)',
         }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>تسجيل جهاز جديد</h2>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -145,15 +145,15 @@ export default function AdminSecurity() {
               placeholder="اسم الجهاز (مثال: iPhone 15 / MacBook)"
               style={{
                 flex: 1, minWidth: 220, padding: '12px 14px', borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)',
-                color: '#EAF2F6', fontSize: 14, outline: 'none',
+                border: '1px solid var(--nabd-color-border-subtle)', background: 'var(--nabd-color-glass-scrim)',
+                color: 'var(--nabd-color-text-primary)', fontSize: 14, outline: 'none',
               }}
             />
             <button
               onClick={enroll} disabled={busy}
               style={{
                 padding: '12px 22px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                background: 'linear-gradient(135deg, #19C3D6, #0E8FA3)', color: '#04121a',
+                background: 'linear-gradient(135deg, var(--nabd-color-action-primary-gradient-from), var(--nabd-color-action-primary-gradient-to))', color: 'var(--nabd-color-action-primary-fg)',
                 fontWeight: 800, fontSize: 14, opacity: busy ? 0.6 : 1,
               }}
             >
@@ -164,13 +164,13 @@ export default function AdminSecurity() {
 
         <div style={{
           borderRadius: 16, padding: 20,
-          background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
+          background: 'var(--nabd-color-glass-scrim)', border: '1px solid var(--nabd-color-border-subtle)',
         }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 14 }}>الأجهزة المسجلة</h2>
           {loading ? (
-            <p style={{ color: '#93A5B3', fontSize: 14 }}>جاري التحميل...</p>
+            <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 14 }}>جاري التحميل...</p>
           ) : devices.length === 0 ? (
-            <p style={{ color: '#93A5B3', fontSize: 14, lineHeight: 1.8 }}>
+            <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 14, lineHeight: 1.8 }}>
               لا توجد أجهزة مسجلة بعد. سجّل جهازك الأول — بعدها يصبح مفتاح الأمان إجبارياً عند كل تسجيل دخول.
             </p>
           ) : (
@@ -178,12 +178,12 @@ export default function AdminSecurity() {
               {devices.map((d) => (
                 <div key={d.credential_id} style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                  padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  padding: '12px 14px', borderRadius: 10, background: 'var(--nabd-color-glass-scrim)',
+                  border: '1px solid var(--nabd-color-border-hairline)',
                 }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{d.device_name || 'جهاز'}</div>
-                    <div style={{ color: '#6B7C8A', fontSize: 12, marginTop: 4 }}>
+                    <div style={{ color: 'var(--nabd-color-text-tertiary)', fontSize: 12, marginTop: 4 }}>
                       سُجّل: {d.created_at ? new Date(d.created_at).toLocaleString('ar-u-ca-gregory') : '—'}
                       {' · '}آخر استخدام: {d.last_used_at ? new Date(d.last_used_at).toLocaleString('ar-u-ca-gregory') : '—'}
                     </div>
@@ -192,8 +192,8 @@ export default function AdminSecurity() {
                     onClick={() => remove(d.credential_id)} disabled={busy}
                     style={{
                       padding: '8px 16px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
-                      border: '1px solid rgba(240,86,122,0.4)', background: 'rgba(240,86,122,0.08)',
-                      color: '#F0567A', fontWeight: 700,
+                      border: '1px solid rgba(240,86,122,0.4)', background: 'var(--nabd-color-status-danger-bg)',
+                      color: 'var(--nabd-color-status-danger-fg)', fontWeight: 700,
                     }}
                   >
                     حذف
@@ -205,22 +205,22 @@ export default function AdminSecurity() {
         </div>
         <div style={{
           borderRadius: 16, padding: 20, marginBottom: 24,
-          background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
+          background: 'var(--nabd-color-glass-scrim)', border: '1px solid var(--nabd-color-border-subtle)',
         }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>القفل على هذا الجهاز فقط 🔒</h2>
-          <p style={{ color: '#93A5B3', fontSize: 13, lineHeight: 1.9, marginBottom: 12 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>القفل على هذا الجهاز فقط</h2>
+          <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 13, lineHeight: 1.9, marginBottom: 12 }}>
             مربوط بالمتصفح (بصمة جهاز) لا بعنوان الإنترنت — تغيير الـ IP أو الشبكة لا يؤثر.
             عند التفعيل يُسجَّل هذا المتصفح تلقائياً وأي جهاز آخر يُرفض حتى لو امتلك كلمة المرور.
           </p>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: deviceLock ? '#2ECC71' : '#93A5B3', fontWeight: 700 }}>
+            <span style={{ fontSize: 13, color: deviceLock ? 'var(--nabd-color-status-success-fg)' : 'var(--nabd-color-text-secondary)', fontWeight: 700 }}>
               الحالة: {deviceLock === null ? '…' : deviceLock ? 'مفعّل' : 'معطّل'}
             </span>
             <button
               onClick={() => void toggleLock(!deviceLock)} disabled={busy || deviceLock === null}
               style={{ padding: '8px 18px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                background: deviceLock ? 'rgba(240,86,122,0.12)' : 'rgba(46,204,113,0.14)',
-                color: deviceLock ? '#F0567A' : '#2ECC71', border: '1px solid currentColor' }}
+                background: deviceLock ? 'var(--nabd-color-status-danger-bg)' : 'var(--nabd-color-status-success-bg)',
+                color: deviceLock ? 'var(--nabd-color-status-danger-fg)' : 'var(--nabd-color-status-success-fg)', border: '1px solid currentColor' }}
             >
               {deviceLock ? 'إيقاف القفل' : 'تفعيل القفل على هذا المتصفح'}
             </button>
@@ -228,7 +228,7 @@ export default function AdminSecurity() {
           {boundDevices.length > 0 && (
             <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
               {boundDevices.map((d: any, i: number) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#93A5B3' }}>
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--nabd-color-text-secondary)' }}>
                   <span>{d.name || 'متصفح'} · {d.ua || ''}</span>
                   <span>آخر ظهور: {d.last_seen_at ? new Date(d.last_seen_at).toLocaleString('ar-u-ca-gregory') : '—'}</span>
                 </div>

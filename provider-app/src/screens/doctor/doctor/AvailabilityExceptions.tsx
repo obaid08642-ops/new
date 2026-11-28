@@ -63,7 +63,7 @@ export function AvailabilityExceptions({ ctx }: any) {
      </Text>
      </View>
      <TouchableOpacity onPress={() => handleDeleteException(x.id)}>
-     <Text style={{ fontSize: FS.xl, color: theme.danger }}>️</Text>
+     <I name="trash" size={22} color={theme.danger} />
      </TouchableOpacity>
      </View>
      </NCard>

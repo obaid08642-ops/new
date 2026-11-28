@@ -194,7 +194,7 @@ export function WorkingHoursEditorScreen({ onBack }: { onBack: () => void }) {
         </View>
       ) : loadErr ? (
         <NEmpty
-          icon="⚠️"
+          icon="alert"
           title={tt('rs.a7f5ad00')}
           sub={tt('rs.baeab35e')}
           actionLabel={t('audit2.retry')}
