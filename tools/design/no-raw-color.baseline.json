@@ -7,11 +7,6 @@
     "admin": 167
   },
   "files": {
-    "patient-web/app/[locale]/family/page.tsx": 1,
-    "patient-web/app/[locale]/insurance/page.tsx": 1,
-    "patient-web/app/[locale]/profile/page.tsx": 4,
-    "patient-web/app/[locale]/settings/about/page.tsx": 1,
-    "patient-web/app/[locale]/settings/page.tsx": 2,
     "patient-web/app/favicon.ico/route.ts": 2,
     "patient-web/app/manifest.ts": 1,
     "patient-app/src/constants/index.ts": 1,
