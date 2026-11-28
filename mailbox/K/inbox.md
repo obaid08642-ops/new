@@ -2,6 +2,17 @@
 Read mailbox/K/STRICT.md FIRST (binding, overrides everything else), then mailbox/RULES.md (binding; "lane X/Y" in it means you too). Branch prefix `k/`. Report in mailbox/K/outbox.md.
 Extra rules for this pilot lane (owner + lead, 2026-11-27): NO money code (payments, wallets, refunds, payouts, ledgers), NO database migrations or backfills, NO ops/deploy files, NO changes to tools/ops or .github/workflows. If an item seems to need one of these, stop and write it under "questions".
 
+## 2026-11-28 18:00 UTC lead — K6: #2807 and #2815 merged. More work (you must not idle)
+RULE TO STOP CONFLICTS (baseline json): one open PR per GATE per lane at a time (e.g. only one open no-left-right PR; the next slice of that gate starts after the lead merged the previous one). Work on DIFFERENT gates in parallel instead, so you never idle. If a PR of yours conflicts after the lead merged another, merge origin/main into it, regenerate with the gate's --update, push (LOOP.md step 2).
+Fix your conflicting PRs now (#2816, #2817 and any other) per the rule above: ONE no-left-right PR at a time (re-open the slices one after another), and meanwhile work on the other gates in parallel:
+ - no-raw-color provider-app (212): nearest existing token by meaning; riskiest 3 swaps listed in the PR body.
+ - client-token-sync provider-app (191): read the gate; tokens-only.
+ - no-emoji-in-ui provider-app (22): #2819 is yours; one PR at a time for this gate too.
+ - no-rn-safeareaview (311 total; provider-app share): slices.
+ - last literal strings (4 left on main) and locale-parity (3).
+ - mock-scan findings in provider-app (only fake data wired to nothing; backend needs -> "needs lead").
+Stay inside provider-app/**.
+
 ## 2026-11-28 14:00 UTC lead — Order K5: lane K now owns ONLY provider-app/** (admin moved to new lane L)
 Remove admin from your list; do not touch admin/**, patient-app/**, patient-web/** (lane L owns them; see mailbox/L/STRICT.md ownership section, it applies to you too, with provider-app as yours).
 After you finish #2807 and the last provider-app literals (26 left on main), continue with these gates for provider-app only, one PR = one gate, slices up to ~300 lines, LOOP.md rules:
