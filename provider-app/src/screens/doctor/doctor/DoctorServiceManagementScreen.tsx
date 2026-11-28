@@ -238,16 +238,16 @@ export function DoctorServiceManagementScreen({ onBack }: { onBack: () => void }
   {s.price} {tt('dsm.0e39e6ca')}
  </Text>
  <Text style={{ fontSize: FS.sm, color: theme.textSub }}>
- ⏱️ {s.duration} {tt('qqy.c95d0c8a')}
+ {s.duration} {tt('qqy.c95d0c8a')}
  </Text>
  </View>
  
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
  <TouchableOpacity onPress={() => openEdit(s)} style={{ padding: SP.xs }}>
- <Text style={{ color: theme.primary, fontSize: FS.sm }}>️ {tt('dsm.4cbb34bf')}</Text>
+ <Text style={{ color: theme.primary, fontSize: FS.sm }}>{tt('dsm.4cbb34bf')}</Text>
  </TouchableOpacity>
  <TouchableOpacity onPress={() => handleDeleteService(s.id)} style={{ padding: SP.xs }}>
- <Text style={{ color: theme.danger, fontSize: FS.sm }}>️ {tt('dsm.2257cab6')}</Text>
+ <Text style={{ color: theme.danger, fontSize: FS.sm }}>{tt('dsm.2257cab6')}</Text>
  </TouchableOpacity>
  </View>
  </View>

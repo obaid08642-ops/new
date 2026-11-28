@@ -211,7 +211,7 @@ export function PatientFileScreen({ patient, onBack }:
  {/* Toggles */}
  <NCard style={{ gap: SP.lg }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
- ️ {tt('sxb.ce267dc7')}
+ {tt('sxb.ce267dc7')}
  </Text>
  <NToggle
  label={tt('sxb.aa4a7ba6')}
@@ -250,7 +250,7 @@ export function PatientFileScreen({ patient, onBack }:
  {/* Custom CRM Tags */}
  <NCard style={{ gap: SP.md }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
- ️ {tt('sxb.dbeffa8a')}
+ {tt('sxb.dbeffa8a')}
  </Text>
  
  {/* Tags List */}
