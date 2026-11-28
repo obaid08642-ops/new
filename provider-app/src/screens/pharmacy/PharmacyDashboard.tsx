@@ -40,6 +40,7 @@ import {
  NDivider, NPriceInput, NRadio, NProfileImageUploader
 } from '../../components/ui';
 import { SP, R, FS, FW, PHARMA_CATS, LIMITS, C, API_BASE } from '../../constants';
+import { tokens } from '../../theme/tokens';
 import { InsuranceRequestsScreen } from '../shared/InsuranceRequestsScreen';
 import { PharmacyInsuranceQueueScreen, PharmacyInsuranceDecisionForAllocation } from './PharmacyInsuranceDecision';
 import { PharmacyMoreScreen, SetupChecklist } from './PharmacyMore';
@@ -180,7 +181,7 @@ export function PharmacyDashboardNavigator({ onLogout }: { onLogout:()=>void }) 
 }
 
 const s = StyleSheet.create({
-  tabBar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderColor: '#EEE', paddingBottom: 20, paddingTop: 10, justifyContent: 'space-around' },
+  tabBar: { flexDirection: 'row', backgroundColor: tokens.surface, borderTopWidth: 1, borderColor: tokens.border, paddingBottom: 20, paddingTop: 10, justifyContent: 'space-around' },
   tabItem: { alignItems: 'center', justifyContent: 'center', flex: 1 },
   tabIconContainer: { position: 'relative', marginBottom: 4 },
   badge: { position: 'absolute', top: -5, right: -10, borderRadius: 10, paddingHorizontal: 4, paddingVertical: 2, minWidth: 18, alignItems: 'center' },
@@ -320,7 +321,7 @@ function PharmacyHomeTab({ onNavigate, onSwitchTab, onToggleOnline }: any) {
           <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>
             {tt('phdash.e7d5d321')}
           </Text>
-          <Text style={{ color: isOnline ? 'green' : 'gray', fontSize: 12, fontWeight: 'bold' }}>
+          <Text style={{ color: isOnline ? tokens.success : theme.textSub, fontSize: 12, fontWeight: 'bold' }}>
             {isOnline? (tt('phdash.efd02f02')): (tt('phdash.50ba6805'))}
           </Text>
         </View>
@@ -909,7 +910,7 @@ function DispatchWorkflowScreen({ onBack, onNavigate, initialSection = 'new' }: 
               {(['cash', 'card_terminal'] as const).map((m) => (
                 <TouchableOpacity key={m} onPress={() => setCollectMethod(m)}
                   style={{ flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', backgroundColor: collectMethod === m ? theme.primary : theme.surface2, borderColor: collectMethod === m ? theme.primary : theme.border }}>
-                  <Text style={{ color: collectMethod === m ? '#FFF' : theme.text, fontWeight: '600' }}>
+                  <Text style={{ color: collectMethod === m ? theme.textInv : theme.text, fontWeight: '600' }}>
                     {m === 'cash' ? (tt('phdash.af153030')) : (tt('phdash.e8db4c6d'))}
                   </Text>
                 </TouchableOpacity>
@@ -1039,12 +1040,12 @@ function SmartBarcodeScannerScreen({ onBack }: any) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: tokens.navy }}>
       <NHeader title={tt('phdash.ae852e74')} onBack={onBack} />
       {!product && <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93', 'itf14', 'qr', 'datamatrix', 'pdf417'] }} onBarcodeScanned={scanned ? undefined : onBarcodeScanned} />}
-      <View style={{ padding: SP.xl, paddingBottom: SP.xxl, backgroundColor: '#111', gap: SP.md }}>
+      <View style={{ padding: SP.xl, paddingBottom: SP.xxl, gap: SP.md, backgroundColor: tokens.navy }}>
         {loading && <ActivityIndicator color={theme.primary} />}
-        {barcode && <Text style={{ color: C.white, textAlign: 'center' }}>{tt('tpz.0de93dcf', { p1: String(barcode) })}</Text>}
+        {barcode && <Text style={{ color: theme.textInv, textAlign: 'center' }}>{tt('tpz.0de93dcf', { p1: String(barcode) })}</Text>}
         {product && (
           <NCard>
             <Text style={{ color: theme.text, fontWeight: FW.bold }}>{AR ? (product.name_ar || product.name_en || product.name || barcode) : (product.name_en || product.name_ar || product.name || barcode)}</Text>
@@ -1305,7 +1306,7 @@ function ActiveInventoryScreen({ onBack, onNavigate }: { onBack: () => void; onN
                   </TouchableOpacity>
                   <Text style={{ fontWeight: 'bold', color: theme.text, width: 30, textAlign: 'center' }}>{item.stock}</Text>
                   <TouchableOpacity onPress={() => updateStock(item.id, 1)} style={{ width: 32, height: 32, backgroundColor: theme.primary, borderRadius: 4, justifyContent: 'center', alignItems: 'center' }}>
-                    <Text style={{ color: C.white, fontSize: 20 }}>+</Text>
+                    <Text style={{ color: theme.textInv, fontSize: 20 }}>+</Text>
                   </TouchableOpacity>
                 </View>
               </View>

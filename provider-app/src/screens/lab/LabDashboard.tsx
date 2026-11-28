@@ -714,15 +714,15 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
 
       {/* Real barcode camera scanner */}
       <Modal visible={showCam} animationType="slide" onRequestClose={()=>setShowCam(false)}>
-        <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <View style={{ flex: 1, backgroundColor: tokens.navy }}>
           <CameraView
             style={{ flex: 1 }}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'code39', 'code93', 'ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'pdf417', 'itf14'] }}
             onBarcodeScanned={({ data }: any) => { if (data) { setBarcode(String(data)); setShowCam(false); } }}
           />
-          <TouchableOpacity onPress={()=>setShowCam(false)} style={{ position: 'absolute', bottom: 60, alignSelf: 'center', backgroundColor: '#00000099', paddingHorizontal: 32, paddingVertical: 14, borderRadius: 28 }}>
-            <Text style={{ color: C.white, fontWeight: FW.bold, fontSize: FS.md }}>{tt('labdash.210b779f')}</Text>
+          <TouchableOpacity onPress={()=>setShowCam(false)} style={{ position: 'absolute', bottom: 60, alignSelf: 'center', backgroundColor: withAlpha(tokens.text, 0.6), paddingHorizontal: 32, paddingVertical: 14, borderRadius: 28 }}>
+            <Text style={{ color: theme.textInv, fontWeight: FW.bold, fontSize: FS.md }}>{tt('labdash.210b779f')}</Text>
           </TouchableOpacity>
         </View>
       </Modal>
@@ -779,12 +779,12 @@ function SampleTracking({ onBack, onNav }:{ onBack:()=>void; onNav:(s:string,p?:
  {/* Stage filter */}
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:SP.lg,paddingVertical:SP.md,gap:SP.sm}}>
  <TouchableOpacity onPress={()=>setFilter('all')} style={[s.chip,{backgroundColor:filter==='all'?tokens.purple:theme.surface2,borderColor:filter==='all'?tokens.purple:theme.border}]}>
- <Text style={{color:filter==='all'?'#FFF':theme.text,fontSize:FS.xs,fontWeight:FW.semi}}>{tt('labdash.eabe5f68')} ({samples.length})</Text>
+ <Text style={{color:filter==='all'?theme.textInv:theme.text,fontSize:FS.xs,fontWeight:FW.semi}}>{tt('labdash.eabe5f68')} ({samples.length})</Text>
  </TouchableOpacity>
  {SAMPLE_STAGES.map(st=>{
  const c=samples.filter(sm=>sm.stage===st.key).length;
  return <TouchableOpacity key={st.key} onPress={()=>setFilter(st.key)} style={[s.chip,{backgroundColor:filter===st.key?st.color:theme.surface2,borderColor:filter===st.key?st.color:theme.border}]}>
- <Text style={{color:filter===st.key?'#FFF':theme.text,fontSize:FS.xs,fontWeight:FW.semi}}>{AR?st.ar:st.en} ({c})</Text>
+ <Text style={{color:filter===st.key?theme.textInv:theme.text,fontSize:FS.xs,fontWeight:FW.semi}}>{AR?st.ar:st.en} ({c})</Text>
  </TouchableOpacity>;
  })}
  </ScrollView>
@@ -1574,7 +1574,7 @@ const s = StyleSheet.create({
  navTab:{flex:1,alignItems:'center',gap:2},
  navIconWrap:{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',position:'relative'},
  navBadge:{position:'absolute',top:-2,right:-2,backgroundColor:tokens.error,width:16,height:16,borderRadius:8,alignItems:'center',justifyContent:'center'},
- navBadgeText:{color:'#FFF',fontSize:9,fontWeight:'700'},
+ navBadgeText:{color:tokens.primaryFg,fontSize:9,fontWeight:'700'},
  navLabel:{fontSize:10},
 });
 
