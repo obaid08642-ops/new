@@ -293,7 +293,7 @@ export function EPrescriptionScreen({ apt, onBack }:
  {search.trim().length > 0 && (
  <TouchableOpacity onPress={() => addDrug(search.trim())}
  style={[styles.drugRow, { borderBottomColor: theme.border, backgroundColor: theme.primaryLight, marginBottom: SP.sm }]}>
- <Text style={{ fontSize: 18 }}>✍️</Text>
+ <I name="edit" size={18} color={theme.primary} />
  <Text style={{ flex: 1, color: theme.primary, fontSize: FS.md, fontWeight: FW.bold }}>
  {tt('tph.638f95bd', { p1: String(search.trim()) })}
  </Text>
@@ -303,7 +303,7 @@ export function EPrescriptionScreen({ apt, onBack }:
  {filtered.slice(0, 15).map(d => (
  <TouchableOpacity key={d.id} onPress={() => addDrug(d.name)}
  style={[styles.drugRow, { borderBottomColor: theme.border }]}>
- <Text style={{ fontSize: 18 }}>💊</Text>
+ <I name="pill" size={18} color={theme.text} />
  <Text style={{ flex: 1, color: theme.text, fontSize: FS.md }}>{d.name}</Text>
  <Text style={{ color: theme.primary }}>+ {tt('erx.49d91d0a')}</Text>
  </TouchableOpacity>

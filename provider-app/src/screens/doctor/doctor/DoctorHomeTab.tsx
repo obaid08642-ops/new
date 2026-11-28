@@ -235,11 +235,13 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  requests.map(req => {
    const isOnline = req.type === 'video' || req.type === 'online';
    const isClinic = req.type === 'clinic';
-   const typeBadge = isOnline ? '[🔴 استشارة أونلاين]' : isClinic ? '[🔵 حجز عيادة]' : '[🟢 زيارة منزلية]';
+   const typeDot = isOnline ? tokens.error : isClinic ? tokens.info : tokens.success;
+   const typeLabel = isOnline ? 'استشارة أونلاين' : isClinic ? 'حجز عيادة' : 'زيارة منزلية';
    
    const isCashOnline = req.insurance === 'Cash' && req.paid;
    const isCashClinic = req.insurance === 'Cash' && !req.paid;
-   const paymentBadge = isCashOnline ? '[💳 كاش - مدفوع أونلاين]' : isCashClinic ? '[💵 كاش - الدفع بالعيادة]' : `[🛡️ تأمين طبي: ${req.insurance}]`;
+   const paymentIcon = isCashOnline ? 'card' : isCashClinic ? 'wallet' : 'shield';
+   const paymentLabel = isCashOnline ? 'كاش - مدفوع أونلاين' : isCashClinic ? 'كاش - الدفع بالعيادة' : `تأمين طبي: ${req.insurance}`;
 
    return (
  <NCard key={req.id} style={{ marginBottom: SP.md }} accent={req.urgent ? tokens.error : undefined}>
@@ -248,8 +250,8 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  <NAvatar name={req.patient} size={48} />
  <View style={{ flex: 1 }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{req.patient}</Text>
- <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 2, fontWeight: FW.bold }}>{typeBadge}</Text>
- <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 2 }}>{paymentBadge}</Text>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: typeDot }} /><Text style={{ fontSize: FS.xs, color: theme.textSub, fontWeight: FW.bold }}>{typeLabel}</Text></View>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><I name={paymentIcon} size={12} color={theme.textSub} /><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{paymentLabel}</Text></View>
  <Text style={{ fontSize: FS.xs, color: theme.primary, marginTop: 2 }}>⏰ {req.time}</Text>
  </View>
  </View>
