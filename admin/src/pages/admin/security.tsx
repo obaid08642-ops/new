@@ -157,7 +157,7 @@ export default function AdminSecurity() {
                 fontWeight: 800, fontSize: 14, opacity: busy ? 0.6 : 1,
               }}
             >
-              {busy ? 'بانتظار البصمة...' : '🔐 تسجيل بمفتاح أمان'}
+              {busy ? 'بانتظار البصمة...' : 'تسجيل بمفتاح أمان'}
             </button>
           </div>
         </div>
