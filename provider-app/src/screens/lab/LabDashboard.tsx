@@ -174,7 +174,7 @@ function LabOrdersTab({ onNav }: { onNav: (s: string, p?: any) => void }) {
               {order.tech_name && (
                 <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.border, flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center' }}>
                   <Text style={{ fontFamily: 'MaterialIcons', color: theme.primary, fontSize: 16 }}>directions_car</Text>
-                  <Text style={{ color: theme.text, fontSize: 13, marginLeft: AR ? 0 : 8, marginRight: AR ? 8 : 0 }}>{order.tech_name}</Text>
+                  <Text style={{ color: theme.text, fontSize: 13, marginStart: 8 }}>{order.tech_name}</Text>
                 </View>
               )}
             </NCard>
@@ -1573,7 +1573,7 @@ const s = StyleSheet.create({
  bottomNavWrap:{flexDirection:'row',borderTopWidth:StyleSheet.hairlineWidth,paddingBottom:28,paddingTop:SP.sm},
  navTab:{flex:1,alignItems:'center',gap:2},
  navIconWrap:{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',position:'relative'},
- navBadge:{position:'absolute',top:-2,right:-2,backgroundColor:tokens.error,width:16,height:16,borderRadius:8,alignItems:'center',justifyContent:'center'},
+ navBadge:{position:'absolute',top:-2,end:-2,backgroundColor:tokens.error,width:16,height:16,borderRadius:8,alignItems:'center',justifyContent:'center'},
  navBadgeText:{color:'#FFF',fontSize:9,fontWeight:'700'},
  navLabel:{fontSize:10},
 });
