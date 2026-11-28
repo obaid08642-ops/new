@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { AppointmentStatus } from '../../../types/contracts';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Platform, Modal, TextInput,
+ Animated, FlatList, Alert, Platform, Modal, TextInput,
  RefreshControl, Switch, ActivityIndicator, KeyboardAvoidingView, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useLang, useAuth, useToast } from '../../../context';
@@ -34,7 +34,6 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { tokens } from '../../../theme/tokens';
 
-export const { width: W } = Dimensions.get('window');
 export function VirtualWaitingRoomScreen({ onBack, onNavigate }: { onBack: () => void; onNavigate: (s: string, p?: any) => void }) {
   const { theme } = useTheme();
   const { lang, t: tt } = useLang();

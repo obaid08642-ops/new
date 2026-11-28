@@ -5,7 +5,7 @@ import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Switch, Dimensions, Alert, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Switch, Alert, TextInput } from 'react-native';
 import { ProviderApi } from '../../api/provider';
 import { useInsuranceCatalog, useServicesCatalog } from '../../api/catalogs';
 import { useTheme, useLang, useToast } from '../../context';
@@ -18,7 +18,6 @@ import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { GeoPicker } from '../../components/GeoPicker';
 import { tokens, withAlpha } from '../../theme/tokens';
 
-const { width: W } = Dimensions.get('window');
 
 const PROVIDER_MODES = [
   { id:'individual', ar:'ممرض/ممرضة مستقل', en:'Independent Nurse', color:tokens.pink },

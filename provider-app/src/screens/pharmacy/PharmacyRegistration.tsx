@@ -5,7 +5,7 @@ import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Switch, Dimensions, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Switch, TextInput, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker } from '../../components/PlatformMap';
 import { ProviderApi } from '../../api/provider';
 import { useInsuranceCatalog } from '../../api/catalogs';
@@ -22,7 +22,6 @@ import type { OwnDeliveryForm as OwnDeliveryFormState } from './ownDelivery';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { I } from '../../components/icons';
 
-const { width: W } = Dimensions.get('window');
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 const PHARMACY_TYPES = [
@@ -586,6 +585,7 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
 
 // ══════════════════════════════════════════════════════════════════════════════
 function PStep5Catalog({ data, update, submitRef }: StepProps<PharmacyRegData>) {
+  const { width: W } = useWindowDimensions();
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
 
   const toggleCat = (id:string) => {

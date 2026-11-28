@@ -5,7 +5,7 @@ import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Switch, Dimensions, Image, Modal, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Switch, Image, Modal, TextInput } from 'react-native';
 import { useTheme, useLang, useToast } from '../../context';
 import { NBtn, NInput, NPhoneInput, NPassStrength, NCheckbox, NCard, NDropdown } from '../../components/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,6 @@ import { tokens, withAlpha } from '../../theme/tokens';
 import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from '../../components/UploadsUnavailable';
 
-const { width: W } = Dimensions.get('window');
 
 const WORK_DAYS = [
   { k: 'SUN', ar: 'الأحد', en: 'Sun' },

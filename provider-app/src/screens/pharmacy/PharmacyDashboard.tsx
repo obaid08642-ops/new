@@ -28,7 +28,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Switch, RefreshControl, Modal, TextInput, ActivityIndicator, Linking
+ Animated, FlatList, Alert, Switch, RefreshControl, Modal, TextInput, ActivityIndicator, Linking
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useLang, useAuth, useToast } from '../../context';
@@ -57,7 +57,6 @@ import {
  PharmacyBroadcastResponse, InventoryExpiryMonitor
 } from '../shared/BlueprintScreens';
 
-const { width: W } = Dimensions.get('window');
 
 // Connected to backend APIs for pharmacy orders, inventory, history, and refills
 

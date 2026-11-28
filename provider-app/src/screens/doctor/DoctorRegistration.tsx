@@ -6,7 +6,7 @@ import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Switch, Dimensions, Image, TextInput, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Switch, Image, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { useTheme, useLang, useToast } from '../../context';
@@ -25,7 +25,6 @@ import { useInsuranceCatalog, useSpecialtiesCatalog } from '../../api/catalogs';
 import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from '../../components/UploadsUnavailable';
 
-const { width: W } = Dimensions.get('window');
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface DoctorRegData {

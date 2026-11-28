@@ -5,7 +5,7 @@ import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Alert, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, TextInput } from 'react-native';
 import { ProviderApi } from '../../api/provider';
 import { useInsuranceCatalog, useServicesCatalog } from '../../api/catalogs';
 import { useTheme, useLang, useToast } from '../../context';
@@ -18,7 +18,6 @@ import { GeoPicker } from '../../components/GeoPicker';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { tokens, withAlpha } from '../../theme/tokens';
 
-const { width: W } = Dimensions.get('window');
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 const CENTER_TYPES = [

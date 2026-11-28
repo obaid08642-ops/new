@@ -16,7 +16,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AppointmentStatus } from '../../types/contracts';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Switch, RefreshControl, TextInput,
+ Animated, FlatList, Alert, Switch, RefreshControl, TextInput,
  ActivityIndicator
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,7 +50,6 @@ import { bookingChoiceLine } from './bookingChoice';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 const Stack = createNativeStackNavigator();
-const { width: W } = Dimensions.get('window');
 
 // Connected to backend APIs for nursing orders, checklist, and supplies
 

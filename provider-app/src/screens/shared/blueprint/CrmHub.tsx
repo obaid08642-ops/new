@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
  Animated, FlatList, Dimensions, Switch, Platform, Alert, Vibration,
- ActivityIndicator, TextInput, Linking
+ ActivityIndicator, TextInput, Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { useTheme, useLang, useToast } from '../../../context';
 import client from '../../../api/client';
@@ -17,9 +18,9 @@ import {
 import { I, IBg } from '../../../components/icons';
 import { SP, R, FS, FW, C } from '../../../constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { H } from './_shared';
 
 export function CrmHub({ onBack, onNavigate }: { onBack: () => void; onNavigate: (s: string) => void }) {
+ const { height: H } = useWindowDimensions();
  const { theme } = useTheme();
  const { lang, t: tt } = useLang();
  const { show } = useToast();
