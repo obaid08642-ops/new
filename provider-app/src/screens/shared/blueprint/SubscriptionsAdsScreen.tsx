@@ -72,7 +72,7 @@ export function SubscriptionsAdsScreen({ onBack, onNavigate }: { onBack: () => v
  <NScroll>
  <NHeader title={tt('rrde.87ae3f9c')} onBack={onBack} />
  <View style={{ padding: SP.xl, gap: SP.xl }}>
- <NCard style={{ borderLeftWidth: 4, borderColor: '#7C3AED' }}>
+ <NCard style={{ borderStartWidth: 4, borderColor: '#7C3AED' }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
   {tt('tpam.e80229ee', { p1: String(plan?.name || '—') })}
  </Text>

@@ -183,7 +183,7 @@ const s = StyleSheet.create({
   tabBar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderColor: '#EEE', paddingBottom: 20, paddingTop: 10, justifyContent: 'space-around' },
   tabItem: { alignItems: 'center', justifyContent: 'center', flex: 1 },
   tabIconContainer: { position: 'relative', marginBottom: 4 },
-  badge: { position: 'absolute', top: -5, right: -10, borderRadius: 10, paddingHorizontal: 4, paddingVertical: 2, minWidth: 18, alignItems: 'center' },
+  badge: { position: 'absolute', top: -5, end: -10, borderRadius: 10, paddingHorizontal: 4, paddingVertical: 2, minWidth: 18, alignItems: 'center' },
   tabLabel: { fontSize: 10, fontWeight: 'bold' },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1 },
 });

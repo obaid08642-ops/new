@@ -397,9 +397,9 @@ const st = StyleSheet.create({
   remoteFallback: { alignItems: 'center', justifyContent: 'center' },
   banner: { position: 'absolute', top: SP.md, start: SP.md, end: SP.md, padding: SP.sm, borderRadius: R.md, backgroundColor: withAlpha(tokens.navy, 0.65), alignItems: 'center' },
   bannerText: { color: tokens.primaryFg, fontSize: FS.xs, textAlign: 'center' },
-  pip: { position: 'absolute', bottom: 96, right: SP.md, width: 92, height: 128, borderRadius: R.md, overflow: 'hidden', borderWidth: 2, borderColor: '#444', backgroundColor: '#222' },
+  pip: { position: 'absolute', bottom: 96, end: SP.md, width: 92, height: 128, borderRadius: R.md, overflow: 'hidden', borderWidth: 2, borderColor: '#444', backgroundColor: '#222' },
   pipOff: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  controls: { position: 'absolute', bottom: SP.lg, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: SP.xl },
+  controls: { position: 'absolute', bottom: SP.lg, start: 0, end: 0, flexDirection: 'row', justifyContent: 'center', gap: SP.xl },
   ctrl: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
 });
 

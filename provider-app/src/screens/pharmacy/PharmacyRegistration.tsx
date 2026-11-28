@@ -744,6 +744,6 @@ const s = StyleSheet.create({
   radiusChip: { paddingHorizontal:SP.lg, paddingVertical:SP.sm, borderRadius:R.full, borderWidth:1.5, marginBottom: 4 },
   dayChip: { paddingHorizontal:SP.lg, paddingVertical:SP.sm, borderRadius:R.full, borderWidth:1.5 },
   catCard: { padding: SP.sm, borderWidth: 1.5, borderRadius: R.lg, alignItems: 'center', justifyContent: 'center', minHeight: 80, position: 'relative' },
-  catCheck: { position: 'absolute', top: 6, right: 6, width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  catCheck: { position: 'absolute', top: 6, end: 6, width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   sumRow: { flexDirection: 'row', alignItems: 'center', gap: SP.md, paddingVertical: SP.sm },
 });

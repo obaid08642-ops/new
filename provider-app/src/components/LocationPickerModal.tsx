@@ -94,7 +94,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
               />
             </MapView>
             <TouchableOpacity
-              style={{ position: 'absolute', bottom: SP.md, right: SP.md, backgroundColor: theme.bg, paddingVertical: SP.sm, paddingHorizontal: SP.md, borderRadius: R.md, elevation: 3, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              style={{ position: 'absolute', bottom: SP.md, end: SP.md, backgroundColor: theme.bg, paddingVertical: SP.sm, paddingHorizontal: SP.md, borderRadius: R.md, elevation: 3, flexDirection: 'row', alignItems: 'center', gap: 6 }}
               onPress={handleGetCurrentLocation}
               disabled={locating}
             >

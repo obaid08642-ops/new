@@ -132,7 +132,7 @@ export function MediaConfigScreen({ onBack }: { onBack: () => void }) {
  {images.map(img => (
  <View key={img.id} style={{ width: '47%', borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
  <View style={{ height: 120, backgroundColor: theme.surface2, position: 'relative' }}>
- <View style={{ position: 'absolute', top: 5, right: 5, zIndex: 10 }}>
+ <View style={{ position: 'absolute', top: 5, end: 5, zIndex: 10 }}>
  <TouchableOpacity
  onPress={() => handleDelete(img.id)}
  style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(244,67,54,0.9)', alignItems: 'center', justifyContent: 'center' }}
