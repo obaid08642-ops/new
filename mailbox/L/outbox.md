@@ -1,6 +1,15 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-28 21:17 UTC — L3 dark-mode / RTL sweep for the screens Lane L changed (report only, no design change)
+Status: done
+The runtime tools (runtime-check.mjs, render-native-screen.mjs, runtime-contrast.mjs) all need playwright, which this sandbox cannot install (same wall as the contrast gate), so the sweep is static, per changed screen:
+- admin security.tsx (#2824): root carries dir="rtl" and data-theme="dark"; layout is flex/gap only, no physical left/right; colours are the dark token set. No finding.
+- admin catalog-manager.tsx (#2826): root dir="rtl"; zero physical left/right/margin/padding properties in the file (only textAlign: center). No RTL finding. Dark note: its colours now resolve from the tokens' light :root values — before this change they were fixed light hexes, so no regression; but the page will not follow a dark theme if one is ever activated for admin (the app shell never sets data-theme, and globals' prefers-color-scheme block only flips --background/--foreground, which this page does not consume).
+- patient-app BottomSheet (#2821): sheet uses start/end (kept from main); the change only moved the height source from Dimensions.get to useWindowDimensions; colours come from the app theme object. No finding.
+- patient-web fil / patient-app tl locale files (#2823): text only, no layout. No finding.
+
+
 ## 2026-11-28 21:20 UTC — L3 under way: #2821/#2823 conflicts fixed AND stale-snapshot reversions purged; #2826 opened (catalog-manager)
 Status: in progress
 PR: #2821 (conflict fixed, merge cab48de + restore d4ea8c3), #2823 (conflict fixed, merge cac4f43 + restore 035effe), #2826 (CI running)
