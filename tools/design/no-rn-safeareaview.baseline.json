@@ -1,7 +1,5 @@
 {
   "$comment": "Recorded debt for tools/design/no-rn-safeareaview.ts: Dimensions.get() calls, per file, when the gate landed. Each moves to useWindowDimensions() (or a shell) as its screen is rebuilt; this file may only shrink. SafeAreaView from react-native has no baseline: it is banned outright.",
-  "total": 1,
-  "dimensionsGet": {
-    "patient-app/src/design-system/components/BottomSheet.tsx": 1
-  }
+  "total": 0,
+  "dimensionsGet": {}
 }

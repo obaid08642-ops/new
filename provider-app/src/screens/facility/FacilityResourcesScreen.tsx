@@ -75,7 +75,7 @@ export function FacilityResourcesScreen({ onBack }: { onBack: () => void }) {
           {TYPES.map(f => (
             <TouchableOpacity key={f.id} onPress={() => setFilterType(f.id)}
               style={{
-                paddingHorizontal: SP.md, paddingVertical: 6, borderRadius: R.full, marginRight: SP.sm,
+                paddingHorizontal: SP.md, paddingVertical: 6, borderRadius: R.full, marginEnd: SP.sm,
                 backgroundColor: filterType === f.id ? theme.primary : theme.surface2,
               }}>
               <Text style={{ fontSize: FS.xs, color: filterType === f.id ? '#FFF' : theme.text }}>
