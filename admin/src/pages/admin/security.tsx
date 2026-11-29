@@ -127,7 +127,7 @@ export default function AdminSecurity() {
           <div style={{
             marginBottom: 16, padding: 12, borderRadius: 12, fontSize: 14, textAlign: 'center',
             background: message.type === 'ok' ? 'var(--nabd-color-status-success-bg)' : 'var(--nabd-color-status-danger-bg)',
-            border: `1px solid ${message.type === 'ok' ? 'rgba(46,204,113,0.35)' : 'rgba(240,86,122,0.35)'}`,
+            border: `1px solid ${message.type === 'ok' ? 'color-mix(in srgb, var(--nabd-color-status-success-fill) 35%, transparent)' : 'color-mix(in srgb, var(--nabd-color-status-danger-fg) 35%, transparent)'}`,
             color: message.type === 'ok' ? 'var(--nabd-color-status-success-fg)' : 'var(--nabd-color-status-danger-fg)',
           }}>
             {message.text}
@@ -192,7 +192,7 @@ export default function AdminSecurity() {
                     onClick={() => remove(d.credential_id)} disabled={busy}
                     style={{
                       padding: '8px 16px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
-                      border: '1px solid rgba(240,86,122,0.4)', background: 'var(--nabd-color-status-danger-bg)',
+                      border: '1px solid color-mix(in srgb, var(--nabd-color-status-danger-fg) 40%, transparent)', background: 'var(--nabd-color-status-danger-bg)',
                       color: 'var(--nabd-color-status-danger-fg)', fontWeight: 700,
                     }}
                   >

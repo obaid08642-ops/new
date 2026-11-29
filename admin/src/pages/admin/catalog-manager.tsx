@@ -338,7 +338,7 @@ export default function CatalogManagerPage() {
       </>)}
 
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
+        <div style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--nabd-color-bg-inverse) 50%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
           onClick={() => setEditing(null)}>
           <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(640px, 92%)', maxHeight: '86dvh', overflowY: 'auto' }}
             onClick={(e) => e.stopPropagation()}>
@@ -503,7 +503,7 @@ function InsurancePanel() {
         ))}
       </div>
       {form && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setForm(null)}>
+        <div style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--nabd-color-bg-inverse) 50%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setForm(null)}>
           <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>{form.id || form._id ? 'تعديل شركة' : 'شركة جديدة'}</h2>
             <input value={form.name_ar || ''} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} placeholder="الاسم (عربي)" style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }} />
@@ -517,7 +517,7 @@ function InsurancePanel() {
         </div>
       )}
       {netForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setNetForm(null)}>
+        <div style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--nabd-color-bg-inverse) 50%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setNetForm(null)}>
           <div style={{ background: 'var(--nabd-color-bg-surface)', borderRadius: 20, padding: 24, width: 'min(480px, 92%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 12 }}>شبكة/فئة جديدة</h2>
             <select value={netForm.companyId} onChange={(e) => setNetForm({ ...netForm, companyId: e.target.value })} style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--nabd-color-border-subtle)', marginBottom: 8, fontFamily: 'inherit' }}>
