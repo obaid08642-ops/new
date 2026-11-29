@@ -65,7 +65,7 @@ export function ReviewsAndRatingsScreen({ onBack }: { onBack: () => void }) {
             <Text style={{ fontSize: FS.sm, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{rev.comment}</Text>
 
             {rev.reply ? (
-              <View style={{ backgroundColor: theme.surface, padding: SP.sm, borderRadius: R.md, marginTop: SP.xs, borderLeftWidth: 3, borderLeftColor: theme.primary }}>
+              <View style={{ backgroundColor: theme.surface, padding: SP.sm, borderRadius: R.md, marginTop: SP.xs, borderStartWidth: 3, borderStartColor: theme.primary }}>
                 <Text style={{ fontSize: FS.xs, fontWeight: FW.bold, color: theme.primary, textAlign: AR ? 'right' : 'left' }}>
                   {tt('rs.ea061300')}
                 </Text>
@@ -346,7 +346,7 @@ export function NotificationsCenterScreen({ onBack }: { onBack: () => void }) {
           </NCard>
         )}
         {notifs.map(n => (
-          <NCard key={n.id} onPress={n.unread ? () => markRead(n.id) : undefined} style={{ marginBottom: SP.sm, borderLeftWidth: 4, borderLeftColor: n.unread ? theme.primary : theme.border }}>
+          <NCard key={n.id} onPress={n.unread ? () => markRead(n.id) : undefined} style={{ marginBottom: SP.sm, borderStartWidth: 4, borderStartColor: n.unread ? theme.primary : theme.border }}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{n.title}</Text>
               <Text style={{ fontSize: 10, color: theme.textSub }}>{n.time}</Text>

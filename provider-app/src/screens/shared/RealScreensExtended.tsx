@@ -254,7 +254,7 @@ export function ExpiryTrackingScreen({ onBack }: { onBack: () => void }) {
             const days = daysLeft(it.expiry_date);
             const urgent = days <= 30;
             return (
-              <NCard key={it.id || it._id || `exp_${i}`} style={{ marginBottom: SP.sm, borderLeftWidth: 4, borderLeftColor: urgent ? theme.danger : theme.warn }}>
+              <NCard key={it.id || it._id || `exp_${i}`} style={{ marginBottom: SP.sm, borderStartWidth: 4, borderStartColor: urgent ? theme.danger : theme.warn }}>
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
                   {AR ? (it.name_ar || it.name_en || it.sku) : (it.name_en || it.name_ar || it.sku)}
                 </Text>

@@ -58,7 +58,7 @@ export function FacilityUnifiedCalendarScreen({ onBack }: { onBack: () => void }
         <View style={{ padding: SP.xl }}>
           {loadFailed && events.length === 0 ? <Text style={{ textAlign: 'center', color: theme.danger, marginVertical: SP.xl }}>{t('pa3.facilityCalendar.1')}</Text> : null}
           {events.map(ev => (
-            <NCard key={ev.id} style={{ marginBottom: SP.md, borderLeftWidth: 4, borderLeftColor: ev.type === 'surgery' ? theme.warn : ev.type === 'emergency' ? theme.danger : theme.primary }}>
+            <NCard key={ev.id} style={{ marginBottom: SP.md, borderStartWidth: 4, borderStartColor: ev.type === 'surgery' ? theme.warn : ev.type === 'emergency' ? theme.danger : theme.primary }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <View>
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>

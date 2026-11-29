@@ -176,7 +176,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
       <NCard style={{ width: 150, backgroundColor: theme.surface2, borderColor: theme.danger }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
           <I name="ambulance" size={24} color={theme.primary} />
-          <View style={[s.notifDot, { position: 'relative', top: 0, right: 0, backgroundColor: theme.danger }]} />
+          <View style={[s.notifDot, { position: 'relative', top: 0, end: 0, backgroundColor: theme.danger }]} />
         </View>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
           {tt('fachome.6773e657')}
@@ -189,7 +189,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
       <NCard style={{ width: 150, backgroundColor: theme.surface2, borderColor: theme.warn }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
           <I name="surgery" size={24} color={theme.primary} />
-          <View style={[s.notifDot, { position: 'relative', top: 0, right: 0, backgroundColor: theme.warn }]} />
+          <View style={[s.notifDot, { position: 'relative', top: 0, end: 0, backgroundColor: theme.warn }]} />
         </View>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
           {tt('fachome.9ca35ddd')}
@@ -202,7 +202,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
       <NCard style={{ width: 150, backgroundColor: theme.surface2, borderColor: theme.primary }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
           <I name="stethoscope" size={24} color={theme.primary} />
-          <View style={[s.notifDot, { position: 'relative', top: 0, right: 0, backgroundColor: theme.primary }]} />
+          <View style={[s.notifDot, { position: 'relative', top: 0, end: 0, backgroundColor: theme.primary }]} />
         </View>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
           {tt('fachome.be913741')}
@@ -216,7 +216,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
  {/* Quick Actions */}
  <NSecHeader title={tt('fachome.88717c98')} />
  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SP.xl }}>
- <View style={{ flexDirection: 'row', gap: SP.md, paddingRight: SP.xl }}>
+ <View style={{ flexDirection: 'row', gap: SP.md, paddingEnd: SP.xl }}>
  {[
   { icon: '◈', ar: 'المحفظة\nوالإيرادات', en: 'Wallet &\nRevenue', screen: 'financial' },
   { icon: '', ar: 'إدارة\nالكوادر', en: 'Manage\nStaff', screen: 'subaccounts' },
@@ -250,7 +250,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
  <NSecHeader title={tt('fachome.38b63219')}
  action={tt('fachome.c4ac0a1d')} onAction={() => onNavigate('beds')} />
  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SP.xl }}>
- <View style={{ flexDirection: 'row', gap: SP.md, paddingRight: SP.xl }}>
+ <View style={{ flexDirection: 'row', gap: SP.md, paddingEnd: SP.xl }}>
  {wards.length === 0 ? (
  <Text style={{ color: theme.textSub, marginHorizontal: SP.lg, paddingVertical: SP.md }}>{tt('fachome.d6a45d79')}</Text>
  ) : wards.map((ward, i) => {
