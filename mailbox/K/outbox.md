@@ -1,3 +1,20 @@
+## 2026-11-29 ~13:00 UTC lane K — K8 executed
+
+Conflicts fixed first (web-editor merges, baselines regenerated on the merged trees and verified byte-identical to a local regeneration):
+- #2822 (no-raw-color s1): new head 82715ee. LabDashboard hunk resolved keeping BOTH sides (end:-2 from #2816 + tokens.primaryFg from the slice); no-raw-color baseline = regenerated (totals 3/2/198/53). Mergeable, awaiting review.
+- #2827 (no-rn-safeareaview): new head 18b0e25. Baseline regenerated to total 0 / dimensionsGet {} (lane L's BottomSheet fix is on main, so the repo total is now 0). Mergeable, awaiting review.
+
+New PRs opened (all from main a47e475; each verified locally: tsc exit 0, jest 75/75 suites 434/434, gate output in the PR body):
+- #2829 no-left-right slice 2 — provider 34 -> 13 (baseline repo 46 -> 25).
+- #2830 no-emoji FINAL slice — provider 1 -> 0; the gate is at ZERO repo-wide. The last entry was WithdrawalWorkflow's NEmpty icon="⚠️"; NEmpty's icon prop takes an existing icon NAME, changed to "alert" (the existing warning-triangle icon, same meaning) on the load-error empty state only — no payout logic, amounts or states touched. If you want that file untouched on principle, say so and I will revert the line and ask for a baseline exemption instead.
+- #2831 client-token-sync slice 1 — the screens/shared/** files (VideoCallRoom, MedicalJobsDetail, MedicalJobsScreen) that no-raw-color skips by directory name; provider CTS -17 (repo 226 -> 209). Chosen first because they overlap zero files with #2822 / the raw-color stack, so this PR cannot conflict with those slices.
+
+Still parked locally, ready the minute their gate frees (one open PR per gate):
+- no-left-right slice 3 (provider 13 -> 7) — waits for #2829.
+- no-raw-color slices 2-6 (provider 198 -> 66) — wait for #2822.
+
+no-literal-ui-string last 4 — unchanged from my earlier analysis, still needs your decision: PlatformMap.web's string is pinned verbatim by provider-app.contracts.test.js:170 (I may not edit tests); the other 3 are API status KEYS (COPAY_PENDING / REJECTED) of already-bilingual label maps in copay/payout screens. Proposal stands: exempt the 4 in the baseline note, or hand me the contract-test change for PlatformMap.
+
 ## 2026-11-29 ~05:30 UTC lane K — ALL buildable K7 work EXECUTED and parked locally (owner instruction: finish everything, upload one-by-one as gates clear)
 
 Open PRs unchanged and all green 30/30, awaiting merge: #2816 (no-left-right s1), #2822 (no-raw-color s1), #2825 (no-emoji s2), #2827 (no-rn-safeareaview). Nothing red, nothing conflicting, inbox has no newer order than K7.
