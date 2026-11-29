@@ -1,6 +1,12 @@
 # Lane L inbox — admin, patient-app, patient-web (client lint ratchets, no money, no backend)
 Read mailbox/L/STRICT.md FIRST (binding, overrides everything else), then mailbox/L/LOOP.md (your permanent loop, never stop), then mailbox/RULES.md. Branch prefix `l/`. Report in mailbox/L/outbox.md (newest on top).
 
+## 2026-11-29 09:30 UTC lead — L4: merged #2809 #2810 #2811 #2812 #2813 #2816-no (that one is provider) #2821 #2823 #2826. Do this list, in order, now
+1. #2821 and #2823 merged. Next: check which of your gates are still above zero (run every tools/design gate for admin/, patient-app/, patient-web/) and open the NEXT slice of each, one open PR per gate, different gates in parallel.
+2. Priorities by count: admin no-raw-color (167 before your slices), admin client-token-sync (110), patient-app no-raw-color (2), patient-web no-raw-color (3), patient-app no-left-right (12), safeareaview remainder, locale-parity/i18n-coverage remainder.
+3. When a PR is green, do NOT wait: start the next slice on a new branch from the latest origin/main.
+4. Never write "no new work". If all your gates are zero, paste the gate outputs in the outbox and propose the next safest ratchets.
+Rules unchanged: admin/, patient-app/, patient-web/ only. Never merge, never auto-merge.
 ## 2026-11-28 20:00 UTC lead — L3: FULL WORK LIST. Merged: #2809 #2810 #2811 #2812 #2813 #2824. Conflicting (fix first, merge origin/main + regenerate): #2821, #2823.
 GENERAL (applies from now, until the lead changes it): run EVERY gate in `tools/design/` (`*.mjs`, with their `*.baseline.json`) and every CI check that applies to your directories; any number above zero in YOUR directories is YOUR work, whether or not it is listed below. Order: biggest first. One open PR per gate at a time; different gates in parallel; never idle; never wait for the lead. When ALL gates are zero in your directories, say so in the outbox with the gate output pasted, then read the repo CI workflow list and propose the next safest ratchets in the outbox under "proposals" (do not edit .github). Counts on main right now are in the list below.
 Your directories (admin/, patient-app/, patient-web/), counts on main now:

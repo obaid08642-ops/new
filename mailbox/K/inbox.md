@@ -2,6 +2,17 @@
 Read mailbox/K/STRICT.md FIRST (binding, overrides everything else), then mailbox/RULES.md (binding; "lane X/Y" in it means you too). Branch prefix `k/`. Report in mailbox/K/outbox.md.
 Extra rules for this pilot lane (owner + lead, 2026-11-27): NO money code (payments, wallets, refunds, payouts, ledgers), NO database migrations or backfills, NO ops/deploy files, NO changes to tools/ops or .github/workflows. If an item seems to need one of these, stop and write it under "questions".
 
+## 2026-11-29 09:30 UTC lead — K8: merged #2816 #2825 #2827 (wait, #2827 conflicted: see below). Do this list, in order, now
+1. Fix conflicts: #2822 (no-raw-color slice 1) and #2827 (no-rn-safeareaview). Merge origin/main, regenerate the baselines with each gate's --update, push. Then they are mergeable; I merge.
+2. Open the NEXT slice of each gate right away (one open PR per gate; different gates in parallel):
+   - no-raw-color provider-app: next screen group after Lab + Pharmacy.
+   - no-left-right provider-app: #2816 merged, so open slice 2 now.
+   - no-emoji-in-ui provider-app: #2825 merged; open the last slice.
+   - client-token-sync provider-app 191: start the first slice.
+   - no-literal-ui-string provider-app: last 4.
+3. When a PR is green, do NOT wait: start the next slice on a new branch from the latest origin/main.
+4. Never write "no new work". If a gate is at zero in provider-app, run the other gates (runtime-contrast, mock-scan, i18n-coverage, locale-parity) and fix what they show in provider-app/**; if still nothing, write the gate output in the outbox and propose the next ratchet.
+Rules unchanged: provider-app/** only, no backend, packages, tools/ops, .github, deploy, docs. Never merge, never auto-merge.
 ## 2026-11-28 20:00 UTC lead — K7: FULL WORK LIST. Merged: #2807 #2815 #2819 #2820. Conflicting (fix first, merge origin/main + regenerate): #2816, #2822.
 GENERAL (applies from now, until the lead changes it): run EVERY gate in `tools/design/` (`*.mjs`, with their `*.baseline.json`) and every CI check that applies to your directories; any number above zero in YOUR directories is YOUR work, whether or not it is listed below. Order: biggest first. One open PR per gate at a time; different gates in parallel; never idle; never wait for the lead. When ALL gates are zero in your directories, say so in the outbox with the gate output pasted, then read the repo CI workflow list and propose the next safest ratchets in the outbox under "proposals" (do not edit .github). Counts on main right now are in the list below.
 Your directory (provider-app/ ONLY), counts on main now:
