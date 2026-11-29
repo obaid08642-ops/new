@@ -30,7 +30,7 @@
       "fil": {
         "missing": 0,
         "empty": 0,
-        "english": 22
+        "english": 0
       }
     },
     "app": {
@@ -62,7 +62,7 @@
       "tl": {
         "missing": 0,
         "empty": 0,
-        "english": 4
+        "english": 0
       }
     },
     "provider": {

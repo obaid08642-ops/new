@@ -4,7 +4,7 @@
     "patient-web": 3,
     "patient-app": 2,
     "provider-app": 198,
-    "admin": 131
+    "admin": 53
   },
   "files": {
     "patient-web/app/favicon.ico/route.ts": 2,
@@ -53,7 +53,7 @@
     "admin/src/components/ProviderFullDetail.tsx": 7,
     "admin/src/pages/admin/ai-control.tsx": 9,
     "admin/src/pages/admin/analytics-suite.tsx": 4,
-    "admin/src/pages/admin/catalog-manager.tsx": 81,
+    "admin/src/pages/admin/catalog-manager.tsx": 3,
     "admin/src/pages/admin/command-center.tsx": 5,
     "admin/src/pages/admin/finance-suite.tsx": 7,
     "admin/src/pages/admin/payouts.tsx": 1,
