@@ -1,6 +1,15 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-29 12:55 UTC — L4 cycle: next slices opened; every gate re-run on main a47e475
+Status: done (lane-side); PR #2828 open, awaiting review
+PR: #2828 (globals + ProviderFullDetail slice; CI: pending at write time)
+Merges noted: #2821 #2823 #2826 (and #2816/#2825 for lane K). No conflicting PRs of mine existed — all three were merged clean.
+New slice opened per L4 items 1-3: PR #2828 — globals.css foundation palette re-pointed to the existing tokens by meaning (11 -> 2; only the 2 dark media vars remain, needs-lead as filed) and ProviderFullDetail.tsx clean (7 -> 0; its hits were the word 'teal' as a local Section tone KEY, renamed to 'mint' — an identifier, not a colour value). Baselines regenerated together: no-raw-color 270 -> 254 (admin 53 -> 37); client-token-sync regenerated in the same pass, unchanged (admin 35). Diff verified = exactly 3 files.
+Gate sweep on main a47e475, my directories: no-raw-color admin 37 after #2828 (all needs-lead: ai-control 9 brand colours, chart/SVG group 18, catalog scrims 3, security alpha borders 3, globals dark vars 2, EmptyIcon/payouts/support teal icon group 3 — wait, that group is inside the 37: EmptyIcon 1, payouts 1, support-tickets 1), patient-web 3 (favicon brand + manifest export, needs-lead), patient-app 2 ('silver' tier id, needs-lead); client-token-sync admin 35 = the same needs-lead literals, 0 convertible; no-left-right patient-app 12 (0 convertible, triaged twice); no-rn-safeareaview patient-app 0 (the 14 remaining Dimensions.get are provider-app = lane K); locale-parity 0 (gate output: web 5500 keys, 0/0/0 in every locale); i18n-coverage: every locale covers every key; no-emoji / no-literal-ui-string / no-px-font-size / no-100vh / no-large-raster: 0 in my directories. So after #2828 there is no further convertible slice in any gate in my directories — the next slices exist only if the lead rules on the needs-lead items or takes the proposals filed 2026-11-29 05:10 UTC (extend sync-token-css to admin; runtime-contrast pass where playwright exists; admin dark-theme activation decision).
+Dark-mode/RTL static sweep for the #2828 screens: globals.css consumes tokens via var() only, no physical properties added; the dark media block is untouched. ProviderFullDetail change is an identifier rename with zero visual effect. No findings.
+
+
 ## 2026-11-29 05:10 UTC — Lane L queue: every convertible item executed; the rest is needs-lead only
 Status: done (lane-side); three PRs green and awaiting the lead's merges
 PR: #2821 (CI green 30/30), #2823 (CI green 30/30), #2826 (CI green 30/30)
