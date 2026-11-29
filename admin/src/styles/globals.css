@@ -1,17 +1,17 @@
 @import "./dist/tokens.css";
 @import "tailwindcss";
 
-/* V3 Ultra-Premium — Forest Ink #1E332E, Cream #FDFDFC, line #E8EDEE, Fair Mint #5FD9B3 */
+/* V3 Ultra-Premium — palette re-pointed at the design tokens (nearest by meaning). */
 :root {
-  --background: #FDFDFC;
-  --foreground: #1E332E;
-  --line: #E8EDEE;
-  --brand: #5FD9B3;
-  --brand-deep: #3DBB9A;
-  --canvas: #FDFDFC;
-  --surface: #FFFFFF;
-  --ink: #1E332E;
-  --muted: #64748B;
+  --background: var(--nabd-color-bg-canvas);
+  --foreground: var(--nabd-color-text-primary);
+  --line: var(--nabd-color-border-subtle);
+  --brand: var(--nabd-color-action-primary-bg);
+  --brand-deep: var(--nabd-color-action-primary-gradient-to);
+  --canvas: var(--nabd-color-bg-canvas);
+  --surface: var(--nabd-color-bg-surface);
+  --ink: var(--nabd-color-text-primary);
+  --muted: var(--nabd-color-text-secondary);
   --radius-lg: 20px;
   --space-2: 8px;
   --space-4: 16px;
