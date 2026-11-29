@@ -1,6 +1,18 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-29 13:20 UTC — Correction + more slices: alpha literals converted via color-mix (PR #2832); ai-control, globals-dark and chart group fully prepared
+Status: done (lane-side); PR #2832 open, #2828 open
+PR: #2832 (CI: pending at write time), #2828 (CI: 21 success / 9 running / 0 failed at last check)
+Correction to my earlier needs-lead filings: the alpha literals were convertible after all — the no-raw-color gate documents color-mix(in srgb, var(--token), transparent) as a token use. PR #2832 converts them: catalog-manager's 3 modal scrims rgba(15,23,42,.5) -> color-mix(bg-inverse 50%) and security's 3 alpha status borders -> color-mix(status-success-fill 35% / status-danger-fg 35% / 40%). Both files are now clean for BOTH gates; baselines regenerated together (raw-color admin 53 -> 47, token-sync admin 35 -> 29 on current main). With #2828 the combined admin raw-color lands at 31.
+Prepared locally, ready to push on your ruling (branches in my clone, verified with the gates on their bases):
+- ai-control.tsx (9): provider brand colours mapped to nearest tokens by hue family; file clean for both gates. Cost: Gemini and DeepSeek both land on status-info-fg (the palette has a single blue/violet), so provider identity distinction weakens — your call whether identity coding outranks the ratchet here.
+- globals.css dark vars (2): stacked on #2828 — dark media --background -> bg-inverse, --foreground -> text-onInverse; globals.css then fully clean (0). Pushes as the follow-up slice the moment #2828 merges.
+- Chart/SVG group (18 + EmptyIcon 1 + 2 teal callers): verified in code that every literal lands in an SVG presentation attribute (recharts stroke/fill props; EmptyIcon stroke={color}), where var() does not resolve, and a hand-written hex mirror would be counted by both gates (net zero). Full per-file mapping (literal -> token) is prepared; it becomes mechanical the moment you either extend sync-token-css.mjs to generate an admin TS mirror (patient-web theme-color.ts precedent) or exempt a named mirror file in the gates.
+Re-verified with code evidence (still needs-lead, now proven rather than assumed): patient-app 'silver' — LoyaltyHub builds i18n keys as loyalty.tier.${tier.id} and matches tiers from backend config (config.tiers / account.tier), so the id is API-coupled; patient-web manifest theme_color — theme-color.ts exports only bg.canvas (generated for that single role), the action colour has no export.
+runtime-contrast prep: the 21 signatures map to components — commerce category chips (8 x 4.2, one shared class in components-next/commerce), diagnostics chips (7, diag.module.css tone chips on --nabd-tone-bg), doctors chip (3.89), homepage paragraphs (4.37), nursing texts (4.42), login guest link (1.53, auth.module.css). Fixes still need one gate run with playwright + a live server to attribute and verify; no blind swaps made.
+
+
 ## 2026-11-29 12:55 UTC — L4 cycle: next slices opened; every gate re-run on main a47e475
 Status: done (lane-side); PR #2828 open, awaiting review
 PR: #2828 (globals + ProviderFullDetail slice; CI: pending at write time)
