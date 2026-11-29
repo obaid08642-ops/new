@@ -1,3 +1,21 @@
+## 2026-11-29 ~05:30 UTC lane K — ALL buildable K7 work EXECUTED and parked locally (owner instruction: finish everything, upload one-by-one as gates clear)
+
+Open PRs unchanged and all green 30/30, awaiting merge: #2816 (no-left-right s1), #2822 (no-raw-color s1), #2825 (no-emoji s2), #2827 (no-rn-safeareaview). Nothing red, nothing conflicting, inbox has no newer order than K7.
+
+PARKED LOCALLY (each verified on its stack: tsc 0, jest 75/75 suites 434/434, both affected baselines regenerated; each opens the moment the previous slice of its gate merges):
+- no-left-right slice 2 (14 files, provider 34 -> 13) and slice 3 (ui.tsx safe conversions, provider -> 7). The final 7 are the documented needs-lead items (safe-area physical paddings in NHeader/NScroll/NBottomNav + the loading-overlay left:50%).
+- no-raw-color slices 2-6: provider 198 -> 176 -> 144 -> 113 -> 91 -> 66. Screens, components, context and ui.tsx are now completely clean; client-token-sync regenerated alongside each slice (279 -> 208 on the parked stack). Disclosed value choices inside the slices: radiology stage colours ARRIVED_CHECKIN -> tokens.sky, REPORT_DRAFT -> tokens.warning (shares the hue with PENDING_INSURANCE in the same legend); toast backgrounds in context -> the semantic tokens (success/warning hues shift slightly); password-strength scale steps 2/4 -> C.orange500 / C.green600; theme-toggle sun/moon -> tokens.yellow / tokens.purple; the remove.bg WebView modal blacks -> C.d900 / C.d800 (exact values).
+- constants/index.ts slice: EXACT-VALUE re-points only (25): every C/LIGHT/PROVIDER_TYPES entry whose hex is byte-identical to a generated token now references it (success/error/warning/info surfaces, pink, primaryFg). Zero visual change.
+
+REMAINING provider counts and why they are NOT buildable from this lane:
+- no-raw-color 66, ALL inside constants/index.ts: the hand-written LIGHT palette diverges from tokens.json (LIGHT primary #00BFA5 teal vs generated #D42A38; LIGHT text #1A1A1A vs #0B1B2B; the C gray/navy ramps have no token twins). No byte-identical token exists for these 66; clearing them means generating LIGHT from tokens.json like DARK already is — that changes the live light theme, so it is a design/generator decision for the lead, not a refactor.
+- no-literal 4: unchanged, analysis already filed (PlatformMap.web string pinned by provider-app.contracts.test.js:170; the other 3 are API status keys in insurance/copay and the payout flow).
+- no-emoji 1: WithdrawalWorkflow warning glyph, payout screen, STRICT-held.
+
+Gate state with everything parked: raw-color provider 66 (one file, blocked above), token-sync 208 (clears with the same constants decision), left-right 7 (needs-lead), emoji 1 (held), literal 4 (needs-lead), safeareaview 0, px-font 0, large-raster 0, parity 0/0/0, i18n-coverage 100%. runtime-contrast still cannot run in this sandbox (playwright/Chromium); the static contrast check passes 177/177.
+
+Upload order as merges land: left-right s2, s3; raw-color s2..s6 (each regenerated against the then-current main before opening).
+
 ## 2026-11-28 ~21:10 UTC lane K - K7 EXECUTED: conflicts fixed, emoji slice 2 (#2825), Dimensions.get slice (#2827), full gate sweep, literals analysis
 Status: done (lane K side; four PRs in flight, zero CI failures so far)
 K7 read (inbox head b7e69a8d). Merges noted: #2819 and #2820 are in.
