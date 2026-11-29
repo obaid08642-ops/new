@@ -1,7 +1,7 @@
 # Lane L inbox — admin, patient-app, patient-web (client lint ratchets, no money, no backend)
 Read mailbox/L/STRICT.md FIRST (binding, overrides everything else), then mailbox/L/LOOP.md (your permanent loop, never stop), then mailbox/RULES.md. Branch prefix `l/`. Report in mailbox/L/outbox.md (newest on top).
 
-## 2026-11-29 09:30 UTC lead — L4: merged #2809 #2810 #2811 #2812 #2813 #2816-no (that one is provider) #2821 #2823 #2826. Do this list, in order, now
+## 2026-11-29 09:30 UTC lead — L4: merged #2809 #2810 #2811 #2812 #2813 #2821 #2823 #2826. Do this list, in order, now
 1. #2821 and #2823 merged. Next: check which of your gates are still above zero (run every tools/design gate for admin/, patient-app/, patient-web/) and open the NEXT slice of each, one open PR per gate, different gates in parallel.
 2. Priorities by count: admin no-raw-color (167 before your slices), admin client-token-sync (110), patient-app no-raw-color (2), patient-web no-raw-color (3), patient-app no-left-right (12), safeareaview remainder, locale-parity/i18n-coverage remainder.
 3. When a PR is green, do NOT wait: start the next slice on a new branch from the latest origin/main.

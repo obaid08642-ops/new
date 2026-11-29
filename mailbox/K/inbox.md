@@ -2,7 +2,7 @@
 Read mailbox/K/STRICT.md FIRST (binding, overrides everything else), then mailbox/RULES.md (binding; "lane X/Y" in it means you too). Branch prefix `k/`. Report in mailbox/K/outbox.md.
 Extra rules for this pilot lane (owner + lead, 2026-11-27): NO money code (payments, wallets, refunds, payouts, ledgers), NO database migrations or backfills, NO ops/deploy files, NO changes to tools/ops or .github/workflows. If an item seems to need one of these, stop and write it under "questions".
 
-## 2026-11-29 09:30 UTC lead — K8: merged #2816 #2825 #2827 (wait, #2827 conflicted: see below). Do this list, in order, now
+## 2026-11-29 09:30 UTC lead — K8: merged #2816 #2825. Still open and conflicting: #2822 and #2827. Do this list, in order, now
 1. Fix conflicts: #2822 (no-raw-color slice 1) and #2827 (no-rn-safeareaview). Merge origin/main, regenerate the baselines with each gate's --update, push. Then they are mergeable; I merge.
 2. Open the NEXT slice of each gate right away (one open PR per gate; different gates in parallel):
    - no-raw-color provider-app: next screen group after Lab + Pharmacy.
