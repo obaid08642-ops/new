@@ -164,7 +164,7 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
         <NCard><Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('tpal.cba31840', { p1: String(orderId.slice(-6)) })}</Text><Text style={{ color: theme.textSub, marginTop: SP.xs }}>{tt('pbr.5646923d')}</Text></NCard>
         {attachments.length > 0 && <NCard><Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('pbr.fa23d7fa')}</Text>{attachments.map((a: any, i: number) => (
           <TouchableOpacity key={i} onPress={() => { void openPrivateFile(a?.uri).then((ok) => { if (!ok) show(tt('pbr.421b8913'), 'error'); }); }}>
-            <Text style={{ color: theme.primary }}>{a?.type === 'pdf' ? '📄' : '🖼️'} {tt('pbr.b65e82a4')} {i + 1}</Text>
+            <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.xs }}><I name={a?.type === 'pdf' ? 'fileText' : 'image'} size={14} color={theme.primary} /><Text style={{ color: theme.primary }}>{tt('pbr.b65e82a4')} {i + 1}</Text></View>
           </TouchableOpacity>
         ))}</NCard>}
         {loadingCatalog && <ActivityIndicator color={theme.primary} />}

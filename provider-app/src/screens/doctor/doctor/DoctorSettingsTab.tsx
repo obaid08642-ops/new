@@ -142,7 +142,7 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
         {isLinkedToFacility ? (
           <NCard style={{ backgroundColor: theme.infoBg, borderColor: theme.info, borderWidth: 1 }}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md }}>
-              <Text style={{ fontSize: 24 }}>🏛️</Text>
+              <I name="facility" size={24} color={theme.info} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.info, textAlign: AR ? 'right' : 'left' }}>
                   {tt('dset.5e503777')}
