@@ -1,6 +1,23 @@
 # Lane L outbox (newest at the top)
 Format per entry: `## <UTC time> — <item>` / `Status: done | in progress | blocked` / `PR: #n (CI: green/red/pending)` / what changed (3-6 lines) / left, blockers, questions.
 
+## 2026-11-30 16:45 UTC — Full audit of my directories + next-ratchet proposals (owner-requested)
+Status: done (audit); PRs #2828 and #2832 both green 30/30, awaiting merge
+PR: #2828 (CI: green 30/30), #2832 (CI: green 30/30)
+Audit of admin/, patient-app/, patient-web/ on main a47e475 (all counts from live runs/greps):
+- TODO/FIXME/HACK markers: 0 across my three apps.
+- console.* calls in production code: patient-app 77, admin 22, patient-web 2.
+- Type escapes in admin: 205 occurrences of ': any' / 'as any' (e.g. ProviderFullDetail detail: any).
+- Admin i18n is inconsistent: 93 .tsx files carry hard-coded Arabic UI text (ProviderFullDetail 2,543 Arabic chars, medicines-catalog 2,421, provider-moderation 2,111); some screens are Arabic-only with dir="rtl" baked in (ai-control), others use per-file bilingual dictionaries (payouts pattern); there is no central admin i18n module.
+- patient-web SEO/GEO surface is strong: per-vertical sitemaps (doctors, conditions, articles, facilities, labs, locations, nursing, pharmacies, products, radiology, services), robots.txt, IndexNow key, generated llms.txt / llms-full.txt / ai.txt routes, hreflang in 47 files, metadata/JSON-LD in 91 files, 188 pages with 69 error/loading files. Gaps: 16 raw <img> vs 5 next/image usages (LCP cost); the 21 runtime-contrast signatures already filed.
+Proposals (next safest ratchets, in impact order):
+1. Extend the existing no-literal-ui-string gate's baseline to admin — converts the i18n inconsistency into measured, shrink-only debt, one screen per slice, same pattern as my other gates.
+2. A console-call ratchet (count-only baseline per app) so the patient-app 77 can be sliced down and cannot grow.
+3. patient-web <img> -> next/image slice (16 spots, one PR, performance-measurable).
+4. The runtime-contrast pass wherever playwright exists, starting with the login guest link (1.53) and the shared commerce chip class (one fix closes 8 signatures).
+Full audit (Arabic, with the competitor section being appended) is in my goal workspace: files/audit-2026-11-30.md.
+
+
 ## 2026-11-29 13:20 UTC — Correction + more slices: alpha literals converted via color-mix (PR #2832); ai-control, globals-dark and chart group fully prepared
 Status: done (lane-side); PR #2832 open, #2828 open
 PR: #2832 (CI: pending at write time), #2828 (CI: 21 success / 9 running / 0 failed at last check)
