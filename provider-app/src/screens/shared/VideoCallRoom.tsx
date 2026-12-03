@@ -272,7 +272,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
 
   if (phase === 'connecting') {
     return (
-      <View style={[st.box, { backgroundColor: '#111' }]}>
+      <View style={[st.box, { backgroundColor: C.d800 }]}>
         <ActivityIndicator size="large" color={C.white} />
         <Text style={st.dim}>{tt('sxk.2d8e943f')}</Text>
       </View>
@@ -281,8 +281,8 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
 
   if (phase === 'error') {
     return (
-      <View style={[st.box, { backgroundColor: '#111' }]}>
-        <I name="video-off" size={40} color="#F66" />
+      <View style={[st.box, { backgroundColor: C.d800 }]}>
+        <I name="video-off" size={40} color={tokens.coral} />
         <Text style={st.dim}>
           {tt('sxk.135618d8')}
         </Text>
@@ -305,7 +305,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
   }
 
   return (
-    <View style={[st.box, { backgroundColor: '#000' }]}>
+    <View style={[st.box, { backgroundColor: C.d900 }]}>
       {/* Remote (patient) video */}
       {remoteTrack && VideoView ? (
         <VideoView style={StyleSheet.absoluteFill as any} videoTrack={remoteTrack as any} />
@@ -325,7 +325,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
           {localTrack && camOn && VideoView ? (
             <VideoView style={StyleSheet.absoluteFill as any} videoTrack={localTrack as any} mirror={true} />
           ) : (
-            <View style={st.pipOff}><I name="video-off" size={22} color="#999" /></View>
+            <View style={st.pipOff}><I name="video-off" size={22} color={C.g500} /></View>
           )}
         </View>
       )}
@@ -370,7 +370,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
             <I name="video" size={22} color={C.white} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[st.ctrl, { backgroundColor: '#E53935' }]} onPress={handleEnd} accessibilityLabel={tt('sxk.0a1bb802')}>
+        <TouchableOpacity style={[st.ctrl, { backgroundColor: tokens.primary }]} onPress={handleEnd} accessibilityLabel={tt('sxk.0a1bb802')}>
           <I name="phone-off" size={22} color={C.white} />
         </TouchableOpacity>
       </View>
@@ -391,16 +391,16 @@ const st = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 16 },
   bar: { width: 4, borderRadius: 1, backgroundColor: C.white },
   box: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', borderRadius: R.lg, overflow: 'hidden' },
-  dim: { color: 'rgba(255,255,255,0.75)', marginTop: SP.sm, textAlign: 'center', paddingHorizontal: SP.lg },
+  dim: { color: withAlpha(tokens.primaryFg, 0.75), marginTop: SP.sm, textAlign: 'center', paddingHorizontal: SP.lg },
   name: { color: C.white, fontSize: FS.lg, fontWeight: FW.bold, marginTop: SP.sm },
   avatar: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   remoteFallback: { alignItems: 'center', justifyContent: 'center' },
   banner: { position: 'absolute', top: SP.md, start: SP.md, end: SP.md, padding: SP.sm, borderRadius: R.md, backgroundColor: withAlpha(tokens.navy, 0.65), alignItems: 'center' },
   bannerText: { color: tokens.primaryFg, fontSize: FS.xs, textAlign: 'center' },
-  pip: { position: 'absolute', bottom: 96, right: SP.md, width: 92, height: 128, borderRadius: R.md, overflow: 'hidden', borderWidth: 2, borderColor: '#444', backgroundColor: '#222' },
+  pip: { position: 'absolute', bottom: 96, right: SP.md, width: 92, height: 128, borderRadius: R.md, overflow: 'hidden', borderWidth: 2, borderColor: C.dBdr, backgroundColor: C.d650 },
   pipOff: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { position: 'absolute', bottom: SP.lg, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: SP.xl },
-  ctrl: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  ctrl: { width: 52, height: 52, borderRadius: 26, backgroundColor: withAlpha(tokens.primaryFg, 0.18), alignItems: 'center', justifyContent: 'center' },
 });
 
 export default VideoCallRoom;
