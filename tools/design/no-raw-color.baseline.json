@@ -3,7 +3,7 @@
   "totals": {
     "patient-web": 3,
     "patient-app": 2,
-    "provider-app": 212,
+    "provider-app": 198,
     "admin": 53
   },
   "files": {
@@ -44,11 +44,9 @@
     "provider-app/src/screens/facility/facility/SubAccountsScreen.tsx": 2,
     "provider-app/src/screens/facility/facility/UnifiedScheduleScreen.tsx": 1,
     "provider-app/src/screens/facility/facility/_shared.tsx": 1,
-    "provider-app/src/screens/lab/LabDashboard.tsx": 6,
     "provider-app/src/screens/lab/LabQcActions.tsx": 1,
     "provider-app/src/screens/lab/LabRegistration.tsx": 3,
     "provider-app/src/screens/nursing/NursingDashboard.tsx": 4,
-    "provider-app/src/screens/pharmacy/PharmacyDashboard.tsx": 8,
     "provider-app/src/screens/radiology/RadiologyDashboard.tsx": 5,
     "provider-app/src/utils/notifications.ts": 2,
     "admin/src/components/EmptyIcon.tsx": 1,
