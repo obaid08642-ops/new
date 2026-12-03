@@ -152,7 +152,7 @@ export function WithdrawalWorkflow({ onBack }: { onBack: () => void }) {
       <NScroll>
         <NHeader title={tt('wd.254223fa')} onBack={onBack} />
         <NEmpty
-          icon="⚠️"
+          icon="alert"
           title={tt('wd.23234a60')}
           sub={tt('wd.24634fa7')}
           actionLabel={tt('wd.cf333076')}

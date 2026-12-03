@@ -1,7 +1,5 @@
 {
   "$comment": "Recorded debt for tools/design/no-emoji-in-ui.ts. Every entry is an emoji being used as an icon somewhere in a client, before the design system existed. 12.A11 replaces them with the illustrated or line icon set and this file shrinks to zero. It may only shrink.",
-  "total": 1,
-  "files": {
-    "provider-app/src/screens/shared/shared/WithdrawalWorkflow.tsx": 1
-  }
+  "total": 0,
+  "files": {}
 }
