@@ -5,7 +5,7 @@ import { confirmBlocker, confirmBlockerText } from '../../utils/confirmBlocker';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Switch, RefreshControl, TextInput
+ Animated, FlatList, Alert, Switch, RefreshControl, TextInput
 , ActivityIndicator, Modal } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,7 +41,6 @@ import { WorkingHoursEditorScreen, SecurityManagementScreen, NotificationsCenter
 import { LabBundlesScreen, LabHomeServiceScreen } from '../shared/RealScreensExtended';
 import { MyServicesScreen } from '../shared/MyServicesScreen';
 
-const { width: W } = Dimensions.get('window');
 
 // Connected to backend APIs for lab orders and samples
 const STAGES = [

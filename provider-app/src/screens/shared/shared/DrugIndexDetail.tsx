@@ -6,7 +6,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AppointmentStatus } from '../../../types/contracts';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Switch, TextInput,
+ Animated, FlatList, Alert, Switch, TextInput, useWindowDimensions,
  KeyboardAvoidingView, Platform, Linking, ActivityIndicator, Image
 } from 'react-native';
 import client from '../../../api/client';
@@ -33,6 +33,7 @@ import { UploadsUnavailable } from '../../../components/UploadsUnavailable';
 
 export function DrugIndexDetail({ ctx }: any) {
   const uploadsOn = useUploadsEnabled();
+  const { width: winW, height: winH } = useWindowDimensions();
   const { t: tt } = useLang();
   const { theme, AR, show, insets, onBack, search, setSearch, selectedCat, setSelectedCat, selectedDrug, setSelectedDrug, drugDetail, setDrugDetail, detailLoading, setDetailLoading, drugs, categories, loading, scrollY, suggestOpen, setSuggestOpen, suggestTab, setSuggestTab, suggestForm, setSuggestForm, suggestNote, setSuggestNote, suggestImg, setSuggestImg, suggestBusy, setSuggestBusy, openSuggest, pickSuggestImage, submitSuggestFields, submitSuggestImage, SUGGEST_FIELD_DEFS } = ctx;
    const FactRow = ({ label, value }: { label: string; value?: any }) => {
@@ -50,7 +51,6 @@ export function DrugIndexDetail({ ctx }: any) {
      const d: any = drugDetail || {};
      const pick = (ar: any, en: any) => (AR ? (ar ?? en) : (en ?? ar)) ?? null;
      const gallery: string[] = resolveGallery({ ...selectedDrug, ...d });
-     const winW = Dimensions.get('window').width;
      return (
      <View style={{ flex: 1, backgroundColor: theme.bg }}>
        <View style={{ backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, SP.sm) }}>
@@ -186,7 +186,7 @@ export function DrugIndexDetail({ ctx }: any) {
        </ScrollView>
 
        {/* ── Suggest-edit sheet ── */}
-       <NSheet visible={suggestOpen} onClose={() => !suggestBusy && setSuggestOpen(false)} title={tt('drug.598039cd')} height={Math.round(Dimensions.get('window').height * 0.85)}>
+       <NSheet visible={suggestOpen} onClose={() => !suggestBusy && setSuggestOpen(false)} title={tt('drug.598039cd')} height={Math.round(winH * 0.85)}>
          <View style={{ flex: 1 }}>
            {/* Tab switcher */}
            <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.xs, marginBottom: SP.md }}>
