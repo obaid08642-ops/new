@@ -58,7 +58,8 @@ export function applyPharmacyMarketScope<T extends Record<string, any>>(filter: 
       return filter;
     }
   }
-  const and = Array.isArray((filter as { $and?: unknown }).$and) ? ((filter as { $and: unknown[] }).$and as unknown[]) : [];
+  const rawAnd = (filter as { $and?: unknown }).$and;
+  const and: unknown[] = Array.isArray(rawAnd) ? rawAnd : [];
   (filter as { $and?: unknown }).$and = [...and, { market_id: scope.market_id }];
   return filter;
 }

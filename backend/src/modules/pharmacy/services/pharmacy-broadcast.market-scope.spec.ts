@@ -56,6 +56,7 @@ function makeSvc() {
   const orders = repo([ord('ord-sa'), ord('ord-bh'), ord('ord-legacy', { refill_of: 'ord-0' })]);
   const profiles: any = {
     findOne: () => chain([]),
+    find: () => chain([]),
     db: {
       collection: (name: string) => name === 'provider_accounts'
         ? { findOne: async () => ({ id: 'ph-1', provider_type: 'pharmacy', status: 'approved' }) }
