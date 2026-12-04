@@ -61,7 +61,15 @@ function makeSvc() {
     booking('rc-bh', { patient_id: 'mongo-1', market_id: 'BH', status: 'CONFIRMED' }),
     booking('rc-sa-report', { patient_id: 'mongo-1', market_id: 'SA', status: 'REPORT_READY' }),
   ]);
-  const users = { findOne: (filter: any) => chain([{ _id: 'mongo-1', id: 'pat-1' }].filter((r) => matches(r, filter))) };
+  // findOne().lean() resolves to a single document in Mongoose (not an array) — the chain
+  // helper resolves to row arrays, so the users stub needs its own single-doc chain.
+  const users = {
+    findOne: (filter: any) => {
+      const row = [{ _id: 'mongo-1', id: 'pat-1' }].filter((r) => matches(r, filter))[0] ?? null;
+      const q: any = { lean: async () => row, then: (res: any, rej: any) => Promise.resolve(row).then(res, rej) };
+      return q;
+    },
+  };
   return new (RadiologyOpsService as any)(repo([]), bkg, center, users, repo([]), repo([]), repo([]), {}, {});
 }
 
