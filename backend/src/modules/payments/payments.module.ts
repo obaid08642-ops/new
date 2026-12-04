@@ -43,7 +43,7 @@ import { paymentCompletedKey } from '../durable-events/payment-events.reconciler
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { currentMarketContext } from '../markets/market-context';
-import { currentPaymentGateway, paymentsConfigFor } from './payment-gateway-registry';
+import { currentPaymentGateway, gatewayByProviderId, paymentsConfigFor } from './payment-gateway-registry';
 /**
  * Fallback for a failed or short-circuited payment-gateway operation.
  *
@@ -253,6 +253,22 @@ export class PaymentsService {
    */
   private resolveGateway(): PaymentGateway {
     return currentPaymentGateway(GATEWAY_FACTORIES) ?? this.adapter;
+  }
+
+  /**
+   * Step 8 PR 2: the gateway a transaction was created through, recorded on the row as
+   * `gateway` by createPaymentIntent. Verify and refund run on THAT gateway, not on
+   * whatever the deployment or the request's market selects today — a payment taken
+   * through one market's gateway must settle and refund through the same one.
+   * Golden SA rule: when the recorded gateway is the boot adapter's own name, the boot
+   * adapter instance itself is returned (identical behaviour, identical breaker), and
+   * legacy rows with no recorded gateway — or a name with no adapter — keep the boot
+   * adapter exactly as before this PR.
+   */
+  private adapterForTxn(t: any): PaymentGateway {
+    const recorded = typeof t?.gateway === 'string' ? t.gateway : '';
+    if (!recorded || recorded === this.adapter.name) return this.adapter;
+    return gatewayByProviderId(recorded, GATEWAY_FACTORIES) ?? this.adapter;
   }
 
   /**
@@ -603,7 +619,7 @@ export class PaymentsService {
     // drives booking confirmation, wallet and ledger listeners.
     // A refund (payment_refunded webhook, admin refund) is a later state of a paid payment: never re-read it as pending.
     if (['paid', 'refunded', 'partially_refunded'].includes(t.status)) return this.publicTxn(t);
-    const result = await this.adapter.verify(t.gateway_intent_id);
+    const result = await this.adapterForTxn(t).verify(t.gateway_intent_id);
     const settled = result.status === 'paid' && this.gatewayAmountMatches(t, result.raw);
     if (result.status === 'paid' && !settled) {
       t.status = 'failed';
@@ -695,7 +711,7 @@ export class PaymentsService {
     const value = amount === undefined ? refundable : Math.round(Number(amount) * 100) / 100;
     if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
     // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
-    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapter.refund(t.gateway_charge_id || t.gateway_intent_id, value);
+    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value);
     if (!r.refunded) throw new BadRequestException('refund_failed');
     t.refunded_amount = Math.round((Number(t.refunded_amount || 0) + value) * 100) / 100;
     t.status = t.refunded_amount >= Number(t.amount || 0) - 0.001 ? 'refunded' : 'partially_refunded';
@@ -784,6 +800,12 @@ export class PaymentsService {
     if (!ids.length) return { ok: false, reason: 'no_intent_id' };
     const t = await this.txns.findOne({ $or: [{ gateway_intent_id: { $in: ids } }, { gateway_charge_id: { $in: ids } }] });
     if (!t) return { ok: false, reason: 'no_match' };
+    // Step 8 PR 2: the receiver is routed by the gateway recorded on the transaction.
+    // A webhook that arrives under another provider's name never settles this payment
+    // (legacy rows with no recorded gateway keep the pre-registry behaviour).
+    if (typeof t.gateway === 'string' && t.gateway && t.gateway !== provider) {
+      return { ok: false, reason: 'gateway_mismatch' };
+    }
     await this.verifyPayment({ id: t.patient_id, role: 'system' }, t.id);
     return { ok: true };
   }

@@ -41,6 +41,8 @@ import { timedFetch } from '../../common/external-call';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { paymentsConfigFor } from '../payments/payment-gateway-registry';
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
 @Schema({ timestamps: true, collection: 'moyasar_payments' })
@@ -141,6 +143,26 @@ export class MoyasarService {
     if (process.env.NODE_ENV === 'production') throw new ServiceUnavailableException('payment_gateway_not_configured');
   }
 
+  /**
+   * Step 8 PR 3: this module's own routes are the Moyasar gateway's direct surface, so
+   * they serve only markets whose payment config actually routes through Moyasar.
+   * Inside a market context that lists other gateways, creating or refunding a Moyasar
+   * payment here would charge a market through a gateway it never configured — refused
+   * with the registry's own error. Outside a market context, and for SA (whose config
+   * lists Moyasar), behaviour is exactly as before. Read paths (sync, webhook, callback)
+   * are NOT gated: they only describe Moyasar payments that already exist.
+   */
+  private assertMoyasarServesCurrentMarket(): void {
+    const ctx = currentMarketContext();
+    if (!ctx) return;
+    const payments = paymentsConfigFor(ctx.market_id, ctx.config);
+    if (!(payments.gateways as string[]).includes('moyasar')) {
+      throw new ServiceUnavailableException(
+        `payment_gateway_not_for_market: "moyasar" is not one of market ${ctx.market_id}'s gateways (${payments.gateways.join(', ')})`,
+      );
+    }
+  }
+
   private authHeaders(): Record<string, string> {
     const b64 = Buffer.from(`${this.apiKey}:`).toString('base64');
     return {
@@ -161,6 +183,7 @@ export class MoyasarService {
     /** Internal flows with user-chosen amounts (wallet top-up) set this explicitly. */
     skipBookingValidation?: boolean;
   }): Promise<MoyasarPaymentDocument> {
+    this.assertMoyasarServesCurrentMarket();
     // Order d (2026-11-13): a caller-supplied return address must be one of our own origins; the default below is built from PUBLIC_APP_URL.
     if (params.callbackUrl !== undefined && params.callbackUrl !== null && params.callbackUrl !== '' && !isAllowedCallbackUrl(params.callbackUrl)) {
       throw new BadRequestException('callback_url_not_allowed');
@@ -318,6 +341,7 @@ export class MoyasarService {
     moyasarId: string,
     amount?: number,
   ): Promise<{ ok: boolean; refund?: any; sandbox?: boolean }> {
+    this.assertMoyasarServesCurrentMarket();
     this.assertMoyasarId(moyasarId);
     const isSandbox = !this.apiKey || moyasarId.startsWith('sandbox_');
 

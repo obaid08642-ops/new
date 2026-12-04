@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsDefined, IsNumber, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDefined, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class SuggestChangeDto {
   @IsOptional()
@@ -176,6 +176,22 @@ export class RejectChangeDto {
   @IsOptional()
   @IsString()
   reason?: string;
+}
+export class NeedsInfoChangeDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  message: string;
+}
+export class RespondChangeDto {
+  @IsOptional()
+  @IsObject()
+  changes?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
 }
 export class AdminDeleteDto {
   @IsOptional()
