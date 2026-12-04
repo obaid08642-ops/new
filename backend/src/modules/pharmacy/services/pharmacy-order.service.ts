@@ -1,6 +1,7 @@
 import { stampAcceptance } from '../../../common/refund-policy-stamp';
 import { refundPolicyAcceptance } from '../../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../../common/family-member';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, ConflictException, Inject, Optional } from '@nestjs/common';
 import { assertUnverifiedCodAllowed, hasContactPhone } from '../../auth/checkout-contact.service';
 import { KillSwitchesService } from '../../kill-switches/kill-switches.service';
@@ -214,6 +215,7 @@ export class PharmacyOrderService {
     assertPatient(user);
     const q: any = { patient_account_id: user.id };
     if (status) q.status = status;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const orders = await this.orders.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200).lean();
     if (!orders.length) return [];
 
