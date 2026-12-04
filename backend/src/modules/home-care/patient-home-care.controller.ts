@@ -11,6 +11,8 @@ import { CurrentUser, JwtAuthGuard, SelfService } from '../../common/auth.guard'
 import { BookDto } from '../compat/compat.dto';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { HomeCareSvc } from './home-care.service';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { nearestFirst } from '../provider/services/nearest-first';
 
@@ -25,14 +27,17 @@ export class PatientHomeCareController {
     @InjectConnection() private conn: Connection,
     private readonly homeSvc: HomeCareSvc,
     @Optional() private readonly searchEngine?: SearchService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   @Get('services')
   async services(@Query('limit') limit = '50', @Query('sort') sort?: string) {
     const lim = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    // M-02: raw-driver read — the same market scope the service list applies, merged into the filter directly.
+    const filter = applyCatalogueMarketScope({ is_active: { $ne: false }, kind: { $ne: 'package' } }, await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service'));
     const docs = await this.conn.db
       .collection(CATALOG_COLLECTIONS.nursing_services)
-      .find({ is_active: { $ne: false }, kind: { $ne: 'package' } } as any)
+      .find(filter as any)
       .sort(catalogueSortSpec(sort) as any)
       .limit(lim)
       .toArray();
@@ -56,9 +61,10 @@ export class PatientHomeCareController {
   @Get('packages')
   async packages(@Query('limit') limit = '50') {
     const lim = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const filter = applyCatalogueMarketScope({ is_active: { $ne: false }, kind: 'package' }, await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service'));
     const docs = await this.conn.db
       .collection(CATALOG_COLLECTIONS.nursing_services)
-      .find({ is_active: { $ne: false }, kind: 'package' } as any)
+      .find(filter as any)
       .limit(lim)
       .toArray();
     return { data: docs.map(({ _id, ...d }: any) => d) };
@@ -100,6 +106,7 @@ export class PatientHomeCareController {
       if (Number.isFinite(min)) filter.price.$gte = min;
       if (Number.isFinite(max)) filter.price.$lte = max;
     }
+    applyCatalogueMarketScope(filter, await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service'));
     const pageNum = Math.max(parseInt(page || '1', 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit || '50', 10) || 50, 1), 200);
 

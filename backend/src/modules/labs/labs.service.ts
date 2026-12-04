@@ -10,6 +10,8 @@ import { homeCollectionFee } from '../../common/provider-home-fees';
 import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { SearchService } from '../search/search.service';
 import { LAB_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -90,6 +92,7 @@ export class LabsService {
     @Optional() private readonly insurance?: InsuranceFlowService,
     @Optional() private readonly searchEngine?: SearchService,
     @Optional() private readonly storage?: StorageService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   async list(opts: { sort?: string; page?: number; limit?: number; category?: string; search?: string; home_only?: boolean; insurance?: boolean; packages_only?: boolean; highest_rated?: boolean; nearest?: boolean; lowest_price?: boolean; lat?: number; lng?: number }) {
@@ -101,6 +104,10 @@ export class LabsService {
     // the search box uses the home search's engine (typo tolerance, ar/en synonyms); its own text match is the fallback
     const matched = opts.search ? await matchedIds(this.searchEngine, opts.search, LAB_TYPES) : null;
     if (opts.search) { if (matched) q.id = { $in: matched }; else q.$or = labSearchClause(opts.search); }
+    // M-02: the public catalogue list is scoped to the request's market (the registrations decide what a market
+    // offers); the scope merges with any search match set above by intersection, and joins the cache key.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+    applyCatalogueMarketScope(q, marketScope);
     
     // default: the smart ranking (most visited, searched, added to a cart and ordered first), `sort=popularity` keeps the old editorial order
     let sortObj: any = catalogueSortSpec(opts.sort);
@@ -148,7 +155,7 @@ export class LabsService {
       return finish(matched && !opts.lowest_price ? byRelevance(rows, matched) : rows);
     };
     if (!this.redis?.getWithSWR) return load();
-    const cacheKey = `cache:lab-services:public:v2:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:lab-services:public:v2:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return this.redis.getWithSWR(cacheKey, 900, load);
   }
 

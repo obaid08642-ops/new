@@ -18,6 +18,7 @@ import { LabResultRepository } from "./repositories/labresult.repository";
 import { LabSampleRepository } from "./repositories/labsample.repository";
 import { LabServiceRepository } from "./repositories/labservice.repository";
 import { StorageModule } from '../storage/storage.module';
+import { MarketsModule } from '../markets/markets.module';
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
 
 @Module({
@@ -27,6 +28,7 @@ import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-p
     BusinessRulesModule,
     InsuranceEngineModule,
     StorageModule,
+    MarketsModule,
     MongooseModule.forFeature([
       { name: 'LabService', schema: LabServiceSchema },
       { name: 'LabBooking', schema: LabBookingSchema },

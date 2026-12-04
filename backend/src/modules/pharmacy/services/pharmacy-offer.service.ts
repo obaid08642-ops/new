@@ -1,4 +1,5 @@
 import { deliveryTerms } from '../pharmacy-delivery';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
@@ -73,7 +74,9 @@ export class PharmacyOfferService {
    */
   async listForPharmacy(user: any, status?: string) {
     await this.assertActivePharmacy(user);
-    const rows: any[] = await this.offers.find({ pharmacy_account_id: { $eq: user.id } }, { _id: 0, __v: 0, expiry_claim: 0 })
+    const offerFilter: any = { pharmacy_account_id: { $eq: user.id } };
+    applyPharmacyMarketScope(offerFilter, resolvePharmacyMarketScope());
+    const rows: any[] = await this.offers.find(offerFilter, { _id: 0, __v: 0, expiry_claim: 0 })
       .sort({ updatedAt: -1 }).limit(200).lean();
     const orderIds = [...new Set(rows.map((o) => o.order_id))];
     const orders: any[] = orderIds.length

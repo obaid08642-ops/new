@@ -10,6 +10,7 @@ import { PharmacyLowStockAlert } from '../schemas/pharmacy.schema';
 import { PharmacyInventoryItemRepository } from "./repositories/pharmacyinventoryitem.repository";
 import { PharmacyLowStockAlertRepository } from "./repositories/pharmacylowstockalert.repository";
 import { isProviderRole } from '../../../common/enums';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 
 function assertProvider(u: any) { if (!u || !isProviderRole(u.role)) throw new ForbiddenException('provider_scope_required'); }
 
@@ -36,6 +37,7 @@ export class PharmacyInventoryExtService {
         { generic_name: { $regex: escapeRegex(String(q)), $options: 'i' } },
       ];
     }
+    applyPharmacyMarketScope(filter, resolvePharmacyMarketScope());
     const own: any[] = await this.inv.find(filter, { _id: 0, __v: 0 }).sort({ name_ar: 1 }).limit(50).lean();
     // provider-journeys 1: the national catalogue items that match and are not in this pharmacy's inventory yet; the
     // pharmacy can price an order line from one (the offer then adds it to its inventory).
@@ -67,7 +69,9 @@ export class PharmacyInventoryExtService {
     assertProvider(user);
     // First compute live alerts based on current inventory
     await this.refreshAlerts(user.id);
-    return this.alerts.find({ pharmacy_account_id: user.id, status: { $in: ['open', 'acknowledged'] } }, { _id: 0, __v: 0 }).sort({ raised_at: -1 }).lean();
+    const alertFilter: any = { pharmacy_account_id: user.id, status: { $in: ['open', 'acknowledged'] } };
+    applyPharmacyMarketScope(alertFilter, resolvePharmacyMarketScope());
+    return this.alerts.find(alertFilter, { _id: 0, __v: 0 }).sort({ raised_at: -1 }).lean();
   }
 
   async acknowledgeAlert(user: any, id: string) {
