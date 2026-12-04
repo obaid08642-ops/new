@@ -112,3 +112,6 @@ fd59d435e68207e370a3e39d2cf51617c3300065:backend/scripts/test-extensions.ts:gene
 31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1437
 31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1451
 31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1453
+# test fixture: fake idempotency-key strings in a payout spec, commit 54d2ced3 of closed PR #2796 (replaced by #2797 with non-key-like values); not a secret
+54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:49
+54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:53
