@@ -11,6 +11,8 @@ import { LabsService } from '../labs/labs.service';
 import { AsapDto, BroadcastOfferDto, PhotoOrderDto } from './ordering.dto';
 import { homeWindows, round1, round2 } from './ordering-engine';
 import { KIND_CATALOG, Kind, OrderingService } from './ordering.service';
+import { stampMarketFields } from '../markets/market-scope';
+import { applyOrdersMarketScope, resolveOrdersMarketScope } from '../markets/orders-market-scope';
 import { ScheduledOnce } from '../../common/scheduled-once';
 
 // M4: ASAP home visits and photo orders, as a staged broadcast to the providers around the patient
@@ -252,7 +254,9 @@ export class OrderingBroadcastService implements OnModuleInit {
 
   async providerList(provider: { id: string }) {
     await this.advanceDue().catch(() => null);
-    const rows = (await this.col().find({ open: true, 'reached.account_id': provider.id }).sort({ created_at: -1 }).limit(100).toArray()) as unknown as Broadcast[];
+    // M-03: the provider's open-broadcast list is a family list read — scoped to the request's market.
+    const filter = applyOrdersMarketScope({ open: true, 'reached.account_id': provider.id } as Record<string, any>, resolveOrdersMarketScope());
+    const rows = (await this.col().find(filter).sort({ created_at: -1 }).limit(100).toArray()) as unknown as Broadcast[];
     const now = Date.now();
     return {
       broadcasts: rows.map((b) => ({
@@ -324,9 +328,11 @@ export class OrderingBroadcastService implements OnModuleInit {
     if (items.some((i) => !i.name)) throw bad('offer_item_name_required');
     const total = round2(items.reduce((s, i) => s + i.price, 0));
     const now = new Date();
+    // M-03: a born offer carries its broadcast's market (raw driver — explicit stamp in $setOnInsert).
+    const offerOnInsert = { id: `of_${randomUUID()}`, created_at: now, purge_at: new Date(now.getTime() + PURGE_MS) };
     await this.offers().updateOne(
       { broadcast_id: id, provider_account_id: provider.id },
-      { $set: { items, total, note: dto.note ?? null, updated_at: now }, $setOnInsert: { id: `of_${randomUUID()}`, created_at: now, purge_at: new Date(now.getTime() + PURGE_MS) } },
+      { $set: { items, total, note: dto.note ?? null, updated_at: now }, $setOnInsert: { ...offerOnInsert, ...stampMarketFields(offerOnInsert) } },
       { upsert: true },
     );
     // an offer that lost the race with the patient's acceptance is withdrawn, not left dangling
@@ -390,7 +396,8 @@ export class OrderingBroadcastService implements OnModuleInit {
 
   private async insertOpen(doc: object, conflictCode: string) {
     try {
-      await this.col().insertOne(doc as never);
+      // M-03: both broadcast kinds are born here — one stamp point for the family (raw driver, explicit stamp).
+      await this.col().insertOne({ ...(doc as Record<string, unknown>), ...stampMarketFields(doc as Record<string, unknown>) } as never);
     } catch (e) {
       if ((e as { code?: number }).code === 11000) throw new ConflictException(conflictCode);
       throw e;
