@@ -50,17 +50,79 @@ export class MedicalReportsService {
     return r.toObject();
   }
 
+  /** Ids that identify the acting provider: their account id and their provider-profile id (appointments carry the profile id in doctor_id). */
+  private async creatorIds(user: any): Promise<string[]> {
+    const ids = new Set<string>([String(user.id)]);
+    // any provider role has a provider profile (doctor, lab, radiology centre, hospital) — resolve it directly,
+    // ownDoctorProfileId is doctor-gated and would miss facilities.
+    const profile: any = await this.connection.collection('provider_profiles').findOne(
+      { $or: [{ user_id: user.id }, { account_id: user.id }] },
+      { projection: { _id: 0, id: 1 } },
+    ).catch(() => null);
+    if (profile?.id) ids.add(String(profile.id));
+    if (user.facility_id) ids.add(String(user.facility_id));
+    if (user.profile_id) ids.add(String(user.profile_id));
+    return [...ids];
+  }
+
+  private static providerFieldsOf(row: any): string[] {
+    return ['doctor_id', 'provider_id', 'provider_account_id', 'facility_id', 'lab_id', 'radiology_id', 'center_id', 'centre_id']
+      .map((f) => row?.[f])
+      .filter((v) => v !== undefined && v !== null)
+      .map((v) => String(v));
+  }
+
+  /**
+   * Q95: a provider may only write a medical report for a patient they actually treat.
+   * The link is the visit/booking the report hangs on, or any existing appointment/booking
+   * between this provider and this patient. No link -> 403 (a bare role check let any doctor
+   * post a critical report into any patient's record).
+   */
+  private async assertCareRelationship(user: any, body: any) {
+    const ids = await this.creatorIds(user);
+    const patientId = String(body.patient_id);
+    const linked = async (collection: string, id: unknown) => {
+      if (typeof id !== 'string' || !id) return false;
+      const row: any = await this.connection.collection(collection).findOne({ id: { $eq: id }, patient_id: { $eq: patientId } }, { projection: { _id: 0 } }).catch(() => null);
+      if (!row) throw new BadRequestException(`${collection} booking does not belong to this patient`);
+      if (!MedicalReportsService.providerFieldsOf(row).some((v) => ids.includes(v))) throw new ForbiddenException('no_care_relationship');
+      return true;
+    };
+    if (body.appointment_id) {
+      const appt = typeof body.appointment_id === 'string'
+        ? await this.connection.collection('appointments').findOne({ id: { $eq: body.appointment_id }, patient_id: { $eq: patientId } }, { projection: { _id: 0 } })
+        : null;
+      if (!appt) throw new BadRequestException('appointment does not belong to this patient');
+      if (!MedicalReportsService.providerFieldsOf(appt).some((v) => ids.includes(v))) throw new ForbiddenException('no_care_relationship');
+      return;
+    }
+    if (await linked('lab_bookings', body.lab_booking_id)) return;
+    if (await linked('radiology_bookings', body.radiology_booking_id)) return;
+    const apptFilter: any = {
+      patient_id: { $eq: patientId },
+      status: { $nin: ['CANCELLED', 'NO_SHOW'] },
+      $or: [{ doctor_id: { $in: ids } }, { provider_id: { $in: ids } }, { provider_account_id: { $in: ids } }],
+    };
+    const appt: any = await this.connection.collection('appointments').findOne(apptFilter, { projection: { _id: 1 } }).catch(() => null);
+    if (appt) return;
+    for (const collection of ['lab_bookings', 'radiology_bookings']) {
+      let rows: any[] = [];
+      try {
+        rows = await this.connection.collection(collection).find({ patient_id: { $eq: patientId } }, { projection: { _id: 0 } }).limit(50).toArray();
+      } catch {
+        rows = [];
+      }
+      if ((rows || []).some((row) => MedicalReportsService.providerFieldsOf(row).some((v) => ids.includes(v)))) return;
+    }
+    throw new ForbiddenException('no_care_relationship');
+  }
+
   async create(user: any, body: any) {
     if (!['admin', 'doctor', 'hospital', 'radiology', 'lab'].includes(user.role)) throw new ForbiddenException('provider only');
     if (!body.patient_id) throw new BadRequestException('patient_id required');
     if (!body.title_ar) throw new BadRequestException('title_ar required');
-    // a report linked to a visit must be for that visit's patient, so it cannot show up in someone else's visit
-    if (body.appointment_id) {
-      const appt = typeof body.appointment_id === 'string'
-        ? await this.connection.collection('appointments').findOne({ id: { $eq: body.appointment_id }, patient_id: { $eq: String(body.patient_id) } }, { projection: { _id: 1 } })
-        : null;
-      if (!appt) throw new BadRequestException('appointment does not belong to this patient');
-    }
+    // Q95: role alone is not enough — the provider must actually treat this patient (admin exempt).
+    if (user.role !== 'admin') await this.assertCareRelationship(user, body);
     const payload = {
       patient_id: body.patient_id,
       patient_name: body.patient_name,
