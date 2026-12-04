@@ -84,8 +84,8 @@ function Field({ label, value, mono, bool, span }: { label: string; value: any; 
   );
 }
 
-function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' }) {
-  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700' };
+function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'mint' | 'amber' | 'indigo' }) {
+  const tones = { slate: 'bg-slate-700', mint: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700' };
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
       <div className={`${tones[tone]} text-white px-4 py-2.5 font-bold text-sm`}>{title}</div>
@@ -353,7 +353,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
       {/* ═══ 3) ملف التسجيل الكامل (onboarding) ═══ */}
       {hasOnboarding && (
         <>
-          <Section title="بيانات التسجيل — الأساسية" tone="teal">
+          <Section title="بيانات التسجيل — الأساسية" tone="mint">
             <div className="grid grid-cols-2 gap-4">
               <Field label="الاسم (عربي)" value={ob.name_ar} />
               <Field label="الاسم (إنجليزي)" value={ob.name_en} />
@@ -383,7 +383,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
             </div>
           </Section>
 
-          <Section title="البيانات المهنية والخدمات والأسعار" tone="teal">
+          <Section title="البيانات المهنية والخدمات والأسعار" tone="mint">
             <div className="grid grid-cols-2 gap-4">
               <Field label="التخصص" value={ob.specialty} />
               <Field label="التخصصات الفرعية" value={ob.sub_specialties} />
@@ -410,7 +410,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
           </Section>
 
           {hours.length > 0 && (
-            <Section title="مواعيد العمل — العيادة / المنشأة" tone="teal">
+            <Section title="مواعيد العمل — العيادة / المنشأة" tone="mint">
               <div className="overflow-x-auto">
                 <HoursTable rows={hours} />
               </div>
@@ -421,7 +421,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
             const rows: any[] = Array.isArray(ob[key]) ? ob[key] : [];
             if (!rows.length) return null;
             return (
-              <Section key={key} title={title as string} tone="teal">
+              <Section key={key} title={title as string} tone="mint">
                 <div className="overflow-x-auto">
                   <HoursTable rows={rows} />
                 </div>
@@ -429,7 +429,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
             );
           })}
 
-          <Section title="التأمين" tone="teal">
+          <Section title="التأمين" tone="mint">
             <div className="grid grid-cols-2 gap-4">
               <Field label="يقبل التأمين" value={ob.accepts_insurance} bool />
               <Field label="لديه مسؤول تأمين" value={ob.has_insurance_officer} bool />
@@ -467,7 +467,7 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
           {(ob.enabled_categories?.length > 0 || ob.test_categories?.length > 0 || ob.pricingModel?.length > 0 ||
             ob.nursing_services?.length > 0 || ob.equipment_list?.length > 0 || rosterBlocks.length > 0 ||
             ob.rx_dispensing || ob.otc_selling || ob.has_own_delivery || ob.has_own_drivers || ob.express_delivery) && (
-            <Section title="تفاصيل الخدمات الخاصة بنوع المزود" tone="teal">
+            <Section title="تفاصيل الخدمات الخاصة بنوع المزود" tone="mint">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="صرف أدوية وصفية (Rx)" value={ob.rx_dispensing} bool />
                 <Field label="بيع أدوية بدون وصفة (OTC)" value={ob.otc_selling} bool />
