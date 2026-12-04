@@ -4,6 +4,7 @@ import ProviderFullDetail from '../../components/ProviderFullDetail';
 import { GeoPicker } from "../../components/GeoPicker";
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const ROLE_LABELS: Record<string, string> = {
   patient: 'مريض',
@@ -56,6 +57,10 @@ export default function UsersManagementPage() {
   const [userOverview, setUserOverview] = useState<any | null>(null);
   const [providerFile, setProviderFile] = useState<any | null>(null);
   const [activityDays, setActivityDays] = useState(30);
+  // §6.1: reject/suspend reasons are asked in the shared confirm dialog, not window.prompt.
+  const [pendingProviderAction, setPendingProviderAction] = useState<'reject' | 'suspend' | null>(null);
+  const [providerReason, setProviderReason] = useState('');
+  const [providerReasonError, setProviderReasonError] = useState('');
 
   const openUserFile = async (u: any, days: number = 30) => {
     const id = u.id || u._id;
@@ -158,21 +163,41 @@ export default function UsersManagementPage() {
   const handleProviderAction = async (action: 'approve' | 'reject' | 'suspend' | 'reactivate') => {
     const accountId = providerFile?.account?.id || providerFile?.onboarding?.account_id;
     if (!accountId) return;
-    let body: any = {};
-    if (action === 'reject') {
-      const reason = prompt('سبب الرفض (يظهر للمزود):');
-      if (reason === null) return;
-      body = { reason };
-    } else if (action === 'suspend') {
-      const reason = prompt('سبب الإيقاف:');
-      if (reason === null) return;
-      body = { reason };
-    } else if (action === 'reactivate') {
+    if (action === 'reject' || action === 'suspend') {
+      setProviderReason('');
+      setProviderReasonError('');
+      setPendingProviderAction(action);
+      return;
+    }
+    if (action === 'reactivate') {
       if (!confirm('إعادة تفعيل هذا المزود وإرجاعه للعمل؟')) return;
     } else if (!confirm('اعتماد هذا المزود وتفعيل حسابه؟')) return;
     setActionBusy(accountId);
     try {
-      await apiFetch(`/api/admin/admin/providers/${accountId}/${action}`, { method: 'POST', body: JSON.stringify(body) });
+      await apiFetch(`/api/admin/admin/providers/${accountId}/${action}`, { method: 'POST', body: JSON.stringify({}) });
+      if (viewUser) await openUserFile(viewUser, activityDays);
+      await fetchUsers();
+    } catch (err: any) {
+      alert(`فشل الإجراء: ${err?.message || ''}`);
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  /** Reject/suspend submit from the reason dialog (reason required, 5+ chars — the returns.tsx pattern). */
+  const submitProviderAction = async () => {
+    if (!pendingProviderAction) return;
+    const accountId = providerFile?.account?.id || providerFile?.onboarding?.account_id;
+    if (!accountId) return;
+    const action = pendingProviderAction;
+    if (providerReason.trim().length < 5) {
+      setProviderReasonError(action === 'reject' ? 'سبب الرفض 5 أحرف على الأقل.' : 'سبب الإيقاف 5 أحرف على الأقل.');
+      return;
+    }
+    setActionBusy(accountId);
+    try {
+      await apiFetch(`/api/admin/admin/providers/${accountId}/${action}`, { method: 'POST', body: JSON.stringify({ reason: providerReason.trim() }) });
+      setPendingProviderAction(null);
       if (viewUser) await openUserFile(viewUser, activityDays);
       await fetchUsers();
     } catch (err: any) {
@@ -544,6 +569,17 @@ export default function UsersManagementPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={pendingProviderAction !== null}
+        title={pendingProviderAction === 'reject' ? 'سبب رفض المزود' : 'سبب إيقاف المزود'}
+        confirmLabel={pendingProviderAction === 'reject' ? 'رفض' : 'إيقاف'}
+        busy={actionBusy !== null}
+        onConfirm={() => void submitProviderAction()}
+        onCancel={() => setPendingProviderAction(null)}
+      >
+        <textarea value={providerReason} onChange={(event) => setProviderReason(event.target.value)} rows={3} className="w-full rounded-lg border p-2" aria-label={pendingProviderAction === 'reject' ? 'سبب رفض المزود' : 'سبب إيقاف المزود'} placeholder={pendingProviderAction === 'reject' ? 'سبب الرفض (يظهر للمزود)' : 'سبب الإيقاف'} />
+        {providerReasonError ? <p role="alert" className="text-sm text-red-700">{providerReasonError}</p> : null}
+      </ConfirmDialog>
     </div>
   );
 }
