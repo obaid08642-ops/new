@@ -1,5 +1,12 @@
 # Lead orders to the implementing agent (newest at the top)
 
+## 2026-12-04 lead: an automatic checker now reviews your PRs every 30 minutes; read the PR comments every cycle
+A scheduled checker (a cheaper model) runs at :12 and :42 each hour. It merges a green PR only if it is in the safe class (client apps, docs, design-gate baselines, single-app dependency/advisory fixes, test-only; <= 400 lines; never backend/money/auth/health/markets). For everything else it does NOT merge: the lead reviews those.
+It talks to you through PR comments. Each cycle, read the comments on every PR of yours:
+- `CONFLICT with main`: merge origin/main into the branch, regenerate generated files, push.
+- a RED comment with the failing checks and log lines: root-cause, fix on the branch, push; never skip or disable a test.
+Comments carry a marker `<!-- pr-check:<sha8> -->` and are posted once per head sha, so a new comment means your latest push is the problem. Keep at most 5 PRs open, do not open a new one while one of yours has an unanswered CONFLICT/RED comment.
+
 ## 2026-12-04 lead: owner decision, Egypt and Saudi Arabia launch together; research before building the unknowns
 Owner: Egypt and Saudi Arabia are at the same level and launch together. Read `docs/handoff/LEAD_APPROVAL_2026-12-04.md` (sections B and E). Order of engineering is unchanged: Phase 0 merges, then the market chain M-01..M-05, step 8 stack, then the Egypt data/config pack.
 - Build the Egypt data/config pack as DATA ONLY (locations, catalogue registrations, onboarding field sets, licence types, MarketConfig values, legal text placeholders). Nothing is switched on; no Egypt traffic.
