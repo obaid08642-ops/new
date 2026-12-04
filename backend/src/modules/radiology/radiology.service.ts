@@ -2,6 +2,7 @@ import { MAX_SLOT_CAPACITY, confirmSeat, ensureSeatIndex, releaseSeat, reserveSe
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { withholdLegacyBeforeAcceptance } from '../provider-jobs/provider-job-privacy';
 import { assertPaymentMethod } from '../../common/payment-policy';
@@ -800,9 +801,14 @@ export class RadiologyOpsService {
   async mineFor(user: any) {
     // Older bookings may sit in the center store (patient_id = the user's Mongo _id).
     const me: any = await this.userModel.findOne({ id: user.id }, { _id: 1 }).lean();
+    const scope = resolveBookingsMarketScope();
+    const currentFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(currentFilter, scope);
+    const centerFilter: any = { patient_id: me?._id };
+    applyBookingsMarketScope(centerFilter, scope);
     const [current, center] = await Promise.all([
-      this.bkgModel.find({ patient_id: user.id }).sort({ createdAt: -1 }).lean(),
-      me?._id ? this.centerBkgModel.find({ patient_id: me._id }).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
+      this.bkgModel.find(currentFilter).sort({ createdAt: -1 }).lean(),
+      me?._id ? this.centerBkgModel.find(centerFilter).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
     ]);
     const all = [...(current as any[]), ...(center as any[]).map((c) => ({ ...c, state: c.state || c.status }))]
       .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
@@ -888,6 +894,7 @@ export class RadiologyOpsService {
   async listForProvider(user: any, status?: string) {
     const q: any = { provider_account_id: { $eq: user.account_id ?? user.id } };
     if (status) q.state = { $eq: status };
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     const rows = await this.bkgModel.find(q).sort({ scheduled_at: 1 }).lean();
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
     return (rows as any[]).map((r) => ({ ...withholdLegacyBeforeAcceptance(r, [RadiologyBookingState.NEW_REQUEST, RadiologyBookingState.PENDING]), ...reportApprovalFor(r, user.id) }));
@@ -905,6 +912,7 @@ export class RadiologyOpsService {
     const q: any = {};
     if (opts.status) q.state = { $eq: opts.status };
     if (opts.insurance_status) q.insurance_status = { $eq: opts.insurance_status };
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     const limit = opts.limit || 50;
     return this.bkgModel.find(q).sort({ createdAt: -1 }).limit(limit).lean();
   }
@@ -914,9 +922,14 @@ export class RadiologyOpsService {
     // app-level UUID — resolve both forms before unioning.
     const me: any = await this.userModel.findOne({ id: user.id }, { _id: 1 }).lean();
     const ids: any[] = me?._id ? [user.id, me._id] : [user.id];
+    const scope = resolveBookingsMarketScope();
+    const legacyFilter: any = { patient_id: { $in: ids }, state: RadiologyBookingState.REPORT_READY };
+    applyBookingsMarketScope(legacyFilter, scope);
+    const centerFilter: any = { patient_id: { $in: ids }, status: RadiologyBookingState.REPORT_READY };
+    applyBookingsMarketScope(centerFilter, scope);
     const [legacy, center] = await Promise.all([
-      this.bkgModel.find({ patient_id: { $in: ids }, state: RadiologyBookingState.REPORT_READY }, { _id: 0, __v: 0 }).lean(),
-      this.centerBkgModel.find({ patient_id: { $in: ids }, status: RadiologyBookingState.REPORT_READY }, { _id: 0, __v: 0 }).lean(),
+      this.bkgModel.find(legacyFilter, { _id: 0, __v: 0 }).lean(),
+      this.centerBkgModel.find(centerFilter, { _id: 0, __v: 0 }).lean(),
     ]);
     return [...(legacy as any[]), ...(center as any[])].sort((a: any, b: any) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
   }

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
 import { flattenResultEntries } from './lab-booking-results';
 import { withholdLegacyBeforeAcceptance } from '../provider-jobs/provider-job-privacy';
 import { assertPaymentMethod } from '../../common/payment-policy';
@@ -714,7 +715,9 @@ export class LabsService {
   }
 
   async mineFor(user: any) {
-    const rows = await this.bkgModel.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
+    const mineFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(mineFilter, resolveBookingsMarketScope());
+    const rows = await this.bkgModel.find(mineFilter, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
     return this.withLineNames(rows as any[]);
   }
 
@@ -855,6 +858,7 @@ export class LabsService {
     const q: any = {};
     if (user.role !== 'admin') q.provider_account_id = user.id;
     if (status) q.state = status;
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
     const rows = await this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200).lean();
     return (rows as any[]).map((r) => withholdLegacyBeforeAcceptance(r, [LabBookingState.NEW_REQUEST]));
@@ -969,6 +973,7 @@ export class LabsService {
       q.state = { $nin: [LabBookingState.REPORTED, LabBookingState.CANCELLED] };
     }
     
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(Math.min(filter.limit || 200, 500));
   }
 

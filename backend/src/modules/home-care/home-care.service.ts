@@ -1,6 +1,7 @@
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, Optional, Logger } from '@nestjs/common';
 import { assertPaymentMethod, PAYMENT_METHODS_BY_CONTEXT } from '../../common/payment-policy';
 import { buildQuote, readQuoteVatRate } from '../../common/quote';
@@ -214,7 +215,9 @@ export class HomeCareSvc {
   }
 
   async mineFor(user: any) {
-    const rows = await this.bkgModel.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
+    const mineFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(mineFilter, resolveBookingsMarketScope());
+    const rows = await this.bkgModel.find(mineFilter, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
     return this.withServiceNames(rows as any[]);
   }
 
