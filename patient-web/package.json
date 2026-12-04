@@ -23,7 +23,7 @@
     "livekit-client": "^2.22.1",
     "lucide-react": "^0.453.0",
     "maplibre-gl": "6.11.2",
-    "next": "^16.4.2",
+    "next": "16.4.6",
     "next-intl": "^4.13.7",
     "qrcode-generator": "^2.0.4",
     "react": "^19.2.1",
