@@ -318,7 +318,10 @@ export class MailService {
       ...(text ? { text } : {}),
       ...(attachment?.length ? { attachments: attachment.map((a) => ({ filename: a.filename, content: attachmentBytes(a).toString('base64') })) } : {}),
     });
-    if (error) throw new BadGatewayException(error.message || 'resend_error');
+    // Same stored-error format as the REST adapters (brevo_http_<status> / mailjet_http_<status>):
+    // the SDK returns its own message text ('resend drill failure'), which the admin page and the
+    // live gate cannot compare across providers; the status code is the comparable part.
+    if (error) throw new BadGatewayException(`resend_http_${error.statusCode ?? 500}`);
   }
 
   private async sendViaSes(to: string, subject: string, html: string, text?: string, attachment?: Attachment): Promise<void> {
