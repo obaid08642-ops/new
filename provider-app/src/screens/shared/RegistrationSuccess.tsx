@@ -71,7 +71,7 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingTop: 24 + insets.top, paddingBottom: 24 + insets.bottom, paddingLeft: 24 + insets.left, paddingRight: 24 + insets.right }}>
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingTop: 24 + insets.top, paddingBottom: 24 + insets.bottom, paddingStart: 24 + insets.left, paddingEnd: 24 + insets.right }}>
         
         <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: theme.primary + '20', justifyContent: 'center', alignItems: 'center', marginBottom: 24 }}>
           <Ionicons name={verified ? "checkmark-circle" : "mail-unread"} size={48} color={theme.primary} />

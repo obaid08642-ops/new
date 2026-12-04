@@ -216,7 +216,7 @@ export function ProviderProfileEditor({ role, onBack, initialSection }: { role: 
 ) : <UploadsUnavailable />}
               {form.clinicImages.map((id) => (
                 <View key={id} style={{ width: 100, height: 100, borderRadius: R.md, backgroundColor: theme.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-                  <TouchableOpacity onPress={() => set('clinicImages', form.clinicImages.filter((x) => x !== id))} style={{ position: 'absolute', top: 4, right: 4, zIndex: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
+                  <TouchableOpacity onPress={() => set('clinicImages', form.clinicImages.filter((x) => x !== id))} style={{ position: 'absolute', top: 4, end: 4, zIndex: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
                     <I name="close" size={12} color={theme.textInv} />
                   </TouchableOpacity>
                   <IBg name="image" size={32} color={theme.textSub} bg="transparent" />

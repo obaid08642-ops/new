@@ -509,7 +509,7 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
           {data.clinicImagesUris.map((uri: string, i: number) => (
             <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
               <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-              <TouchableOpacity onPress={() => update({ clinicImagesUris: data.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+              <TouchableOpacity onPress={() => update({ clinicImagesUris: data.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                 <I name="close" size={16} color={theme.textInv} />
               </TouchableOpacity>
             </View>
@@ -971,7 +971,7 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
           {data.location && <Marker coordinate={{ latitude: data.location.lat, longitude: data.location.lng }} />}
         </MapView>
         <TouchableOpacity 
-          style={{ position: 'absolute', bottom: SP.md, right: SP.md, backgroundColor: theme.card, padding: SP.sm, borderRadius: R.full, elevation: 4, shadowColor: theme.text, shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: {width:0, height:2} }}
+          style={{ position: 'absolute', bottom: SP.md, end: SP.md, backgroundColor: theme.card, padding: SP.sm, borderRadius: R.full, elevation: 4, shadowColor: theme.text, shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: {width:0, height:2} }}
           onPress={() => void useMyLocation()}
         >
           <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.primary }}>{tt('docreg.8c67be67')}</Text>

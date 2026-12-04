@@ -333,8 +333,8 @@ export function PatientFileScreen({ patient, onBack }:
  backgroundColor: theme.surface2,
  padding: SP.md,
  borderRadius: R.md,
- borderLeftWidth: AR ? 0 : 3,
- borderRightWidth: AR ? 3 : 0,
+ borderStartWidth: 3,
+ borderEndWidth: 0,
  borderColor: theme.primary
  }}
  >

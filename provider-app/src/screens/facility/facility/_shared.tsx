@@ -44,7 +44,7 @@ export const s = StyleSheet.create({
  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SP.xl, paddingVertical: SP.md, borderBottomWidth: StyleSheet.hairlineWidth },
  iconBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', position: 'relative' },
  iconBtn2: { width: 32, height: 32, borderRadius: R.sm, alignItems: 'center', justifyContent: 'center' },
- notifDot: { position: 'absolute', top: 2, right: 2, width: 10, height: 10, borderRadius: 5 },
+ notifDot: { position: 'absolute', top: 2, end: 2, width: 10, height: 10, borderRadius: 5 },
  quickAction: { width: 80, alignItems: 'center', justifyContent: 'center', borderRadius: R.xl, borderWidth: 1, padding: SP.md },
  timeTag: { paddingHorizontal: SP.sm, paddingVertical: SP.xs, borderRadius: R.sm, minWidth: 52, alignItems: 'center' },
  chipBtn: { flexDirection: 'row', alignItems: 'center', gap: SP.xs, paddingHorizontal: SP.lg, paddingVertical: SP.sm, borderRadius: R.full, borderWidth: 1.5 },

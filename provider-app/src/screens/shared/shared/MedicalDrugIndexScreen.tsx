@@ -331,7 +331,7 @@ export const st = StyleSheet.create({
  imgBubble: { width: 150, height: 100, borderRadius: R.xl, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
  inputBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SP.md, paddingVertical: SP.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingBottom: 28 },
  chatInput: { flex: 1, paddingHorizontal: SP.lg, paddingVertical: SP.sm, borderRadius: R.xl, maxHeight: 100, fontSize: FS.md },
- sendBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginLeft: SP.sm },
+ sendBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginStart: SP.sm },
  notifRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SP.lg, borderBottomWidth: StyleSheet.hairlineWidth },
 });
 

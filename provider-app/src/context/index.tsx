@@ -470,7 +470,7 @@ export function RootProvider({ children }: { children: ReactNode }) {
 // ─── Toast styles ─────────────────────────────────────────────────────────────
 const tStyles = StyleSheet.create({
  toast: {
- position: 'absolute', top: 55, left: 16, right: 16, zIndex: 9999,
+ position: 'absolute', top: 55, start: 16, end: 16, zIndex: 9999,
  flexDirection: 'row', alignItems: 'center', gap: 12,
  borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14,
  shadowColor: '#000', shadowOffset:{width:0,height:6},
