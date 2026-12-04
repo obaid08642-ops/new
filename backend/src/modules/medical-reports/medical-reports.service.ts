@@ -108,7 +108,11 @@ export class MedicalReportsService {
     for (const collection of ['lab_bookings', 'radiology_bookings']) {
       let rows: any[] = [];
       try {
-        rows = await this.connection.collection(collection).find({ patient_id: { $eq: patientId } }, { projection: { _id: 0 } }).limit(50).toArray();
+        // Same exclusion as the appointments existence read above, in these collections'
+        // vocabulary: their lifecycle lives in `state` (LabBookingState / RadiologyBookingState),
+        // whose only cancellation value is CANCELLED (neither vocabulary has a NO_SHOW state) —
+        // a cancelled lab/radiology booking must not establish a care relationship either.
+        rows = await this.connection.collection(collection).find({ patient_id: { $eq: patientId }, state: { $nin: ['CANCELLED'] } }, { projection: { _id: 0 } }).limit(50).toArray();
       } catch {
         rows = [];
       }
