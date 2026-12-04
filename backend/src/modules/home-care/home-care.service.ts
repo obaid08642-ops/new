@@ -8,6 +8,8 @@ import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { ownPrices } from '../../common/service-offers';
 import { SearchService } from '../search/search.service';
 import { NURSING_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { KillSwitchesService } from '../kill-switches/kill-switches.service';
 import { Model } from 'mongoose';
 import { HomeCareService, HomeCareBooking, NursingBookingState, HomeCareBookingState, NursingVisitReport, CarePlan, MedicalSupplyRequest } from '../../schemas/home-care.schema';
@@ -63,6 +65,7 @@ export class HomeCareSvc {
     @Optional() private readonly killSwitches?: KillSwitchesService,
     @Optional() private readonly insurance?: InsuranceFlowService,
     @Optional() private readonly searchEngine?: SearchService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   async list(opts: { category?: string; search?: string; duration?: string; sort?: string }) {
@@ -78,14 +81,22 @@ export class HomeCareSvc {
         q.$or = [{ name_ar: re }, { name_en: re }, { tags: re }];
       }
     }
+    // M-02: the public catalogue list is scoped to the request's market (the registrations decide what a market
+    // offers); the scope merges with any search match set above by intersection, and joins the cache key.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service');
+    applyCatalogueMarketScope(q, marketScope);
     if (!this.redis?.getWithSWR) return withEffectiveOptions(await this.svcModel.find(q, { _id: 0, __v: 0 }).sort(catalogueSortSpec(opts.sort)).limit(120));
-    const cacheKey = `cache:home-care-services:public:v1:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:home-care-services:public:v1:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return withEffectiveOptions(await this.redis.getWithSWR(cacheKey, 900, async () => this.svcModel.find(q, { _id: 0, __v: 0 }).sort(catalogueSortSpec(opts.sort)).limit(120)));
   }
 
   async categoryCounts() {
+    // M-02: the counts are a catalogue total read — the same market scope as the list.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service');
+    const match: Record<string, unknown> = { active: true };
+    if (marketScope) match.id = { $in: [...marketScope.concept_ids] };
     return this.svcModel.aggregate([
-      { $match: { active: true } },
+      { $match: match },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $project: { _id: 0, slug: '$_id', count: 1 } },
       { $sort: { count: -1 } },

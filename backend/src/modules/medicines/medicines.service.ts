@@ -28,6 +28,8 @@ import { ManualBoostsService } from '../product-ranking/manual-boosts.service';
 import { escapeRegex } from '../../common/slug.util';
 import { ConcurrencyGate } from '../../common/concurrency-gate';
 import { createHash } from 'crypto';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope, type CatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { ScheduledOnce } from '../../common/scheduled-once';
 
 /** A trending term needs at least this many searches in the week before it is shown to everyone. */
@@ -61,6 +63,7 @@ export class MedicinesService {
     @Optional() private readonly manualBoosts?: ManualBoostsService,
     @Optional() private readonly purgeBus?: PurgeBus,
     @Optional() private readonly hotCache?: HotCache,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   /** R77: labeled sponsored flags from the governed manual layer (order untouched). */
@@ -229,6 +232,12 @@ export class MedicinesService {
   /** Filter of the public catalogue stream (GET /medicines/stream): the same public gate as the search. */
   publicStreamFilter(search?: string, category?: string): Record<string, unknown> {
     return this.buildQuery(search, category, false);
+  }
+
+  /** The stream endpoint's filter, market-scoped (M-02): the sync publicStreamFilter cannot await the registrations read. */
+  async publicStreamFilterScoped(search?: string, category?: string): Promise<Record<string, unknown>> {
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    return applyCatalogueMarketScope(this.publicStreamFilter(search, category), marketScope);
   }
 
   /** Static-catalog payload for a locale/category shard. This is deliberately
@@ -629,7 +638,11 @@ export class MedicinesService {
   ) {
     const cap = clampPageInt(maxItems || 500, 1, 500);
     if (typeof category === 'string') category = category.replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim().slice(0, 100) || undefined;
-    const cacheKey = `med:list:governed-v3:${search || ''}:${category || ''}:${includeUnverified}:${cap}:${sort}:${pharmacyId || 'global'}`;
+    // M-02: a public catalogue read is scoped to the request's market (the registrations decide what the market
+    // offers); admin/internal reads (includeUnverified) keep the global catalogue. The market is part of the key:
+    // two markets must never be served each other's cached list.
+    const marketScope = includeUnverified ? null : await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    const cacheKey = `med:list:governed-v3:${search || ''}:${category || ''}:${includeUnverified}:${cap}:${sort}:${pharmacyId || 'global'}${marketScope ? ':' + marketScope.market_id : ''}`;
     const cached = await this.redis.getJson<any[]>(cacheKey);
     if (cached) return cached;
     let rows: any[] = [];
@@ -645,11 +658,11 @@ export class MedicinesService {
       });
 
       if (drugIds.length > 0) {
-        const query: any = {
+        const query: any = applyCatalogueMarketScope({
           id: { $in: drugIds },
           ...this.catalogScope(includeUnverified),
           ...((category && category !== 'all') ? { category } : {}),
-        };
+        }, marketScope);
         const fetched = await this.model.find(query, MedicinesService.CARD_PROJECTION);
         const map = new Map(fetched.map((m: any) => [m.id, m]));
         rows = drugIds.map((id) => map.get(id)).filter(Boolean);
@@ -660,7 +673,7 @@ export class MedicinesService {
     if (rows.length === 0 && search && search.trim().length >= 2) {
       try {
         rows = await this.model.find(
-          { $text: { $search: search.trim() }, ...this.catalogScope(includeUnverified), ...((category && category !== 'all') ? { category } : {}) } as any,
+          applyCatalogueMarketScope({ $text: { $search: search.trim() }, ...this.catalogScope(includeUnverified), ...((category && category !== 'all') ? { category } : {}) }, marketScope) as any,
           { ...MedicinesService.CARD_PROJECTION, score: { $meta: 'textScore' } } as any,
         ).sort({ score: { $meta: 'textScore' } } as any).limit(cap);
       } catch { /* fall through to regex path */ }
@@ -668,7 +681,7 @@ export class MedicinesService {
 
     // Regex path: substring/normalized/synonym matching (used when FTS misses)
     if (rows.length < 3 || (!search && normalizeRankingSort(sort) === 'smart_ranking')) {
-      const filter = this.buildQuery(search, (category && category !== 'all') ? category : undefined, includeUnverified);
+      const filter = applyCatalogueMarketScope(this.buildQuery(search, (category && category !== 'all') ? category : undefined, includeUnverified), marketScope);
       rows = (!search && normalizeRankingSort(sort) === 'smart_ranking')
         ? await this.rankedCards(filter, 0, cap, !(category && category !== 'all'))
         : await this.model.find(filter, MedicinesService.CARD_PROJECTION).sort({ verified: -1, usage_count: -1, name_ar: 1 }).limit(cap);
@@ -679,7 +692,7 @@ export class MedicinesService {
       const norm = this.normalizeSearchText(search);
       const tolerant = this.tolerantRegex(norm || search);
       rows = await this.model.find(
-        { ...this.catalogScope(includeUnverified), ...((category && category !== 'all') ? { category } : {}), $or: [
+        applyCatalogueMarketScope({ ...this.catalogScope(includeUnverified), ...((category && category !== 'all') ? { category } : {}), $or: [
           { name_ar: { $regex: tolerant, $options: 'i' } },
           { name_en: { $regex: tolerant, $options: 'i' } },
           { 'translations.ur.name': { $regex: tolerant, $options: 'i' } },
@@ -687,7 +700,7 @@ export class MedicinesService {
           { 'translations.bn.name': { $regex: tolerant, $options: 'i' } },
           { search_text: { $regex: tolerant, $options: 'i' } },
           { active_ingredient: { $regex: tolerant, $options: 'i' } },
-        ] },
+        ] }, marketScope),
         MedicinesService.CARD_PROJECTION,
       ).sort({ usage_count: -1 }).limit(Math.min(cap, 50));
     }
@@ -727,8 +740,10 @@ export class MedicinesService {
     const safeLimit = clampPageInt(limit, 30, 100);
     const safePage = clampPageInt(page, 1);
     if (typeof category === 'string') category = category.replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim().slice(0, 100) || undefined;
-    const cacheKey = `med:page:governed-v2:${search || ''}:${category || ''}:${includeUnverified}:${safePage}:${safeLimit}:${sort}:${pharmacyId || 'global'}`;
-    const build = () => MedicinesService.LIST_GATE.run(() => this.paginateUncached(search, category, safePage, safeLimit, includeUnverified, sort, pharmacyId));
+    // M-02: same market scope as list() — public pages only; the market is part of the cache key.
+    const marketScope = includeUnverified ? null : await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    const cacheKey = `med:page:governed-v2:${search || ''}:${category || ''}:${includeUnverified}:${safePage}:${safeLimit}:${sort}:${pharmacyId || 'global'}${marketScope ? ':' + marketScope.market_id : ''}`;
+    const build = () => MedicinesService.LIST_GATE.run(() => this.paginateUncached(search, category, safePage, safeLimit, includeUnverified, sort, pharmacyId, marketScope));
     // HotCache: fresh for LIST_CACHE_TTL, then the old page is still served (up to LIST_SWR_SECONDS) while ONE caller rebuilds it, so no reader waits for the database
     if (this.hotCache) return this.hotCache.get(cacheKey, { ttl: MedicinesService.LIST_CACHE_TTL, swr: MedicinesService.LIST_SWR_SECONDS }, build);
     const cached = await this.redis.getJson<any>(cacheKey);
@@ -755,12 +770,15 @@ export class MedicinesService {
     includeUnverified = true,
     sort = 'smart_ranking',
     pharmacyId?: string,
+    marketScope: CatalogueMarketScope | null = null,
   ) {
     const safeLimit = clampPageInt(limit, 30, 100);
     const safePage = clampPageInt(page, 1);
     if (typeof category === 'string') category = category.replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim().slice(0, 100) || undefined;
-    // Continuous Dynamic Ranking Fast-Path when not searching text
-    if (!search && this.rankingService && normalizeRankingSort(sort) !== 'smart_ranking') {
+    // Continuous Dynamic Ranking Fast-Path when not searching text. A market-scoped page skips it: the ranking
+    // service's total is market-blind, so a scoped page takes the query path below, whose find and count share
+    // the scoped filter.
+    if (!search && !marketScope && this.rankingService && normalizeRankingSort(sort) !== 'smart_ranking') {
       const offset = (safePage - 1) * safeLimit;
       const { drugIds, total } = await this.rankingService.getRankedDrugIds({
         pharmacyId,
@@ -791,7 +809,7 @@ export class MedicinesService {
       }
     }
 
-    const q = this.buildQuery(search, (category && category !== 'all') ? category : undefined, includeUnverified);
+    const q = applyCatalogueMarketScope(this.buildQuery(search, (category && category !== 'all') ? category : undefined, includeUnverified), marketScope);
     const byRank = !search && normalizeRankingSort(sort) === 'smart_ranking';
     const skipN = (safePage - 1) * safeLimit;
     const [data, total] = await Promise.all([
@@ -824,9 +842,11 @@ export class MedicinesService {
   ) {
     // This was the one list path with NO cache: every request ran its queries (run 133: 108 slow ones in a minute). Now like `paginate`: fresh for LIST_CACHE_TTL, then the old answer is still served
     // (LIST_SWR_SECONDS) while ONE caller rebuilds it, and a build waits for a place in the gate.
-    const build = () => MedicinesService.LIST_GATE.run(() => this.filteredUncached(search, category, f, sort, page, limit));
+    // M-02: filtered() is a public read only, so it is always market-scoped when a market context exists.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    const build = () => MedicinesService.LIST_GATE.run(() => this.filteredUncached(search, category, f, sort, page, limit, marketScope));
     if (!this.hotCache) return build();
-    const key = `med:filtered-v1:${createHash('sha1').update(JSON.stringify([search ?? '', category ?? '', f.forms, f.brands, f.rx_only, f.min_price ?? null, f.max_price ?? null, sort, page ?? null, limit])).digest('hex')}`;
+    const key = `med:filtered-v1:${createHash('sha1').update(JSON.stringify([search ?? '', category ?? '', f.forms, f.brands, f.rx_only, f.min_price ?? null, f.max_price ?? null, sort, page ?? null, limit, marketScope?.market_id ?? null])).digest('hex')}`;
     return this.hotCache.get(key, { ttl: MedicinesService.LIST_CACHE_TTL, swr: MedicinesService.LIST_SWR_SECONDS }, build);
   }
 
@@ -837,8 +857,9 @@ export class MedicinesService {
     sort: string,
     page: number | undefined,
     limit = 30,
+    marketScope: CatalogueMarketScope | null = null,
   ) {
-    const q: any = this.buildQuery(search, (category && category !== 'all') ? category : undefined, false);
+    const q: any = applyCatalogueMarketScope(this.buildQuery(search, (category && category !== 'all') ? category : undefined, false), marketScope);
     const and: any[] = q.$and ? [...q.$and] : [];
     delete q.$and;
     // A brand or form the screens send is a value of the facet lists (`filters()`): an exact `$in` on it is answered from the index, while the case-insensitive substring regex below read every document
@@ -886,6 +907,8 @@ export class MedicinesService {
    */
   async cursorPage(search: string | undefined, category: string | undefined, cursor: string | undefined, limit = 30) {
     const safeLimit = clampPageInt(limit, 30, 100);
+    // M-02: cursor browsing is a public catalogue read — scoped like the other public reads.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
     const q: any = this.publicCatalogFilter();
     if (search) Object.assign(q, this.buildQuery(search, category, false));
     else if (category) q.category = category;
@@ -904,10 +927,11 @@ export class MedicinesService {
       } catch { /* invalid cursor → first page */ }
     }
 
-    const cacheKey = `med:cursor:governed-v2:${search || ''}:${category || ''}:${cursor || ''}:${safeLimit}`;
+    const cacheKey = `med:cursor:governed-v2:${search || ''}:${category || ''}:${cursor || ''}:${safeLimit}${marketScope ? ':' + marketScope.market_id : ''}`;
     const cached = await this.redis.getJson<any>(cacheKey);
     if (cached) return cached;
 
+    applyCatalogueMarketScope(q, marketScope);
     const rows = await this.model.find(q, MedicinesService.CARD_PROJECTION)
       .sort({ name_ar: 1, id: 1 }).limit(safeLimit + 1);
 

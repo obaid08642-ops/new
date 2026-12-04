@@ -9,6 +9,8 @@ import { assertScanned } from '../storage/pending-scan';
 import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { SearchService } from '../search/search.service';
 import { RADIOLOGY_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { randomUUID } from 'crypto';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
@@ -126,6 +128,7 @@ export class RadiologyOpsService {
     @Optional() private readonly approvals?: ApprovalWorkflowService,
     @Optional() @InjectConnection() private readonly conn?: Connection,
     @Optional() private readonly searchEngine?: SearchService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   // ──────────────────────────────────────────────
@@ -557,6 +560,10 @@ export class RadiologyOpsService {
     // the search box uses the home search's engine (typo tolerance, ar/en synonyms); its own text match is the fallback
     const matched = opts.search?.trim() ? await matchedIds(this.searchEngine, opts.search, RADIOLOGY_TYPES) : null;
     if (opts.search?.trim()) { if (matched) q.id = { $in: matched }; else q.$or = radiologySearchClause(opts.search).$or; }
+    // M-02: the public catalogue list is scoped to the request's market (the registrations decide what a market
+    // offers); the scope merges with any search match set above by intersection, and joins the cache key.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
+    applyCatalogueMarketScope(q, marketScope);
     const page = parsePage(opts.page, opts.limit);
     // 2026-10-28: the list is the CATALOGUE; each scan carries what providers offer for it (count, from-price, where, insurance). The home and insurance
     // filters read those offers, so a scan nobody offers yet is still listed (and found by "all") but never by "at home" or "insurance".
@@ -602,7 +609,7 @@ export class RadiologyOpsService {
       return finish(withCategory(services));
     };
     if (!this.redis?.getWithSWR) return load();
-    const cacheKey = `cache:radiology-services:public:v2:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:radiology-services:public:v2:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return this.redis.getWithSWR(cacheKey, 900, load);
   }
 
