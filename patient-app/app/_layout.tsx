@@ -33,6 +33,7 @@ import AppGate from '../src/components/AppGate';
 import PaymentResume from '../src/components/PaymentResume';
 import { ModuleRouteGate, ModulesProvider } from '../src/context/ModulesContext';
 import { initSentry } from '../src/utils/sentry';
+import { loadMarketConfig } from '../src/core/config/market';
 import { SyncManager } from '../src/data/sync/SyncManager';
 import { BackgroundSynchronizer } from '../src/data/sync/BackgroundSynchronizer';
 import { DatabaseManager } from '../src/data/database/core/DatabaseManager';
@@ -44,6 +45,11 @@ I18nManager.allowRTL(true);
 I18nManager.forceRTL(true);
 
 initSentry();
+
+// Step 9: resolve this device's market from the backend and patch the config defaults
+// (country / currency / phone dial). Fire-and-forget: it never throws and keeps the SA
+// launch defaults on any failure, so startup is never blocked on it.
+void loadMarketConfig();
 
 SplashScreen.preventAutoHideAsync();
 

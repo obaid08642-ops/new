@@ -240,6 +240,8 @@ export const config: AppConfig = {
 type RemoteConfigPatch = Partial<Pick<AppConfig,
   | 'apiTimeout' | 'apiRetries' | 'tourCooldownMs' | 'tourMaxCrashCount'
   | 'maxFileUploadMb' | 'defaultPageSize' | 'maxLoginAttempts' | 'lockoutDuration'
+  // Step 9: the server-resolved market (core/config/market.ts) patches these three at startup.
+  | 'defaultCountry' | 'defaultCurrency' | 'defaultPhoneCode'
 >>;
 
 export function applyRemoteConfig(patch: RemoteConfigPatch): void {
