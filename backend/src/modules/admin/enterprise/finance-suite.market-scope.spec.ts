@@ -62,13 +62,19 @@ function matches(row: any, filter: any): boolean {
     const rv = getPath(row, k);
     if (v !== null && typeof v === 'object' && !(v instanceof Date)) {
       const o = v as Record<string, unknown>;
-      if ('$in' in o) { if (!(o.$in as unknown[]).some((x) => eqVal(rv, x))) return false; continue; }
-      if ('$ne' in o) { if (eqVal(rv, o.$ne)) return false; continue; }
-      if ('$exists' in o) { if ((rv !== undefined) !== o.$exists) return false; continue; }
-      if ('$gte' in o) { if (cmp(rv, o.$gte) < 0) return false; continue; }
-      if ('$lte' in o) { if (cmp(rv, o.$lte) > 0) return false; continue; }
-      if ('$gt' in o) { if (cmp(rv, o.$gt) <= 0) return false; continue; }
-      if ('$lt' in o) { if (cmp(rv, o.$lt) >= 0) return false; continue; }
+      // A field object may carry several operators at once (a date window is
+      // {$gte, $lt}); every present operator is enforced — real Mongo ANDs
+      // them, and the earlier engine only honoured the first one, which let
+      // the paid_at-null reconciliation row (createdAt outside the day)
+      // leak into the gateway total.
+      if ('$in' in o) { if (!(o.$in as unknown[]).some((x) => eqVal(rv, x))) return false; }
+      if ('$ne' in o) { if (eqVal(rv, o.$ne)) return false; }
+      if ('$exists' in o) { if ((rv !== undefined) !== o.$exists) return false; }
+      if ('$gte' in o) { if (cmp(rv, o.$gte) < 0) return false; }
+      if ('$lte' in o) { if (cmp(rv, o.$lte) > 0) return false; }
+      if ('$gt' in o) { if (cmp(rv, o.$gt) <= 0) return false; }
+      if ('$lt' in o) { if (cmp(rv, o.$lt) >= 0) return false; }
+      continue;
     }
     if (!eqVal(rv, v)) return false;
   }

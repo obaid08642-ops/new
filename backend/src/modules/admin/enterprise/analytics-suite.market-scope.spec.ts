@@ -235,11 +235,16 @@ describe('AnalyticsSuiteService market scope (M-05)', () => {
 
   it('providerLeague: SA league rows total SA orders only; the rating columns stay global (ratings not in the scoped set)', async () => {
     const { svc } = make();
+    // providerLeague returns cachedReport's wrapper (the pre-existing R17
+    // contract, unchanged by M-05): array data is spread into numeric keys
+    // beside _snapshot, so the rows are read off the object, not as an array.
+    const rowsOf = (v: any) => Object.keys(v).filter((k) => k !== '_snapshot').map((k) => v[k]);
     const sa: any = await inMarket('SA', () => svc.providerLeague(FROM, TO, 'lab'));
-    expect(sa).toHaveLength(1);
-    expect(sa[0]).toMatchObject({ provider_id: 'L1', total: 2, cancelled: 1, completed: 1, gmv: 200, provider_name: 'Lab One', avg_rating: 4, ratings_count: 2 });
+    const saRows = rowsOf(sa);
+    expect(saRows).toHaveLength(1);
+    expect(saRows[0]).toMatchObject({ provider_id: 'L1', total: 2, cancelled: 1, completed: 1, gmv: 200, provider_name: 'Lab One', avg_rating: 4, ratings_count: 2 });
     const bh: any = await inMarket('BH', () => svc.providerLeague(FROM, TO, 'lab'));
-    expect(bh[0]).toMatchObject({ total: 1, gmv: 500 });
+    expect(rowsOf(bh)[0]).toMatchObject({ total: 1, gmv: 500 });
   });
 
   it('anomalies: every daily aggregate is market-scoped inside a request, unscoped outside one', async () => {
