@@ -23,7 +23,7 @@ describe('medical reports of one visit', () => {
   });
 
   it('a new report linked to a visit is stored only when the visit is the report patient\'s', async () => {
-    const ok = build({ _id: 1 });
+    const ok = build({ _id: 1, doctor_id: 'doc' });
     await ok.svc.create({ id: 'doc', role: 'doctor' }, { patient_id: 'p1', title_ar: 't', appointment_id: 'appt-1' });
     expect(ok.seen.apptFilter).toEqual({ id: { $eq: 'appt-1' }, patient_id: { $eq: 'p1' } });
     expect(ok.seen.created.appointment_id).toBe('appt-1');
@@ -33,10 +33,9 @@ describe('medical reports of one visit', () => {
     await expect(bad.svc.create({ id: 'doc', role: 'doctor' }, { patient_id: 'p1', title_ar: 't', appointment_id: { $ne: '' } })).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('a report without a visit is unchanged', async () => {
+  it('a report without a visit and without any care link is refused (Q95 supersedes the old open behaviour)', async () => {
     const { svc, seen } = build(null);
-    await svc.create({ id: 'doc', role: 'doctor' }, { patient_id: 'p1', title_ar: 't' });
-    expect(seen.apptFilter).toBeNull();
-    expect(seen.created.appointment_id).toBeUndefined();
+    await expect(svc.create({ id: 'doc', role: 'doctor' }, { patient_id: 'p1', title_ar: 't' })).rejects.toThrow('no_care_relationship');
+    expect(seen.created).toBeNull();
   });
 });
