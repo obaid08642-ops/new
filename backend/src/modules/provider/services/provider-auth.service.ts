@@ -239,9 +239,13 @@ export class ProviderAuthService {
     };
   }
 
-  async logout(input: { session_id: string; meta?: any }) {
-    await this.sessions.model.updateOne({ id: input.session_id }, { status: 'revoked' });
+  async logout(input: { session_id: string; user_id?: string; meta?: any }) {
     const session = await this.sessions.findOne({ id: input.session_id });
+    // H-4: a provider may only revoke its own sessions — the session id alone is not proof of ownership.
+    if (session && input.user_id && session.provider_account_id !== input.user_id) {
+      throw new ForbiddenException('session_not_owned');
+    }
+    await this.sessions.model.updateOne({ id: input.session_id }, { status: 'revoked' });
     if (session) {
       await this.audit.create({ provider_account_id: session.provider_account_id, actor_id: session.provider_account_id, actor_role: 'provider', action: 'auth.logout', meta: { ip: input.meta?.ip } });
     }

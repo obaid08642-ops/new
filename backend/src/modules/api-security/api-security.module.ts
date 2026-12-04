@@ -25,8 +25,10 @@ import { ClearDto } from './api-security.dto';
 import { Permission, RequirePermissions } from '../../common/permissions';
 // ── Rate limit budgets per route class ──────────────────────────────
 const LIMITS: Array<{ pattern: RegExp; name: string; perMinute: number; perHour: number }> = [
+  // otp before login: first match wins, and /auth/login/verify-2fa must land in the otp class, not login.
+  { pattern: /\/auth\/(send-otp|verify-otp|verify-2fa|forgot-password|otp\/|password\/|login\/verify-2fa)/, name: 'otp', perMinute: 3, perHour: 10 },
   { pattern: /\/auth\/(login|register|social-login)/, name: 'login', perMinute: 5, perHour: 30 },
-  { pattern: /\/auth\/(send-otp|verify-otp|verify-2fa|forgot-password)/, name: 'otp', perMinute: 3, perHour: 10 },
+  { pattern: /\/users\/me\/change-password/, name: 'reset', perMinute: 5, perHour: 30 },
   { pattern: /\/medicines(\?|$)/, name: 'search', perMinute: 30, perHour: 500 },
   { pattern: /\/storage\/upload/, name: 'uploads', perMinute: 10, perHour: 60 },
   { pattern: /\/orders\/create/, name: 'orders', perMinute: 10, perHour: 40 },
@@ -39,9 +41,10 @@ const LIMITS: Array<{ pattern: RegExp; name: string; perMinute: number; perHour:
  * Payment webhooks (provider callbacks) are not a user-driven surface and stay out.
  */
 const SENSITIVE_FALLBACK: Array<{ pattern: RegExp; name: string; perMinute: number }> = [
+  // otp before login, as in LIMITS: /auth/login/verify-2fa belongs to the otp class.
+  { pattern: /\/auth\/(send-otp|verify-otp|verify-2fa|forgot-password|otp\/|password\/|login\/verify-2fa)/, name: 'otp', perMinute: 3 },
   { pattern: /\/auth\/(login|register|social-login)/, name: 'login', perMinute: 5 },
-  { pattern: /\/auth\/(send-otp|verify-otp|verify-2fa|forgot-password)/, name: 'otp', perMinute: 3 },
-  { pattern: /\/(auth|users)\/(reset-password|change-password)/, name: 'reset', perMinute: 5 },
+  { pattern: /(\/(auth|users)\/(reset-password|change-password)|\/users\/me\/change-password)/, name: 'reset', perMinute: 5 },
   { pattern: /\/payments\/(?!webhook)/, name: 'payment', perMinute: 20 },
 ];
 

@@ -53,7 +53,7 @@ export class ProviderAuthController {
   refresh(@Body() body: RefreshDto, @Req() req: any) { return this.svc.refresh({ ...body, meta: meta(req) }); }
   @SelfService()
   @Post('logout')
-  logout(@Body() body: LogoutDto, @Req() req: any) { return this.svc.logout({ ...body, meta: meta(req) }); }
+  logout(@CurrentUser() user: any, @Body() body: LogoutDto, @Req() req: any) { return this.svc.logout({ ...body, user_id: user?.id, meta: meta(req) }); }
   @Public() @Post('send-otp')
   sendOtp(@Body() body: SendOtpDto, @Req() req: any) {
     const purpose: OtpPurpose = body.purpose || OtpPurpose.EMAIL_VERIFICATION;
