@@ -106,7 +106,7 @@ describe('market stamping + scoped reads on a real scoped schema (family_groups)
   });
 
   it('an upsert is born stamped via $setOnInsert', async () => {
-    await runWithMarketContext(bhCtx, () => Group.findOneAndUpdate({ id: 'g-upsert' }, { $set: { name: 'Upserted' } }, { upsert: true, new: true }));
+    await runWithMarketContext(bhCtx, async () => { await Group.findOneAndUpdate({ id: 'g-upsert' }, { $set: { name: 'Upserted' } }, { upsert: true, new: true }); });
     const row = await raw('g-upsert');
     expect(row.market_id).toBe('BH');
     expect(row.operator_id).toBe('op-bh-test');
