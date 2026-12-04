@@ -21,8 +21,40 @@ jobs:
   # minutes in one job (measured on run 40837646796), and every merge waits for them. tools/live/gate_shard.py gives each journey to exactly
   # one shard (balanced by gate_weights.txt, proved by test_gate_shards.py); the job `live` below is the required check and passes only
   # when every shard passed.
+  # Cost control (lead, 2026-12-04): the shards need about 25-30 min each and ran on EVERY pull request, also on changes that cannot
+  # touch the stack under test (backend, MongoDB, Redis, test doubles, admin BFF, patient web). A PR whose files are ALL under the paths
+  # below skips the shards; the required check `live` still runs and passes ("skipped by scope" is a pass, a failed scope job is not).
+  # Any other file, the workflow itself, tools/live and every push/schedule/manual run keep the full gate.
+  changes:
+    name: live gate scope
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "not a pull request: full gate"; exit 0; fi
+          files=$(git diff --name-only "$BASE" "$HEAD")
+          echo "$files"
+          if [ -z "$files" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "no file list: full gate"; exit 0; fi
+          # Paths that cannot affect the live stack: docs, the two native apps (not built or served here), design-gate baselines/tools, gitleaks ignore.
+          if echo "$files" | grep -qvE '^(docs/|provider-app/|patient-app/|tools/design/|\.gitleaksignore$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "files outside the skip list: full gate"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "every file is in the skip list: shards skipped"
+          fi
+
   live-shard:
     name: live gate (shard ${{ matrix.shard }}/5)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -180,7 +212,7 @@ jobs:
 
   live:
     name: live
-    needs: live-shard
+    needs: [changes, live-shard]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -191,6 +223,11 @@ jobs:
       - name: Every journey runs in exactly one shard
         run: python3 tools/live/test_gate_shards.py && python3 tools/live/test_start_livekit_retry.py
       - name: Every shard passed
+        env:
+          SCOPE_JOB: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.run }}
+          SHARDS: ${{ needs.live-shard.result }}
         run: |
-          echo "shards: ${{ needs.live-shard.result }}"
-          [ "${{ needs.live-shard.result }}" = success ]
+          echo "scope job: $SCOPE_JOB, run shards: $SCOPE, shards: $SHARDS"
+          [ "$SCOPE_JOB" = success ] || { echo "scope job did not succeed"; exit 1; }
+          if [ "$SCOPE" = true ]; then [ "$SHARDS" = success ]; else [ "$SHARDS" = skipped ]; fi
