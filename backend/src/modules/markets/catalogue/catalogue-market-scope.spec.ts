@@ -17,6 +17,13 @@ describe('resolveCatalogueMarketScope (M-02)', () => {
     expect(regs.offeredConceptIds).not.toHaveBeenCalled();
   });
 
+  it('registrations wired but no active rows for this kind+market: unscoped (empty means not configured, never offers-nothing)', async () => {
+    const regs = { offeredConceptIds: jest.fn(async () => []) };
+    const out = await runWithMarketContext(ctx('SA'), () => resolveCatalogueMarketScope(regs as any, 'medicine'));
+    expect(out).toBeNull();
+    expect(regs.offeredConceptIds).toHaveBeenCalledWith('medicine', 'SA');
+  });
+
   it('a request context resolves the ids the REQUEST market offers, for the read\'s kind', async () => {
     const regs = { offeredConceptIds: jest.fn(async (kind: string, market: string) => (market === 'BH' ? ['b1', 'b2'] : ['s1'])) };
     const out = await runWithMarketContext(ctx('BH'), () => resolveCatalogueMarketScope(regs as any, 'lab_test'));
