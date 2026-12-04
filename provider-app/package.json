@@ -89,6 +89,9 @@
   },
   "private": true,
   "overrides": {
-    "@xmldom/xmldom": "^0.8.15"
+    "@xmldom/xmldom": "^0.8.15",
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    }
   }
 }
