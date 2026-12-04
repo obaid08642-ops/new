@@ -25,11 +25,22 @@ import {
  * - `PaymentsService` resolves the gateway for the request's market when it creates an intent and
  *   advertises the market's methods in the capabilities responses.
  *
- * What it deliberately does NOT do yet (PRs 2-3 of step 8, in order):
- * - verify/refund still use the deployment adapter selected at boot; routing them (and the
- *   `payments/webhook/:provider` + `moyasar/*` receivers) by the gateway recorded on each
- *   transaction is PR 2.
- * - The Moyasar module's own direct routes are routed by gateway in PR 3.
+ * PR 2 of 3 (this file's `gatewayByProviderId`, used by `PaymentsService`):
+ * - verify/refund no longer use the boot adapter unconditionally: they run on the gateway
+ *   recorded on the transaction when it was created (`txn.gateway`), so a payment made
+ *   through one market's gateway settles/refunds through that same gateway even after the
+ *   deployment default changes. A transaction whose recorded gateway IS the boot adapter
+ *   uses the boot adapter instance itself, and legacy rows with no recorded gateway keep
+ *   the boot adapter — so SA behaviour is unchanged byte for byte.
+ * - `payments/webhook/:provider` refuses a webhook whose URL provider does not match the
+ *   gateway recorded on the transaction it names (a Moyasar webhook never settles a Tap
+ *   payment); the settlement itself then verifies through the recorded gateway.
+ *
+ * PR 3 of 3: the Moyasar module's own money-moving routes (create + refund in
+ * `moyasar.module.ts`) refuse to run inside a market whose payment config does not list
+ * Moyasar (`assertMoyasarServesCurrentMarket` there, reusing `paymentsConfigFor` and the
+ * registry's error wording); its read/receiver paths stay ungated because they only
+ * describe Moyasar payments that already exist.
  */
 
 export type GatewayFactories = Partial<Record<PaymentProvider, () => PaymentGateway>>;
@@ -88,6 +99,32 @@ export function selectGatewayForMarket(
   return new DisabledGatewayAdapter();
 }
 
+const recordedGatewayCache = new Map<string, PaymentGateway>();
+
+/**
+ * The adapter for one provider id, built from the caller's factories — independent of any
+ * market config and of the deployment's PAYMENT_PROVIDER selection. Step 8 PR 2 uses it to
+ * settle and refund a transaction through the gateway recorded on it at creation time.
+ * Returns undefined for an id that is not a known provider or has no adapter factory, so
+ * callers fall back to their boot adapter for legacy/unknown rows instead of guessing.
+ * Key presence is NOT checked here: an unconfigured recorded gateway must fail at call
+ * time through its own adapter (fail-closed), never silently reroute to another gateway.
+ */
+export function gatewayByProviderId(
+  provider: string,
+  factories: GatewayFactories,
+): PaymentGateway | undefined {
+  if (!(PAYMENT_PROVIDER_IDS as string[]).includes(provider)) return undefined;
+  let gateway = recordedGatewayCache.get(provider);
+  if (!gateway) {
+    const factory = factories[provider as PaymentProvider];
+    if (!factory) return undefined;
+    gateway = factory();
+    recordedGatewayCache.set(provider, gateway);
+  }
+  return gateway;
+}
+
 const gatewayCache = new Map<string, PaymentGateway>();
 
 /** The gateway of one resolved market context, cached per market + config version (as currentPhonePlugin does). */
@@ -113,4 +150,5 @@ export function currentPaymentGateway(factories: GatewayFactories): PaymentGatew
 /** Test hook: env-driven selection must not leak between cases through the cache. */
 export function clearPaymentGatewayCache(): void {
   gatewayCache.clear();
+  recordedGatewayCache.clear();
 }
