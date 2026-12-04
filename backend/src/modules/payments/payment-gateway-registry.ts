@@ -36,8 +36,11 @@ import {
  *   gateway recorded on the transaction it names (a Moyasar webhook never settles a Tap
  *   payment); the settlement itself then verifies through the recorded gateway.
  *
- * What it deliberately does NOT do yet (PR 3 of step 8):
- * - The Moyasar module's own direct routes (`moyasar/*` receivers) are routed by gateway in PR 3.
+ * PR 3 of 3: the Moyasar module's own money-moving routes (create + refund in
+ * `moyasar.module.ts`) refuse to run inside a market whose payment config does not list
+ * Moyasar (`assertMoyasarServesCurrentMarket` there, reusing `paymentsConfigFor` and the
+ * registry's error wording); its read/receiver paths stay ungated because they only
+ * describe Moyasar payments that already exist.
  */
 
 export type GatewayFactories = Partial<Record<PaymentProvider, () => PaymentGateway>>;
