@@ -44,34 +44,6 @@ export class TriageDto {
   red_flags?: string[];
 }
 
-export class SkinAnalysisDto {
-  @IsOptional()
-  @IsString()
-  image_base64?: string;
-
-  @IsOptional()
-  @IsString()
-  imageBase64?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  acknowledge_limitations?: boolean;
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  areas?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  observations?: string[];
-
-  @IsOptional()
-  @IsString()
-  note?: string;
-}
-
 export class SetModeDto {
   @IsDefined()
   @IsIn(["auto", "manual"])
