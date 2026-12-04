@@ -85,6 +85,9 @@ export function applyMarketView(view: MarketView): MarketView {
     defaultCountry: view.country,
     defaultCurrency: view.currency_code,
     defaultPhoneCode: view.phone_dial,
+    // M-08 (F-2): the supported list names only backend-served markets — the launch
+    // market plus the market the server just resolved for this device.
+    supportedCountries: Array.from(new Set([SA_MARKET_VIEW.country, view.country])),
   });
   return view;
 }
