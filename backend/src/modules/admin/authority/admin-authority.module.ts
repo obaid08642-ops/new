@@ -6,6 +6,7 @@ import { JwtAuthGuard, Roles, CurrentUser } from '../../../common/auth.guard';
 import { JwtService } from '@nestjs/jwt';
 import { UserRole } from '../../../common/enums';
 import { Permission, RequirePermissions } from '../../../common/permissions';
+import { StepUp } from '../../../common/step-up.guard';
 import { Order, OrderDocument, OrderSchema } from '../../../schemas/order.schema';
 import { OrderState } from '../../../common/enums';
 import { EventBusService } from '../../events/event-bus.service';
@@ -251,6 +252,7 @@ export class AdminAuthorityController {
   @RequirePermissions(Permission.ORDER_REFUND)
   @Post('radiology/:id/override-insurance') oir(@Param('id') id: string, @Body() b: OirDto, @CurrentUser() u: any) { return this.svc.overrideRadInsurance(u, id, b.status, b.reason || ''); }
 
+  @StepUp()
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post('providers/:id/suspend') susp(@Param('id') id: string, @Body() b: SuspDto, @CurrentUser() u: any) { return this.svc.suspendProvider(u, id, b.reason || ''); }
   @RequirePermissions(Permission.FACILITY_EDIT)

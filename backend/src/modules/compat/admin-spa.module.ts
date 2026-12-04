@@ -38,6 +38,7 @@ import { CreateDtoGen2, CreateDto2Gen2, CreateDto3, CreateDto4, CreateDto5, Uplo
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 // These config endpoints intentionally store admin-owned, free-form JSON values.
 class FreeformConfigObjectPipe implements PipeTransform<unknown, Record<string, unknown>> {
   transform(value: unknown): Record<string, unknown> {
@@ -1212,6 +1213,7 @@ class AdminSystemController extends AdminController {
   @Put('theme') putTheme(@CurrentUser() u: any, @Body() b: ThemeConfigDto) { return this.putConfig('theme', b, u); }
 
   @Get('permissions') permissions() { return this.getConfig('permissions', DEFAULT_PERMISSIONS); }
+  @StepUp()
   @RequirePermissions(Permission.RBAC_MANAGE)
   @Put('permissions') putPermissions(@CurrentUser() u: any, @Body(new ParseArrayPipe({ items: PermissionEntryDto })) b: PermissionEntryDto[]) { return this.putConfig('permissions', b, u); }
 

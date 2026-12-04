@@ -33,9 +33,36 @@ export interface BrandingConfig {
   operated_by: string | null;
 }
 
+export interface PaymentMethodConfig {
+  /** Client-facing method id, e.g. 'card', 'apple-pay'. */
+  id: string;
+  /** How the method settles, e.g. 'online'. */
+  kind: string;
+}
+
+export interface PaymentsConfig {
+  /**
+   * Gateway ids this market may use, in auto-selection order (blueprint step 8). Ids name the adapters in
+   * `modules/payments/payment-gateway.ts` ('stripe' | 'tap' | 'moyasar' | 'hyperpay'). An explicit
+   * PAYMENT_PROVIDER outside this list is refused for the market, never silently honoured.
+   */
+  gateways: string[];
+  /** Payment methods advertised to clients for this market (capabilities responses read this list). */
+  methods: PaymentMethodConfig[];
+  /** ISO 4217 currency payments in this market settle in. In v1 it equals the market currency (no FX). */
+  settlement_currency: string;
+}
+
 export interface MarketConfig {
   currency: CurrencyConfig;
   tax: TaxConfig;
+  /**
+   * Payment gateways/methods for this market (blueprint step 8). Optional because stored config rows
+   * predate it: a missing section is filled from the seed for SA only (see paymentsConfigFor in
+   * `modules/payments/payment-gateway-registry.ts`); any other market without it is refused, never
+   * defaulted to the Saudi gateways.
+   */
+  payments?: PaymentsConfig;
   /** IANA zone. */
   timezone: string;
   calendar: { weekend: Weekday[] };

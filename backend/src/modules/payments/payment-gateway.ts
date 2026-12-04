@@ -76,6 +76,9 @@ const REQUIRED_KEY: Partial<Record<PaymentProvider, string>> = {
   hyperpay: 'HYPERPAY_API_KEY',
 };
 
+/** Every selectable provider id, in the auto-selection order selectGateway uses. */
+export const PAYMENT_PROVIDER_IDS = Object.keys(REQUIRED_KEY) as PaymentProvider[];
+
 export function isProviderConfigured(provider: PaymentProvider): boolean {
   const key = REQUIRED_KEY[provider];
   return !!key && !!process.env[key];

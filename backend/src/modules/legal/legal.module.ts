@@ -21,6 +21,7 @@ import { ProviderAgreementGuard } from './provider-agreement';
 
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 @Injectable()
 export class LegalService {
   constructor(
@@ -199,6 +200,7 @@ export class LegalController {
     return this.svc.accept(user, key, req);
   }
 
+  @StepUp()
   @RequirePermissions(Permission.GDPR_MANAGE)
   @Put('admin/legal/policy/:key')
   @UseGuards(JwtAuthGuard)

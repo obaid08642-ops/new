@@ -3,6 +3,7 @@ import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const TABS = [
   { key: 'pending', label: 'قيد الانتظار' },
@@ -21,6 +22,9 @@ export default function ShortageReportsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
+  // §6.1: the rejection reason is asked in the shared confirm dialog, not window.prompt.
+  const [pendingReject, setPendingReject] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -39,13 +43,31 @@ export default function ShortageReportsPage() {
   useEffect(() => { load(); }, [tab, page]);
 
   const act = async (reportId: string, action: 'approve' | 'reject') => {
-    const reason = action === 'reject' ? prompt('سبب الرفض (اختياري):') ?? '' : '';
+    if (action === 'reject') { setReason(''); setPendingReject(reportId); return; }
     setActing(reportId);
     try {
       await apiFetch(`/medicines/admin/shortage-reports/${reportId}/${action}`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: '' }),
       });
+      load();
+    } catch (e: any) {
+      alert('فشل الإجراء: ' + (e?.message || ''));
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const submitReject = async () => {
+    if (!pendingReject) return;
+    const reportId = pendingReject;
+    setActing(reportId);
+    try {
+      await apiFetch(`/medicines/admin/shortage-reports/${reportId}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setPendingReject(null);
       load();
     } catch (e: any) {
       alert('فشل الإجراء: ' + (e?.message || ''));
@@ -155,6 +177,16 @@ export default function ShortageReportsPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={pendingReject !== null}
+        title="سبب رفض بلاغ النقص"
+        confirmLabel="رفض"
+        busy={acting !== null}
+        onConfirm={() => void submitReject()}
+        onCancel={() => setPendingReject(null)}
+      >
+        <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} className="w-full rounded-lg border p-2" aria-label="سبب رفض بلاغ النقص" placeholder="سبب الرفض (اختياري)" />
+      </ConfirmDialog>
     </div>
   );
 }
