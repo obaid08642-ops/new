@@ -12,5 +12,7 @@ export {
   parseMarketView,
   applyMarketView,
   loadMarketConfig,
+  currentMarketView,
+  currentMarketId,
   type MarketView,
 } from './market';

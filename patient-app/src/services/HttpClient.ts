@@ -2,6 +2,7 @@ import { APP_HEADERS } from '../utils/appVersion';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 import { config } from '../core/config';
+import { currentMarketId } from '../core/config/market';
 import { DEFAULT_TIMEOUT_MS, MAX_RETRIES, planRetries, retryAfterTooLong, retryDelayMs, shouldRetryStatus, timeoutFor } from '../utils/requestPolicy';
 
 // Issue 410: the same base URL as the fetch client (ConfigManager's single rule), never a second resolution here.
@@ -16,6 +17,8 @@ export const HttpClient = axios.create({
 HttpClient.interceptors.request.use((request) => {
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) (request.headers as any)?.set?.(k, v);
+  // M-07: the same x-market hint as apiFetch — the market in effect (see core/config/market).
+  (request.headers as any)?.set?.('x-market', currentMarketId());
   if (request.timeout === undefined || request.timeout === DEFAULT_TIMEOUT_MS) {
     request.timeout = timeoutFor(String(request.url || ''), request.data);
   }

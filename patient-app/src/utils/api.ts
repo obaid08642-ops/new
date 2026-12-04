@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { STORAGE_KEYS } from '../constants';
 import { config } from '../core/config';
+import { currentMarketId } from '../core/config/market';
 import { reportModuleRefusal } from './moduleSwitches';
 import { decodeJwt } from './jwt';
 import { clearStoredSession, notifySessionExpired, refreshStoredSession } from '../auth/session';
@@ -136,6 +137,9 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
   // token, so the backend can prove the session and move its data.
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) if (!headers.has(k)) headers.set(k, v);
+  // M-07: the market in effect rides on every API call as the x-market hint (the server
+  // validates it and still resolves the market itself; see core/config/market).
+  if (!headers.has('x-market')) headers.set('x-market', currentMarketId());
   if (SESSION_ESTABLISHING.test(endpoint) && !headers.has('x-guest-token')) {
     const guestToken = await currentGuestToken();
     if (guestToken) headers.set('x-guest-token', guestToken);

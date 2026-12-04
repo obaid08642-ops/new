@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios';
 import { AGREEMENT_REQUIRED_CODE, emitAgreementRequired, errorCode } from '../utils/contractEvents';
 import { DEFAULT_TIMEOUT_MS, MAX_RETRIES, pause, planRetries, retryAfterTooLong, retryDelayMs, shouldRetryStatus, timeoutFor } from './requestPolicy';
 import { API_BASE } from '../constants';
+import { currentMarketId } from './market';
 import { buildHeaders, Tokens, Vault, SK, CryptoUtils } from '../security/Security';
 
 type RetryableConfig = { _generatedKey?: boolean; _retryCount?: number; _retry?: boolean };
@@ -28,6 +29,11 @@ client.interceptors.request.use(
  ...config.headers,
  ...secureHeaders,
  } as any;
+ // M-07: the market in effect rides on every call as the x-market hint (the server
+ // validates it and still resolves the market itself; see ./market). A caller-set
+ // hint is never overwritten.
+ const mh: any = config.headers;
+ if (!mh['x-market'] && !mh['X-Market']) mh['x-market'] = currentMarketId();
  // Routes marked @RequireIdempotency answer 400 idempotency_key_required without a key.
  // A caller needing retry de-duplication sets its own stable key; otherwise one per request.
  const method = String(config.method || 'get').toUpperCase();
