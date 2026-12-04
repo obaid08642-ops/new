@@ -459,24 +459,54 @@ export class OrderingService implements OnModuleInit {
         });
       }
     } catch (e) {
-      // nothing half-made stays claimed: the patient can retry the same quote
-      await this.conn.collection(GROUPS).deleteOne({ id: groupId, patient_id: user.id, status: 'creating' });
+      // D-5: full compensation — a booking created for an earlier group must
+      // not stay live when a later group fails (see compensateFailedBook).
+      await this.compensateFailedBook(groupId, user.id, created);
       throw e;
     }
-    const deadline = await this.confirmDeadlineSeconds();
-    for (let i = 0; i < created.length; i++) {
-      await this.registerLifecycle(created[i].id, user.id, plan[i].snap.account_id, quote.id, insured ? null : new Date(now.getTime() + deadline * 1000));
-      await this.bump(plan[i].snap.account_id, 'offered');
+    let amount = 0;
+    const payment = { amount: 0, status: 'pending' as const, method: dto.payment_method };
+    try {
+      const deadline = await this.confirmDeadlineSeconds();
+      for (let i = 0; i < created.length; i++) {
+        await this.registerLifecycle(created[i].id, user.id, plan[i].snap.account_id, quote.id, insured ? null : new Date(now.getTime() + deadline * 1000));
+        await this.bump(plan[i].snap.account_id, 'offered');
+      }
+      amount = round2(created.reduce((s, c) => s + c.total, 0));
+      payment.amount = amount;
+      await this.conn.collection(GROUPS).updateOne(
+        { id: groupId, patient_id: user.id },
+        { $set: { status: 'open', payment, bookings: created.map((c) => ({ booking_id: c.id, mode: c.mode, provider_id: c.provider_id, total: c.total })) } },
+      );
+      if (order) for (let i = 0; i < plan.length; i++) await this.linkOrder(user, order, created[i].id, plan[i].g.items.map((it) => it.catalog_id));
+    } catch (e) {
+      // D-5: the post-loop writes get the same compensation — a failure here
+      // used to leave the group in 'creating' with its bookings live.
+      await this.compensateFailedBook(groupId, user.id, created);
+      throw e;
     }
-    const amount = round2(created.reduce((s, c) => s + c.total, 0));
-    const payment = { amount, status: 'pending' as const, method: dto.payment_method };
-    await this.conn.collection(GROUPS).updateOne(
-      { id: groupId, patient_id: user.id },
-      { $set: { status: 'open', payment, bookings: created.map((c) => ({ booking_id: c.id, mode: c.mode, provider_id: c.provider_id, total: c.total })) } },
-    );
-    if (order) for (let i = 0; i < plan.length; i++) await this.linkOrder(user, order, created[i].id, plan[i].g.items.map((it) => it.catalog_id));
     await recordAudit(this.conn, { action: 'ordering.group_created', user_id: user.id, role: 'patient', resource_kind: 'order_group', resource_id: groupId, details: { bookings: created.length, amount, payer: quote.payer } });
     return { order_group_id: groupId, bookings: created, payment: { amount, status: payment.status } };
+  }
+
+  /**
+   * D-5 compensation for a failed book(). A Mongo transaction cannot be the
+   * mechanism here: labs.createPriced emits events and announces the booking
+   * through the ordering engine inside the call — side effects no session can
+   * recall — and takes no session. So a failure anywhere after the quote
+   * claim unwinds explicitly instead: every booking already created for the
+   * group is cancelled through the labs service's own system-cancel path
+   * (createPriced creates exactly the NEW_REQUEST / PENDING_INSURANCE states
+   * cancelUnconfirmed acts on, and its `lab.booking_cancelled` event is what
+   * returns everything), then the group claim is deleted so the patient can
+   * retry the same quote. Best-effort per booking: one failed cancellation
+   * never masks the original error and never skips the remaining bookings.
+   */
+  private async compensateFailedBook(groupId: string, patientId: string, created: Array<{ id: string }>): Promise<void> {
+    for (const c of created) {
+      await this.labs.cancelUnconfirmed(c.id).catch(() => null);
+    }
+    await this.conn.collection(GROUPS).deleteOne({ id: groupId, patient_id: patientId });
   }
 
   /** Insured labs and radiology need the doctor's order (or an uploaded request / pre-authorisation). */
