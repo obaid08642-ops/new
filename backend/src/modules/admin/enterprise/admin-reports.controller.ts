@@ -6,6 +6,7 @@ import { JwtAuthGuard, Roles } from '../../../common/auth.guard';
 import { ShedOnOverload } from '../../../common/load-shedding.guard';
 import { UserRole } from '../../../common/enums';
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
 
 export class ReportsQueryDto {
   @IsOptional()
@@ -17,7 +18,7 @@ export class ReportsQueryDto {
   to?: string;
 
   @IsOptional()
-  @IsIn(['day', 'service', 'status', 'state', 'gateway', 'city', 'type'])
+  @IsIn(['day', 'service', 'status', 'state', 'gateway', 'city', 'type', 'market'])
   group_by?: string;
 
   @IsOptional()
@@ -32,6 +33,9 @@ const DAY = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
  * Revenue from `transactions` (paid, net of refunds); orders from `orders`;
  * bookings as a union across the five booking collections; providers/patients
  * from profile/user creation. Every endpoint also serves ?format=csv and ?format=xlsx.
+ * M-05: every report over a market-stamped collection is filtered by the request's resolved
+ * market (see reports-market-scope.ts); reports whose collections are NOT in the scoped set
+ * (insurance, payouts, disputes, audit) stay global until those collections join it.
  */
 @Controller('admin/reports')
 @ShedOnOverload() // 14.17: admin reports shed first under overload
@@ -64,6 +68,8 @@ export class AdminReportsController {
       case 'gateway': return '$gateway';
       case 'city': return { $ifNull: ['$city', 'unknown'] };
       case 'type': return { $ifNull: ['$type', 'unknown'] };
+      // M-05: the market dimension — buckets are the rows' stamped market_id.
+      case 'market': return '$market_id';
       default: return fallback;
     }
   }
@@ -117,8 +123,9 @@ export class AdminReportsController {
 
   @Get('revenue')
   async revenue(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    const match = applyReportsMarketScope({ status: 'paid', ...this.window(q) }, resolveReportsMarketScope());
     const rows: any[] = await this.conn.collection('transactions').aggregate([
-      { $match: { status: 'paid', ...this.window(q) } },
+      { $match: match },
       { $group: { _id: this.groupKey(q.group_by), gross: { $sum: '$amount' }, refunded: { $sum: { $ifNull: ['$refunded_amount', 0] } }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id', gross: 1, refunded: 1, net: { $subtract: ['$gross', '$refunded'] }, count: 1, _id: 0 } },
       { $sort: { bucket: 1 } },
@@ -131,9 +138,10 @@ export class AdminReportsController {
   async orders(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     // Pharmacy orders live in pharmacy_orders; `orders` only holds legacy rows. Sum both per bucket.
     const merged = new Map<string, { bucket: any; count: number; total: number }>();
+    const match = applyReportsMarketScope({ is_deleted: { $ne: true }, ...this.window(q) }, resolveReportsMarketScope());
     for (const col of ['pharmacy_orders', 'orders']) {
       const part: any[] = await this.conn.collection(col).aggregate([
-        { $match: { is_deleted: { $ne: true }, ...this.window(q) } },
+        { $match: match },
         // pharmacy_orders keep the amount in totals.total (total_price stays 0 there).
         { $group: { _id: this.groupKey(q.group_by), count: { $sum: 1 },
           total: { $sum: { $ifNull: ['$totals.total', { $ifNull: ['$total_price', { $ifNull: ['$total', 0] }] }] } } } },
@@ -159,7 +167,7 @@ export class AdminReportsController {
       { kind: 'radiology', col: 'radiologybookings', state: '$state' },
       { kind: 'nursing', col: 'homecarebookings', state: '$state' },
     ];
-    const win = this.window(q);
+    const win = applyReportsMarketScope(this.window(q), resolveReportsMarketScope());
     const out: any[] = [];
     for (const k of kinds) {
       const groupBy = q.group_by === 'status' ? k.state : q.group_by === 'service' ? { $literal: k.kind } : DAY;
@@ -178,7 +186,7 @@ export class AdminReportsController {
   @Get('providers')
   async providers(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     const rows: any[] = await this.conn.collection('provider_profiles').aggregate([
-      { $match: this.window(q) },
+      { $match: applyReportsMarketScope(this.window(q), resolveReportsMarketScope()) },
       { $group: { _id: this.groupKey(q.group_by, { $ifNull: ['$provider_type', { $ifNull: ['$type', 'unknown'] }] }), count: { $sum: 1 } } },
       { $project: { bucket: '$_id', count: 1, _id: 0 } },
       { $sort: { bucket: 1 } },
@@ -190,7 +198,7 @@ export class AdminReportsController {
   @Get('patients')
   async patients(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     const rows: any[] = await this.conn.collection('users').aggregate([
-      { $match: { role: 'patient', ...this.window(q) } },
+      { $match: applyReportsMarketScope({ role: 'patient', ...this.window(q) }, resolveReportsMarketScope()) },
       { $group: { _id: DAY, count: { $sum: 1 } } },
       { $project: { bucket: '$_id', count: 1, _id: 0 } },
       { $sort: { bucket: 1 } },
@@ -202,8 +210,9 @@ export class AdminReportsController {
   /** Finance — commissions and VAT from provider_earning ledger rows (A1: the wallet store is dead). */
   @Get('finance')
   async finance(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    // M-05: the market FILTER dimension only — the ledger figures themselves are untouched (E-3 stays in R11-3 / B-02).
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
-      { $match: { type: 'provider_earning', ...this.window(q) } },
+      { $match: applyReportsMarketScope({ type: 'provider_earning', ...this.window(q) }, resolveReportsMarketScope()) },
       { $group: { _id: DAY, gross: { $sum: { $ifNull: ['$gross', '$amount'] } },
         commission: { $sum: { $ifNull: ['$commission', 0] } }, vat: { $sum: { $ifNull: ['$vat', 0] } }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id', gross: 1, commission: 1, vat: 1, count: 1, _id: 0 } },
@@ -232,7 +241,7 @@ export class AdminReportsController {
     const rows: any[] = await this.conn.collection('labbookings').aggregate([
       // Lab bookings carry `state` (RESULT_UPLOADED → REPORTED); turnaround ends at the first result
       // entry in state_history (updatedAt moves on later edits).
-      { $match: { state: { $in: ['RESULT_UPLOADED', 'REPORTED'] }, ...this.window(q) } },
+      { $match: applyReportsMarketScope({ state: { $in: ['RESULT_UPLOADED', 'REPORTED'] }, ...this.window(q) }, resolveReportsMarketScope()) },
       { $addFields: { _done: { $first: { $filter: { input: { $ifNull: ['$state_history', []] }, as: 'h', cond: { $in: ['$$h.to', ['RESULT_UPLOADED', 'REPORTED']] } } } } } },
       { $addFields: { _doneAt: { $ifNull: [{ $toDate: '$_done.at' }, '$updatedAt'] } } },
       { $group: { _id: DAY, count: { $sum: 1 }, avg_hours: { $avg: { $divide: [{ $subtract: ['$_doneAt', '$createdAt'] }, 3600000] } } } },
@@ -247,7 +256,7 @@ export class AdminReportsController {
   @Get('payments')
   async payments(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     const rows: any[] = await this.conn.collection('transactions').aggregate([
-      { $match: this.window(q) },
+      { $match: applyReportsMarketScope(this.window(q), resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, gateway: { $ifNull: ['$gateway', 'unknown'] }, status: { $ifNull: ['$status', 'unknown'] } },
         total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', gateway: '$_id.gateway', status: '$_id.status', total: 1, count: 1, _id: 0 } },
@@ -261,7 +270,7 @@ export class AdminReportsController {
   @Get('refunds')
   async refunds(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
-      { $match: { type: 'refund', ...this.window(q) } },
+      { $match: applyReportsMarketScope({ type: 'refund', ...this.window(q) }, resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, method: { $ifNull: ['$meta.method', 'unknown'] } },
         total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', method: '$_id.method', total: 1, count: 1, _id: 0 } },
@@ -297,16 +306,17 @@ export class AdminReportsController {
   /** B1: loyalty — earned vs redeemed points, discount SAR value, top earners. */
   @Get('loyalty')
   async loyalty(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    const scope = resolveReportsMarketScope();
     const [flow, top]: any[] = await Promise.all([
       this.conn.collection('loyalty_transactions').aggregate([
-        { $match: this.window(q) },
+        { $match: applyReportsMarketScope(this.window(q), scope) },
         { $group: { _id: { day: DAY, kind: { $ifNull: ['$kind', { $cond: [{ $gte: ['$points_delta', 0] }, 'earn', 'redeem'] }] } },
           points: { $sum: '$points_delta' }, discount_sar: { $sum: { $ifNull: ['$discount_sar', 0] } }, count: { $sum: 1 } } },
         { $project: { bucket: '$_id.day', kind: '$_id.kind', points: 1, discount_sar: 1, count: 1, _id: 0 } },
         { $sort: { bucket: 1, kind: 1 } },
       ]).toArray().catch(() => []),
       this.conn.collection('loyalty_transactions').aggregate([
-        { $match: { points_delta: { $gt: 0 }, ...this.window(q) } },
+        { $match: applyReportsMarketScope({ points_delta: { $gt: 0 }, ...this.window(q) }, scope) },
         { $group: { _id: '$user_id', earned: { $sum: '$points_delta' } } },
         { $sort: { earned: -1 } },
         { $limit: 50 },
@@ -349,7 +359,7 @@ export class AdminReportsController {
   @Get('ledger')
   async ledger(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
-      { $match: this.window(q) },
+      { $match: applyReportsMarketScope(this.window(q), resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, type: '$type' }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', type: '$_id.type', total: 1, count: 1, _id: 0 } },
       { $sort: { bucket: 1, type: 1 } },
