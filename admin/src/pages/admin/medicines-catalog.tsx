@@ -121,6 +121,25 @@ export default function MedicinesCatalogPage() {
   // Partial approval: per-request field selection + admin value overrides
   const [fieldSel, setFieldSel] = useState<Record<string, Record<string, boolean>>>({});
   const [overrides, setOverrides] = useState<Record<string, Record<string, any>>>({});
+  // Q59: needs_info — the admin's clarification message per request row
+  const [infoMsg, setInfoMsg] = useState<Record<string, string>>({});
+  const [infoOpen, setInfoOpen] = useState<Record<string, boolean>>({});
+  const [infoErr, setInfoErr] = useState<Record<string, string>>({});
+
+  const askForInfo = async (r: any) => {
+    const id = r.id || r._id;
+    const message = (infoMsg[id] || '').trim();
+    if (message.length < 5) { setInfoErr(prev => ({ ...prev, [id]: 'اكتب رسالة الاستيضاح (٥ أحرف على الأقل)' })); return; }
+    setBusy(id);
+    try {
+      await apiFetch(`/medicines/admin/change-requests/${id}/needs-info`, { method: 'POST', body: JSON.stringify({ message }) });
+      setInfoOpen(prev => ({ ...prev, [id]: false }));
+      setInfoErr(prev => { const next = { ...prev }; delete next[id]; return next; });
+      await loadRequests();
+    } catch (e: any) {
+      setInfoErr(prev => ({ ...prev, [id]: e?.message || 'فشل الإجراء' }));
+    } finally { setBusy(null); }
+  };
 
   // reports
   const [reports, setReports] = useState<any>(null);
@@ -627,9 +646,9 @@ export default function MedicinesCatalogPage() {
         {tab === 'requests' && (
           <div className="space-y-4">
             <div className="flex gap-2">
-              {['pending', 'approved', 'partially_approved', 'rejected'].map(s => (
+              {['pending', 'needs_info', 'approved', 'partially_approved', 'rejected'].map(s => (
                 <button key={s} onClick={() => setReqStatus(s)} className={`px-3 py-1.5 rounded-lg text-sm font-bold ${reqStatus === s ? 'bg-teal-600 text-white' : 'bg-white border text-slate-600'}`}>
-                  {s === 'pending' ? 'بانتظار المراجعة' : s === 'approved' ? 'معتمدة' : s === 'partially_approved' ? 'معتمدة جزئياً' : 'مرفوضة'}
+                  {s === 'pending' ? 'بانتظار المراجعة' : s === 'needs_info' ? 'بانتظار الاستيضاح' : s === 'approved' ? 'معتمدة' : s === 'partially_approved' ? 'معتمدة جزئياً' : 'مرفوضة'}
                 </button>
               ))}
             </div>
@@ -738,10 +757,23 @@ export default function MedicinesCatalogPage() {
                           </div>
                         )}
                         {r.note && <div className="text-sm text-slate-600 mt-1">ملاحظة: {r.note}</div>}
+                        {r.info_request?.message && <div className="text-sm text-amber-700 mt-1">طلب الاستيضاح: {r.info_request.message}</div>}
+                        {r.info_response?.note && <div className="text-sm text-teal-700 mt-1">رد المقترح: {r.info_response.note}</div>}
+                        {canUpdate && (reqStatus === 'pending' || reqStatus === 'needs_info') && infoOpen[r.id || r._id] && (
+                          <div className="mt-2">
+                            <textarea value={infoMsg[r.id || r._id] || ''} onChange={e => setInfoMsg(prev => ({ ...prev, [r.id || r._id]: e.target.value }))} className="border rounded px-2 py-1.5 w-full text-sm" rows={2} placeholder="ما الذي تحتاجه من المقترح لاستكمال المراجعة؟" />
+                            {infoErr[r.id || r._id] && <div className="text-xs text-red-600 mt-1">{infoErr[r.id || r._id]}</div>}
+                            <div className="flex gap-2 mt-1">
+                              <button onClick={() => askForInfo(r)} disabled={busy === (r.id || r._id)} className="bg-amber-500 text-white font-bold px-3 py-1 rounded-lg text-sm disabled:opacity-50">إرسال طلب الاستيضاح</button>
+                              <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: false }))} className="bg-white border text-slate-600 font-bold px-3 py-1 rounded-lg text-sm">إلغاء</button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      {canUpdate && reqStatus === 'pending' && (
+                      {canUpdate && (reqStatus === 'pending' || reqStatus === 'needs_info') && (
                         <div className="flex gap-2 items-start">
                           <button onClick={() => decideRequest(r, 'approve')} disabled={busy === (r.id || r._id)} className="bg-emerald-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">اعتماد</button>
+                          <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: !prev[r.id || r._id] }))} disabled={busy === (r.id || r._id)} className="bg-amber-100 text-amber-700 font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">طلب استيضاح</button>
                           <button onClick={() => decideRequest(r, 'reject')} disabled={busy === (r.id || r._id)} className="bg-red-100 text-red-700 font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">رفض</button>
                         </div>
                       )}

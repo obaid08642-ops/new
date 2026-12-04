@@ -1,6 +1,6 @@
 import { assertScanned } from '../storage/pending-scan';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
-import { Injectable, NotFoundException, Inject, BadRequestException, Logger, Optional, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, NotFoundException, Inject, BadRequestException, ForbiddenException, Logger, Optional, HttpException, HttpStatus } from '@nestjs/common';
 import { Permission } from '../../common/permissions';
 import { hasEffectivePermission } from '../../common/effective-permissions';
 import { Cron } from '@nestjs/schedule';
@@ -2030,7 +2030,7 @@ export class MedicinesService {
   async approveChangeRequest(requestId: string, adminId: string, opts: { overrides?: any; approved_fields?: string[] } = {}) {
     const r: any = await this.changeRequests.findOne({ id: requestId });
     if (!r) throw new NotFoundException('Request not found');
-    if (r.status !== 'pending') throw new BadRequestException(`Request already ${r.status}`);
+    if (r.status !== 'pending' && r.status !== 'needs_info') throw new BadRequestException(`Request already ${r.status}`);
 
     const overrides = this.pickEditable(opts?.overrides);
     let rejectedFields: string[] = [];
@@ -2087,13 +2087,72 @@ export class MedicinesService {
   async rejectChangeRequest(requestId: string, adminId: string, reason?: string) {
     const r: any = await this.changeRequests.findOne({ id: requestId });
     if (!r) throw new NotFoundException('Request not found');
-    if (r.status !== 'pending') throw new BadRequestException(`Request already ${r.status}`);
+    if (r.status !== 'pending' && r.status !== 'needs_info') throw new BadRequestException(`Request already ${r.status}`);
     await this.changeRequests.updateOne(
       { id: requestId },
       { $set: { status: 'rejected', reviewed_by: adminId, reviewed_at: new Date(), rejection_reason: reason || null, updatedAt: new Date() } },
     );
     this.audit('medicine.change_rejected', requestId, adminId, 'admin', { type: r.type, medicine_id: r.medicine_id, reason });
     return { ok: true };
+  }
+
+  /** Notify a registered reporter about their change request (guests have no account to notify). */
+  private notifyReporter(r: any, title: string, body: string) {
+    if (!r?.reporter_id || r.reporter_id === 'guest') return Promise.resolve();
+    return this.notifications.insertOne({
+      id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      user_id: r.reporter_id, role: r.reporter_role || 'patient', title_key: title, body_key: body, type: 'info', priority: 'normal',
+      data: { screen: '/medicines', request_id: r.id }, is_read: false, createdAt: new Date(), updatedAt: new Date(),
+    }).catch(() => {});
+  }
+
+  /** Admin: ask the reporter for clarification (Q59 needs_info state) — the request waits
+   *  in needs_info with the admin's message until the reporter responds or the admin decides. */
+  async requestChangeInfo(requestId: string, adminId: string, message: string) {
+    const text = String(message || '').trim();
+    if (!text) throw new BadRequestException('message is required');
+    const r: any = await this.changeRequests.findOne({ id: requestId });
+    if (!r) throw new NotFoundException('Request not found');
+    if (r.status !== 'pending' && r.status !== 'needs_info') throw new BadRequestException(`Request already ${r.status}`);
+    await this.changeRequests.updateOne(
+      { id: requestId },
+      { $set: { status: 'needs_info', info_request: { message: text, by: adminId, at: new Date() }, reviewed_by: adminId, reviewed_at: new Date(), updatedAt: new Date() } },
+    );
+    this.audit('medicine.change_info_requested', requestId, adminId, 'admin', { type: r.type, medicine_id: r.medicine_id });
+    await this.notifyReporter(r, 'مطلوب استيضاح عن اقتراحك', text);
+    return { ok: true, status: 'needs_info' };
+  }
+
+  /** Reporter: answer a needs_info request — updated fields merge over the original
+   *  suggestion (editable whitelist only) and the request returns to pending. */
+  async respondToChangeRequest(requestId: string, reporter: { id: string; role: string }, body: { changes?: any; note?: string }) {
+    const r: any = await this.changeRequests.findOne({ id: requestId });
+    if (!r) throw new NotFoundException('Request not found');
+    if (!reporter?.id || reporter.id === 'guest' || r.reporter_id !== reporter.id) throw new ForbiddenException('not_your_request');
+    if (r.status !== 'needs_info') throw new BadRequestException(`Request is ${r.status}, not needs_info`);
+    const extra = this.pickEditable(body?.changes);
+    const changes = { ...(r.changes || {}), ...extra };
+    if ((r.type === 'new_item') && !changes.name_ar && !changes.name_en) throw new BadRequestException('name_ar or name_en is required');
+    await this.changeRequests.updateOne(
+      { id: requestId },
+      { $set: { status: 'pending', changes, info_response: { note: body?.note || null, at: new Date() }, updatedAt: new Date() } },
+    );
+    await this.notifyAdmin('رد على طلب استيضاح', `وصل رد على الاقتراح: ${r.medicine_name || r.medicine_id || ''}`, { screen: '/admin/catalog-suggestions', request_id: requestId });
+    this.audit('medicine.change_info_responded', requestId, reporter.id, reporter.role, { type: r.type, medicine_id: r.medicine_id });
+    return { ok: true, status: 'pending' };
+  }
+
+  /** Reporter: their own change requests (any status), newest first. */
+  async listMyChangeRequests(reporterId: string, status?: string, page = 1, limit = 20): Promise<any> {
+    const safeLimit = clampPageInt(limit, 30, 100);
+    const filter: any = { reporter_id: reporterId };
+    if (status && status !== 'all') filter.status = status;
+    const [rows, total] = await Promise.all([
+      this.changeRequests.find(filter, { projection: { _id: 0 } })
+        .sort({ createdAt: -1 }).skip((clampPageInt(page, 1) - 1) * safeLimit).limit(safeLimit).toArray(),
+      this.changeRequests.countDocuments(filter),
+    ]);
+    return { data: rows, total, page: clampPageInt(page, 1), total_pages: Math.ceil(total / safeLimit) };
   }
 
   /** Admin: direct edit of any catalog item (search → edit → save, no request needed). */
