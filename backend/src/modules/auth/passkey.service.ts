@@ -50,9 +50,9 @@ export class PasskeyService {
   private get origin() {
     return webauthnOrigins();
   }
-  /** The single admin email subject to mandatory Passkey 2FA. */
+  /** The single admin email subject to mandatory Passkey 2FA. Empty when ADMIN_PASSKEY_EMAIL is unset: no designated account (fail closed). */
   get designatedEmail() {
-    return (process.env.ADMIN_PASSKEY_EMAIL || 'Obaid08642@gmail.com').trim().toLowerCase();
+    return (process.env.ADMIN_PASSKEY_EMAIL || '').trim().toLowerCase();
   }
 
   /**
