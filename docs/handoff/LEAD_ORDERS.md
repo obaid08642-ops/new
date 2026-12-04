@@ -1,5 +1,11 @@
 # Lead orders to the implementing agent (newest at the top)
 
+## 2026-12-04 lead: owner decision, Egypt and Saudi Arabia launch together; research before building the unknowns
+Owner: Egypt and Saudi Arabia are at the same level and launch together. Read `docs/handoff/LEAD_APPROVAL_2026-12-04.md` (sections B and E). Order of engineering is unchanged: Phase 0 merges, then the market chain M-01..M-05, step 8 stack, then the Egypt data/config pack.
+- Build the Egypt data/config pack as DATA ONLY (locations, catalogue registrations, onboarding field sets, licence types, MarketConfig values, legal text placeholders). Nothing is switched on; no Egypt traffic.
+- For everything unknown or disputed (Egyptian health-data law and cross-border transfer, provider licensing paths in Egypt and Saudi, payment methods and aggregators, tax/e-invoice, competitor behaviour, the `.eg`/`.com.eg` domain rules and cost) do a documented research pass FIRST: write findings with sources and a confidence note in `docs/research/<topic>.md` (public repo: no secrets, no personal data), mark each claim verified/unverified, and list the owner/lawyer questions in `docs/handoff/OWNER_QUESTIONS.md`. Never build on an unverified legal assumption.
+- Keep at most 5 PRs open; research PRs are docs-only and small.
+
 ## 2026-12-04 lead: CI capacity rules (owner-approved, binding from now)
 The GitHub runners are saturated (80+ queued runs). Each PR run costs about 30 checks, the 5 live-gate shards alone take 23-31 min each, and every `merge origin/main` into a PR restarts everything. So:
 1. **At most 5 PRs open at once.** Do not open a new PR until one of the open ones is merged or closed. If you have more than 5 open right now, close the lowest-priority ones (keep the money/security ones and the P0 follow-ups), they can be reopened later.
