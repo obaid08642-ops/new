@@ -1,4 +1,5 @@
 import { SlotService } from './slot.service';
+import { SLOT_BUFFER_MS } from './slot-overlap';
 import { outcomeFor } from '../provider-no-show/provider-no-show-rules';
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance } from '../../common/refund-policy-acceptance';
@@ -193,7 +194,7 @@ export class AppointmentsService {
 
     const duration = body.duration_minutes || 30;
     const slotEnd = new Date(slotStart.getTime() + duration * 60_000);
-    const paddedEnd = new Date(slotEnd.getTime() + 5 * 60_000); // 5-minute buffer between appointments
+    const paddedEnd = new Date(slotEnd.getTime() + SLOT_BUFFER_MS); // 5-minute buffer between appointments (shared rule: slot-overlap.ts, Q37)
 
     // Overlap Prevention Rule
     const overlapping = await this.apptModel.findOne({
@@ -1036,7 +1037,7 @@ export class AppointmentsService {
     }
 
     const newEnd = new Date(newStart.getTime() + appt.duration_minutes * 60_000);
-    const paddedEnd = new Date(newEnd.getTime() + 5 * 60_000);
+    const paddedEnd = new Date(newEnd.getTime() + SLOT_BUFFER_MS);
     const overlapping = await this.apptModel.findOne({
       doctor_id: appt.doctor_id,
       status: { $in: [APPT_STATES.PENDING, APPT_STATES.CONFIRMED, APPT_STATES.CHECKED_IN, APPT_STATES.IN_PROGRESS] },
