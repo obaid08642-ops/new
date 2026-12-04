@@ -31,6 +31,17 @@ describe('SA market config equals today\'s hard-wired values', () => {
     expect(p.trunk_prefix).toBe('0');
   });
   it('weekend is Friday and Saturday', () => expect(SA_CONFIG_V1.calendar.weekend).toEqual(['friday', 'saturday']));
+  it('payments (step 8): gateway auto-order is selectGateway\'s order and methods are the capabilities list', () => {
+    // The insertion order of REQUIRED_KEY in modules/payments/payment-gateway.ts, which selectGateway iterates.
+    expect(SA_CONFIG_V1.payments?.gateways).toEqual(['stripe', 'tap', 'moyasar', 'hyperpay']);
+    // The exact list getPharmacyCapabilities/getConsultationCapabilities advertised before step 8.
+    expect(SA_CONFIG_V1.payments?.methods).toEqual([
+      { id: 'card', kind: 'online' },
+      { id: 'apple-pay', kind: 'online' },
+      { id: 'google-pay', kind: 'online' },
+    ]);
+    expect(SA_CONFIG_V1.payments?.settlement_currency).toBe('SAR');
+  });
   it('no partner text: the platform operates SA', () => expect(SA_CONFIG_V1.branding.operated_by).toBeNull());
   it('is valid, and the seed objects are consistent', () => {
     expect(validateMarketConfig(SA_CONFIG_V1)).toEqual([]);

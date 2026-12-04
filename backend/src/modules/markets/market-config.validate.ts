@@ -37,5 +37,14 @@ export function validateMarketConfig(c: MarketConfig): string[] {
   if (!/^[0-9+]{2,15}$/.test(c?.emergency_numbers?.ambulance ?? '')) e.push('emergency_numbers.ambulance must be digits');
   const o = c?.branding?.operated_by;
   if (o !== null && (typeof o !== 'string' || !o.trim())) e.push('branding.operated_by must be null or text');
+  // payments is optional (stored rows predate blueprint step 8), but a present section must be whole:
+  // a half-written gateway list would silently change which processor a market charges through.
+  const pay = (c as MarketConfig | undefined)?.payments;
+  if (pay !== undefined) {
+    if (!pay || !Array.isArray(pay.gateways) || pay.gateways.length === 0 || pay.gateways.some((g) => typeof g !== 'string' || !g.trim())) e.push('payments.gateways must list gateway ids');
+    else if (new Set(pay.gateways).size !== pay.gateways.length) e.push('payments.gateways must not repeat a gateway');
+    if (!pay || !Array.isArray(pay.methods) || pay.methods.some((m) => !m || typeof m.id !== 'string' || !m.id.trim() || typeof m.kind !== 'string' || !m.kind.trim())) e.push('payments.methods must list {id, kind}');
+    if (!pay || typeof pay.settlement_currency !== 'string' || !/^[A-Z]{3}$/.test(pay.settlement_currency) || CURRENCY_EXPONENTS[pay.settlement_currency] === undefined) e.push('payments.settlement_currency must be an ISO 4217 code in the exponent table');
+  }
   return e;
 }

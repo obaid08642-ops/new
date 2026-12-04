@@ -19,4 +19,19 @@ export const SA_CONFIG_V1: MarketConfig = {
   phone: { default_dial: '+966', national_number_pattern: '^5\\d{8}$', trunk_prefix: '0', national_length: 9 },
   emergency_numbers: { ambulance: '997' },
   branding: { operated_by: null },
+  /**
+   * Step 8 as data: the gateway list is in the exact auto-selection order `selectGateway` has always
+   * used (the insertion order of REQUIRED_KEY in payment-gateway.ts: stripe, tap, moyasar, hyperpay),
+   * and the methods are the exact list the capabilities endpoints advertise today — so expressing SA
+   * payments as config changes nothing. `payment-gateway-registry.spec.ts` pins both equivalences.
+   */
+  payments: {
+    gateways: ['stripe', 'tap', 'moyasar', 'hyperpay'],
+    methods: [
+      { id: 'card', kind: 'online' },
+      { id: 'apple-pay', kind: 'online' },
+      { id: 'google-pay', kind: 'online' },
+    ],
+    settlement_currency: 'SAR',
+  },
 };

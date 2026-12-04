@@ -42,6 +42,8 @@ import { DurableEventsService, emitDurable } from '../durable-events/durable-eve
 import { paymentCompletedKey } from '../durable-events/payment-events.reconciler';
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { currentPaymentGateway, paymentsConfigFor } from './payment-gateway-registry';
 /**
  * Fallback for a failed or short-circuited payment-gateway operation.
  *
@@ -242,6 +244,35 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * Step 8 PR 1: the gateway for the request's market (registry in payment-gateway-registry.ts).
+   * Outside a market context — and for SA, whose registry entry is the boot adapter's behaviour
+   * expressed as data — this is the boot-time deployment adapter, so existing paths are unchanged.
+   * A non-SA market with no payments config throws market_payments_config_missing (fail-closed:
+   * never charge another market through the Saudi gateway).
+   */
+  private resolveGateway(): PaymentGateway {
+    return currentPaymentGateway(GATEWAY_FACTORIES) ?? this.adapter;
+  }
+
+  /**
+   * The payment methods a capabilities response advertises. With a market context they are the
+   * market's own list from its config (empty while no gateway of that market is configured);
+   * without one, the exact legacy list. The market list for SA is the legacy list (seed-pinned).
+   */
+  private advertisedMethods(): { id: string; kind: string }[] {
+    const ctx = currentMarketContext();
+    if (!ctx) {
+      const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
+      return configured
+        ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
+        : [];
+    }
+    const gateway = this.resolveGateway();
+    if (gateway.name === 'disabled') return [];
+    return paymentsConfigFor(ctx.market_id, ctx.config).methods.map((m) => ({ id: m.id, kind: m.kind }));
+  }
+
   private modelFor(k: string): Model<any> {
     const kind = normalizeKind(k);
     if (!kind) throw new BadRequestException('invalid_booking_kind');
@@ -359,10 +390,7 @@ export class PaymentsService {
     // #553: a paid order advertises nothing more to pay.
     if (order.payment_status === 'paid') throw new BadRequestException('booking_already_paid');
     const amount = this.pharmacyDueAmount(order);
-    const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
-    const methods = configured
-      ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
-      : [];
+    const methods = this.advertisedMethods();
     // The pharmacy's own estimate from the offer the patient selected (null when it gave none); never computed here.
     const offer: any = await this.txns.db!.collection('pharmacy_offers').findOne({ id: order.selected_offer_id }, { projection: { _id: 0, 'fulfillment.eta_minutes': 1 } });
     const eta = offer?.fulfillment?.eta_minutes;
@@ -387,14 +415,11 @@ export class PaymentsService {
     if (appt.payment_method && appt.payment_method !== 'card') throw new BadRequestException('card_payment_not_applicable');
     const amount = Math.round(Number(appt.total_price ?? 0) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('invalid_booking_amount');
-    const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
-    const methods = configured
-      ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
-      : [];
+    const methods = this.advertisedMethods();
     return {
       booking_id: appt.id,
       amount,
-      currency: DEFAULT_CURRENCY,
+      currency: currentMarketContext()?.currency || DEFAULT_CURRENCY,
       purpose: 'consultation_card_payment',
       methods,
     };
@@ -470,7 +495,8 @@ export class PaymentsService {
     const requestKey = String(idempotencyKey || '').trim();
     if (!requestKey || requestKey.length > 128) throw new BadRequestException('idempotency_key_required');
     // Fail fast when no gateway is configured: never create a transaction record.
-    if (this.adapter.name === 'disabled') throw new ServiceUnavailableException('payment_gateway_not_configured');
+    const gateway = this.resolveGateway();
+    if (gateway.name === 'disabled') throw new ServiceUnavailableException('payment_gateway_not_configured');
     const kind = normalizeKind(type);
     // Governed pharmacy orders live in pharmacy_orders — resolve them first.
     let booking: any;
@@ -534,7 +560,7 @@ export class PaymentsService {
     // live gateway intent for the same booking during an in-flight request.
     let txn: any;
     try {
-      txn = await this.txns.create({ booking_kind: kind, booking_id: id, patient_id: booking.patient_id || booking.patient_account_id, ...(user?.id && user.id !== (booking.patient_id || booking.patient_account_id) ? { payer_id: user.id } : {}), amount, gateway: this.adapter.name, method: normalizedMethod, status: 'initiating', idempotency_key: requestKey });
+      txn = await this.txns.create({ booking_kind: kind, booking_id: id, patient_id: booking.patient_id || booking.patient_account_id, ...(user?.id && user.id !== (booking.patient_id || booking.patient_account_id) ? { payer_id: user.id } : {}), amount, gateway: gateway.name, method: normalizedMethod, status: 'initiating', idempotency_key: requestKey });
     } catch (error: any) {
       if (error?.code === 11000) {
         const active: any = await this.txns.findOne({ booking_kind: kind, booking_id: { $eq: id }, status: { $in: ['initiating', 'pending', 'authorized'] } }).lean();
@@ -544,7 +570,7 @@ export class PaymentsService {
     }
     let intent: { intent_id: string; client_secret?: string; checkout_url?: string };
     try {
-      intent = await this.adapter.createIntent({ amount, currency: DEFAULT_CURRENCY, description: `Nabd ${kind} #${id.slice(0, 8)}`, metadata: { booking_id: id, kind }, return_ref: txn.id });
+      intent = await gateway.createIntent({ amount, currency: currentMarketContext()?.currency || DEFAULT_CURRENCY, description: `Nabd ${kind} #${id.slice(0, 8)}`, metadata: { booking_id: id, kind }, return_ref: txn.id });
     } catch (error: any) {
       // Fail-closed gateway (no keys configured) must surface as 503, not 502:
       // mark the reservation failed and rethrow the original 503.
@@ -554,7 +580,7 @@ export class PaymentsService {
       }
       // Never expose raw PSP responses or credentials to clients. Keep the detail in server logs for operations.
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Payment gateway intent failed adapter=${this.adapter.name} booking=${id} reason=${reason}`);
+      this.logger.error(`Payment gateway intent failed adapter=${gateway.name} booking=${id} reason=${reason}`);
       await this.txns.updateOne({ id: txn.id }, { $set: { status: 'failed', failure_reason: 'payment_gateway_unavailable' } });
       throw new BadGatewayException({ code: 'payment_gateway_unavailable', message: 'الدفع غير متاح حالياً' });
     }
