@@ -7,6 +7,7 @@ import {
   Permission, ROLE_PERMISSIONS, RequirePermissions,
   PERMISSION_LABELS_AR,
 } from '../../../common/permissions';
+import { StepUp } from '../../../common/step-up.guard';
 import { UserRole } from '../../../common/enums';
 import {
   CUSTOM_ROLE_KEY_RE, sanitizePermissions, validateReason,
@@ -136,6 +137,7 @@ export class AdminSecurityController {
     return docs.map(({ _id, ...r }: any) => ({ ...r, assigned_users: usageMap.get(r.key) || 0 }));
   }
 
+  @StepUp()
   @Post('rbac/roles')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async createRole(@Body() b: CreateRoleDto, @CurrentUser() me: any) {
@@ -173,6 +175,7 @@ export class AdminSecurityController {
     return clean;
   }
 
+  @StepUp()
   @Patch('rbac/roles/:id')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async updateRole(@Param('id') id: string, @Body() b: UpdateRoleDto, @CurrentUser() me: any) {
@@ -200,6 +203,7 @@ export class AdminSecurityController {
     return after;
   }
 
+  @StepUp()
   @Delete('rbac/roles/:id')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async deleteRole(@Param('id') id: string, @Body() b: DeleteRoleDto, @CurrentUser() me: any) {
@@ -219,6 +223,7 @@ export class AdminSecurityController {
   }
 
   /** Assign/unassign custom roles to an admin account. */
+  @StepUp()
   @Post('rbac/users/:userId/roles')
   @RequirePermissions(Permission.USER_EDIT, Permission.RBAC_MANAGE)
   async assignUserRoles(@Param('userId') userId: string, @Body() b: AssignUserRolesDto, @CurrentUser() me: any) {
