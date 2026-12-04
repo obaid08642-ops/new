@@ -216,6 +216,9 @@ import { MongoSelfHealService } from './common/database/mongo-selfheal.service';
         ...mongoConnectionOptions(),
         connectionFactory: (connection) => {
           connection.plugin(require('./common/database/audit.plugin').AuditPlugin);
+          // M-01 (finding D-3): runtime market_id stamping on the market-scoped collections. stampOnly = the
+          // plugin's read guard stays OFF here; each family turns it on in its own market-chain slice (M-02..M-05).
+          connection.plugin(require('./modules/markets/market-scope').marketScopePlugin, { stampOnly: true });
           return connection;
         },
       }),
