@@ -5,6 +5,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 import { UserRole } from '../../../common/enums';
 import { OrdersConsoleService } from './orders-console.service';
 import { CancelDto, RefundDto, CompensateDto, ReassignDto, AddInternalNoteDto, SlaExtendDto } from './admin-orders.dto';
+import { StepUp } from '../../../common/step-up.guard';
 
 /**
  * A2 — Order Lifecycle Console.
@@ -67,6 +68,7 @@ export class AdminOrdersConsoleController {
     return this.svc.cancel(kind, id, b?.reason, me);
   }
 
+  @StepUp()
   @Post(':kind/:id/refund')
   @RequirePermissions(Permission.ORDER_REFUND)
   refund(@Param('kind') kind: string, @Param('id') id: string, @Body() b: RefundDto, @CurrentUser() me: any) {

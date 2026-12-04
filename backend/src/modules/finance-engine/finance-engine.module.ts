@@ -36,6 +36,7 @@ import { v4 as uuid } from 'uuid';
 import { JwtAuthGuard, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { moyasarBase } from '../../common/moyasar-base';
 import { timedFetch } from '../../common/external-call';
 import { settlementDelayDefault, DEFAULT_COMMISSION_PERCENT, DEFAULT_VAT_PERCENT } from '../../common/commission-defaults';
@@ -1592,6 +1593,7 @@ export class AdminFinanceEngineController {
     return this.approvals.request(b?.type, b?.payload || {}, u.id, b?.reason);
   }
 
+  @StepUp()
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   @Post('approvals/:id/decide')
   async decideApproval(@CurrentUser() u: any, @Param('id') id: string, @Body() b: DecideApprovalDto) {

@@ -33,6 +33,7 @@ import { AiModule } from '../ai/ai.module';
 import { AiGatewayService } from '../ai/ai-gateway.service';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { PublicCache } from '../../common/public-cache.decorator';
 @Injectable()
 export class InsuranceService {
@@ -419,6 +420,7 @@ export class AdminInsuranceClaimsController {
 
   @Get() list(@Query('status') status?: string) { return this.svc.adminClaims(status); }
 
+  @StepUp()
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Post(':id/decide') decide(@CurrentUser() u: any, @Param('id') id: string, @Body() body: DecideClaimDto) {
     return this.svc.decideClaim(u, id, body?.approve === true, body?.note);
@@ -512,6 +514,7 @@ export class InsuranceController {
     return this.svc.listAllCompaniesWithNetworks();
   }
 
+  @StepUp()
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Post('companies')
@@ -521,6 +524,7 @@ export class InsuranceController {
   }
 
   /** Admin edit (whitelist): rename, logo, enable/disable. */
+  @StepUp()
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Patch('companies/:id')
@@ -548,6 +552,7 @@ export class InsuranceController {
   }
 
   /** Admin: delete a tier (network) from a company. */
+  @StepUp()
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Delete('companies/:companyId/networks/:networkId')
@@ -562,6 +567,7 @@ export class InsuranceController {
     return this.svc.listNetworks(companyId);
   }
 
+  @StepUp()
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Post('companies/:companyId/networks')
@@ -576,6 +582,7 @@ export class InsuranceController {
     return this.svc.listRules(networkId);
   }
 
+  @StepUp()
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Post('networks/:networkId/rules')

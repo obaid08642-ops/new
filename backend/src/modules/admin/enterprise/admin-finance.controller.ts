@@ -4,6 +4,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 import { UserRole } from '../../../common/enums';
 import { FinanceSuiteService, Granularity } from './finance-suite.service';
 import { UpdateConfigDto, ApprovePayoutDto, RejectPayoutDto } from './admin-finance.dto';
+import { StepUp } from '../../../common/step-up.guard';
 
 /**
  * A2 — Finance Suite: revenue dashboards, server-computed commissions/VAT,
@@ -32,6 +33,7 @@ export class AdminFinanceSuiteController {
     return this.svc.commissions({ from, to });
   }
 
+  @StepUp()
   @Post('commissions/config')
   @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
   updateConfig(@Body() b: UpdateConfigDto, @CurrentUser() me: any) {
@@ -50,18 +52,21 @@ export class AdminFinanceSuiteController {
     return this.svc.payoutQueue(status, parseInt(page, 10) || 1, parseInt(limit, 10) || 25);
   }
 
+  @StepUp()
   @Post('payouts/:id/approve')
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   approvePayout(@Param('id') id: string, @Body() b: ApprovePayoutDto, @CurrentUser() me: any) {
     return this.svc.approvePayout(id, me, b?.reason, 'approve');
   }
 
+  @StepUp()
   @Post('payouts/:id/execute')
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   executePayout(@Param('id') id: string, @Body() b: ApprovePayoutDto, @CurrentUser() me: any) {
     return this.svc.executePayout(id, me, b?.reason);
   }
 
+  @StepUp()
   @Post('payouts/:id/reject')
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   rejectPayout(@Param('id') id: string, @Body() b: RejectPayoutDto, @CurrentUser() me: any) {

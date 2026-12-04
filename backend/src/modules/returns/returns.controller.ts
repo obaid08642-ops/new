@@ -1,5 +1,6 @@
 import { PROVIDER_ROLES } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { Controller, Delete, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ReturnsService } from './returns.service';
 import { JwtAuthGuard, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
@@ -64,6 +65,7 @@ export class ReturnsController {
   }
 
   // A return decision refunds money: it names the permission of the returns page (finance.payout.approve).
+  @StepUp()
   @Post(':id/decide')
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
@@ -87,6 +89,7 @@ export class AdminReturnsController {
     return this.returnsService.adminList(status);
   }
 
+  @StepUp()
   @Post(':id/decide')
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   decide(@Param('id') id: string, @Body() body: DecideDto, @CurrentUser() adminUser: any) {

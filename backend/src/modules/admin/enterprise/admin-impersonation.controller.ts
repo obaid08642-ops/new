@@ -9,6 +9,7 @@ import { UserRole } from '../../../common/enums';
 import { validateReason } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
 import { StartDto, RevokeDto } from './admin-impersonation.dto';
+import { StepUp } from '../../../common/step-up.guard';
 
 @Controller('admin/impersonation')
 @UseGuards(JwtAuthGuard)
@@ -20,6 +21,7 @@ export class AdminImpersonationController {
     private readonly audit: AdminAuditService,
   ) {}
 
+  @StepUp()
   @Post('start')
   @RequirePermissions(Permission.USER_IMPERSONATE)
   async start(@Body() body: StartDto, @CurrentUser() me: any, @Req() req: any) {
