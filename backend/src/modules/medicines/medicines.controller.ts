@@ -415,7 +415,7 @@ export class MedicinesController {
     activeCatalogueStreams++;
     try {
     // Public endpoint: the same public catalogue gate as the search (approved and public only).
-    const filter = this.svc.publicStreamFilter(search, category && category !== 'all' ? category : undefined);
+    const filter = await this.svc.publicStreamFilterScoped(search, category && category !== 'all' ? category : undefined);
     const svcAny: any = this.svc as any;
     try {
       raw.write('{"items":[');

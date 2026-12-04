@@ -19,6 +19,7 @@ import { NursingCompatController } from './nursing-compat.controller';
 import { PatientHomeCareController } from './patient-home-care.controller';
 import { PatientNurseProfileController } from './nurse-profile.controller';
 import { InsuranceEngineModule } from '../insurance-engine/insurance-engine.module';
+import { MarketsModule } from '../markets/markets.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { InsuranceEngineModule } from '../insurance-engine/insurance-engine.modu
     SearchModule,
     ChatModule,
     InsuranceEngineModule,
+    MarketsModule,
     MongooseModule.forFeature([
       { name: 'HomeCareService', schema: HomeCareServiceSchema },
       { name: 'NurseProvider', schema: NurseProviderSchema },
