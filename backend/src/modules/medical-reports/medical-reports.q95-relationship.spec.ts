@@ -34,7 +34,11 @@ function build(rows: Rows) {
       },
       find: (filter: any) => ({
         limit: () => ({
-          toArray: async () => (rows[name] || []).filter((r) => !filter?.patient_id?.$eq || r.patient_id === filter.patient_id.$eq),
+          toArray: async () => (rows[name] || []).filter((r) => {
+            if (filter?.patient_id?.$eq && r.patient_id !== filter.patient_id.$eq) return false;
+            if (Array.isArray(filter?.state?.$nin) && filter.state.$nin.includes(r.state)) return false;
+            return true;
+          }),
         }),
       }),
     }),
@@ -80,6 +84,27 @@ describe('Q95 care relationship on POST /medical-reports', () => {
     expect(own.seen.created.lab_booking_id).toBe('lb1');
     const other = build({ lab_bookings: [{ id: 'lb2', patient_id: 'p1', lab_id: 'other-lab' }] });
     await expect(other.svc.create(lab, { ...body, lab_booking_id: 'lb2' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('a cancelled lab booking alone does NOT establish a relationship via the fallback (LOW fix)', async () => {
+    const lab = { id: 'lab-user', role: 'lab' };
+    const { svc, seen } = build({ lab_bookings: [{ id: 'lb3', patient_id: 'p1', lab_id: 'prof-1', state: 'CANCELLED' }] });
+    await expect(svc.create(lab, { ...body })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(seen.created).toBeNull();
+  });
+
+  it('a cancelled radiology booking alone does NOT establish a relationship via the fallback (LOW fix)', async () => {
+    const rad = { id: 'rad-user', role: 'radiology' };
+    const { svc, seen } = build({ radiology_bookings: [{ id: 'rb1', patient_id: 'p1', radiology_id: 'prof-1', state: 'CANCELLED' }] });
+    await expect(svc.create(rad, { ...body })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(seen.created).toBeNull();
+  });
+
+  it('a live (non-cancelled) lab booking still establishes a relationship via the fallback', async () => {
+    const lab = { id: 'lab-user', role: 'lab' };
+    const { svc, seen } = build({ lab_bookings: [{ id: 'lb4', patient_id: 'p1', lab_id: 'prof-1', state: 'REPORTED' }] });
+    await svc.create(lab, { ...body });
+    expect(seen.created.patient_id).toBe('p1');
   });
 
   it('admin is exempt (platform-issued reports)', async () => {
