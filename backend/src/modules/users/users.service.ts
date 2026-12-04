@@ -306,8 +306,12 @@ export class UsersService {
     for (const key of UsersService.NOTIFICATION_PREFERENCES) if (typeof sourcePreferences[key] === 'boolean') preferences[key] = sourcePreferences[key];
     // Emergency alerts always go out (NotificationsService.deliveryPrefs), so the stored value is always true.
     preferences.emergency = true;
-    // The flat read the apps use: the preferences plus the two categories they share.
-    return { channels, categories, preferences: { ...preferences, appointments: categories.appointments, orders: categories.orders } };
+    // The flat read the apps use: the preferences plus the two categories they share,
+    // ALSO at the top level — the apps read stored[key] flat (useFlags), so nesting the
+    // flat keys under `preferences` alone made every toggle read back as its default
+    // after a reload (Q38 remainder). The nested shape is kept for existing readers.
+    const flat = { ...preferences, appointments: categories.appointments, orders: categories.orders };
+    return { channels, categories, preferences: flat, ...flat };
   }
 
   private validateNotificationPatch(body: any) {
