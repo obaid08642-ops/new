@@ -6,9 +6,9 @@ import { queryInt } from '../../common/safe-query';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { ingredientsVocabulary } from './ingredients';
 import { CurrentUser, JwtAuthGuard, Public, Roles } from '../../common/auth.guard';
-import { UserRole } from '../../common/enums';
+import { PROVIDER_ROLES, UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
-import { SuggestChangeDto, SuggestNewItemDto, AdminUpdateCatalogDto, AdminCreateDto, LookupBarcodeDto, CompareDto, ReportShortageDto, RejectShortageDto, SetAvailabilityDto, SuggestImageDto, RejectImageDto, RejectChangeDto, AdminDeleteDto, ImportJsonDto, ImportCsvDto, ManualEntryDto, ApproveChangeDto, AdminApproveCatalogDto, AdminBulkApproveCatalogDto} from './medicines.dto';
+import { SuggestChangeDto, SuggestNewItemDto, AdminUpdateCatalogDto, AdminCreateDto, LookupBarcodeDto, CompareDto, ReportShortageDto, RejectShortageDto, SetAvailabilityDto, SuggestImageDto, RejectImageDto, RejectChangeDto, NeedsInfoChangeDto, RespondChangeDto, AdminDeleteDto, ImportJsonDto, ImportCsvDto, ManualEntryDto, ApproveChangeDto, AdminApproveCatalogDto, AdminBulkApproveCatalogDto} from './medicines.dto';
 
 /** GET /medicines/stream: calls being served by this process, and the most it serves at once. */
 let activeCatalogueStreams = 0;
@@ -253,6 +253,20 @@ export class MedicinesController {
     return this.svc.suggestNewItem(user || { id: 'guest', role: 'guest' }, body || {});
   }
 
+  /** Signed-in reporter: their own change requests (incl. needs_info + the admin's message) */
+  @Get('my-change-requests')
+  @Roles(UserRole.PATIENT, UserRole.ADMIN, ...PROVIDER_ROLES) // Q59: the class default is ADMIN, but a suggestion's reporter is any registered account (the suggest routes are public) — the service enforces ownership by reporter id
+  myChangeRequests(@CurrentUser() user: any, @Query('status') status?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.svc.listMyChangeRequests(user.id, status, queryInt(page, 1), queryInt(limit, 20));
+  }
+
+  /** Signed-in reporter: answer a needs_info request on their own suggestion */
+  @Post('change-requests/:requestId/respond')
+  @Roles(UserRole.PATIENT, UserRole.ADMIN, ...PROVIDER_ROLES) // Q59: same reporter set as my-change-requests above
+  respondChange(@Param('requestId') requestId: string, @CurrentUser() user: any, @Body() body: RespondChangeDto) {
+    return this.svc.respondToChangeRequest(requestId, user, body || {});
+  }
+
   /** Admin: the closed lists the ingredients review form offers (INN table, dosage forms, routes, strength units). Admin-only. */
   @Get('admin/ingredients/vocab')
   @Roles(UserRole.ADMIN)
@@ -281,6 +295,14 @@ export class MedicinesController {
   @Roles(UserRole.ADMIN)
   rejectChange(@Param('requestId') requestId: string, @CurrentUser('id') by: string, @Body() body: RejectChangeDto) {
     return this.svc.rejectChangeRequest(requestId, by, body?.reason);
+  }
+
+  /** Admin: ask the reporter for clarification (Q59 needs_info state) */
+  @RequirePermissions(Permission.CATALOG_UPDATE)
+  @Post('admin/change-requests/:requestId/needs-info')
+  @Roles(UserRole.ADMIN)
+  needsInfoChange(@Param('requestId') requestId: string, @CurrentUser('id') by: string, @Body() body: NeedsInfoChangeDto) {
+    return this.svc.requestChangeInfo(requestId, by, body?.message);
   }
 
   /** Admin: direct edit of any catalog item (search → edit → save) */
