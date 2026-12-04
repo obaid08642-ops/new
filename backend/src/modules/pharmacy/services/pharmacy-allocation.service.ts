@@ -1,4 +1,5 @@
 import { moneyShadows } from '../../../common/halala-shadow';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, ConflictException, ServiceUnavailableException, Inject, Logger } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
@@ -103,6 +104,7 @@ export class PharmacyAllocationService {
   async listForProvider(user: any, status?: string) {    assertProvider(user);
     const q: any = { pharmacy_account_id: user.id };
     if (status) q.status = status;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const rows: AllocationRow[] = await this.allocs.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean();
     // Each row says whether its order waits for this pharmacy to record the insurer's
     // decision (relay only, owner decision 35), so the Orders card can open that form inline.

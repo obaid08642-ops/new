@@ -15,6 +15,7 @@ import { PharmacyAllocationRepository } from "./repositories/pharmacyallocation.
 import { PharmacyAllocationService, buildQuoteHash, recalcAllocationTotals } from './pharmacy-allocation.service';
 import { assertSubstituteInsidePrescription } from './rx-rules';
 import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 
 const BLOCK_PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: 'phone_e164', re: /(\+?\d{1,3}[-.\s]?)?(\(?\d{2,4}\)?[-.\s]?){2,4}\d{2,4}/g },
@@ -83,6 +84,7 @@ export class PharmacyChatService {
     else if (isPharmacy(user)) q.pharmacy_account_id = user.id;
     else throw new ForbiddenException();
     if (order_id) q.order_id = order_id;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const threads: any[] = await this.threads.find(q).sort({ updatedAt: -1 }).lean();
     return this.withSummaries(threads);
   }

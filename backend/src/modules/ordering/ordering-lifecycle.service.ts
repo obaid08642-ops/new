@@ -13,6 +13,7 @@ import { KIND_CATALOG, LIFECYCLE, OrderingService } from './ordering.service';
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { cancelReasonOf } from './cancel-reason';
 import { DEFAULT_EMERGENCY_NUMBER } from '../../common/market-defaults';
+import { stampMarketFields } from '../markets/market-scope';
 
 // M7: after the booking and the safeguards. The provider confirms in time (else auto-cancel, refund started, next best offered),
 // the visit (staff, 4-digit arrival code that locks after 3 wrong tries), preparation reminders, results with trends,
@@ -308,9 +309,11 @@ export class OrderingLifecycleService implements OnModuleInit {
     }
     const values = dto.values.map((v) => ({ catalog_id: v.catalog_id, value: v.value, unit: v.unit.trim(), range: { low: v.range.low, high: v.range.high }, flag: v.value < v.range.low ? 'low' : v.value > v.range.high ? 'high' : 'normal' }));
     const now = new Date();
+    // M-03: a born results row carries its booking's market (raw driver — explicit stamp in $setOnInsert).
+    const resultOnInsert = { id: `res_${randomUUID()}`, booking_id: id, patient_id: b.patient_id, provider_account_id: provider.id, created_at: now };
     const res = await this.conn.collection(RESULTS).updateOne(
       { booking_id: id },
-      { $set: { values, updated_at: now }, $setOnInsert: { id: `res_${randomUUID()}`, booking_id: id, patient_id: b.patient_id, provider_account_id: provider.id, created_at: now } },
+      { $set: { values, updated_at: now }, $setOnInsert: { ...resultOnInsert, ...stampMarketFields(resultOnInsert) } },
       { upsert: true },
     );
     if (res.upsertedCount) await this.ordering.bump(provider.id, 'completed');
