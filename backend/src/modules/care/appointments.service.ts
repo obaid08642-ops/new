@@ -32,6 +32,7 @@ import { consultationPricing } from './consultation-pricing';
 import { buildQuote, readQuoteVatRate } from '../../common/quote';
 import { PAYMENT_METHODS_BY_CONTEXT } from '../../common/payment-policy';
 import { isLicenceLapsed } from '../../common/provider-licence';
+import { applyOrdersMarketScope, resolveOrdersMarketScope } from '../markets/orders-market-scope';
 
 /**
  * Appointment lifecycle service.
@@ -367,6 +368,7 @@ export class AppointmentsService {
   async adminList(limit = 50, status?: ApptState) {
     const q: any = {};
     if (status) q.status = status;
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(limit).lean().catch(() => []);
     // The oversight list says who and with whom (two batched lookups for the page, never one per row).
     const patientIds = [...new Set(rows.map((r) => r.patient_id).filter(Boolean).map(String))];
@@ -400,6 +402,7 @@ export class AppointmentsService {
         q.patient_id = user.id;
     }
     if (status) q.status = status;
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ slot_start: -1 }).limit(200).lean();
     // needs-review 2-web#7: the list carries the doctor's name and the specialty in every locale, like the detail
     // (one lookup for all the doctors of the page), so the appointments list can say who and what.
@@ -872,6 +875,7 @@ export class AppointmentsService {
     } else {
       q.patient_id = user?.id;
     }
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ slot_start: -1 }).limit(100);
     return rows.map((r: any) => {
       const o = r?.toObject ? r.toObject() : r;

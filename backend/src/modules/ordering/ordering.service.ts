@@ -13,6 +13,7 @@ import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { LabsService } from '../labs/labs.service';
 import { MedicalOrdersService } from '../medical-orders/medical-orders.service';
 import { CreateOrderingBookingDto, QuoteDto, WindowsQueryDto } from './ordering.dto';
+import { stampMarketFields } from '../markets/market-scope';
 import {
   reliabilityRates, areaKey, Candidate, haversineKm, homeWindows, isOfferedWindow, Mode, mergeWeights, rank, round1, round2, sortCompare, suggestSplit, totalOf,
 } from './ordering-engine';
@@ -161,11 +162,13 @@ export class OrderingService implements OnModuleInit {
     }
 
     const quote_id = `oq_${randomUUID()}`;
-    await this.conn.collection(QUOTES).insertOne({
+    const quoteDoc = {
       id: quote_id, patient_id: user.id, service_kind: kind, payer: context.payer, family_member_id: context.family_member_id ?? null,
       context: { mode: context.mode, lat: context.lat, lng: context.lng }, groups: stored,
       created_at: now, expires_at: new Date(now.getTime() + QUOTE_TTL_MS), purge_at: new Date(now.getTime() + QUOTE_TTL_MS + PURGE_AFTER_MS),
-    } as never);
+    };
+    // M-03: a raw-driver writer — Mongoose hooks never see it, so the market stamp is explicit (M-01's stampMarketFields).
+    await this.conn.collection(QUOTES).insertOne({ ...quoteDoc, ...stampMarketFields(quoteDoc) } as never);
 
     const first = sections[0];
     const priced = sections.every((s) => s.from_price);
@@ -227,9 +230,12 @@ export class OrderingService implements OnModuleInit {
 
   /** The booking's lifecycle record: the confirm deadline (none for an insured booking, which waits for the approval), the arrival code, the lock. */
   async registerLifecycle(bookingId: string, patientId: string, providerAccountId: string, quoteId: string, deadline: Date | null, confirmed = false) {
+    // M-03: the lifecycle row is born with the booking's market (raw driver — explicit stamp in $setOnInsert,
+    // so an existing row never changes market).
+    const onInsert = { booking_id: bookingId, patient_id: patientId, provider_account_id: providerAccountId, quote_id: quoteId, confirm_deadline_at: deadline, confirmed_at: confirmed ? new Date() : null, created_at: new Date() };
     await this.conn.collection(LIFECYCLE).updateOne(
       { booking_id: bookingId },
-      { $setOnInsert: { booking_id: bookingId, patient_id: patientId, provider_account_id: providerAccountId, quote_id: quoteId, confirm_deadline_at: deadline, confirmed_at: confirmed ? new Date() : null, created_at: new Date() } },
+      { $setOnInsert: { ...onInsert, ...stampMarketFields(onInsert) } },
       { upsert: true },
     );
   }
@@ -434,8 +440,10 @@ export class OrderingService implements OnModuleInit {
 
     // the quote is used once: the unique index on quote_id is the claim, taken before the bookings are written
     const groupId = `og_${randomUUID()}`;
+    const groupDoc = { id: groupId, patient_id: user.id, quote_id: quote.id, service_kind: 'lab', status: 'creating', created_at: now };
     try {
-      await this.conn.collection(GROUPS).insertOne({ id: groupId, patient_id: user.id, quote_id: quote.id, service_kind: 'lab', status: 'creating', created_at: now } as never);
+      // M-03: raw-driver writer — explicit market stamp (M-01's stampMarketFields), as in quote().
+      await this.conn.collection(GROUPS).insertOne({ ...groupDoc, ...stampMarketFields(groupDoc) } as never);
     } catch (e) {
       if ((e as { code?: number }).code === 11000) throw new ConflictException('quote_already_booked');
       throw e;
