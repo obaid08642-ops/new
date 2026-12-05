@@ -72,6 +72,11 @@ export class ReplyDto {
   @IsOptional()
   @IsString()
   message?: string;
+
+  // FP-A-33 (E-5): an internal reply is a staff note (internal_notes), not a patient-visible thread message.
+  @IsOptional()
+  @IsBoolean()
+  internal?: boolean;
 }
 
 export class AdminUpdateDto {
@@ -82,6 +87,13 @@ export class AdminUpdateDto {
   @IsOptional()
   @IsString()
   assigned_to?: string;
+
+  // FP-A-33 (E-5): programme wording for the same field — the assignee picker sends `assignee`;
+  // the controller resolves `assignee ?? assigned_to` so both spellings assign the same ticket field.
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  assignee?: string;
 }
 
 export class SupportSettingsDto {

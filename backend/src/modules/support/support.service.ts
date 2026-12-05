@@ -7,6 +7,31 @@ import { SupportRequestRepository } from "./repositories/supportrequest.reposito
 import { PatientSettingsRepository } from "./repositories/patientsettings.repository";
 
 
+/**
+ * FP-A-33 (E-5): support SLA, in hours from ticket creation (or from assignment for
+ * pre-SLA tickets), by priority. This is the ONLY place the support SLA is defined —
+ * no SLA constants existed in the support module before this slice (the unrelated
+ * sla_logs collection tracks provider order response times, not support tickets).
+ */
+export const SUPPORT_SLA_HOURS: Record<string, number> = {
+  urgent: 4,
+  high: 8,
+  medium: 24,
+  low: 72,
+};
+
+export function supportSlaDueAt(priority: unknown, from: Date = new Date()): Date {
+  const hours = SUPPORT_SLA_HOURS[String(priority || 'medium').trim().toLowerCase()] ?? SUPPORT_SLA_HOURS.medium;
+  return new Date(from.getTime() + hours * 3_600_000);
+}
+
+/** A ticket breaches its SLA when the deadline has passed and it is not resolved/closed. */
+export function isSlaBreached(ticket: { sla_due_at?: Date | string | null; status?: string }, now: Date = new Date()): boolean {
+  if (!ticket?.sla_due_at) return false;
+  if (ticket.status === SupportStatus.RESOLVED || ticket.status === SupportStatus.CLOSED) return false;
+  return new Date(ticket.sla_due_at).getTime() < now.getTime();
+}
+
 @Injectable()
 export class SupportService {
   constructor(
@@ -33,6 +58,7 @@ export class SupportService {
       attachments: body.attachments || [],
       source_role: user.role || 'patient',
       priority: body.priority || 'medium',
+      sla_due_at: supportSlaDueAt(body.priority || 'medium'),
       thread: [{ by: user.id, role: user.role || 'patient', message: body.message.trim(), at: new Date() }],
     });
     return r.toObject();
@@ -90,28 +116,52 @@ export class SupportService {
     return r;
   }
 
-  async reply(user: any, id: string, message: string) {
+  async reply(user: any, id: string, message: string, opts?: { internal?: boolean }) {
     if (!message?.trim()) throw new BadRequestException('message required');
     const r = await this.req.findOne({ id });
     if (!r) throw new NotFoundException();
     if (r.user_id !== user.id && user.role !== 'admin') throw new NotFoundException();
+    if (opts?.internal) {
+      // FP-A-33 (E-5): internal notes are staff-only — never in the patient thread,
+      // and they are not a response, so they never stamp first_response_at.
+      if (user.role !== 'admin') throw new NotFoundException();
+      if (!Array.isArray(r.internal_notes)) r.internal_notes = [];
+      r.internal_notes.push({ by: user.id, message: message.trim(), at: new Date() });
+      await r.save();
+      return r.toObject();
+    }
     r.thread.push({ by: user.id, role: user.role || 'patient', message: message.trim(), at: new Date() });
+    // FP-A-33 (E-5): the first admin reply stamps first_response_at exactly once;
+    // later replies (and patient replies) never move it.
+    if (user.role === 'admin' && !r.first_response_at) r.first_response_at = new Date();
     await r.save();
     return r.toObject();
   }
 
   
-  async adminList(status?: string) {
+  async adminList(status?: string, opts?: { breached?: boolean }) {
     const q: any = {};
     if (status) q.status = status;
+    // FP-A-33 (E-5): breach filter — past sla_due_at and still open/in progress.
+    if (opts?.breached) {
+      q.sla_due_at = { $lt: new Date() };
+      if (!status) q.status = { $in: [SupportStatus.OPEN, SupportStatus.IN_PROGRESS] };
+    }
     return this.req.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200);
   }
-  async adminUpdateStatus(id: string, status: string, assigned_to: string) {
-    if (!Object.values(SupportStatus).includes(status as any)) throw new BadRequestException('bad status');
+  async adminUpdateStatus(id: string, status: string, assigned_to?: string) {
+    // Status is optional since FP-A-33: an assignee-only PATCH (the picker) must not
+    // need to resend a status. A status that IS sent is still validated as before.
+    if (status !== undefined && !Object.values(SupportStatus).includes(status as any)) throw new BadRequestException('bad status');
     const r = await this.req.findOne({ id });
     if (!r) throw new NotFoundException();
-    r.status = status as any;
-    if (assigned_to !== undefined) r.assigned_to = assigned_to;
+    if (status !== undefined) r.status = status as any;
+    if (assigned_to !== undefined) {
+      r.assigned_to = assigned_to;
+      // FP-A-33 (E-5): SLA set on assign — tickets created before sla_due_at existed
+      // get their deadline from the assignment moment, per their priority.
+      if (assigned_to && !r.sla_due_at) r.sla_due_at = supportSlaDueAt(r.priority);
+    }
     if (status === SupportStatus.RESOLVED) r.resolved_at = new Date();
     await r.save();
     return r.toObject();
@@ -191,6 +241,7 @@ export class SupportService {
       attachments: [],
       source_role: user.role || 'patient',
       priority: 'low',
+      sla_due_at: supportSlaDueAt('low'),
       thread: [{ by: user.id, role: user.role || 'patient', message, at: new Date() }],
     });
     return { success: true, id: r.id, tracking_id: r.tracking_id };
