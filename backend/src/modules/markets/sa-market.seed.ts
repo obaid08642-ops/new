@@ -48,7 +48,13 @@ export const SA_CONFIG_V1: MarketConfig = {
   },
   locales: { default: 'ar', enabled: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] },
   phone: { default_dial: '+966', national_number_pattern: '^5\\d{8}$', trunk_prefix: '0', national_length: 9 },
-  emergency_numbers: { ambulance: '997' },
+  /**
+   * Emergency codes from the CST National Numbering Plan (Annex 12, cst.gov.sa/about/Numbering):
+   * 997 Saudi Red Crescent, 998 Civil Defense, 999 Police, 911 Ministry of Interior — the unified
+   * number, answered in the Makkah, Madinah, Riyadh and Eastern Province centres; the dedicated
+   * numbers work Kingdom-wide. Cross-checked against the GOV.SA emergency contact list.
+   */
+  emergency_numbers: { ambulance: '997', police: '999', fire: '998', unified: '911' },
   branding: { operated_by: null },
   /**
    * Step 8 as data: the gateway list is in the exact auto-selection order `selectGateway` has always

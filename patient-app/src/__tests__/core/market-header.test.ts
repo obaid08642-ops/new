@@ -75,7 +75,7 @@ describe('apiFetch sends the hint', () => {
   });
 
   it('sends the applied market after a market fetch', async () => {
-    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo' });
+    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
     const seen = stubFetch();
     await apiFetch('/ping');
     expect(seen[0].headers.get('x-market')).toBe('EG');
