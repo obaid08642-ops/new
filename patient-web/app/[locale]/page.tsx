@@ -14,6 +14,7 @@ import { readHomeContent, readPublicConfig, isWebMaintenance, selectHomeSections
 import { PublicDataUnavailableError } from "@/lib/api/public-unavailable";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { isPathHidden } from "@/lib/modules";
+import { getMarketConfig } from "@/lib/market/market-config";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -61,15 +62,17 @@ export default async function LandingPage({ params }: Props) {
   const url = localizedUrl(locale);
   const specialties = await getTranslations({ locale, namespace: "SpecialtyNames" });
 
-  // Doctors and the public config are the page's data. A FAILURE of either (no answer, or a 5xx) throws: Next then keeps the
+  // Doctors, the public config and the market are the page's data. A FAILURE of the doctors read or the config (no answer, or a 5xx) throws: Next then keeps the
   // last good copy of this page (stale-if-error, #302), and with no copy the nonce server answers with the unavailable page
-  // (503, with a retry; owner decision 2026-10-06). Caching an error or an empty page would replace the good copy. An empty
+  // (503, with a retry; owner decision 2026-10-06). The market read never throws (it falls back to the launch-market defaults),
+  // so it cannot put the page into the error state. Caching an error or an empty page would replace the good copy. An empty
   // answer or a missing optional part (the curated sections) still just hides.
   const disabled = await getDisabledModules();
-  const [doctorsResponse, config, content] = await Promise.all([
+  const [doctorsResponse, config, content, market] = await Promise.all([
     getPublicDoctors().catch(() => null),
     readPublicConfig(),
     readHomeContent(),
+    getMarketConfig(),
   ]);
   if (isOutage(doctorsResponse) || config.failed) throw new PublicDataUnavailableError("home");
   const doctors = extractDoctors(await doctorsResponse?.json().catch(() => null)).slice(0, 4);
@@ -130,7 +133,7 @@ export default async function LandingPage({ params }: Props) {
         <HomeQuickTiles locale={locale} disabled={disabled} labels={{ shortcuts: browse("hubShortcuts"), reminders: browse("hubReminders"), orders: browse("hubOrders") }} />
         <AiCard locale={locale} t={t} disabled={disabled} />
         <CuratedSections sections={homeSections} locale={locale} t={t} disabled={disabled} />
-        <DoctorsSection doctors={isPathHidden(`/${locale}/consultations`, disabled) ? [] : doctors} locale={locale} t={t} specialties={specialties} />
+        <DoctorsSection doctors={isPathHidden(`/${locale}/consultations`, disabled) ? [] : doctors} locale={locale} t={t} specialties={specialties} timezone={market.timezone} />
       </div>
     </HomeShell>
   );
