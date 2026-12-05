@@ -26,7 +26,11 @@ export const BH_CONFIG_V1: MarketConfig = {
   calendar: { weekend: ['friday', 'saturday'] },
   locales: { default: 'en', enabled: ['en', 'ar'] },
   phone: { default_dial: '+973', national_number_pattern: '^[36]\\d{7}$', trunk_prefix: '', national_length: 8 },
-  emergency_numbers: { ambulance: '999' },
+  /**
+   * Bahrain's National Portal (bahrain.bh, "Emergency Call Centre") states that 999 covers all
+   * emergency services — fire, police and ambulance — so the one number fills every field.
+   */
+  emergency_numbers: { ambulance: '999', police: '999', fire: '999', unified: '999' },
   branding: { operated_by: null },
 };
 

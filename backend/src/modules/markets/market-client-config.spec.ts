@@ -14,6 +14,7 @@ describe('marketClientConfig (SA)', () => {
     expect(c.timezone).toBe('Asia/Riyadh');
     expect(c.phone.default_dial).toBe('+966');
     expect(c.emergency_numbers.ambulance).toBe('997');
+    expect(c.emergency_numbers).toEqual({ ambulance: '997', police: '999', fire: '998', unified: '911' });
     expect(c.weekend).toEqual(['friday', 'saturday']);
     expect(c.holidays).toHaveLength(20);
     expect(c.holidays).toContainEqual({ date: '2026-09-23', name: 'national_day' });
@@ -31,6 +32,23 @@ describe('marketClientConfig (SA)', () => {
   });
   it('an unregistered market has no address template: it throws, never a Saudi one', () => {
     expect(() => marketClientConfig({ ...ctx, market_id: 'ZZ9' })).toThrow('plugin_not_found');
+  });
+});
+
+describe('marketClientConfig (BH) — emergency numbers stay in their own market', () => {
+  registerBhInternalTest();
+  const bhCtx = { market_id: 'BH', country: 'BH', operator_id: BH_OPERATOR.id, currency: 'BHD', timezone: 'Asia/Bahrain', config_version: 1, source: 'header' as const, config: BH_CONFIG_V1 };
+  it('a BH context surfaces the Bahraini 999 set, never the Saudi numbers', () => {
+    const c = marketClientConfig(bhCtx);
+    expect(c.emergency_numbers).toEqual({ ambulance: '999', police: '999', fire: '999', unified: '999' });
+    const json = JSON.stringify(c.emergency_numbers);
+    for (const sa of ['997', '998', '911']) expect(json).not.toContain(sa);
+  });
+  it('an SA context never surfaces the BH set as its own', () => {
+    const c = marketClientConfig(ctx);
+    expect(c.emergency_numbers.ambulance).toBe('997');
+    expect(c.emergency_numbers.fire).toBe('998');
+    expect(c.emergency_numbers.unified).toBe('911');
   });
 });
 
