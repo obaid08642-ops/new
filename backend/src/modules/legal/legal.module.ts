@@ -3,6 +3,7 @@
  * legal_policies: version + effective_date + change_log + content_ar/en (EN fallback)
  * legal_acceptances: { user_id, policy_key, version, timestamp, device, ip, platform }
  * finance_config: commissions per service type + per provider + payout rules (DB-driven)
+ * Since A-48 a legal_policies row belongs to one market (market_id); reads resolve by the request market.
  */
 import { recordAudit } from '../../common/audit-record';
 import { Module, Injectable, Controller, Get, Post, Put, Body, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
@@ -17,6 +18,8 @@ import { UpdateLegalPolicyDto } from './legal.dto';
 import { DEFAULT_COMMISSIONS, DEFAULT_COMMISSION_PERCENT } from '../../common/commission-defaults';
 import { createHash } from 'crypto';
 import { policySnapshotDoc } from './policy-snapshot';
+import { currentMarketContext } from '../markets/market-context';
+import { SA_MARKET_ID } from '../markets/sa-market.seed';
 import { ProviderAgreementGuard } from './provider-agreement';
 
 
@@ -30,6 +33,28 @@ export class LegalService {
   ) {}
 
   private get policies() { return this.conn.collection('legal_policies'); }
+
+  /** The market this request serves (A-48): the resolved MarketContext, or the launch market for context-less calls (jobs, scripts, internal reads) — the market the pre-A-48 code served for everyone. */
+  private requestMarket(): string {
+    return currentMarketContext()?.market_id || SA_MARKET_ID;
+  }
+
+  /**
+   * The market filter for policy rows (A-48, finding F-5 backend half). A row belongs to exactly one market;
+   * rows written before the dimension existed carry no market_id and are the launch market's rows (the
+   * backfill rule: resolution treats them as SA, and the next admin edit stamps them — see upsertPolicy).
+   * Any other market matches only its own rows: a BH request never receives the SA text.
+   */
+  private marketFilter(market: string): any {
+    return market === SA_MARKET_ID
+      ? { $or: [{ market_id: market }, { market_id: { $exists: false } }] }
+      : { market_id: market };
+  }
+
+  /** The policy row for (key, request market), or null. */
+  private async findPolicy(key: string): Promise<any> {
+    return this.policies.findOne({ key, ...this.marketFilter(this.requestMarket()) });
+  }
   private get acceptances() { return this.conn.collection('legal_acceptances'); }
   private get snapshots() { return this.conn.collection('legal_policy_snapshots'); }
 
@@ -39,7 +64,12 @@ export class LegalService {
    */
   async snapshotPolicy(policy: any): Promise<void> {
     if (!policy?.key || !policy?.version) return;
-    await this.snapshots.updateOne({ key: policy.key, version: policy.version }, { $setOnInsert: policySnapshotDoc(policy) }, { upsert: true });
+    // A-48: a market-stamped policy snapshots under its market too, so two markets can hold the same key
+    // and version with different texts. A legacy policy (no market_id) keeps the exact pre-A-48 key.
+    const doc: any = policySnapshotDoc(policy);
+    const filter: any = { key: policy.key, version: policy.version };
+    if (policy.market_id) { filter.market_id = policy.market_id; doc.market_id = policy.market_id; }
+    await this.snapshots.updateOne(filter, { $setOnInsert: doc }, { upsert: true });
   }
   private get financeConfig() { return this.conn.collection('finance_config'); }
 
@@ -51,7 +81,7 @@ export class LegalService {
   }
 
   async getPolicy(key: string, lang = 'ar') {
-    const p: any = await this.policies.findOne({ key }, { projection: { _id: 0 } });
+    const p: any = await this.findPolicy(key);
     if (!p) return null;
     // Owner 2026-10-12 (753/796): policies exist in Arabic and English only. An Arabic app or site gets
     // the Arabic text; every other language (en, ur, hi, bn, fil) gets the English text.
@@ -59,6 +89,7 @@ export class LegalService {
     const content = arabic ? p.content_ar : p.content_en;
     return {
       key: p.key,
+      market_id: p.market_id ?? SA_MARKET_ID,
       title: arabic ? p.title_ar : p.title_en,
       version: p.version,
       effective_date: p.effective_date,
@@ -70,11 +101,12 @@ export class LegalService {
   }
 
   async listPolicies(): Promise<any[]> {
-    return this.policies.find({}, { projection: { _id: 0, key: 1, title_ar: 1, title_en: 1, version: 1, last_updated: 1, requires_acceptance: 1, applies_to: 1 } }).sort({ key: 1 }).toArray();
+    return this.policies.find({ ...this.marketFilter(this.requestMarket()) }, { projection: { _id: 0, market_id: 1, key: 1, title_ar: 1, title_en: 1, version: 1, last_updated: 1, requires_acceptance: 1, applies_to: 1 } }).sort({ key: 1 }).toArray();
   }
 
   async upsertPolicy(adminId: string, key: string, patch: any) {
-    const existing: any = await this.policies.findOne({ key });
+    const market = this.requestMarket();
+    const existing: any = await this.findPolicy(key);
     const { change_note, major, ...fields } = patch;
     if (!existing) {
       // A new policy must have real content (users may be asked to accept it) and a slug key.
@@ -82,6 +114,7 @@ export class LegalService {
       if (!String(fields.content_ar || '').trim()) throw new BadRequestException('policy_content_required');
       const doc = {
         key,
+        market_id: market,
         title_ar: fields.title_ar || key,
         title_en: fields.title_en || key,
         version: fields.version || '1.0',
@@ -101,17 +134,17 @@ export class LegalService {
     // every user it applies to must accept again.
     const [maj, min] = String(existing.version || '1.0').split('.').map(Number);
     const newVersion = major === true ? `${(maj || 1) + 1}.0` : `${maj || 1}.${(min || 0) + 1}`;
-    await this.policies.updateOne({ key }, {
-      $set: { ...fields, version: newVersion, last_updated: new Date() },
+    await this.policies.updateOne({ _id: existing._id }, {
+      $set: { ...fields, market_id: existing.market_id ?? market, version: newVersion, last_updated: new Date() },
       $push: { change_log: { version: newVersion, date: new Date(), note: change_note || 'update', by: adminId } } as any,
     });
-    await this.snapshotPolicy(await this.policies.findOne({ key }));
+    await this.snapshotPolicy(await this.policies.findOne({ _id: existing._id }));
     await this.enterprise.recordAudit(adminId, 'legal.policy.edit', `legal_policies:${key}`, { version: existing.version, content_len: (existing.content_ar || '').length }, { version: newVersion, patch: fields }, {});
     return { updated: true, version: newVersion };
   }
 
   async accept(user: any, key: string, req: Request) {
-    const policy: any = await this.policies.findOne({ key });
+    const policy: any = await this.findPolicy(key);
     if (!policy) throw new BadRequestException('policy_not_found');
     const existing = await this.acceptances.findOne({ user_id: user.id, policy_key: key, version: policy.version });
     if (existing) return { ok: true, already_accepted: true, version: policy.version };
@@ -142,7 +175,7 @@ export class LegalService {
   }
 
   async pendingAcceptances(user: any): Promise<any[]> {
-    const applicable = await this.policies.find({ requires_acceptance: true }, { projection: { key: 1, version: 1, title_ar: 1, title_en: 1, applies_to: 1 } }).toArray();
+    const applicable = await this.policies.find({ requires_acceptance: true, ...this.marketFilter(this.requestMarket()) }, { projection: { key: 1, version: 1, title_ar: 1, title_en: 1, applies_to: 1 } }).toArray();
     const accepted = await this.acceptances.find({ user_id: user.id }, { projection: { policy_key: 1, version: 1 } }).toArray();
     // D-36: an acceptance holds for every minor version of the same major version; a new major asks again.
     const majorOf = (v: unknown) => String(v ?? '1.0').split('.')[0];
