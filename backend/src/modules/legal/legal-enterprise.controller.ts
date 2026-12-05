@@ -10,6 +10,7 @@ import { LegalEnterpriseService } from './legal-enterprise.service';
 import { SetMatrixDto, SetConsentDto } from './legal-enterprise.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { codedError } from '../../common/error-catalog';
 @Controller()
 export class LegalEnterpriseController {
   constructor(
@@ -31,7 +32,7 @@ export class LegalEnterpriseController {
   @Get('legal/policy/:key/pdf')
   async policyPdf(@Param('key') key: string, @Res() res: Response) {
     const p: any = await this.conn.collection('legal_policies').findOne({ key });
-    if (!p) return res.status(404).json({ error: 'not_found' });
+    if (!p) throw codedError('NOT_FOUND', 'not_found');
     const pdf = await this.svc.buildPdf(`${p.title_en} — v${p.version}`, [
       `${p.title_ar}`,
       `Version ${p.version} · Effective ${new Date(p.effective_date).toISOString().slice(0, 10)} · Updated ${new Date(p.last_updated).toISOString().slice(0, 10)}`,
@@ -48,7 +49,7 @@ export class LegalEnterpriseController {
   @UseGuards(JwtAuthGuard)
   async archivePdf(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
     const result = await this.svc.acceptancePdf(id, user);
-    if (!result) return res.status(404).json({ error: 'archive_not_found' });
+    if (!result) throw codedError('NOT_FOUND', 'archive_not_found');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="acceptance-${id.slice(0, 8)}.pdf"`);
     res.setHeader('X-SHA256', result.sha256);

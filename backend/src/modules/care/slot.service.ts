@@ -187,6 +187,52 @@ export class SlotService {
     return r.slots.some((s) => s.available);
   }
 
+  /**
+   * A-29 (D-8): hasSlotsToday for a whole page of doctors at once. The approved
+   * weekly slots, the approved leaves and today's active bookings for ALL of
+   * them are read in three queries total, then each doctor is judged by the
+   * same slotsForDate rules through its own preload slice — the pattern
+   * nextAvailable established for one doctor, widened to the page. The result
+   * is parallel to the input (false for a missing doctor or one with no mode).
+   */
+  async hasSlotsTodayMany(doctors: ProviderProfileDocument[]): Promise<boolean[]> {
+    const list = doctors || [];
+    const today = new Date().toISOString().substring(0, 10);
+    const dayStart = new Date(`${today}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 3600_000);
+    const accounts = [...new Set(list.map((d: any) => d?.account_id).filter(Boolean))];
+    const allIds = [...new Set(list.flatMap((d: any) => [d?.account_id, d?.user_id]).filter(Boolean))];
+    const doctorIds = [...new Set(list.map((d: any) => d?.id).filter(Boolean))];
+    const slotsCol = (this.leaves as any).db?.collection('provider_schedule_slots');
+    const [approved, leaves, booked] = await Promise.all([
+      accounts.length && slotsCol
+        ? slotsCol.find({ provider_account_id: { $in: accounts }, active: { $ne: false } }).toArray().catch(() => [])
+        : Promise.resolve([] as any[]),
+      allIds.length
+        ? this.leaves.find({ provider_account_id: { $in: allIds }, status: 'approved', start_date: { $lt: dayEnd }, end_date: { $gte: dayStart } })
+            .select({ _id: 0, provider_account_id: 1, start_date: 1, end_date: 1 }).lean().catch(() => [])
+        : Promise.resolve([] as any[]),
+      doctorIds.length
+        ? this.apptModel.find({ doctor_id: { $in: doctorIds }, slot_start: { $gte: dayStart, $lt: dayEnd }, status: { $in: ACTIVE_BOOKING } })
+            .select({ doctor_id: 1, slot_start: 1 }).lean()
+        : Promise.resolve([] as any[]),
+    ]);
+    const out: boolean[] = [];
+    for (const doctor of list) {
+      const mode = (doctor as any)?.consultation_modes?.[0] as any;
+      if (!doctor || !mode) { out.push(false); continue; }
+      const ids = [(doctor as any).account_id, (doctor as any).user_id].filter(Boolean);
+      const pre: SlotPreload = {
+        approved: (approved as any[]).filter((x) => x.provider_account_id === (doctor as any).account_id),
+        leaves: (leaves as any[]).filter((l) => ids.includes(l.provider_account_id)),
+        booked: (booked as any[]).filter((b) => b.doctor_id === (doctor as any).id).map((b) => b.slot_start),
+      };
+      const r = await this.slotsForDate(doctor, today, mode, 30, pre);
+      out.push(r.slots.some((s) => s.available));
+    }
+    return out;
+  }
+
   /** First available slot across next 14 days (for card preview). */
   async nextAvailable(doctor: ProviderProfileDocument): Promise<string | null> {
     const mode = (doctor.consultation_modes && doctor.consultation_modes[0]) as any;

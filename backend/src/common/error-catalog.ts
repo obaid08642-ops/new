@@ -13,7 +13,7 @@
  * onto the five app surfaces) is still outstanding and needs a design decision on
  * whether the clients get a local catalog or resolve keys through this service.
  */
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { DICTIONARY, resolveLang } from '../modules/i18n/i18n.service';
 
 /** Stable, machine-readable failure identifiers. Treat these as a published contract. */
@@ -91,4 +91,23 @@ export function platformErrorBody(
     message: message || fromDict?.en || code,
     ...(entry.nextStep ? { nextStep: entry.nextStep } : {}),
   };
+}
+
+/**
+ * FP-A-30 (error-envelope phase 1): the throw-side twin of platformErrorBody.
+ *
+ * Returns an HttpException whose response is the catalog body shape
+ * ({ statusCode, code, message }) — the global filter honours a shaped `code`
+ * on an HttpException, so the wire body keeps the stable code clients switch on
+ * (see sentry.filter.ts). `detail` preserves a machine-readable sub-reason
+ * (e.g. a coupon rejection reason) as the message; it defaults to the code
+ * itself, matching translateMongoError's established shape. New failure paths
+ * throw this instead of returning a 200 `{ ok: false }` / `{ error }` body.
+ */
+export function codedError(code: PlatformErrorCode, detail?: string): HttpException {
+  const entry = ERROR_CATALOG[code] ?? ERROR_CATALOG.INTERNAL_ERROR;
+  return new HttpException(
+    { statusCode: entry.status, code, message: detail ?? code },
+    entry.status,
+  );
 }
