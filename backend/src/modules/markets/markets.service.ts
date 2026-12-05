@@ -64,7 +64,7 @@ export class MarketsService implements OnModuleInit {
    * exists in this pack, and none is invented (real regulator data is programme item E-09).
    */
   private async seedBhCatalogueRegistrations(): Promise<void> {
-    const db = this.markets.db.db;
+    const db = this.markets.db?.db;
     if (!db) { this.log.warn('BH catalogue registration seed skipped: database handle not available'); return; }
     await applyRegistrationBackfill(db, BH_MARKET_ID, { runId: BH_REGISTRATION_SEED_RUN });
   }
