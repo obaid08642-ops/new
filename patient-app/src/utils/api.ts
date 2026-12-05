@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { STORAGE_KEYS } from '../constants';
 import { config } from '../core/config';
-import { currentMarketId } from '../core/config/market';
 import { reportModuleRefusal } from './moduleSwitches';
 import { decodeJwt } from './jwt';
 import { clearStoredSession, notifySessionExpired, refreshStoredSession } from '../auth/session';
@@ -138,8 +137,12 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) if (!headers.has(k)) headers.set(k, v);
   // M-07: the market in effect rides on every API call as the x-market hint (the server
-  // validates it and still resolves the market itself; see core/config/market).
-  if (!headers.has('x-market')) headers.set('x-market', currentMarketId());
+  // validates it and still resolves the market itself). The hint is ConfigManager's
+  // default country — the market in effect, patched by applyMarketView when a
+  // /config/market fetch applies the server-resolved one (see core/config/market).
+  // It is read here, at the call site, not via a getter in market.ts: a getter there
+  // added ~77 KB to the Android bundle (Hermes bytecode), so market.ts stays untouched.
+  if (!headers.has('x-market')) headers.set('x-market', config.defaultCountry);
   if (SESSION_ESTABLISHING.test(endpoint) && !headers.has('x-guest-token')) {
     const guestToken = await currentGuestToken();
     if (guestToken) headers.set('x-guest-token', guestToken);

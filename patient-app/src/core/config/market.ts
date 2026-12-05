@@ -11,14 +11,6 @@
  * a body that does not match the client-view shape — keeps the launch-market defaults
  * below, which are exactly the values the app shipped with. A market fetch can never
  * break startup, and a malformed body can never patch a half-valid market into config.
- *
- * M-07: this module also holds the market view IN EFFECT in this process, and the API
- * clients (utils/api.ts, services/HttpClient.ts) read it for the `x-market` hint on
- * every call. The header always names the market in effect — the launch market until a
- * fetch applies the server-resolved one — never a stale or guessed value. The server
- * validates the hint (an unserved market answers 400) and still resolves the request's
- * market itself; the applied view only ever comes from the server's own answer, so the
- * hint is always a served market.
  */
 import { applyRemoteConfig, config } from './ConfigManager';
 
@@ -61,26 +53,8 @@ export function parseMarketView(body: unknown): MarketView | null {
   return { market_id, country, currency_code: code, phone_dial: dial };
 }
 
-/**
- * The market view in effect in this process: the launch view until a fetch applies the
- * server-resolved one (M-07). Kept in step with ConfigManager's defaults by
- * applyMarketView / loadMarketConfig — the two never disagree.
- */
-let activeView: MarketView = SA_MARKET_VIEW;
-
-/** The market view in effect now (the launch view until a fetch applies another). */
-export function currentMarketView(): MarketView {
-  return activeView;
-}
-
-/** The `x-market` hint for the next API call: the market in effect now. */
-export function currentMarketId(): string {
-  return activeView.market_id;
-}
-
 /** Patch ConfigManager's market defaults from a validated view. Returns what was applied. */
 export function applyMarketView(view: MarketView): MarketView {
-  activeView = view;
   applyRemoteConfig({
     defaultCountry: view.country,
     defaultCurrency: view.currency_code,
@@ -106,9 +80,6 @@ export async function loadMarketConfig(fetchImpl?: FetchLike): Promise<MarketVie
     currency_code: config.defaultCurrency,
     phone_dial: config.defaultPhoneCode,
   };
-  // The market in effect is whatever the config defaults say (a remote-config patch can
-  // move them without this module); the hint state follows before the fetch is attempted.
-  activeView = current;
   try {
     const doFetch: FetchLike = fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
     if (typeof doFetch !== 'function') return current;
