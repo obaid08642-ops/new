@@ -360,16 +360,37 @@ export class AdminNotificationCenterService {
       status: { $in: ['PENDING', 'CONFIRMED'] },
       reminder_24h_sent: { $ne: true },
     }).limit(500).toArray();
+    // A-28 (D-8): the doctor names for the whole batch are read in ONE query and
+    // the sent flags written by bulkWrite — this loop used to run a findOne and
+    // an updateOne per appointment (up to 1,000 round trips an hour). The join
+    // prefers the appointment's own doctor_id, then its doctor_user_id, as the
+    // per-row $or did; the flags flush every 100 so a failed run re-sends at
+    // most one chunk, as the per-row writes bounded it before.
+    const doctorIds = [...new Set(appts.map((a: any) => a.doctor_id).filter(Boolean))];
+    const doctorUserIds = [...new Set(appts.map((a: any) => a.doctor_user_id).filter(Boolean))];
+    const profiles = doctorIds.length || doctorUserIds.length
+      ? await this.conn.collection('provider_profiles').find(
+          { $or: [...(doctorIds.length ? [{ id: { $in: doctorIds } }] : []), ...(doctorUserIds.length ? [{ user_id: { $in: doctorUserIds } }] : [])] } as any,
+          { projection: { id: 1, user_id: 1, name: 1, name_ar: 1 } },
+        ).toArray()
+      : [];
+    const profileById = new Map(profiles.map((p: any) => [p.id, p]));
+    const profileByUserId = new Map(profiles.filter((p: any) => p.user_id).map((p: any) => [p.user_id, p]));
+    let markOps: any[] = [];
+    const flushMarks = async () => {
+      if (!markOps.length) return;
+      const ops = markOps;
+      markOps = [];
+      await this.conn.collection('appointments').bulkWrite(ops, { ordered: false });
+    };
     for (const a of appts) {
       const pid = (a as any).patient_id || (a as any).patient_account_id;
       if (!pid) continue;
       // Resolve the real doctor name (appointments store doctor_id, not a name)
       let doctorName = '';
       if ((a as any).doctor_id) {
-        const prov: any = await this.conn.collection('provider_profiles').findOne(
-          { $or: [{ id: (a as any).doctor_id }, { user_id: (a as any).doctor_user_id }] } as any,
-          { projection: { name: 1, name_ar: 1 } },
-        );
+        const prov: any = profileById.get((a as any).doctor_id)
+          || ((a as any).doctor_user_id ? profileByUserId.get((a as any).doctor_user_id) : undefined);
         doctorName = prov?.name_ar || prov?.name || '';
       }
       await this.push.queueTemplated(
@@ -380,8 +401,10 @@ export class AdminNotificationCenterService {
         { doctor: doctorName || '' },
         'normal',
       );
-      await this.conn.collection('appointments').updateOne({ _id: a._id }, { $set: { reminder_24h_sent: true } });
+      markOps.push({ updateOne: { filter: { _id: a._id }, update: { $set: { reminder_24h_sent: true } } } });
+      if (markOps.length >= 100) await flushMarks();
     }
+    await flushMarks();
     if (appts.length) this.logger.log(`Sent ${appts.length} appointment reminders`);
   }
 
