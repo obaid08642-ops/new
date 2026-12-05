@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Connection } from 'mongoose';
@@ -7,6 +7,7 @@ import { AiGatewayService } from './ai-gateway.service';
 import { AiContentReviewService } from './ai-content-review.service';
 import { AssistantService } from './assistant.service';
 import { escapeRegex } from '../../common/slug.util';
+import { codedError } from '../../common/error-catalog';
 
 /**
  * AI features service — ALL generation goes through the AI Gateway,
@@ -174,7 +175,7 @@ Return ONLY valid JSON with this exact structure:
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(fileBuffer as any);
       const sheet = workbook.worksheets[0];
-      if (!sheet) return { success: false, items: [] };
+      if (!sheet) throw codedError('BAD_REQUEST', 'excel_no_sheet');
 
       const headerRow = sheet.getRow(1);
       const headers = Array.from({ length: headerRow.cellCount }, (_, index) => headerRow.getCell(index + 1).text.trim());
@@ -205,8 +206,9 @@ Return ONLY valid JSON with this exact structure:
 
       return { success: true, items };
     } catch (e) {
+      if (e instanceof HttpException) throw e;
       this.logger.error('Failed to parse Excel file', e);
-      return { success: false, items: [] };
+      throw codedError('BAD_REQUEST', 'excel_unreadable');
     }
   }
 

@@ -14,9 +14,11 @@ describe('AiService Excel parsing', () => {
     expect(result).toEqual({ success: true, items: [{ medicine_id: null, raw_name_string: 'دواء اختباري', requested_quantity: 2, notes: 'بعد الطعام' }] });
   });
 
-  it('returns the existing safe empty result for an invalid workbook buffer', async () => {
+  it('rejects an invalid workbook buffer with a coded BAD_REQUEST (FP-A-30)', async () => {
     const service = new AiService({ collection: jest.fn() } as any, {} as any);
 
-    await expect(service.parseExcel(Buffer.from('not-an-xlsx'))).resolves.toEqual({ success: false, items: [] });
+    await expect(service.parseExcel(Buffer.from('not-an-xlsx'))).rejects.toMatchObject({
+      response: { code: 'BAD_REQUEST', message: 'excel_unreadable' },
+    });
   });
 });

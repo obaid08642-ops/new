@@ -193,13 +193,22 @@ export class CareService {
     }
 
     if (opts.available_today) {
-      const filtered: any[] = [];
-      for (const d of docs) {
-        const docFull = d.toObject ? d : await this.providerModel.findOne({ id: d.id });
-        if (docFull && await this.slots.hasSlotsToday(docFull as any)) filtered.push(d);
-        if (filtered.length >= offset + limit + 1) break;
+      // A-29 (D-8): the plain-object rows (the distance pass above flattens the
+      // documents) get their full rows back in ONE find, and availability for
+      // the whole candidate set is computed in ONE batched pass — this loop
+      // used to resolve and probe one doctor after another. The resulting list
+      // is the old loop's, including its offset+limit+1 cap.
+      const plainIds = [...new Set(docs.filter((d: any) => !d.toObject).map((d: any) => d.id).filter(Boolean))];
+      const fullById = new Map<string, any>();
+      if (plainIds.length) {
+        const fulls = await this.providerModel.find({ id: { $in: plainIds } });
+        for (const f of fulls as any[]) fullById.set((f as any).id, f);
       }
-      docs = filtered;
+      const resolved = docs.map((d: any) => (d.toObject ? d : fullById.get(d.id)));
+      const flags = await this.slots.hasSlotsTodayMany(resolved as any);
+      const filtered: any[] = [];
+      docs.forEach((d: any, i: number) => { if (resolved[i] && flags[i]) filtered.push(d); });
+      docs = filtered.slice(0, offset + limit + 1);
     }
 
     const slice = docs.slice(offset, offset + limit);
@@ -475,12 +484,10 @@ export class CareService {
       ];
       let docs: any[] = await this.providerModel.aggregate(pipe);
       if (opts.available_today) {
-        const filtered: any[] = [];
-        for (const d of docs) {
-          if (await this.slots.hasSlotsToday(d as any)) filtered.push(d);
-          if (filtered.length >= limit + 1) break;
-        }
-        docs = filtered;
+        // A-29 (D-8): one batched availability pass over the geo page, as in
+        // the list above — the resulting list is the old loop's, cap included.
+        const flags = await this.slots.hasSlotsTodayMany(docs as any);
+        docs = docs.filter((_: any, i: number) => flags[i]).slice(0, limit + 1);
       }
       const hasMore = docs.length > limit;
       const slice = docs.slice(0, limit);
