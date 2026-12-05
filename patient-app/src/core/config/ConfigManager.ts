@@ -158,6 +158,7 @@ export interface AppConfig extends EnvConfig {
   defaultCountry:     string;
   defaultCurrency:    string;
   defaultPhoneCode:   string;
+  defaultTimezone:    string;
 
   // Roles
   roles:              Record<string, string>;
@@ -223,6 +224,7 @@ export const config: AppConfig = {
   defaultCountry:     'SA',
   defaultCurrency:    'SAR',
   defaultPhoneCode:   '+966',
+  defaultTimezone:    'Asia/Riyadh',
 
   // ── Roles ────────────────────────────────────────────────────────────────
   roles: {
@@ -240,8 +242,8 @@ export const config: AppConfig = {
 type RemoteConfigPatch = Partial<Pick<AppConfig,
   | 'apiTimeout' | 'apiRetries' | 'tourCooldownMs' | 'tourMaxCrashCount'
   | 'maxFileUploadMb' | 'defaultPageSize' | 'maxLoginAttempts' | 'lockoutDuration'
-  // Step 9: the server-resolved market (core/config/market.ts) patches these three at startup.
-  | 'defaultCountry' | 'defaultCurrency' | 'defaultPhoneCode'
+  // Step 9: the server-resolved market (core/config/market.ts) patches these four at startup.
+  | 'defaultCountry' | 'defaultCurrency' | 'defaultPhoneCode' | 'defaultTimezone'
 >>;
 
 export function applyRemoteConfig(patch: RemoteConfigPatch): void {
