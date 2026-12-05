@@ -2,7 +2,9 @@
  * Decision 24, the consultation thread's rules as the server states them: GET /chat/threads/:id/permissions
  * (backend/src/modules/chat/chat.module.ts, rules in consultation-window.ts). This file only reads that answer; it never
  * counts a window itself. A thread that is not a consultation booking answers without `emergency_line`, `can_voice` or
- * `online`, so a missing flag reads as "not allowed" and the emergency line falls back to the national number.
+ * `online`, so a missing flag reads as "not allowed" and the emergency line falls back to the market's ambulance
+ * number — the caller passes it from the fetched market config (`currentEmergencyNumbers().ambulance`); without
+ * one, the launch market's 997 stands.
  */
 export type WindowStatus = 'upcoming' | 'active' | 'follow_up' | 'closed';
 
@@ -26,13 +28,15 @@ const asObject = (v: unknown): Record<string, unknown> | null => (v && typeof v 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Reads the answer (bare or wrapped in `data`); null when it is not a permissions answer, so the caller keeps its own rules. */
-export function parseThreadPermissions(raw: unknown): ThreadPermissions | null {
+export function parseThreadPermissions(raw: unknown, fallbackLine: string = DEFAULT_EMERGENCY_LINE): ThreadPermissions | null {
   const root = asObject(raw);
   const o = asObject(root?.data) ?? root;
   if (!o || typeof o.can_chat !== 'boolean') return null;
   const status = STATUSES.find((s) => s === o.status_code);
   if (!status) return null;
   const line = str(o.emergency_line);
+  // Only a plain phone number may stand in for the line; a malformed fallback keeps the launch number.
+  const fallback = /^\d{2,6}$/.test(fallbackLine) ? fallbackLine : DEFAULT_EMERGENCY_LINE;
   const fu = asObject(o.book_follow_up);
   const hours = typeof o.remaining_hours === 'number' && Number.isFinite(o.remaining_hours) ? Math.max(0, o.remaining_hours) : undefined;
   return {
@@ -45,7 +49,7 @@ export function parseThreadPermissions(raw: unknown): ThreadPermissions | null {
     remainingHours: hours,
     readOnly: o.read_only === true,
     // Only a plain phone number may reach a tel: link.
-    emergencyLine: line && /^\d{2,6}$/.test(line) ? line : DEFAULT_EMERGENCY_LINE,
+    emergencyLine: line && /^\d{2,6}$/.test(line) ? line : fallback,
     followUp: fu && fu.action === 'book_follow_up' ? { doctorId: str(fu.doctor_id), doctorUserId: str(fu.doctor_user_id), specialty: str(fu.specialty) } : null,
   };
 }

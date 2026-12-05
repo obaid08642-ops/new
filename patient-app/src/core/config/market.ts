@@ -14,12 +14,21 @@
  */
 import { applyRemoteConfig, config } from './ConfigManager';
 
+/** The market's emergency numbers, as the backend client view carries them. */
+export interface EmergencyNumbers {
+  ambulance: string;
+  police: string;
+  fire: string;
+  unified?: string;
+}
+
 /** The subset of the /config/market client view this app consumes today. */
 export interface MarketView {
   market_id: string;
   country: string;
   currency_code: string;
   phone_dial: string;
+  emergency_numbers: EmergencyNumbers;
 }
 
 /** The launch market, value-for-value what ConfigManager hard-coded before this module. */
@@ -28,12 +37,33 @@ export const SA_MARKET_VIEW: MarketView = {
   country: 'SA',
   currency_code: 'SAR',
   phone_dial: '+966',
+  emergency_numbers: { ambulance: '997', police: '999', fire: '998', unified: '911' },
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
+const isEmergencyNumber = (v: unknown): v is string => typeof v === 'string' && /^\d{2,6}$/.test(v);
+
+/**
+ * The emergency block of a client-view body. A body from an older backend (or with any
+ * malformed field) keeps the launch market's whole block: a half-valid set of emergency
+ * numbers is worse than the known launch set, and a bad block never fails the whole view.
+ */
+export function parseEmergencyNumbers(raw: unknown): EmergencyNumbers {
+  if (isRecord(raw) && isEmergencyNumber(raw.ambulance) && isEmergencyNumber(raw.police) && isEmergencyNumber(raw.fire)
+    && (raw.unified === undefined || isEmergencyNumber(raw.unified))) {
+    return {
+      ambulance: raw.ambulance,
+      police: raw.police,
+      fire: raw.fire,
+      ...(raw.unified !== undefined ? { unified: raw.unified } : {}),
+    };
+  }
+  return { ...SA_MARKET_VIEW.emergency_numbers };
+}
 
 /**
  * Validate an unknown body against the client-view shape (mirrors patient-web's
@@ -50,7 +80,15 @@ export function parseMarketView(body: unknown): MarketView | null {
   if (!isNonEmptyString(market_id) || !isNonEmptyString(country)) return null;
   if (!isNonEmptyString(code) || !/^[A-Z]{3}$/.test(code)) return null;
   if (!isNonEmptyString(dial) || !/^\+\d{1,4}$/.test(dial)) return null;
-  return { market_id, country, currency_code: code, phone_dial: dial };
+  return { market_id, country, currency_code: code, phone_dial: dial, emergency_numbers: parseEmergencyNumbers(body.emergency_numbers) };
+}
+
+/** The emergency numbers in effect: the launch market's until a fetched view replaces them. */
+let activeEmergencyNumbers: EmergencyNumbers = { ...SA_MARKET_VIEW.emergency_numbers };
+
+/** The emergency numbers of the market in effect (a copy; callers cannot mutate the state). */
+export function currentEmergencyNumbers(): EmergencyNumbers {
+  return { ...activeEmergencyNumbers };
 }
 
 /** Patch ConfigManager's market defaults from a validated view. Returns what was applied. */
@@ -60,6 +98,7 @@ export function applyMarketView(view: MarketView): MarketView {
     defaultCurrency: view.currency_code,
     defaultPhoneCode: view.phone_dial,
   });
+  activeEmergencyNumbers = { ...view.emergency_numbers };
   return view;
 }
 
@@ -79,6 +118,7 @@ export async function loadMarketConfig(fetchImpl?: FetchLike): Promise<MarketVie
     country: config.defaultCountry,
     currency_code: config.defaultCurrency,
     phone_dial: config.defaultPhoneCode,
+    emergency_numbers: currentEmergencyNumbers(),
   };
   try {
     const doFetch: FetchLike = fetchImpl ?? (globalThis.fetch as unknown as FetchLike);

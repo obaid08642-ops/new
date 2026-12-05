@@ -28,6 +28,14 @@ describe('thread permissions mapping', () => {
     expect(parseThreadPermissions({ can_chat: true, status_code: 'active', emergency_line: 'x:1' })).toMatchObject({ canVoice: false, canCall: false, emergencyLine: '997' });
   });
 
+  it('the fallback line is the market ambulance number the caller passes (BH 999), never another market\'s by accident', () => {
+    expect(parseThreadPermissions({ can_chat: true, status_code: 'active' }, '999')).toMatchObject({ emergencyLine: '999' });
+    expect(parseThreadPermissions({ can_chat: true, status_code: 'active', emergency_line: 'x:1' }, '999')).toMatchObject({ emergencyLine: '999' });
+    // A malformed fallback keeps the launch number, and a server-sent line always wins over the fallback.
+    expect(parseThreadPermissions({ can_chat: true, status_code: 'active' }, 'call-me')).toMatchObject({ emergencyLine: '997' });
+    expect(parseThreadPermissions({ can_chat: true, status_code: 'active', emergency_line: '999' }, '997')).toMatchObject({ emergencyLine: '999' });
+  });
+
   it('composer follows the server: follow-up window has no call; read-only closes everything; no answer keeps the booking rule', () => {
     expect(composerRules(parseThreadPermissions(base), true)).toEqual({ canType: true, canAttach: true, canCall: false, canVoice: true, readOnly: false });
     const closed = parseThreadPermissions({ ...base, can_chat: false, can_upload: false, can_voice: false, status_code: 'closed', read_only: true });
