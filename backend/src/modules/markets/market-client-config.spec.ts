@@ -2,6 +2,7 @@ import { marketClientConfig } from './market-client-config';
 import { MarketConfigController } from './market-config.controller';
 import { runWithMarketContext } from './market-context';
 import { SA_CONFIG_V1 } from './sa-market.seed';
+import { BH_CONFIG_V1, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
 import { MarketsService } from './markets.service';
 
 const ctx = { market_id: 'SA', country: 'SA', operator_id: 'op-sa-default', currency: 'SAR', timezone: 'Asia/Riyadh', config_version: 1, source: 'default' as const, config: SA_CONFIG_V1 };
@@ -14,6 +15,8 @@ describe('marketClientConfig (SA)', () => {
     expect(c.phone.default_dial).toBe('+966');
     expect(c.emergency_numbers.ambulance).toBe('997');
     expect(c.weekend).toEqual(['friday', 'saturday']);
+    expect(c.holidays).toHaveLength(20);
+    expect(c.holidays).toContainEqual({ date: '2026-09-23', name: 'national_day' });
     expect(c.locales.enabled).toEqual(['ar', 'en', 'ur', 'hi', 'bn', 'fil']);
     expect(c.address_template.id).toBe('sa-short-address');
     expect(c.operated_by).toBeNull();
@@ -28,6 +31,14 @@ describe('marketClientConfig (SA)', () => {
   });
   it('an unregistered market has no address template: it throws, never a Saudi one', () => {
     expect(() => marketClientConfig({ ...ctx, market_id: 'ZZ9' })).toThrow('plugin_not_found');
+  });
+});
+
+describe('marketClientConfig (BH) — holidays stay in their own market', () => {
+  registerBhInternalTest();
+  const bhCtx = { market_id: 'BH', country: 'BH', operator_id: BH_OPERATOR.id, currency: 'BHD', timezone: 'Asia/Bahrain', config_version: 1, source: 'header' as const, config: BH_CONFIG_V1 };
+  it('a BH context carries no Saudi holidays — none are recorded for it', () => {
+    expect(marketClientConfig(bhCtx).holidays).toEqual([]);
   });
 });
 
