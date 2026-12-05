@@ -6,7 +6,7 @@
 import type { BookingRequest } from "./client";
 import type { OrderMode, StaffGender } from "./quote";
 import type { WindowsAnswer } from "./windows";
-import { riyadhDayKey, riyadhDays, riyadhWall } from "../time/riyadh";
+import { marketDayKey, marketDays, marketWall, SA_TIME_ZONE } from "../time/riyadh";
 
 export const SCHEDULE_KEY = "nabd_ordering_schedule_v1";
 
@@ -35,16 +35,16 @@ export function parseSchedule(raw: string | null): Schedule | null {
   }
 }
 
-/** The Riyadh calendar day (YYYY-MM-DD) of an instant: the day the backend slots and windows are cut by (common/riyadh-slots.ts). */
-export function dayKey(iso: string): string {
-  return riyadhDayKey(iso);
+/** The market calendar day (YYYY-MM-DD) of an instant: the day the backend slots and windows are cut by (common/market-slots.ts). The zone defaults to the launch market; a caller serving another market passes the zone the server resolved for it (A-46). */
+export function dayKey(iso: string, timeZone: string = SA_TIME_ZONE): string {
+  return marketDayKey(iso, timeZone);
 }
 
-/** The offered windows grouped by Riyadh day, in the order the server sent them. */
-export function groupByDay(windows: Array<{ start: string; end: string }>): Array<{ day: string; windows: Array<{ start: string; end: string }> }> {
+/** The offered windows grouped by market day, in the order the server sent them. */
+export function groupByDay(windows: Array<{ start: string; end: string }>, timeZone: string = SA_TIME_ZONE): Array<{ day: string; windows: Array<{ start: string; end: string }> }> {
   const out: Array<{ day: string; windows: Array<{ start: string; end: string }> }> = [];
   for (const w of windows) {
-    const day = dayKey(w.start);
+    const day = dayKey(w.start, timeZone);
     const last = out[out.length - 1];
     if (last && last.day === day) last.windows.push(w);
     else out.push({ day, windows: [w] });
@@ -52,24 +52,24 @@ export function groupByDay(windows: Array<{ start: string; end: string }>): Arra
   return out;
 }
 
-/** The next `n` Riyadh days (today first) as YYYY-MM-DD, for the centre slot day picker (GET /ordering/windows?date= is the Riyadh calendar day). */
-export function nextDays(now: Date, n: number): string[] {
-  return riyadhDays(now, n);
+/** The next `n` market days (today first) as YYYY-MM-DD, for the centre slot day picker (GET /ordering/windows?date= is the market calendar day). */
+export function nextDays(now: Date, n: number, timeZone: string = SA_TIME_ZONE): string[] {
+  return marketDays(now, n, timeZone);
 }
 
-export function rangeText(locale: string, startIso: string, endIso: string): string {
+export function rangeText(locale: string, startIso: string, endIso: string, timeZone: string = SA_TIME_ZONE): string {
   const f = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
-  return `${f.format(riyadhWall(startIso))} – ${f.format(riyadhWall(endIso))}`;
+  return `${f.format(marketWall(startIso, timeZone))} – ${f.format(marketWall(endIso, timeZone))}`;
 }
 
-export function dayText(locale: string, iso: string, withWeekday = true): string {
-  return new Intl.DateTimeFormat(locale, { ...(withWeekday ? { weekday: "short" as const } : {}), day: "numeric", month: "short", timeZone: "UTC" }).format(riyadhWall(iso));
+export function dayText(locale: string, iso: string, withWeekday = true, timeZone: string = SA_TIME_ZONE): string {
+  return new Intl.DateTimeFormat(locale, { ...(withWeekday ? { weekday: "short" as const } : {}), day: "numeric", month: "short", timeZone: "UTC" }).format(marketWall(iso, timeZone));
 }
 
-export function whenSummary(locale: string, time: HomeTime | FacilityTime | undefined): string | null {
+export function whenSummary(locale: string, time: HomeTime | FacilityTime | undefined, timeZone: string = SA_TIME_ZONE): string | null {
   if (!time || time.type === "walk_in") return null;
-  if (time.type === "slot") return `${new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(riyadhWall(time.start))} · ${slotText(locale, time.start)}`;
-  return `${dayText(locale, time.start)} · ${rangeText(locale, time.start, time.end)}`;
+  if (time.type === "slot") return `${new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(marketWall(time.start, timeZone))} · ${slotText(locale, time.start, timeZone)}`;
+  return `${dayText(locale, time.start, true, timeZone)} · ${rangeText(locale, time.start, time.end, timeZone)}`;
 }
 
 /** Windows answer -> what the picker draws (home needs windows or ASAP; a centre needs slots or walk-in). */
@@ -148,5 +148,5 @@ export const payableNow = (b: { status: string }) => b.status !== "awaiting_appr
 
 export type ModeOf = OrderMode;
 
-/** A centre slot is the provider's own opening hour, Riyadh clock time (backend labs.service.ts `slotsForProvider`, common/riyadh-slots.ts): show it in Riyadh. */
-export const slotText = (locale: string, startIso: string) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(riyadhWall(startIso));
+/** A centre slot is the provider's own opening hour, market clock time (backend labs.service.ts `slotsForProvider`, common/market-slots.ts): show it in the market's zone. */
+export const slotText = (locale: string, startIso: string, timeZone: string = SA_TIME_ZONE) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(marketWall(startIso, timeZone));
