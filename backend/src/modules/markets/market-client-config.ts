@@ -1,5 +1,5 @@
 import { MarketContext } from './market-context';
-import { EmergencyNumbers } from './market-config.types';
+import { EmergencyNumbers, MarketHoliday } from './market-config.types';
 import { AddressTemplate } from './plugins/address-template';
 import { pluginsFor } from './plugins/registry';
 
@@ -12,6 +12,8 @@ export interface MarketClientConfig {
   timezone: string;
   locales: { default: string; enabled: string[] };
   weekend: string[];
+  /** The market's dated closure days (empty when none are recorded); pickers honour them beside the weekend. */
+  holidays: MarketHoliday[];
   phone: { default_dial: string; national_number_pattern: string; trunk_prefix: string; national_length: number };
   emergency_numbers: EmergencyNumbers;
   address_template: AddressTemplate;
@@ -30,6 +32,7 @@ export function marketClientConfig(ctx: MarketContext): MarketClientConfig {
     timezone: c.timezone,
     locales: { default: c.locales.default, enabled: [...c.locales.enabled] },
     weekend: [...c.calendar.weekend],
+    holidays: (c.calendar.holidays ?? []).map((h) => ({ ...h })),
     phone: { default_dial: c.phone.default_dial, national_number_pattern: c.phone.national_number_pattern, trunk_prefix: c.phone.trunk_prefix, national_length: c.phone.national_length },
     emergency_numbers: { ...c.emergency_numbers },
     address_template: pluginsFor(ctx.market_id, c).address,

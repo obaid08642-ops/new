@@ -21,6 +21,8 @@ export const BH_CONFIG_V1: MarketConfig = {
   currency: { code: 'BHD', exponent: 3 },
   tax: { scheme: 'test-vat', vat_percent: 10, inclusive: false },
   timezone: 'Asia/Bahrain',
+  // No `holidays` list: a dated Bahraini holiday list has not been verified for this test market;
+  // it is data to add from the official calendar before any BH launch, never invented here.
   calendar: { weekend: ['friday', 'saturday'] },
   locales: { default: 'en', enabled: ['en', 'ar'] },
   phone: { default_dial: '+973', national_number_pattern: '^[36]\\d{7}$', trunk_prefix: '', national_length: 8 },

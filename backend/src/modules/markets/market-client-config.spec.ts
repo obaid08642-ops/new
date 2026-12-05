@@ -16,6 +16,8 @@ describe('marketClientConfig (SA)', () => {
     expect(c.emergency_numbers.ambulance).toBe('997');
     expect(c.emergency_numbers).toEqual({ ambulance: '997', police: '999', fire: '998', unified: '911' });
     expect(c.weekend).toEqual(['friday', 'saturday']);
+    expect(c.holidays).toHaveLength(20);
+    expect(c.holidays).toContainEqual({ date: '2026-09-23', name: 'national_day' });
     expect(c.locales.enabled).toEqual(['ar', 'en', 'ur', 'hi', 'bn', 'fil']);
     expect(c.address_template.id).toBe('sa-short-address');
     expect(c.operated_by).toBeNull();
@@ -47,6 +49,9 @@ describe('marketClientConfig (BH) — emergency numbers stay in their own market
     expect(c.emergency_numbers.ambulance).toBe('997');
     expect(c.emergency_numbers.fire).toBe('998');
     expect(c.emergency_numbers.unified).toBe('911');
+  });
+  it('a BH context carries no Saudi holidays — none are recorded for it', () => {
+    expect(marketClientConfig(bhCtx).holidays).toEqual([]);
   });
 });
 

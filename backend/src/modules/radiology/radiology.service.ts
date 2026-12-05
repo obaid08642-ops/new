@@ -58,6 +58,8 @@ import { nearestFirst } from '../provider/services/nearest-first';
 import { NAME_PROJECTION, withItemNames, withScanNames } from '../../common/booking-names';
 import { slotClockLabel, slotDayStart } from '../../common/market-slots';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { holidayOn } from '../markets/market-calendar';
 import { assertProviderLicenceCurrent } from '../../common/provider-licence';
 
 /** Public card for a provider in carousels and price lists: no contact or account details. */
@@ -1054,6 +1056,12 @@ export class RadiologyOpsService {
 
     const date = new Date(dateStr + 'T00:00:00Z');
     if (isNaN(date.getTime())) return { date: dateStr, slots: [], reason: 'invalid_date' };
+
+    // A market holiday closes the day for routine booking (F-17): the market calendar is the state's
+    // closure list, and a centre's weekly pattern does not reopen it. Context-less calls (jobs and
+    // internal reads) keep today's behaviour exactly.
+    const marketCtx = currentMarketContext();
+    if (marketCtx && holidayOn(marketCtx.config.calendar, dateStr)) return { date: dateStr, slots: [], reason: 'holiday' };
 
     const dow = date.getUTCDay();
     const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
