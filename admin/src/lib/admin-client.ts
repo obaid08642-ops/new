@@ -1,4 +1,5 @@
 import { STEP_UP_HEADER, isStepUpRefusal, requestStepUpToken, stepUpAction } from './step-up';
+import { MARKET_HEADER, marketSelectionHeader } from './market-switch';
 
 export interface AdminSession {
   user: {
@@ -45,6 +46,11 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
     if (!token) throw new AdminApiError(403, { code: 'missing_csrf_token' });
     headers.set('x-admin-csrf', token);
   }
+  // M-06b: the shell's market selection rides every admin call (the BFF forwards it and
+  // the backend resolves that market for the request). No selection ⇒ no header ⇒ the
+  // backend keeps resolving the launch market, exactly as before this switcher existed.
+  const market = marketSelectionHeader();
+  if (market) headers.set(MARKET_HEADER, market);
 
   const send = async () => {
     const response = await fetch(bffPath(path), {

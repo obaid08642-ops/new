@@ -63,6 +63,20 @@ export class MarketsService implements OnModuleInit {
 
   private marketCache = new Map<string, { at: number; value: MarketInfo | null }>();
 
+  /**
+   * Every market in the store (the M-06 admin console read). Unlike the request path, this lists
+   * DRAFT and suspended markets too — the console exists to see them before they are served.
+   * SA is always present, as in getMarket: an unseeded store still knows the launch market.
+   * Read straight from the store (no cache): the console is low-frequency and must not serve a
+   * stale list after a seed or publish. Order: the launch market first, then by id.
+   */
+  async listMarkets(): Promise<MarketInfo[]> {
+    const rows = await this.markets.find({}).lean<MarketInfo[]>();
+    const out = rows.map((m) => ({ id: m.id, country: m.country, operator_id: m.operator_id, status: m.status }));
+    if (!out.some((m) => m.id === SA_MARKET_ID)) out.push({ ...SA_MARKET });
+    return out.sort((a, b) => (a.id === SA_MARKET_ID ? -1 : b.id === SA_MARKET_ID ? 1 : a.id.localeCompare(b.id)));
+  }
+
   /** Hot path (the middleware calls it per request): positive and not-found answers are both cached for 60 s, so N requests = 1 read. */
   async getMarket(id: string): Promise<MarketInfo> {
     const hit = this.marketCache.get(id);
