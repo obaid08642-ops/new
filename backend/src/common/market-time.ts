@@ -1,11 +1,13 @@
 import { DEFAULT_TIMEZONE } from './market-defaults';
+import { currentMarketContext } from '../modules/markets/market-context';
 /**
  * The market's local time, in ONE place. Opening hours, doctor and service schedules, quiet hours and peak-hour surge are written by people as the clock of the market they serve, but the
  * containers run in UTC (TZ is not set; the nightly crons are pinned to UTC on purpose, see process-timezone.spec.ts). So every local-time read goes through these helpers, which take the
  * time zone from configuration: `MARKET_TIMEZONE` (an IANA name), default `Asia/Riyadh` (UTC+3, no daylight saving), the only market today. A second market is a second value here, not a
  * code change in each caller (lead 2026-11-17: no hidden Saudi assumption, multi-country plan). Built on Intl, so a time zone with daylight saving works too.
  *
- * `common/riyadh-slots.ts` (lab / radiology / home-care slot lists, #2725) predates this and keeps its fixed +3 h offset.
+ * `common/riyadh-slots.ts` (lab / radiology / home-care slot lists, #2725) predates this; since A-45 it is the launch-market instance of the
+ * parameterised helpers in `common/market-slots.ts`, which resolve the zone through requestTimezone() below.
  */
 export const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
@@ -13,6 +15,18 @@ export function marketTimezone(): string {
   const tz = (process.env.MARKET_TIMEZONE || '').trim();
   if (tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { /* an invalid name falls back */ } }
   return DEFAULT_TIMEZONE;
+}
+
+/**
+ * The time zone of the market the current request serves (A-45): the resolved MarketContext first (the server
+ * resolved and validated it in the market middleware), then the MARKET_TIMEZONE setting, then the launch-market
+ * default. Code paths with no request context (jobs, scripts, internal calls) get exactly marketTimezone(), as
+ * before. An unusable name in the context falls back the same way an unusable setting does.
+ */
+export function requestTimezone(): string {
+  const tz = (currentMarketContext()?.timezone || '').trim();
+  if (tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { /* an invalid name falls back */ } }
+  return marketTimezone();
 }
 
 export interface MarketParts { date: string; hour: number; minute: number; weekday: number; minutesOfDay: number }
