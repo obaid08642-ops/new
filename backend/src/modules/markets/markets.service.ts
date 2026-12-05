@@ -5,7 +5,11 @@ import { Market, MarketConfigRow, MarketConfigRowDocument, MarketDocument, Opera
 import { MarketConfig, MarketInfo } from './market-config.types';
 import { validateMarketConfig } from './market-config.validate';
 import { SA_CONFIG_V1, SA_MARKET, SA_MARKET_ID, SA_OPERATOR } from './sa-market.seed';
-import { BH_CONFIG_V1, BH_MARKET, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
+import { BH_CONFIG_V1, BH_MARKET, BH_MARKET_ID, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
+import { applyRegistrationBackfill } from './catalogue/catalogue-backfill';
+
+/** Run id of the BH catalogue-registration seed: its rows carry `created_by: backfill:<this id>`, so the ops rollback removes exactly them. */
+const BH_REGISTRATION_SEED_RUN = 'bh-seed-v1';
 
 export interface ConfigVersion { version: number; effective_from: Date; config: MarketConfig }
 export interface ResolvedMarketConfig { market_id: string; version: number; config: MarketConfig }
@@ -49,6 +53,20 @@ export class MarketsService implements OnModuleInit {
       { $setOnInsert: { market_id: BH_MARKET.id, version: 1, effective_from: new Date(0), status: 'active', config: BH_CONFIG_V1, created_by: 'seed' } },
       { upsert: true },
     );
+    await this.seedBhCatalogueRegistrations();
+  }
+
+  /**
+   * BH catalogue registrations (M-09, F-15): every existing global concept is registered for BH through the same
+   * parameterised backfill that seeds the launch market, so BH catalogue reads are market-scoped from birth
+   * (M-01/M-02) instead of silently empty. Idempotent — the backfill only ever inserts — and a later retire is
+   * never undone. The local code each row carries is the concept's own code field: no Bahraini regulator code
+   * exists in this pack, and none is invented (real regulator data is programme item E-09).
+   */
+  private async seedBhCatalogueRegistrations(): Promise<void> {
+    const db = this.markets.db.db;
+    if (!db) { this.log.warn('BH catalogue registration seed skipped: database handle not available'); return; }
+    await applyRegistrationBackfill(db, BH_MARKET_ID, { runId: BH_REGISTRATION_SEED_RUN });
   }
 
   async seedSaudi(): Promise<void> {
