@@ -3,13 +3,14 @@
  * market in effect — the SA launch market until a /config/market fetch applies the
  * server-resolved one — and the SA defaults stay intact when the fetch fails (offline).
  * Both API clients are pinned: the fetch client (utils/api) and the axios client
- * (services/HttpClient).
+ * (services/HttpClient). The hint is ConfigManager's default country, read at the call
+ * site; the state block below asserts the default country the hint reads, and the two
+ * client blocks assert the header itself.
  */
 import { config } from '../../core/config/ConfigManager';
 import {
   SA_MARKET_VIEW,
   applyMarketView,
-  currentMarketId,
   loadMarketConfig,
 } from '../../core/config/market';
 import { HttpClient } from '../../services/HttpClient';
@@ -30,19 +31,18 @@ afterEach(() => {
 
 describe('x-market hint state', () => {
   it('is the launch market before any fetch', () => {
-    expect(currentMarketId()).toBe('SA');
+    expect(config.defaultCountry).toBe('SA');
   });
 
   it('follows the server-resolved market once the fetch applies it', async () => {
     const fetchImpl = jest.fn(async () => ({ ok: true, json: async () => EG_BODY }));
     await loadMarketConfig(fetchImpl as never);
-    expect(currentMarketId()).toBe('EG');
+    expect(config.defaultCountry).toBe('EG');
   });
 
   it('keeps the SA launch market when the fetch fails (offline)', async () => {
     const offline = jest.fn(async () => { throw new Error('offline'); });
     await loadMarketConfig(offline as never);
-    expect(currentMarketId()).toBe('SA');
     expect(config.defaultCountry).toBe('SA');
     expect(config.defaultCurrency).toBe('SAR');
   });
