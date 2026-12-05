@@ -15,6 +15,7 @@ import { MedicineRepository } from "./repositories/medicine.repository";
 import { PharmacyOrderRepository } from "./repositories/pharmacyorder.repository";
 import { isProviderRole } from '../../../common/enums';
 import { escapeRegex } from '../../../common/slug.util';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
 
 @Injectable()
 export class PharmacyShortageService {
@@ -194,9 +195,14 @@ export class PharmacyShortageService {
   async getShortageDashboard(user: any): Promise<any> {
     if (user?.role !== 'admin') throw new ForbiddenException('Admin role required');
 
+    // M-05: the dashboard's market-data sources (rejection logs + pharmacy_orders) are
+    // market-stamped collections, so the dashboard totals the request's resolved market
+    // only; the medicines it names are the global catalogue, resolved by id as before.
+    const scope = resolveReportsMarketScope();
+
     // 1. Most rejected medicines
     const aggregateRejections = await this.rejections.aggregate([
-      { $match: { type: 'reject' } },
+      { $match: applyReportsMarketScope({ type: 'reject' }, scope) },
       { $group: { _id: '$medicine_id', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
       { $limit: 10 }
@@ -218,7 +224,7 @@ export class PharmacyShortageService {
     }
 
     // 2. Cancellation counts (orders containing rejected medicines that ended up cancelled)
-    const cancelledOrders = await this.orders.find({ status: 'cancelled' }).lean();
+    const cancelledOrders = await this.orders.find(applyReportsMarketScope({ status: 'cancelled' }, scope)).lean();
     const cancellationMap: Record<string, number> = {};
     for (const order of cancelledOrders) {
       for (const item of order.items) {
@@ -238,7 +244,7 @@ export class PharmacyShortageService {
     // 3. Shortage trends (rejections aggregated by day over last 30 days)
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
     const trends = await this.rejections.aggregate([
-      { $match: { type: 'reject', timestamp: { $gte: thirtyDaysAgo } } },
+      { $match: applyReportsMarketScope({ type: 'reject', timestamp: { $gte: thirtyDaysAgo } }, scope) },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$timestamp' } },

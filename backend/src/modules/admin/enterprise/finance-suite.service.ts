@@ -9,6 +9,7 @@ import { reportAggregate } from '../../../common/reports/report-read';
 import { v4 as uuid } from 'uuid';
 import { validateReason, MIN_FINANCIAL_REASON_LENGTH, ReasonError } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
 import { COMMISSION_SERVICE_TYPES, DEFAULT_COMMISSION_PERCENT, DEFAULT_COMMISSIONS, DEFAULT_VAT_PERCENT, payoutMinimumDefault, settlementDelayDefault } from '../../../common/commission-defaults';
 
 const PAID_STATUSES = ['paid', 'confirmed', 'succeeded'];
@@ -122,10 +123,12 @@ export class FinanceSuiteService {
       $or: [{ paid_at: { $gte: f, $lte: t } }, { paid_at: null, createdAt: { $gte: f, $lte: t } }],
     });
 
+    // M-05: the market FILTER dimension only — every figure below is computed exactly as before, over the scoped rows.
+    const scope = resolveReportsMarketScope();
     const [curPayments, prevPayments] = await Promise.all([
-      this.conn.collection('moyasar_payments').find(matchPaid(from, to))
+      this.conn.collection('moyasar_payments').find(applyReportsMarketScope(matchPaid(from, to), scope))
         .project({ paid_at: 1, createdAt: 1, amount: 1, amount_halalas: 1, booking_kind: 1 }).toArray(),
-      this.conn.collection('moyasar_payments').find(matchPaid(new Date(from.getTime() - spanMs - 1), new Date(from.getTime() - 1)))
+      this.conn.collection('moyasar_payments').find(applyReportsMarketScope(matchPaid(new Date(from.getTime() - spanMs - 1), new Date(from.getTime() - 1)), scope))
         .project({ paid_at: 1, createdAt: 1, amount: 1, amount_halalas: 1, booking_kind: 1 }).toArray(),
     ]);
 
@@ -144,11 +147,11 @@ export class FinanceSuiteService {
 
     const mom = momComparison(rows, from, to, seriesToRows(prevPayments as any[], opts.granularity));
     const refundsAgg = await reportAggregate(this.conn, 'moyasar_payments', [
-      { $match: { status: 'refunded', refunded_at: { $gte: from, $lte: to } } },
+      { $match: applyReportsMarketScope({ status: 'refunded', refunded_at: { $gte: from, $lte: to } }, scope) },
       { $group: { _id: null, total: { $sum: '$refunded_amount' }, n: { $sum: 1 } } },
     ]).toArray().catch(() => []);
     const walletRefundsAgg = await reportAggregate(this.conn, 'wallet_transactions', [
-      { $match: { type: 'credit', referenceType: 'refund', createdAt: { $gte: from, $lte: to } } },
+      { $match: applyReportsMarketScope({ type: 'credit', referenceType: 'refund', createdAt: { $gte: from, $lte: to } }, scope) },
       { $group: { _id: null, total: { $sum: '$amount' }, n: { $sum: 1 } } },
     ]).toArray().catch(() => []);
 
@@ -182,10 +185,10 @@ export class FinanceSuiteService {
     const vatPercent = Number(cfg?.tax?.vat_percent ?? DEFAULT_VAT_PERCENT);
     const vatRate = vatPercent / 100;
     const rateOf = async (vertical: string): Promise<number> => percentOf(SERVICE_OF_VERTICAL[vertical] || vertical) / 100;
-    const payments = await this.conn.collection('moyasar_payments').find({
+    const payments = await this.conn.collection('moyasar_payments').find(applyReportsMarketScope({
       status: { $in: PAID_STATUSES },
       $or: [{ paid_at: { $gte: from, $lte: to } }, { paid_at: null, createdAt: { $gte: from, $lte: to } }],
-    }).project({ amount: 1, amount_halalas: 1, booking_kind: 1 }).toArray();
+    }, resolveReportsMarketScope())).project({ amount: 1, amount_halalas: 1, booking_kind: 1 }).toArray();
 
     const rates: Record<string, number> = {};
     // R11 P2: every figure is whole halalas (the `amount_halalas` shadow, the double only where it is missing); converted to SAR once, at the end
@@ -265,8 +268,9 @@ export class FinanceSuiteService {
     const start = new Date(day.toISOString().slice(0, 10));
     const end = new Date(start.getTime() + 86_400_000);
 
+    const scope = resolveReportsMarketScope();
     const gateway = await reportAggregate(this.conn, 'moyasar_payments', [
-      { $match: { status: { $in: PAID_STATUSES }, $or: [{ paid_at: { $gte: start, $lt: end } }, { paid_at: null, createdAt: { $gte: start, $lt: end } }] } },
+      { $match: applyReportsMarketScope({ status: { $in: PAID_STATUSES }, $or: [{ paid_at: { $gte: start, $lt: end } }, { paid_at: null, createdAt: { $gte: start, $lt: end } }] }, scope) },
       { $group: { _id: '$booking_kind', total: halalasSum('amount'), n: { $sum: 1 }, ids: { $push: '$booking_id' } } },   // whole halalas (R11 P2)
     ]).toArray().catch(() => []);
 
@@ -281,7 +285,7 @@ export class FinanceSuiteService {
     const platformRows: any[] = [];
     for (const k of kinds) {
       const agg = await reportAggregate(this.conn, k.collection, [
-        { $match: { payment_status: { $in: ['paid', 'confirmed'] }, paid_at: { $gte: start, $lt: end } } },
+        { $match: applyReportsMarketScope({ payment_status: { $in: ['paid', 'confirmed'] }, paid_at: { $gte: start, $lt: end } }, scope) },
         { $group: { _id: null, total: halalasSumFirstOf(['total_price', 'total']), n: { $sum: 1 }, ids: { $push: '$id' } } },   // whole halalas (R11 P2)
       ]).toArray().catch(() => []);
       if (agg.length) platformRows.push({ vertical: k.label, total: fromHalalas(Number(agg[0].total) || 0), n: agg[0].n });
