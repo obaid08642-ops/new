@@ -55,7 +55,7 @@ import { nearestFirst } from '../provider/services/nearest-first';
 import { publicLabFilter } from './labs-public';
 import { byRating, paged, parsePage, withProviderRating, type CataloguePage } from '../../common/catalogue-page';
 import { loadOffers, ownPrices, withOfferSummary, withOffers, type OfferSummary } from '../../common/service-offers';
-import { riyadhDayStart, riyadhClockLabel } from '../../common/riyadh-slots';
+import { slotClockLabel, slotDayStart } from '../../common/market-slots';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { assertProviderLicenceCurrent } from '../../common/provider-licence';
 import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
@@ -1311,8 +1311,8 @@ export class LabsService {
 
     if (!windows.length) return { date: dateStr, slots: [], reason: 'closed' };
 
-    // the day starts at Riyadh midnight (UTC+3), see common/riyadh-slots.ts; `dow` above is the weekday of that same calendar day
-    const baseDate = riyadhDayStart(dateStr);
+    // the day starts at the request market's midnight, see common/market-slots.ts; `dow` above is the weekday of that same calendar day
+    const baseDate = slotDayStart(dateStr);
     const slots: { id: string; start: string; end: string; label: string; available: boolean; remaining?: number }[] = [];
     const seen = new Set<string>();
     const now = Date.now();
@@ -1330,7 +1330,7 @@ export class LabsService {
         const slotId = start.toISOString();
         if (seen.has(slotId)) continue;
         seen.add(slotId);
-        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: riyadhClockLabel(start), available: true });
+        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotClockLabel(start), available: true });
       }
     }
     slots.sort((x, y) => x.start.localeCompare(y.start));
