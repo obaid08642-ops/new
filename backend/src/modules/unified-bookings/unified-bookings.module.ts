@@ -1,5 +1,6 @@
 import { Optional, Module, Controller, Get, Post, Patch, Delete, Body, Query, Param, UseGuards, Injectable, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { assertPaymentMethod } from '../../common/payment-policy';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
 import { CreateDto, CancelRootDto, RescheduleRootDto, CancelDto, ReschedDto, MatchDto, NursingDto, CheckoutDto, CreateDiagnosticOrderDto } from './unified-bookings.dto';
 import { DiagnosticOrder, DiagnosticOrderSchema } from '../../schemas/diagnostic-order.schema';
 import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
@@ -70,13 +71,15 @@ export class UnifiedBookingsService {
 
   /** Unified timeline across pharmacy + lab + radiology + nursing + consultation. */
   async myTimeline(user: any, filter: { state?: string; kind?: string; include_hidden?: boolean } = {}) {
+    const scope = resolveBookingsMarketScope();
+    const scopedFilter = (base: Record<string, any>) => applyBookingsMarketScope({ ...base }, scope);
     const [orders, pharmOrders, labs, rads, home, appts] = await Promise.all([
-      this.orders.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
-      this.pharmacyOrders.find({ patient_account_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
-      this.labs.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
-      this.rads.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
-      this.home.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
-      this.appts.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.orders.find(scopedFilter({ patient_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.pharmacyOrders.find(scopedFilter({ patient_account_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.labs.find(scopedFilter({ patient_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.rads.find(scopedFilter({ patient_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.home.find(scopedFilter({ patient_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
+      this.appts.find(scopedFilter({ patient_id: user.id }), { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean(),
     ]);
     const unify = (kind: ServiceDomain, domainState: string, x: any) => {
       const us = toUniversal(kind, domainState);

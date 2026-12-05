@@ -3,7 +3,10 @@ import { Document, Types } from 'mongoose';
 
 export type RadiologyBookingDocument = RadiologyBooking & Document;
 
-@Schema({ timestamps: true })
+// The explicit collection name is load-bearing (M-03b fix, 2026-12-05): the M-01 market plugin resolves
+// scoped collections by this name — a name-derived schema is invisible to it and its rows are born
+// without market_id, which the market-scoped booking lists then hide.
+@Schema({ timestamps: true, collection: 'radiologycenterbookings' })
 export class RadiologyBooking {
   /** Public UUID used by apps/providers to reference the booking (mongo _id stays internal). */
   @Prop({ type: String, unique: true, index: true })

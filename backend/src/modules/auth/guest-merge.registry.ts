@@ -38,8 +38,12 @@ export const GUEST_OWNED_COLLECTIONS: GuestOwnedCollection[] = [
   // Care the guest can book and pay for by card or cash.
   { collection: 'appointments', fields: ['patient_id', 'user_id'], rule: 'set' },
   { collection: 'lab_bookings', fields: ['patient_id', 'user_id'], rule: 'set' },
+  { collection: 'labbookings', fields: ['patient_id'], rule: 'set' },
   { collection: 'radiology_bookings', fields: ['patient_id', 'user_id'], rule: 'set' },
+  { collection: 'radiologybookings', fields: ['patient_id'], rule: 'set' },
+  { collection: 'radiologycenterbookings', fields: ['patient_id'], rule: 'set' },
   { collection: 'home_care_bookings', fields: ['patient_id', 'user_id'], rule: 'set' },
+  { collection: 'homecarebookings', fields: ['patient_id'], rule: 'set' },
   { collection: 'nursing_services', fields: ['patient_id', 'user_id'], rule: 'set' },
   { collection: 'diagnostic_orders', fields: ['patient_id', 'user_id'], rule: 'set' },
   { collection: 'custom_service_requests', fields: ['patient_id', 'user_id'], rule: 'set' },
