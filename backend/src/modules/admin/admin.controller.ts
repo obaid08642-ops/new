@@ -12,6 +12,7 @@ import { ProviderDelta } from '../provider/schemas/provider-delta.schema';
 import { CreateSubAdminDto, UpdateSubAdminDto, CreateProviderDto, CleanupOrphansDto } from './admin.dto';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { ProviderErasureService } from './provider-erasure.service';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../markets/reports-market-scope';
 
 import { ownerEmail } from '../../common/effective-permissions';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
@@ -114,11 +115,14 @@ export class AdminController {
     const tx = this.connection.db.collection('loyalty_transactions');
     const users = this.connection.db.collection('users');
 
+    // M-05: loyalty_accounts + loyalty_transactions are market-stamped collections, so the
+    // overview totals the request's resolved market only (context-less calls stay global).
+    const scopeMatch = applyReportsMarketScope({} as Record<string, any>, resolveReportsMarketScope());
     const [totals, tiers, top, recent] = await Promise.all([
-      accounts.aggregate([{ $group: { _id: null, accounts: { $sum: 1 }, balance: { $sum: '$points' }, lifetime: { $sum: '$lifetime_points' } } }]).toArray(),
-      accounts.aggregate([{ $group: { _id: '$tier', count: { $sum: 1 } } }]).toArray(),
-      accounts.find({}).sort({ lifetime_points: -1 }).limit(15).toArray(),
-      tx.find({}).sort({ createdAt: -1 }).limit(20).toArray(),
+      accounts.aggregate([{ $match: scopeMatch }, { $group: { _id: null, accounts: { $sum: 1 }, balance: { $sum: '$points' }, lifetime: { $sum: '$lifetime_points' } } }]).toArray(),
+      accounts.aggregate([{ $match: scopeMatch }, { $group: { _id: '$tier', count: { $sum: 1 } } }]).toArray(),
+      accounts.find({ ...scopeMatch }).sort({ lifetime_points: -1 }).limit(15).toArray(),
+      tx.find({ ...scopeMatch }).sort({ createdAt: -1 }).limit(20).toArray(),
     ]);
     const named = await users.find(
       { id: { $in: [...new Set([...top.map((t: any) => t.user_id), ...recent.map((r: any) => r.user_id)])] } },
