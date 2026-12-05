@@ -53,6 +53,13 @@ export interface PaymentsConfig {
   settlement_currency: string;
 }
 
+export interface MarketHoliday {
+  /** Market-local calendar date, YYYY-MM-DD. */
+  date: string;
+  /** Stable key naming the holiday ('eid_al_fitr', 'national_day'); clients localise by key. */
+  name: string;
+}
+
 export interface MarketConfig {
   currency: CurrencyConfig;
   tax: TaxConfig;
@@ -65,7 +72,15 @@ export interface MarketConfig {
   payments?: PaymentsConfig;
   /** IANA zone. */
   timezone: string;
-  calendar: { weekend: Weekday[] };
+  calendar: {
+    weekend: Weekday[];
+    /**
+     * Dated closure days as announced instances (a Hijri feast moves every year, so the list is
+     * data, republished as the next config version when a new year is announced). Absent = no
+     * dated holidays recorded for the market yet — the weekend still applies.
+     */
+    holidays?: MarketHoliday[];
+  };
   locales: { default: string; enabled: string[] };
   phone: PhoneConfig;
   emergency_numbers: { ambulance: string };
