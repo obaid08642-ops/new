@@ -13,8 +13,6 @@ export {
   parseEmergencyNumbers,
   applyMarketView,
   loadMarketConfig,
-  currentMarketView,
-  currentMarketId,
   currentEmergencyNumbers,
   type MarketView,
   type EmergencyNumbers,
