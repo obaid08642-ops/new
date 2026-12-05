@@ -632,19 +632,31 @@ export class AdminController {
     const dryRun = body?.dry_run !== false;
     const db = this.userModel.db;
     const profiles = await db.collection('provider_profiles').find({}, { projection: { user_id: 1, status: 1, public_eligibility: 1 } }).toArray().catch(() => []);
+    // A-28 (D-8): the owners for the whole scan are read in ONE query (was one
+    // findOne per profile) and the suspensions written in ONE bulkWrite (was
+    // one updateOne per ghost). Counts, sample and dry-run semantics unchanged.
+    const ownerIds = [...new Set(profiles.map((p: any) => p.user_id).filter(Boolean))];
+    const owners = ownerIds.length
+      ? await db.collection('users').find({ id: { $in: ownerIds } }, { projection: { id: 1, active: 1, suspended: 1 } }).toArray().catch(() => [])
+      : [];
+    const ownerById = new Map(owners.map((o: any) => [o.id, o]));
     let fixed = 0;
     const sample: any[] = [];
+    const suspendOps: any[] = [];
     for (const p of profiles) {
-      const owner: any = await db.collection('users').findOne({ id: p.user_id }, { projection: { active: 1, suspended: 1 } }).catch(() => null);
+      const owner: any = ownerById.get(p.user_id) ?? null;
       const bad = !owner || owner.active === false || owner.suspended === true;
       const visible = p.status === 'ACTIVE' && p.public_eligibility !== false;
       if (bad && visible) {
         if (!dryRun) {
-          await db.collection('provider_profiles').updateOne({ user_id: p.user_id }, { $set: { status: 'SUSPENDED', public_eligibility: false } }).catch(() => null);
+          suspendOps.push({ updateOne: { filter: { user_id: p.user_id }, update: { $set: { status: 'SUSPENDED', public_eligibility: false } } } });
         }
         fixed++;
         if (sample.length < 20) sample.push({ user_id: p.user_id, had_status: p.status });
       }
+    }
+    if (suspendOps.length) {
+      await db.collection('provider_profiles').bulkWrite(suspendOps, { ordered: false }).catch(() => null);
     }
     return { ok: true, dry_run: dryRun, ghost_fixed: fixed, scanned: profiles.length, sample };
   }
