@@ -556,6 +556,7 @@ export class StorageController {
       data_base64: body.data_base64,
       original_name: body.original_name,
       target: 'r2',
+      purpose: body.purpose as Purpose | undefined, // A-05: validated by UploadDto; absent = the service default
       defer_ok: true, // UPLOAD_SCAN=defer: an account's own upload may wait in quarantine for its scan
     });
   }
@@ -595,6 +596,7 @@ export class StorageController {
       data_base64: body.data_base64,
       original_name: body.original_name || 'suggestion',
       target: 'r2',
+      purpose: 'catalogue', // A-05: a suggestion image IS a catalogue upload — the inspection now says so (images only, 5MB), matching this endpoint's own caps
     });
   }
 
