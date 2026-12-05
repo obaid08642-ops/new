@@ -48,6 +48,6 @@ describe('licence expiry rule A2: valid through the end of the expiry day in Riy
     expect(src('modules/home-care/home-care.service.ts')).toContain('assertProviderLicenceCurrent(this.svcModel.db, providerId)');
     expect(src('modules/pharmacy/services/pharmacy-offer.service.ts').match(/assertProviderLicenceCurrent\(this\.connection\.db, user\.id\)/g)).toHaveLength(2);
     expect(src('modules/care/appointments.service.ts')).toContain('isLicenceLapsed((doctor as any).license_expiry_date)');
-    expect(src('modules/legal/legal-enterprise.service.ts')).toContain('licenceDaysLeft(p.license_expiry_date, now)');
+    expect(src('modules/legal/legal-enterprise.service.ts')).toContain('licenceDaysLeft(p.license_expiry_date, now, await this.licenceTimezone(p.market_id, tzByMarket))');
   });
 });
