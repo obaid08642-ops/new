@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Connection } from 'mongoose';
+import { effectiveRequiresPrescription, requestRxOverrides } from '../../markets/catalogue/catalogue-rx';
 
 /**
  * D-10 (owner decision 10): which pharmacy lines are prescription-only or controlled is decided from the
@@ -45,6 +46,9 @@ export async function catalogueFlags(conn: Connection, lines: any[]): Promise<Ca
       .find({ $or: or }, { projection: { _id: 0, id: 1, sku: 1, name_ar: 1, name_en: 1, requires_prescription: 1, controlled: 1 } })
       .toArray()
     : [];
+  // FP-A-54: the request market's own Rx classification (registration override) wins over the concept's global
+  // flag; no request context (internal calls) or no override row keeps the concept flag exactly as before.
+  const overrides = meds.length ? await requestRxOverrides(conn as any, meds.map((m) => m.id).filter(Boolean)) : null;
   return lines.map((line) => {
     const id = typeof line?.medicine_id === 'string' ? line.medicine_id.trim() : '';
     const sku = lineSku(line);
@@ -54,7 +58,7 @@ export async function catalogueFlags(conn: Connection, lines: any[]): Promise<Ca
       || meds.find((m) => ln.includes(norm(m.name_ar)) || ln.includes(norm(m.name_en)));
     return {
       medicine_id: med?.id ?? (id || null),
-      requires_prescription: med?.requires_prescription === true,
+      requires_prescription: med ? effectiveRequiresPrescription(med.requires_prescription, overrides?.get(String(med.id))) : false,
       controlled: med?.controlled === true,
     };
   });

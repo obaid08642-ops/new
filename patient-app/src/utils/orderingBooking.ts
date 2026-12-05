@@ -14,7 +14,8 @@ const policyAware = async <T>(service: string, run: () => Promise<T>): Promise<T
 import { apiFetch } from './api';
 import type { OrderingKind, OrderingMode, OrderingPayer, ProviderRow, Quote, QuoteGroup } from './ordering';
 import type { MedicalOrder } from './medicalOrders';
-import { riyadhDayKey, riyadhDays, riyadhNoon } from './riyadh';
+import { config } from '../core/config/ConfigManager';
+import { marketDayKey, marketDays, marketNoon } from './riyadh';
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : null);
@@ -125,9 +126,9 @@ export async function requestWindows(providerId: string, mode: OrderingMode, dat
   return answer;
 }
 
-/** Riyadh calendar day of an instant, "YYYY-MM-DD" (the picker's day chips; the backend cuts windows and slots by Riyadh time, common/riyadh-slots.ts). */
+/** Market calendar day of an instant, "YYYY-MM-DD" (the picker's day chips; the backend cuts windows and slots by the request market's time, common/market-slots.ts). The zone is the one the server resolved for this device (core/config/market.ts), read at call time. */
 export function dayKey(iso: string): string {
-  return riyadhDayKey(iso);
+  return marketDayKey(iso, config.defaultTimezone);
 }
 
 /** The windows grouped by day, in the order the server sent them. */
@@ -142,9 +143,9 @@ export function windowsByDay(windows: TimeWindow[]): Array<{ day: string; start:
   return out;
 }
 
-/** The next `n` Riyadh days from `from` as "YYYY-MM-DD" (the date parameter of the centre slots is the Riyadh day); `at` is 12:00 of that day in Riyadh. */
+/** The next `n` market days from `from` as "YYYY-MM-DD" (the date parameter of the centre slots is the market day); `at` is 12:00 of that day in the market zone. */
 export function nextDays(from: Date, n: number): Array<{ iso: string; at: Date }> {
-  return riyadhDays(from, n).map((iso) => ({ iso, at: riyadhNoon(iso) }));
+  return marketDays(from, n, config.defaultTimezone).map((iso) => ({ iso, at: marketNoon(iso, config.defaultTimezone) }));
 }
 
 // ---------- ASAP ----------

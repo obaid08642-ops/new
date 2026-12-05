@@ -16,6 +16,13 @@ export class CatalogueRegistration {
   @Prop({ required: true }) market_id: string;
   /** The market's own code (regulator registration number, local test code), if it has one. */
   @Prop({ type: String, default: null }) local_code: string | null;
+  /**
+   * FP-A-54 (medicines only): this market's OWN prescription classification of the concept, when it differs from the concept's
+   * global `requires_prescription` flag. null (the default, and every pre-A-54 row) = no override: the concept flag governs.
+   * A boolean = this market's regulator classifies it so, and the medicine-selling reads honour it for this market only.
+   * Rows are written only from a market's verified classification source — never inferred from another market's data.
+   */
+  @Prop({ type: Boolean, default: null }) requires_prescription: boolean | null;
   @Prop({ type: String, required: true, enum: ['active', 'retired'], default: 'active' }) status: 'active' | 'retired';
   @Prop({ required: true }) effective_from: Date;
   @Prop({ type: String, default: null }) created_by: string | null;

@@ -96,7 +96,10 @@ export const LAB_BOOKING_TRANSITIONS: Record<string, any[]> = {
   [LabBookingState.CANCELLED]: [],
 };
 
-@Schema({ timestamps: true })
+// The explicit collection name is load-bearing (M-03b fix, 2026-12-05): the M-01 market plugin resolves
+// scoped collections by this name — a name-derived schema is invisible to it and its rows are born
+// without market_id, which the market-scoped booking lists then hide.
+@Schema({ timestamps: true, collection: 'labbookings' })
 export class LabBooking extends Document {
   @Prop({ required: true, unique: true, default: () => uuidv4() }) id: string;
   @Prop({ unique: true, default: () => trackingId(TRACK_PREFIX.lab_booking) }) tracking_id: string;

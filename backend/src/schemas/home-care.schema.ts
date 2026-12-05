@@ -74,7 +74,10 @@ export class HomeCareService extends Document {
 export const HomeCareServiceSchema = SchemaFactory.createForClass(HomeCareService);
 
 
-@Schema({ timestamps: true })
+// The explicit collection name is load-bearing (M-03b fix, 2026-12-05): the M-01 market plugin resolves
+// scoped collections by this name — a name-derived schema is invisible to it and its rows are born
+// without market_id, which the market-scoped booking lists then hide.
+@Schema({ timestamps: true, collection: 'homecarebookings' })
 export class HomeCareBooking extends Document {
   // Written by the services but previously undeclared: strict mode silently dropped these (tools/audit/schemadrift.js).
   @Prop({ type: [Object], default: [] }) supply_requests?: Array<{ id: string; items: any[]; at: Date; by: string; state: string }>;

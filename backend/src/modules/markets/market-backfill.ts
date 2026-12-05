@@ -24,6 +24,10 @@ export const MARKET_BACKFILL_COLLECTIONS: readonly string[] = [
   'provider_requests', 'provider_schedule_slots', 'provider_schedules', 'provider_scores', 'referral_codes', 'referral_rewards', 'reward_claims', 'shared_calendar_events',
   'staff_attendance', 'staff_shifts', 'surgery_bookings', 'unified_carts', 'users', 'wallet_transactions', 'wallets',
   'transactions', 'platformledgerentries', 'einvoices', 'refundrequests', 'labbookings', 'radiologybookings', 'homecarebookings',
+  // M-03b fix (2026-12-05): the centre radiology booking model binds its own name-derived collection; it carries the
+  // same market data as 'radiologybookings' and is read by the M-03b scoped lists, so it belongs to the scoped set —
+  // without this entry the runtime plugin could not resolve the schema and centre bookings were born unstamped.
+  'radiologycenterbookings',
 ];
 
 export interface MarketBackfillRow { collection: string; missing: number }

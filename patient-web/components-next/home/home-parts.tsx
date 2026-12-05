@@ -247,8 +247,8 @@ export function CuratedSections({ sections, locale, t, disabled = NONE_DISABLED 
   );
 }
 
-/** Real doctors from GET /care/doctors; the section is absent when there are none. `specialties` is the SpecialtyNames translator. */
-export function DoctorsSection({ doctors, locale, t, specialties }: { doctors: DoctorRow[]; locale: Locale; t: T; specialties: (key: SpecialtySlug) => string }) {
+/** Real doctors from GET /care/doctors; the section is absent when there are none. `specialties` is the SpecialtyNames translator. `timezone` is the market zone the page resolved (formatNextSlot defaults to the launch zone when it is absent), so this section stays synchronous: the home-page tests render it with renderToStaticMarkup, which cannot suspend. */
+export function DoctorsSection({ doctors, locale, t, specialties, timezone }: { doctors: DoctorRow[]; locale: Locale; t: T; specialties: (key: SpecialtySlug) => string; timezone?: string }) {
   const rows = doctors.flatMap((d) => { const name = doctorDisplayName(d, locale); return name ? [{ d, name }] : []; });
   if (!rows.length) return null;
   const number = new Intl.NumberFormat(locale);
@@ -269,7 +269,7 @@ export function DoctorsSection({ doctors, locale, t, specialties }: { doctors: D
               place={d.facility}
               rating={d.rating && d.reviews ? { value: d.rating, count: d.reviews } : undefined}
               locale={locale}
-              nextSlot={formatNextSlot(d.nextSlot, locale) ?? undefined}
+              nextSlot={formatNextSlot(d.nextSlot, locale, undefined, timezone) ?? undefined}
               price={d.price ? number.format(d.price) : undefined}
               currency={d.price ? t("currency") : undefined}
               bookLabel={t("bookNow")}

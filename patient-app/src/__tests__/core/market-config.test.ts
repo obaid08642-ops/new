@@ -39,6 +39,7 @@ describe('parseMarketView', () => {
       country: 'EG',
       currency_code: 'EGP',
       phone_dial: '+20',
+      timezone: 'Africa/Cairo',
       emergency_numbers: { ambulance: '123', police: '122', fire: '180' },
     });
   });
@@ -60,6 +61,8 @@ describe('parseMarketView', () => {
     expect(parseMarketView({ ...EG_BODY, phone: { default_dial: '0020' } })).toBeNull();
     expect(parseMarketView({ ...EG_BODY, phone: {} })).toBeNull();
     expect(parseMarketView({ ...EG_BODY, market_id: '' })).toBeNull();
+    expect(parseMarketView({ ...EG_BODY, timezone: '' })).toBeNull();
+    expect(parseMarketView({ ...EG_BODY, timezone: undefined })).toBeNull();
   });
 });
 
@@ -68,6 +71,7 @@ describe('market defaults in ConfigManager', () => {
     country: config.defaultCountry,
     currency: config.defaultCurrency,
     phone: config.defaultPhoneCode,
+    timezone: config.defaultTimezone,
   };
   afterEach(() => {
     applyMarketView({
@@ -75,6 +79,7 @@ describe('market defaults in ConfigManager', () => {
       country: before.country,
       currency_code: before.currency,
       phone_dial: before.phone,
+      timezone: before.timezone,
       emergency_numbers: { ...SA_MARKET_VIEW.emergency_numbers },
     });
   });
@@ -84,21 +89,23 @@ describe('market defaults in ConfigManager', () => {
       country: SA_MARKET_VIEW.country,
       currency: SA_MARKET_VIEW.currency_code,
       phone: SA_MARKET_VIEW.phone_dial,
+      timezone: SA_MARKET_VIEW.timezone,
     });
   });
 
-  it('applyMarketView patches country, currency and dial code together and switches the emergency numbers', () => {
-    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
+  it('applyMarketView patches country, currency, dial code and time zone together and switches the emergency numbers', () => {
+    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
     expect(config.defaultCountry).toBe('EG');
     expect(config.defaultCurrency).toBe('EGP');
     expect(config.defaultPhoneCode).toBe('+20');
+    expect(config.defaultTimezone).toBe('Africa/Cairo');
     expect(currentEmergencyNumbers()).toEqual({ ambulance: '123', police: '122', fire: '180' });
   });
 
   it('a successful fetch applies the server market', async () => {
     const fetchImpl = jest.fn(async () => ({ ok: true, json: async () => EG_BODY }));
     const view = await loadMarketConfig(fetchImpl as never);
-    expect(view).toEqual({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
+    expect(view).toEqual({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
     expect(currentEmergencyNumbers().ambulance).toBe('123');
     expect(fetchImpl).toHaveBeenCalledWith(
       `${config.apiBaseUrl}/config/market`,
@@ -117,6 +124,7 @@ describe('market defaults in ConfigManager', () => {
     expect(config.defaultCountry).toBe(before.country);
     expect(config.defaultCurrency).toBe(before.currency);
     expect(config.defaultPhoneCode).toBe(before.phone);
+    expect(config.defaultTimezone).toBe(before.timezone);
   });
 
   it('the SA body applies to exactly the shipped defaults (golden)', async () => {
@@ -125,5 +133,6 @@ describe('market defaults in ConfigManager', () => {
     expect(config.defaultCountry).toBe('SA');
     expect(config.defaultCurrency).toBe('SAR');
     expect(config.defaultPhoneCode).toBe('+966');
+    expect(config.defaultTimezone).toBe('Asia/Riyadh');
   });
 });
