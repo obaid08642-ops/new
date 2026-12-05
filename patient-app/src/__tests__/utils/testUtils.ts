@@ -50,6 +50,7 @@ export const mockConfig: AppConfig = {
   defaultCountry:   'SA',
   defaultCurrency:  'SAR',
   defaultPhoneCode: '+966',
+  defaultTimezone:  'Asia/Riyadh',
   roles: { PATIENT: 'patient', GUEST: 'guest' },
 };
 

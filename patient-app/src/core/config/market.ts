@@ -5,7 +5,8 @@
  * phone code +966). Those values are now the FALLBACK, not the source: at startup the app
  * asks the backend for the server-resolved market (GET /config/market, the same client
  * view patient-web reads) and patches ConfigManager with the answer — country, currency
- * and phone dial code follow the market the server resolved for this device.
+ * and phone dial code follow the market the server resolved for this device,
+ * and (since A-46) so does the market's time zone.
  *
  * Failure rule (same as patient-web's market defaults): any problem — offline, a non-200,
  * a body that does not match the client-view shape — keeps the launch-market defaults
@@ -20,6 +21,7 @@ export interface MarketView {
   country: string;
   currency_code: string;
   phone_dial: string;
+  timezone: string;
 }
 
 /** The launch market, value-for-value what ConfigManager hard-coded before this module. */
@@ -28,6 +30,7 @@ export const SA_MARKET_VIEW: MarketView = {
   country: 'SA',
   currency_code: 'SAR',
   phone_dial: '+966',
+  timezone: 'Asia/Riyadh',
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -47,10 +50,12 @@ export function parseMarketView(body: unknown): MarketView | null {
   const { market_id, country } = body;
   const code = currency.code;
   const dial = phone.default_dial;
+  const timezone = body.timezone;
   if (!isNonEmptyString(market_id) || !isNonEmptyString(country)) return null;
   if (!isNonEmptyString(code) || !/^[A-Z]{3}$/.test(code)) return null;
   if (!isNonEmptyString(dial) || !/^\+\d{1,4}$/.test(dial)) return null;
-  return { market_id, country, currency_code: code, phone_dial: dial };
+  if (!isNonEmptyString(timezone)) return null;
+  return { market_id, country, currency_code: code, phone_dial: dial, timezone };
 }
 
 /** Patch ConfigManager's market defaults from a validated view. Returns what was applied. */
@@ -59,6 +64,7 @@ export function applyMarketView(view: MarketView): MarketView {
     defaultCountry: view.country,
     defaultCurrency: view.currency_code,
     defaultPhoneCode: view.phone_dial,
+    defaultTimezone: view.timezone,
   });
   return view;
 }
@@ -79,6 +85,7 @@ export async function loadMarketConfig(fetchImpl?: FetchLike): Promise<MarketVie
     country: config.defaultCountry,
     currency_code: config.defaultCurrency,
     phone_dial: config.defaultPhoneCode,
+    timezone: config.defaultTimezone,
   };
   try {
     const doFetch: FetchLike = fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
