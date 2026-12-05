@@ -21,6 +21,7 @@ import { policySnapshotDoc } from './policy-snapshot';
 import { currentMarketContext } from '../markets/market-context';
 import { SA_MARKET_ID } from '../markets/sa-market.seed';
 import { ProviderAgreementGuard } from './provider-agreement';
+import { MarketsModule } from '../markets/markets.module';
 
 
 import { Permission, RequirePermissions } from '../../common/permissions';
@@ -255,6 +256,7 @@ export class LegalController {
 }
 
 @Module({
+  imports: [MarketsModule],
   controllers: [LegalController, LegalEnterpriseController],
   providers: [LegalService, LegalEnterpriseService],
   exports: [LegalService, LegalEnterpriseService],

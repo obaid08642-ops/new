@@ -11,6 +11,14 @@ function validTimeZone(tz: string): boolean {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
 }
 
+/** A real calendar date in YYYY-MM-DD shape (2026-02-30 is not one). */
+function validDateStr(s: unknown): boolean {
+  const m = typeof s === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : null;
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
 /** Returns the list of problems; empty = valid. Pure. */
 export function validateMarketConfig(c: MarketConfig): string[] {
   const e: string[] = [];
@@ -25,6 +33,11 @@ export function validateMarketConfig(c: MarketConfig): string[] {
   if (typeof c?.timezone !== 'string' || !validTimeZone(c.timezone)) e.push('timezone must be an IANA zone');
   const w = c?.calendar?.weekend;
   if (!Array.isArray(w) || w.length === 0 || w.some((d) => !WEEKDAYS.includes(d))) e.push('calendar.weekend must list weekdays');
+  const h = c?.calendar?.holidays;
+  if (h !== undefined) {
+    if (!Array.isArray(h) || h.some((x) => !x || !validDateStr(x.date) || typeof x.name !== 'string' || !x.name.trim())) e.push('calendar.holidays must list {date: YYYY-MM-DD, name}');
+    else if (new Set(h.map((x) => x.date)).size !== h.length) e.push('calendar.holidays must not repeat a date');
+  }
   const l = c?.locales;
   if (!l || !Array.isArray(l.enabled) || l.enabled.length === 0 || !l.enabled.includes(l.default)) e.push('locales.default must be one of locales.enabled');
   const p = c?.phone;

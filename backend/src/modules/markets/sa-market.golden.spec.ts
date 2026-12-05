@@ -31,6 +31,15 @@ describe('SA market config equals today\'s hard-wired values', () => {
     expect(p.trunk_prefix).toBe('0');
   });
   it('weekend is Friday and Saturday', () => expect(SA_CONFIG_V1.calendar.weekend).toEqual(['friday', 'saturday']));
+  it('holidays are the four official ones as dated instances, 2026 + 2027 (Labor Law art. 112 durations, Umm al-Qura feast dates)', () => {
+    const h = SA_CONFIG_V1.calendar.holidays ?? [];
+    expect(h).toHaveLength(20);
+    expect(h.filter((x) => x.name === 'founding_day').map((x) => x.date)).toEqual(['2026-02-22', '2027-02-22']);
+    expect(h.filter((x) => x.name === 'national_day').map((x) => x.date)).toEqual(['2026-09-23', '2027-09-23']);
+    expect(h.filter((x) => x.name === 'eid_al_fitr').map((x) => x.date)).toEqual(['2026-03-19', '2026-03-20', '2026-03-21', '2026-03-22', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-12']);
+    expect(h.filter((x) => x.name === 'eid_al_adha').map((x) => x.date)).toEqual(['2026-05-26', '2026-05-27', '2026-05-28', '2026-05-29', '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18']);
+    expect(validateMarketConfig(SA_CONFIG_V1)).toEqual([]);
+  });
   it('payments (step 8): gateway auto-order is selectGateway\'s order and methods are the capabilities list', () => {
     // The insertion order of REQUIRED_KEY in modules/payments/payment-gateway.ts, which selectGateway iterates.
     expect(SA_CONFIG_V1.payments?.gateways).toEqual(['stripe', 'tap', 'moyasar', 'hyperpay']);
