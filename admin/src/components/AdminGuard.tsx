@@ -7,6 +7,8 @@ import { useMediaQuery } from './useMediaQuery';
 import { useLegacyTableCards } from './useLegacyTableCards';
 import { AlertsBell } from './AlertsBell';
 import { getAdminCalendar, setAdminCalendar, type AdminCalendar } from '../utils/dates';
+import { getMarketSelection, pruneMarketSelection, setMarketSelection } from '../lib/market-switch';
+import { parseAdminMarkets, servedMarkets, type AdminMarket } from '../utils/markets';
 
 type NavItem = { href: string; label: string; permission?: string };
 type NavSection = { title: string; items: NavItem[] };
@@ -103,6 +105,8 @@ const NAV_SECTIONS: NavSection[] = [
       { href: '/admin/module-switches', label: 'مفاتيح الخدمات', permission: 'modules.manage' },
       // Issues 955 / 995: emergency maintenance + kill switches; the backend routes require modules.manage too.
       { href: '/admin/kill-switches', label: 'مفاتيح الطوارئ', permission: 'modules.manage' },
+      // M-06: the markets console (read-only) — visibility for the markets M-01..M-05 scope.
+      { href: '/admin/markets', label: 'الأسواق وإعداداتها', permission: 'markets.read' },
       { href: '/admin/notification-center', label: 'مركز الإشعارات والحملات', permission: 'notifications.send' },
       // #994: AI controls were reachable only by URL.
       { href: '/admin/ai-control', label: 'التحكم في الذكاء الاصطناعي', permission: 'settings.edit' },
@@ -198,6 +202,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/system-ops': 'ops.queues.manage',
   '/admin/module-switches': 'modules.manage',
   '/admin/kill-switches': 'modules.manage',
+  '/admin/markets': 'markets.read',
   '/admin/config-portal': 'settings.edit',
   // POST / PUT / DELETE /admin/locations all need settings.edit (backend admin-location.controller.ts)
   '/admin/locations': 'settings.edit',
@@ -285,6 +290,35 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
   }, [router]);
 
   const permissionSet = useMemo(() => new Set(session?.permissions || []), [session]);
+  // M-06b: the market switcher's options are the markets the backend SERVES (from
+  // GET /admin/markets, markets.read only — an admin without it never sees the picker).
+  const [market, setMarket] = useState<string | null>(null);
+  const [served, setServed] = useState<AdminMarket[]>([]);
+  const canReadMarkets = permissionSet.has('markets.read');
+  useEffect(() => {
+    if (!session || !canReadMarkets) return;
+    let mounted = true;
+    adminFetch<unknown>('/api/admin/admin/markets')
+      .then((raw) => {
+        if (!mounted) return;
+        const options = servedMarkets(parseAdminMarkets(raw));
+        setServed(options);
+        // A stored selection the backend no longer serves would make the middleware
+        // refuse every request (400 market_not_available): drop it and reload once so
+        // the shell restarts on the default market.
+        const before = getMarketSelection();
+        const after = pruneMarketSelection(new Set(options.map((m) => m.id)));
+        if (before && !after) { router.reload(); return; }
+        setMarket(after);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        // With a selection stored, the likeliest cause of this read failing is the
+        // selection itself (an unserved hint is refused before routing): clear + reload.
+        if (getMarketSelection()) { setMarketSelection(null); router.reload(); }
+      });
+    return () => { mounted = false; };
+  }, [session, canReadMarkets, router]);
   const sections = useMemo(
     () => NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => permitted(item, permissionSet)) })).filter((section) => section.items.length),
     [permissionSet],
@@ -390,6 +424,22 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
               ))}
             </div>
           </div>
+          {served.length ? (
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs text-slate-400">سوق العرض</span>
+              <select
+                aria-label="سوق العرض"
+                value={market ?? ''}
+                onChange={(e) => { const v = e.target.value || null; setMarketSelection(v); setMarket(v); router.reload(); }}
+                className="min-h-11 max-w-40 rounded bg-slate-800 px-2 py-1 text-xs text-white"
+              >
+                <option value="">الافتراضي</option>
+                {served.map((m) => (
+                  <option key={m.id} value={m.id}>{m.country} ({m.id})</option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <button onClick={logout} className="min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm text-red-200 hover:bg-slate-900">
             تسجيل الخروج
           </button>
