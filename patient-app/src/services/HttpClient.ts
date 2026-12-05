@@ -16,6 +16,9 @@ export const HttpClient = axios.create({
 HttpClient.interceptors.request.use((request) => {
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) (request.headers as any)?.set?.(k, v);
+  // M-07: the same x-market hint as apiFetch — the market in effect, read from
+  // ConfigManager's default country at the call site (see api.ts for why no getter).
+  (request.headers as any)?.set?.('x-market', config.defaultCountry);
   if (request.timeout === undefined || request.timeout === DEFAULT_TIMEOUT_MS) {
     request.timeout = timeoutFor(String(request.url || ''), request.data);
   }

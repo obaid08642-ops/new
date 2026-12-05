@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Location, LocationDocument, LocationType } from './schemas/location.schema';
 import { SAUDI_LOCATIONS_SEED, SeedLocation } from './seeds/saudi-locations.data';
+import { BAHRAIN_LOCATIONS_SEED, BAHRAIN_LOCATIONS_SOURCE } from './seeds/bahrain-locations.data';
 import { normalizeSearchText } from '../seo-search/seo-search.module';
 
 export interface ResolvedLocation {
@@ -72,6 +73,20 @@ export class LocationService implements OnModuleInit {
         { $set: { is_active: false } },
       ).catch(() => null);
       this.logger.log('Saudi locations upserted successfully.');
+      // BH internal-test geography (M-09 seed pack): seeded only where the internal
+      // test market itself is enabled, insert-only exactly like the central seed.
+      // Every row is stamped with its source, so the legacy cleanup above — which
+      // retires source-less districts whose parents are not central-seed cities —
+      // can never switch a BH district off on a later boot.
+      if (process.env.MARKETS_INTERNAL_TEST === 'yes') {
+        for (let i = 0; i < BAHRAIN_LOCATIONS_SEED.length; i += 500) {
+          await this.locationModel.bulkWrite(
+            BAHRAIN_LOCATIONS_SEED.slice(i, i + 500).map((loc) => ({ updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc, source: BAHRAIN_LOCATIONS_SOURCE } }, upsert: true } })),
+            { ordered: false },
+          );
+        }
+        this.logger.log(`Upserted ${BAHRAIN_LOCATIONS_SEED.length} Bahrain locations (internal test market).`);
+      }
     } catch (err: any) {
       this.logger.warn(`Failed to seed locations: ${err?.message}`);
     }

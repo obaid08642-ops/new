@@ -1,6 +1,7 @@
 import { registerForPushNotificationsAsync, initNotificationListeners, getLastPushResponse, ensureAndroidChannels } from "./src/utils/notifications";
 import { resolvePushTarget } from "./src/utils/pushRouting";
 import { navigationRef } from "./src/navigation/navigationRef";
+import { loadMarketConfig } from "./src/api/market";
 import { registerCallRingTask, handleRingPayload, type RingData } from "./src/calls/ringTask";
 import { setVoipAuth, startVoipListeners } from "./src/calls/voipPush";
 import { displayNativeIncomingCall } from "./src/utils/callkeep";
@@ -94,6 +95,9 @@ function AppNavigator() {
   React.useEffect(() => {
     void registerCallRingTask();
     void startVoipListeners();
+    // M-07: resolve this device's market from the backend so API calls carry its
+    // x-market hint (never throws; the SA launch view stays the fallback).
+    void loadMarketConfig();
   }, []);
   React.useEffect(() => { setVoipAuth(appState === 'logged_in'); }, [appState]);
 
