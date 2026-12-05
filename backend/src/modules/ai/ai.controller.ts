@@ -11,6 +11,17 @@ import { AssistantService } from './assistant.service';
 import { AiProviderName } from './ai-gateway.service';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { sniffMediaType, sniffMimeType } from '../storage/upload-security.service';
+
+/**
+ * A-05: a CSV has no magic bytes, so the only honest test for the buffers the
+ * sniffer does not recognise is that the head is text — no NUL bytes (a UTF-16
+ * BOM is the one legitimate exception, as its text is NUL-padded by design).
+ */
+function looksLikeCsvText(buf: Buffer): boolean {
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) return true;
+  return !buf.subarray(0, 1024).includes(0);
+}
 @Controller('ai')
 @SelfService()
 @UseGuards(JwtAuthGuard)
@@ -109,6 +120,14 @@ export class AiController {
   }))
   voice(@UploadedFile() file: any, @Body() body: VoiceDto) {
     if (file) {
+      // A-05: the filter above judges the file NAME; the bytes are judged here. A
+      // recognised non-audio type (image, PDF, an executable signature) is refused;
+      // a type the sniffer does not know (ogg/webm/aac/flac) rides on the filter's
+      // extension verdict, exactly as before.
+      const sniffed = sniffMediaType(file.buffer);
+      if ((sniffed && sniffed.kind !== 'audio') || (!sniffed && sniffMimeType(file.buffer))) {
+        throw new BadRequestException('audio_files_only');
+      }
       return this.svc.voiceToOrderFile(file.buffer);
     }
     return this.svc.voiceToOrder(body.transcript || '');
@@ -133,6 +152,13 @@ export class AiController {
   }))
   parseExcel(@UploadedFile() file: any) {
     if (!file) throw new BadRequestException('No file uploaded');
+    // A-05: bytes over names, as in voice above. The sniffer knows the two
+    // spreadsheet containers (OLE2 .xls, OOXML .xlsx); a CSV is plain text, which
+    // no signature can prove, so an unrecognised buffer must still look like text.
+    const sniffed = sniffMediaType(file.buffer);
+    if ((sniffed && sniffed.kind !== 'office') || (!sniffed && sniffMimeType(file.buffer)) || (!sniffed && !looksLikeCsvText(file.buffer))) {
+      throw new BadRequestException('spreadsheet_files_only');
+    }
     return this.svc.parseExcel(file.buffer);
   }
 
