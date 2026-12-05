@@ -220,7 +220,11 @@ export const config: AppConfig = {
   rtlLocales:         ['ar', 'ur'],
 
   // ── Countries ────────────────────────────────────────────────────────────
-  supportedCountries: ['SA', 'AE', 'KW', 'BH', 'QA', 'OM', 'EG', 'PK', 'IN', 'BD', 'PH'],
+  // M-08 (F-2): only markets the backend actually serves are named here. The list used
+  // to advertise 11 countries with no market behind 10 of them; the shipped default is
+  // the launch market, and core/config/market.ts widens the list with the one market
+  // the server resolves for this device — never an unserved country.
+  supportedCountries: ['SA'],
   defaultCountry:     'SA',
   defaultCurrency:    'SAR',
   defaultPhoneCode:   '+966',
@@ -244,6 +248,8 @@ type RemoteConfigPatch = Partial<Pick<AppConfig,
   | 'maxFileUploadMb' | 'defaultPageSize' | 'maxLoginAttempts' | 'lockoutDuration'
   // Step 9: the server-resolved market (core/config/market.ts) patches these four at startup.
   | 'defaultCountry' | 'defaultCurrency' | 'defaultPhoneCode' | 'defaultTimezone'
+  // M-08: the same application also keeps supportedCountries to served markets only.
+  | 'supportedCountries'
 >>;
 
 export function applyRemoteConfig(patch: RemoteConfigPatch): void {
