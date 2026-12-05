@@ -2,6 +2,7 @@ import { marketClientConfig } from './market-client-config';
 import { MarketConfigController } from './market-config.controller';
 import { runWithMarketContext } from './market-context';
 import { SA_CONFIG_V1 } from './sa-market.seed';
+import { BH_CONFIG_V1, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
 import { MarketsService } from './markets.service';
 
 const ctx = { market_id: 'SA', country: 'SA', operator_id: 'op-sa-default', currency: 'SAR', timezone: 'Asia/Riyadh', config_version: 1, source: 'default' as const, config: SA_CONFIG_V1 };
@@ -13,6 +14,7 @@ describe('marketClientConfig (SA)', () => {
     expect(c.timezone).toBe('Asia/Riyadh');
     expect(c.phone.default_dial).toBe('+966');
     expect(c.emergency_numbers.ambulance).toBe('997');
+    expect(c.emergency_numbers).toEqual({ ambulance: '997', police: '999', fire: '998', unified: '911' });
     expect(c.weekend).toEqual(['friday', 'saturday']);
     expect(c.locales.enabled).toEqual(['ar', 'en', 'ur', 'hi', 'bn', 'fil']);
     expect(c.address_template.id).toBe('sa-short-address');
@@ -28,6 +30,23 @@ describe('marketClientConfig (SA)', () => {
   });
   it('an unregistered market has no address template: it throws, never a Saudi one', () => {
     expect(() => marketClientConfig({ ...ctx, market_id: 'ZZ9' })).toThrow('plugin_not_found');
+  });
+});
+
+describe('marketClientConfig (BH) — emergency numbers stay in their own market', () => {
+  registerBhInternalTest();
+  const bhCtx = { market_id: 'BH', country: 'BH', operator_id: BH_OPERATOR.id, currency: 'BHD', timezone: 'Asia/Bahrain', config_version: 1, source: 'header' as const, config: BH_CONFIG_V1 };
+  it('a BH context surfaces the Bahraini 999 set, never the Saudi numbers', () => {
+    const c = marketClientConfig(bhCtx);
+    expect(c.emergency_numbers).toEqual({ ambulance: '999', police: '999', fire: '999', unified: '999' });
+    const json = JSON.stringify(c.emergency_numbers);
+    for (const sa of ['997', '998', '911']) expect(json).not.toContain(sa);
+  });
+  it('an SA context never surfaces the BH set as its own', () => {
+    const c = marketClientConfig(ctx);
+    expect(c.emergency_numbers.ambulance).toBe('997');
+    expect(c.emergency_numbers.fire).toBe('998');
+    expect(c.emergency_numbers.unified).toBe('911');
   });
 });
 

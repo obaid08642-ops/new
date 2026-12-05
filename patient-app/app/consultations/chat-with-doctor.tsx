@@ -7,6 +7,7 @@ import { AppHeader, Avatar, Button, Screen, StickyFooter } from '../../../packag
 import { goBack, visitMode, type VisitMode } from '../../src/components/consult/ConsultKit';
 import { openFollowUp } from '../../src/components/consult/AppointmentSections';
 import { composerRules, followUpTarget, parseThreadPermissions, windowBanner, type ThreadPermissions } from '../../src/components/consult/chatPermissions';
+import { currentEmergencyNumbers } from '../../src/core/config/market';
 import { COLUMN, step as scale, useScreenUi } from '../../src/components/screen/ScreenKit';
 import { showLocalizedAlert } from '../../src/components/LocalizedAlert';
 import { useSocket } from '../../src/context/SocketContext';
@@ -128,7 +129,7 @@ export default function ChatWithDoctorScreen() {
         joinThread(tid);
         apiFetch<unknown>(`/chat/threads/${encodeURIComponent(tid)}/permissions`)
           .then((p) => {
-            const parsed = parseThreadPermissions(p);
+            const parsed = parseThreadPermissions(p, currentEmergencyNumbers().ambulance);
             if (!cancelled && parsed) setPerms(parsed);
           })
           .catch((e) => logError('consultations:chat:permissions', e));
@@ -195,7 +196,7 @@ export default function ChatWithDoctorScreen() {
     setReadOnly(true);
     if (threadId) {
       apiFetch<unknown>(`/chat/threads/${encodeURIComponent(threadId)}/permissions`)
-        .then((p) => setPerms(parseThreadPermissions(p)))
+        .then((p) => setPerms(parseThreadPermissions(p, currentEmergencyNumbers().ambulance)))
         .catch((e) => logError('consultations:chat:permissions', e));
     }
     setBlocked(text.replace(/^AUTH_ERROR_403:\s*/, ''));
@@ -331,7 +332,7 @@ export default function ChatWithDoctorScreen() {
   const isReadOnly = readOnly || rules.readOnly;
   const followUp = followUpTarget(perms, doctorRef, apptRef);
   const banner = windowBanner(perms);
-  const emergencyHref = `tel:${perms?.emergencyLine ?? '997'}`;
+  const emergencyHref = `tel:${perms?.emergencyLine ?? currentEmergencyNumbers().ambulance}`;
 
   const header = (
     <View style={COLUMN}>

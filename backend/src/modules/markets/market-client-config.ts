@@ -1,4 +1,5 @@
 import { MarketContext } from './market-context';
+import { EmergencyNumbers } from './market-config.types';
 import { AddressTemplate } from './plugins/address-template';
 import { pluginsFor } from './plugins/registry';
 
@@ -12,7 +13,7 @@ export interface MarketClientConfig {
   locales: { default: string; enabled: string[] };
   weekend: string[];
   phone: { default_dial: string; national_number_pattern: string; trunk_prefix: string; national_length: number };
-  emergency_numbers: { ambulance: string };
+  emergency_numbers: EmergencyNumbers;
   address_template: AddressTemplate;
   /** Text for "operated by <name>"; null = no partner line. The logo and identity never vary. */
   operated_by: string | null;

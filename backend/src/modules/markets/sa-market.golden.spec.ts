@@ -17,6 +17,9 @@ describe('SA market config equals today\'s hard-wired values', () => {
     expect(SA_CONFIG_V1.tax.inclusive).toBe(false);
   });
   it('emergency line is 997', () => expect(SA_CONFIG_V1.emergency_numbers.ambulance).toBe(EMERGENCY_LINE));
+  it('emergency numbers are the CST numbering-plan codes (997/999/998, unified 911)', () => {
+    expect(SA_CONFIG_V1.emergency_numbers).toEqual({ ambulance: '997', police: '999', fire: '998', unified: '911' });
+  });
   it('currency is SAR with halalas', () => expect(SA_CONFIG_V1.currency).toEqual({ code: 'SAR', exponent: 2 }));
   it('locales are the six shipped ones, Arabic first', () => {
     expect(SA_CONFIG_V1.locales).toEqual({ default: 'ar', enabled: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] });

@@ -11,6 +11,16 @@ describe('validateMarketConfig', () => {
     c.timezone = 'Asia/Bahrain';
     expect(validateMarketConfig(c)).toEqual([]);
   });
+  it('accepts a config without the optional unified number', () => {
+    const c = clone();
+    delete c.emergency_numbers.unified;
+    expect(validateMarketConfig(c)).toEqual([]);
+  });
+  it('accepts the BH shape: one number for every service', () => {
+    const c = clone();
+    c.emergency_numbers = { ambulance: '999', police: '999', fire: '999', unified: '999' };
+    expect(validateMarketConfig(c)).toEqual([]);
+  });
   it('accepts a partner name as text', () => {
     const c = clone();
     c.branding.operated_by = 'Example Partner';
@@ -26,6 +36,9 @@ describe('validateMarketConfig', () => {
     ['bad dial', (c: MarketConfig) => { c.phone.default_dial = '966'; }, 'default_dial'],
     ['bad regex', (c: MarketConfig) => { c.phone.national_number_pattern = '('; }, 'regex'],
     ['bad emergency', (c: MarketConfig) => { c.emergency_numbers.ambulance = 'abc'; }, 'ambulance'],
+    ['bad police', (c: MarketConfig) => { c.emergency_numbers.police = 'abc'; }, 'police'],
+    ['missing fire', (c: MarketConfig) => { delete (c.emergency_numbers as Partial<MarketConfig['emergency_numbers']>).fire; }, 'fire'],
+    ['bad unified', (c: MarketConfig) => { c.emergency_numbers.unified = '9x1'; }, 'unified'],
     ['blank operated_by', (c: MarketConfig) => { c.branding.operated_by = '  '; }, 'operated_by'],
   ])('refuses %s', (_n, mutate, fragment) => {
     const c = clone();
