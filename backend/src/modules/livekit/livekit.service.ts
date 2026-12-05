@@ -1,6 +1,6 @@
 import { isOnlineConsultation } from '../chat/consultation-window';
 import { assertTelehealthConsent } from '../legal/telehealth-consent';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { AccessToken } from 'livekit-server-sdk';
 import { randomUUID } from 'crypto';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
@@ -464,27 +464,32 @@ export class LiveKitService {
    * room_finished...). Signature checked with LIVEKIT_API_SECRET; unverified
    * payloads are rejected so call state cannot be faked. */
   async handleWebhook(body: any, authorization?: string, rawBody?: string) {
+    const apiKey = process.env.LIVEKIT_API_KEY || '';
+    const secret = process.env.LIVEKIT_API_SECRET || '';
+    // A-07 (H-11): an unconfigured webhook answers 503, not a cheerful 200
+    // {verified:false} — the silent no-op hid a dead call-state sync behind a
+    // success response, and LiveKit had no reason to retry or alert.
+    if (!apiKey || !secret) throw new ServiceUnavailableException('livekit_webhook_not_configured');
+    let event: any;
     try {
       const { WebhookReceiver } = await import('livekit-server-sdk');
-      const apiKey = process.env.LIVEKIT_API_KEY || '';
-      const secret = process.env.LIVEKIT_API_SECRET || '';
-      if (!apiKey || !secret) return { received: true, verified: false };
       // (apiKey, apiSecret): the token LiveKit signs is checked against the key it names. The signed body hash is over the bytes
       // received, so the raw body is what is verified; a re-serialised object never matches.
       const receiver = new WebhookReceiver(apiKey, secret);
-      const event: any = await receiver.receive(rawBody ?? JSON.stringify(body || {}), authorization || '');
-      const type = String(event?.event || '');
-      const room = String(event?.room?.name || '');
-      if (type === 'room_finished' && room) {
-        await this.callSessions.updateMany(
-          { room_name: room, status: { $in: ['INITIATED', 'ACTIVE'] } },
-          { $set: { status: 'ENDED', ended_at: new Date(), end_reason: 'room_finished', updatedAt: new Date() } },
-        );
-      }
-      return { received: true, verified: true, event: type };
+      event = await receiver.receive(rawBody ?? JSON.stringify(body || {}), authorization || '');
     } catch {
-      return { received: false, verified: false };
+      // A-07: a failed signature check is an authentication failure (401), not a 200.
+      throw new UnauthorizedException('livekit_webhook_verification_failed');
     }
+    const type = String(event?.event || '');
+    const room = String(event?.room?.name || '');
+    if (type === 'room_finished' && room) {
+      await this.callSessions.updateMany(
+        { room_name: room, status: { $in: ['INITIATED', 'ACTIVE'] } },
+        { $set: { status: 'ENDED', ended_at: new Date(), end_reason: 'room_finished', updatedAt: new Date() } },
+      );
+    }
+    return { received: true, verified: true, event: type };
   }
 
   async getCallHistory(userId: string, page = 1, limit = 20) {
