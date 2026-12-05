@@ -12,25 +12,28 @@ const DAY_MS = 86_400_000;
 /**
  * The first instant the licence is no longer valid, or null when there is no (valid) date. A date typed as a calendar day is stored as midnight UTC ("2026-12-31T00:00:00Z"): that is the DAY
  * 2026-12-31; any other time of day is read as the instant it is, in the market's calendar.
+ *
+ * A-53: `tz` is the licence holder's OWN market zone when the caller knows it (the licence monitor resolves it per profile from the
+ * profile's market stamp). Omitted, the day is counted in the deployment zone (`MARKET_TIMEZONE`, the launch market) exactly as before.
  */
-export function licenceLapseInstant(expiry: unknown): Date | null {
+export function licenceLapseInstant(expiry: unknown, tz?: string): Date | null {
   if (expiry === null || expiry === undefined || expiry === '') return null;
   const d = new Date(expiry as any);
   if (Number.isNaN(d.getTime())) return null;
-  const day = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0 ? d.toISOString().slice(0, 10) : marketParts(d).date;
+  const day = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0 ? d.toISOString().slice(0, 10) : marketParts(d, tz).date;
   const next = new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
-  return marketDayStart(next);
+  return marketDayStart(next, tz);
 }
 
 /** True when the licence has lapsed at `now`. No date = not lapsed here (a missing date is the approval step's business, not an instant block). */
-export function isLicenceLapsed(expiry: unknown, now: number = Date.now()): boolean {
-  const at = licenceLapseInstant(expiry);
+export function isLicenceLapsed(expiry: unknown, now: number = Date.now(), tz?: string): boolean {
+  const at = licenceLapseInstant(expiry, tz);
   return at !== null && now >= at.getTime();
 }
 
 /** Whole days until the licence lapses (>= 1 while valid today), for the warnings; <= 0 once lapsed. */
-export function licenceDaysLeft(expiry: unknown, now: number = Date.now()): number | null {
-  const at = licenceLapseInstant(expiry);
+export function licenceDaysLeft(expiry: unknown, now: number = Date.now(), tz?: string): number | null {
+  const at = licenceLapseInstant(expiry, tz);
   return at === null ? null : Math.ceil((at.getTime() - now) / DAY_MS);
 }
 
