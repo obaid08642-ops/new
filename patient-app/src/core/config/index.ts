@@ -10,7 +10,10 @@ export {
 export {
   SA_MARKET_VIEW,
   parseMarketView,
+  parseEmergencyNumbers,
   applyMarketView,
   loadMarketConfig,
+  currentEmergencyNumbers,
   type MarketView,
+  type EmergencyNumbers,
 } from './market';

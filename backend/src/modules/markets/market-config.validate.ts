@@ -47,7 +47,11 @@ export function validateMarketConfig(c: MarketConfig): string[] {
     if (typeof p.trunk_prefix !== 'string') e.push('phone.trunk_prefix must be a string');
     if (!Number.isInteger(p.national_length) || p.national_length < 4 || p.national_length > 14) e.push('phone.national_length must be 4..14');
   }
-  if (!/^[0-9+]{2,15}$/.test(c?.emergency_numbers?.ambulance ?? '')) e.push('emergency_numbers.ambulance must be digits');
+  const en = c?.emergency_numbers;
+  if (!/^[0-9+]{2,15}$/.test(en?.ambulance ?? '')) e.push('emergency_numbers.ambulance must be digits');
+  if (!/^[0-9+]{2,15}$/.test(en?.police ?? '')) e.push('emergency_numbers.police must be digits');
+  if (!/^[0-9+]{2,15}$/.test(en?.fire ?? '')) e.push('emergency_numbers.fire must be digits');
+  if (en?.unified !== undefined && !/^[0-9+]{2,15}$/.test(en.unified)) e.push('emergency_numbers.unified must be digits');
   const o = c?.branding?.operated_by;
   if (o !== null && (typeof o !== 'string' || !o.trim())) e.push('branding.operated_by must be null or text');
   // payments is optional (stored rows predate blueprint step 8), but a present section must be whole:

@@ -53,6 +53,20 @@ export interface PaymentsConfig {
   settlement_currency: string;
 }
 
+export interface EmergencyNumbers {
+  /** Ambulance / medical emergency (SA 997, BH 999). */
+  ambulance: string;
+  /** Police (SA 999, BH 999). */
+  police: string;
+  /** Fire / civil defence (SA 998, BH 999). */
+  fire: string;
+  /**
+   * The one number that reaches every service, where the market has one (SA 911, BH 999).
+   * Absent where no unified number is verified for the market — never guessed.
+   */
+  unified?: string;
+}
+
 export interface MarketHoliday {
   /** Market-local calendar date, YYYY-MM-DD. */
   date: string;
@@ -83,7 +97,7 @@ export interface MarketConfig {
   };
   locales: { default: string; enabled: string[] };
   phone: PhoneConfig;
-  emergency_numbers: { ambulance: string };
+  emergency_numbers: EmergencyNumbers;
   branding: BrandingConfig;
 }
 

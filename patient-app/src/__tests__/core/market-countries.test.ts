@@ -22,7 +22,7 @@ describe('supportedCountries (M-08 / F-2)', () => {
   });
 
   it('applying a server-resolved market adds exactly that served market', () => {
-    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo' });
+    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
     expect(config.supportedCountries).toEqual(['SA', 'EG']);
   });
 
