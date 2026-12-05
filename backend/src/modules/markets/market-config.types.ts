@@ -73,7 +73,6 @@ export interface MarketHoliday {
   /** Stable key naming the holiday ('eid_al_fitr', 'national_day'); clients localise by key. */
   name: string;
 }
-}
 
 export interface MarketConfig {
   currency: CurrencyConfig;
