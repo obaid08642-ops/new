@@ -21,6 +21,11 @@ describe('validateMarketConfig', () => {
     c.emergency_numbers = { ambulance: '999', police: '999', fire: '999', unified: '999' };
     expect(validateMarketConfig(c)).toEqual([]);
   });
+  it('accepts a config with no holidays recorded (the BH shape)', () => {
+    const c = clone();
+    delete c.calendar.holidays;
+    expect(validateMarketConfig(c)).toEqual([]);
+  });
   it('accepts a partner name as text', () => {
     const c = clone();
     c.branding.operated_by = 'Example Partner';
@@ -39,6 +44,10 @@ describe('validateMarketConfig', () => {
     ['bad police', (c: MarketConfig) => { c.emergency_numbers.police = 'abc'; }, 'police'],
     ['missing fire', (c: MarketConfig) => { delete (c.emergency_numbers as Partial<MarketConfig['emergency_numbers']>).fire; }, 'fire'],
     ['bad unified', (c: MarketConfig) => { c.emergency_numbers.unified = '9x1'; }, 'unified'],
+    ['impossible holiday date', (c: MarketConfig) => { c.calendar.holidays = [{ date: '2026-02-30', name: 'national_day' }]; }, 'holidays'],
+    ['misshapen holiday date', (c: MarketConfig) => { c.calendar.holidays = [{ date: '23/09/2026', name: 'national_day' }]; }, 'holidays'],
+    ['blank holiday name', (c: MarketConfig) => { c.calendar.holidays = [{ date: '2026-09-23', name: ' ' }]; }, 'holidays'],
+    ['repeated holiday date', (c: MarketConfig) => { c.calendar.holidays = [{ date: '2026-09-23', name: 'national_day' }, { date: '2026-09-23', name: 'founding_day' }]; }, 'repeat'],
     ['blank operated_by', (c: MarketConfig) => { c.branding.operated_by = '  '; }, 'operated_by'],
   ])('refuses %s', (_n, mutate, fragment) => {
     const c = clone();

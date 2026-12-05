@@ -19,12 +19,32 @@ import { ScheduledOnce } from '../../common/scheduled-once';
 import { roundSar } from '../../common/money';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { licenceDaysLeft, licenceLapseInstant, isLicenceLapsed } from '../../common/provider-licence';
+import { MarketsService } from '../markets/markets.service';
 import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_KEEP_MS, LAPSE_KINDS, shouldCancelForLapse, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
 
 @Injectable()
 export class LegalEnterpriseService {
   private readonly logger = new Logger('LegalEnterprise');
-  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2) {}
+  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2, @Optional() private readonly markets?: MarketsService) {}
+
+  /**
+   * A-53: the time zone of the market a provider profile belongs to, from the profile's own `market_id` stamp (M-01) via the market
+   * config in force — resolved once per market per run (the cache is the caller's, so a republished config is picked up next run).
+   * No stamp, no markets service wired, an unknown market or an unusable zone name all answer undefined: the caller then counts
+   * licence days in the deployment zone, exactly as before A-53. A licence day is the holder's market's day, not the server's.
+   */
+  private async licenceTimezone(marketId: unknown, cache: Map<string, string | undefined>): Promise<string | undefined> {
+    const id = typeof marketId === 'string' ? marketId.trim() : '';
+    if (!id || !this.markets) return undefined;
+    if (cache.has(id)) return cache.get(id);
+    let tz: string | undefined;
+    try {
+      const zone = ((await this.markets.getConfig(id))?.config?.timezone || '').trim();
+      if (zone) { try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); tz = zone; } catch { /* an unusable name falls back */ } }
+    } catch { /* an unknown market falls back to the deployment zone */ }
+    cache.set(id, tz);
+    return tz;
+  }
 
   private get acceptances() { return this.conn.collection('legal_acceptances'); }
   private get policies() { return this.conn.collection('legal_policies'); }
@@ -243,11 +263,13 @@ export class LegalEnterpriseService {
     // Streamed with a projection of the fields this job reads (it loaded every whole profile into memory; mongod and the worker were being OOM-killed, 2026-11).
     const profiles = this.conn.collection('provider_profiles').find(
       { license_expiry_date: { $ne: null }, status: { $ne: 'suspended' } } as any,
-      { projection: { id: 1, user_id: 1, account_id: 1, license_expiry_date: 1, license_warn_expiry: 1, ...Object.fromEntries(thresholds.map((t) => [`license_warn_${t}d`, 1])) }, batchSize: 200, maxTimeMS: 120_000 },
+      { projection: { id: 1, user_id: 1, account_id: 1, market_id: 1, license_expiry_date: 1, license_warn_expiry: 1, ...Object.fromEntries(thresholds.map((t) => [`license_warn_${t}d`, 1])) }, batchSize: 200, maxTimeMS: 120_000 },
     );
+    const tzByMarket = new Map<string, string | undefined>();
     for await (const p of profiles as any) {
-      // A2 (owner 2026-11-17): valid through the end of the expiry day in Riyadh time, lapsed from the next instant (common/provider-licence.ts).
-      const daysLeft = licenceDaysLeft(p.license_expiry_date, now);
+      // A2 (owner 2026-11-17): valid through the end of the expiry day in the market's time, lapsed from the next instant (common/provider-licence.ts).
+      // A-53: the market is the PROFILE's own (its market_id stamp), not the deployment's.
+      const daysLeft = licenceDaysLeft(p.license_expiry_date, now, await this.licenceTimezone(p.market_id, tzByMarket));
       if (daysLeft === null) continue;
 
       if (daysLeft <= 0) {
@@ -304,16 +326,18 @@ export class LegalEnterpriseService {
       (source === 'admin'
         ? { status: 'suspended', suspended_reason: 'admin_suspended', type: types, suspended_at: { $ne: null, $lte: new Date(now - LICENCE_LAPSE_KEEP_MS) } }
         : { status: 'suspended', suspended_reason: 'license_expired', type: types, license_expiry_date: { $ne: null, $lte: new Date(now) } }) as any,
-      { projection: { id: 1, type: 1, account_id: 1, user_id: 1, license_expiry_date: 1, suspended_at: 1 }, batchSize: 100, maxTimeMS: 60_000 },
+      { projection: { id: 1, type: 1, account_id: 1, user_id: 1, market_id: 1, license_expiry_date: 1, suspended_at: 1 }, batchSize: 100, maxTimeMS: 60_000 },
     );
+    const tzByMarket = new Map<string, string | undefined>();
     for await (const p of cursor as any) {
       let lapse: Date;
       if (source === 'admin') {
         lapse = new Date(p.suspended_at);
         if (Number.isNaN(lapse.getTime())) continue;
       } else {
-        if (!isLicenceLapsed(p.license_expiry_date, now)) continue;   // renewed since: the date moved
-        lapse = licenceLapseInstant(p.license_expiry_date) as Date;
+        const tz = await this.licenceTimezone(p.market_id, tzByMarket);   // A-53: the profile's own market zone, as in the monitor
+        if (!isLicenceLapsed(p.license_expiry_date, now, tz)) continue;   // renewed since: the date moved
+        lapse = licenceLapseInstant(p.license_expiry_date, tz) as Date;
       }
       profiles++;
       // one provider type can have several kinds of booking (a radiology centre: the ops bookings and the older centre bookings)
