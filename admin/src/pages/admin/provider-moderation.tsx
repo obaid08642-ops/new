@@ -328,6 +328,7 @@ export default function ProviderModeration() {
           <h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
           <p className="text-gray-500 mt-1">مركز التحقق من الوثائق ومعاينة التعديلات الحيوية</p>
         </div>
+        <a href="/api/admin/admin/providers/export?status=pending" className="self-center rounded-lg border border-teal-700 px-4 py-2 font-bold text-teal-800 bg-white">تصدير CSV</a>
         <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">
           <button className={`px-6 py-2 font-bold ${activeTab === 'onboarding' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => { setActiveTab('onboarding'); setSelectedDelta(null); }}>
             توثيق التسجيل (Onboarding)

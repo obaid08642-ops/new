@@ -6,6 +6,7 @@ import { AnalyticsSuiteService } from './analytics-suite.service';
 import { FinanceSuiteService, Granularity } from './finance-suite.service';
 import { MailService } from '../../mail/mail.module';
 import { ScheduledOnce } from '../../../common/scheduled-once';
+import { sanitizeExportCell } from './report-export.helpers';
 
 /**
  * A7 — scheduled reports runner.
@@ -55,16 +56,16 @@ export class ScheduledReportsRunner {
     const startedAt = Date.now();
     try {
       const payload = await this.computePayload(row.report);
-      const csv = toCsv(payload.rows);
+      const attachment = await renderScheduledAttachment(row.format, row.report, payload.period, payload.rows);
       const subject = `نبض — تقرير ${row.report} (${row.frequency})`;
       const html = `<div dir="rtl" style="font-family:sans-serif">
         <h2>تقرير ${REPORT_AR[row.report] || row.report}</h2>
         <p>الفترة: ${payload.period}</p>
-        <p>مرفق: ملف CSV بأرقام حقيقية من قاعدة البيانات.</p>
+        <p>مرفق: ملف ${attachment.format.toUpperCase()} بأرقام حقيقية من قاعدة البيانات.</p>
       </div>`;
       let lastError: string | null = null;
       for (const to of row.recipients || []) {
-        const res = await this.mail.sendWithAttachment({ to, subject, html, filename: `${row.report}-${payload.period}.csv`, content: csv });
+        const res = await this.mail.sendWithAttachment({ to, subject, html, filename: attachment.filename, content: attachment.content });
         if (!res?.ok) lastError = res?.error || 'send_failed';
       }
       await this.conn.collection('scheduled_reports').updateOne(
@@ -73,7 +74,7 @@ export class ScheduledReportsRunner {
       );
       await this.conn.collection('scheduled_report_runs').insertOne({
         id: `srr_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-        report_id: row.id, report: row.report, status: lastError ? 'failed' : 'sent',
+        report_id: row.id, report: row.report, format: attachment.format, status: lastError ? 'failed' : 'sent',
         error: lastError, rows: payload.rows.length, period: payload.period,
         created_at: new Date(),
       });
@@ -126,15 +127,58 @@ export class ScheduledReportsRunner {
   }
 }
 
+export type ScheduledFormat = 'csv' | 'json' | 'xlsx';
+
+export function scheduledFormatOf(row: any): ScheduledFormat {
+  return row?.format === 'json' || row?.format === 'xlsx' ? row.format : 'csv';
+}
+
+/**
+ * FP-A-41 (E-16): render the scheduled attachment in the row's chosen format.
+ * csv = the existing toCsv (reports shape, BOM); json = the payload rows as
+ * JSON (the format was selectable in the form/DTO but the runner always sent
+ * CSV before this slice); xlsx = an exceljs workbook built exactly like the
+ * reports helper in admin-reports.controller.ts (same columns/header/widths —
+ * that helper is private to the controller, so the workbook build is mirrored
+ * here rather than imported). Cell values in BOTH formats pass through the
+ * shared sanitizeExportCell (report-export.helpers) so a formula-leading
+ * string is neutralized here exactly as in the interactive exports.
+ */
+export async function renderScheduledAttachment(formatRaw: unknown, report: string, period: string, rows: any[]): Promise<{ format: ScheduledFormat; filename: string; content: string | Buffer; contentType: string }> {
+  const format = scheduledFormatOf({ format: formatRaw });
+  if (format === 'json') {
+    return { format, filename: `${report}-${period}.json`, content: JSON.stringify({ report, period, rows }, null, 2), contentType: 'application/json; charset=utf-8' };
+  }
+  if (format === 'xlsx') {
+    const ExcelJS = require('exceljs');
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('report');
+    const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r || {}))));
+    ws.columns = cols.map((c) => ({ header: c, key: c, width: Math.max(12, Math.min(40, c.length + 2)) }));
+    for (const r of rows) {
+      const row: any = {};
+      for (const c of cols) {
+        const v = (r as any)?.[c];
+        row[c] = v instanceof Date ? v : sanitizeExportCell(v ?? '');
+      }
+      ws.addRow(row);
+    }
+    ws.getRow(1).font = { bold: true };
+    const buf: Buffer = await wb.xlsx.writeBuffer();
+    return { format, filename: `${report}-${period}.xlsx`, content: Buffer.from(buf), contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  }
+  return { format, filename: `${report}-${period}.csv`, content: toCsv(rows), contentType: 'text/csv; charset=utf-8' };
+}
+
 const REPORT_AR: Record<string, string> = {
   revenue: 'الإيرادات', commissions: 'العمولات وVAT', funnels: 'قمع التحويل',
   cohorts: 'Cohorts والاحتفاظ', provider_league: 'ترتيب المزودين', anomalies: 'تنبيهات الشذوذ',
 };
 
-/** Minimal RFC-4180-ish CSV with UTF-8 BOM. */
+/** Minimal RFC-4180-ish CSV with UTF-8 BOM. String cells pass through the shared formula-injection sanitizer. */
 export function toCsv(rows: any[]): string {
   if (!rows.length) return '\uFEFF(no data)\n';
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => `"${String(sanitizeExportCell(v) ?? '').replace(/"/g, '""')}"`;
   return ['\uFEFF' + cols.join(','), ...rows.map((r) => cols.map((c) => esc((r ?? {})[c])).join(','))].join('\n') + '\n';
 }
