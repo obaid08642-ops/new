@@ -34,6 +34,8 @@ const ROWS: Row[] = [
     count: async () => (await adminFetch<{ total?: number }>('/medicines/admin/image-suggestions?status=pending&page=1&limit=1')).total ?? 0 },
   { key: 'proposals', label: 'اقتراحات المزودين', hint: 'تحاليل وأشعة وحزم جديدة وتعديل الأسعار', href: '/admin/service-proposals', permission: 'catalog.read',
     count: async () => asList(await adminFetch('/approval-workflow/requests/pending')).length },
+  { key: 'reviews', label: 'تقييمات المرضى', hint: 'اعتماد أو رفض مع السبب', href: '/admin/reviews-moderation', permission: 'reviews.moderate',
+    count: async () => (await adminFetch<{ total?: number }>('/api/admin/admin/ratings/pending?page=1&limit=1')).total ?? 0 },
   { key: 'catalog', label: 'مراجعة طبية للكتالوج', hint: 'تحاليل وأشعة وتمريض', href: '/admin/catalog-manager',
     count: async () => {
       const lists = await Promise.all([adminFetch<unknown>('/labs/admin/catalog'), adminFetch<unknown>('/radiology/admin/catalog'), adminFetch<unknown>('/nursing/admin/catalog')]);
@@ -46,10 +48,11 @@ export default function ApprovalsPage() {
   const canCatalog = useCan('catalog.read');
   // the withdrawals row (GET /finance/payouts) asks for finance.read; it was never in the granted map, so it was hidden for every role
   const canFinance = useCan('finance.read');
+  const canReviews = useCan('reviews.moderate');
   const allowed = useMemo(() => {
-    const granted: Record<string, boolean> = { 'facility.edit': canFacility, 'catalog.read': canCatalog, 'finance.read': canFinance };
+    const granted: Record<string, boolean> = { 'facility.edit': canFacility, 'catalog.read': canCatalog, 'finance.read': canFinance, 'reviews.moderate': canReviews };
     return ROWS.filter((row) => !row.permission || granted[row.permission]);
-  }, [canFacility, canCatalog, canFinance]);
+  }, [canFacility, canCatalog, canFinance, canReviews]);
   const [counts, setCounts] = useState<Record<string, Count | undefined>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
