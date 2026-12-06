@@ -37,8 +37,8 @@ const LOCAL_BREACHED_LIST = [
 ];
 
 const BREACHED_SHARD = 'https://api.pwnedpasswords.com/range';
-const SHARD_CACHE_MS = 24 * 60 * 60 * 1000;
-const SHARD_FETCH_TIMEOUT_MS = 3000;
+export const SHARD_CACHE_MS = 24 * 60 * 60 * 1000;
+export const SHARD_FETCH_TIMEOUT_MS = 3000;
 
 @Injectable()
 export class PasswordSecurityService {

@@ -11,7 +11,6 @@
     "provider-app/src/constants/index.ts": 62,
     "provider-app/src/context/index.tsx": 6,
     "provider-app/src/screens/auth/AuthScreens.tsx": 5,
-    "provider-app/src/screens/doctor/doctor/AvailabilityPulseScreen.tsx": 1,
     "provider-app/src/screens/doctor/doctor/DoctorAvailabilityScreen.tsx": 1,
     "provider-app/src/screens/doctor/doctor/DoctorHomeTab.tsx": 2,
     "provider-app/src/screens/doctor/doctor/DoctorScheduleTab.tsx": 2,

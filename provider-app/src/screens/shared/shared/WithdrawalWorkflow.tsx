@@ -310,7 +310,9 @@ export function WithdrawalWorkflow({ onBack }: { onBack: () => void }) {
         {history.length > 0 && (
           <View style={{ gap: SP.md, marginTop: SP.lg }}>
             <NSecHeader title={tt('wd.a82e7ee1')} />
-            {history.map((h: any, i: number) => (
+            {history.map((h: any, i: number) => {
+              const showRejection = h.state === 'REJECTED' && !!h.rejection_reason;
+              return (
               <NCard key={h.id || `wd_${i}`}>
                 <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <View style={{ flex: 1 }}>
@@ -323,13 +325,14 @@ export function WithdrawalWorkflow({ onBack }: { onBack: () => void }) {
                   </View>
                   <NBadge label={statusLabel(h.state)} variant={statusVariant(h.state) as any} />
                 </View>
-                {h.state === 'REJECTED' && !!h.rejection_reason && (
+                {showRejection && (
                   <Text style={{ fontSize: FS.xs, color: theme.danger, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
                     {tt('tpat.3376487d', { p1: String(h.rejection_reason) })}
                   </Text>
                 )}
               </NCard>
-            ))}
+              );
+            })}
           </View>
         )}
       </View>

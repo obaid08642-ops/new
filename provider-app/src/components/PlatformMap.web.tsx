@@ -1,11 +1,13 @@
 import React, { forwardRef, useImperativeHandle } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useLang } from '../context';
 
 type MapProps = { style?: any; children?: React.ReactNode; initialRegion?: any; onPress?: (event: any) => void };
 
 const PlatformMap = forwardRef<any, MapProps>(({ style, children }, ref) => {
+  const { t } = useLang();
   useImperativeHandle(ref, () => ({ animateToRegion: () => undefined }));
-  return <View style={[styles.container, style]}><Text style={styles.text}>Interactive map is available in the native app.</Text>{children}</View>;
+  return <View style={[styles.container, style]}><Text style={styles.text}>{t('map.webFallbackNotice')}</Text>{children}</View>;
 });
 PlatformMap.displayName = 'PlatformMap';
 
