@@ -272,6 +272,12 @@ export default function UsersManagementPage() {
           >
             {ROLE_FILTERS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
+          <a
+            href={(() => { const params = new URLSearchParams(); if (roleFilter) params.set('role', roleFilter); if (searchTerm.trim()) params.set('q', searchTerm.trim()); const qs = params.toString(); return `/api/admin/admin/users/export${qs ? `?${qs}` : ''}`; })()}
+            className="border border-teal-700 text-teal-800 rounded px-4 py-2 bg-white font-bold"
+          >
+            تصدير CSV
+          </a>
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}

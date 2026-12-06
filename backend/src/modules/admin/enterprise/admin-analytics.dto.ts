@@ -18,7 +18,7 @@ export class CreateDto {
   hour_utc?: number;
 
   @IsOptional()
-  @IsIn(['csv', 'json'])
+  @IsIn(['csv', 'json', 'xlsx'])
   format?: string;
 
   @IsOptional()
@@ -40,6 +40,10 @@ export class UpdateDto {
   @IsOptional()
   @IsNumber()
   hour_utc?: number;
+
+  @IsOptional()
+  @IsIn(['csv', 'json', 'xlsx'])
+  format?: string;
 }
 
 export class RemoveDto {

@@ -159,7 +159,7 @@ export class AdminScheduledReportsController {
       id: `sr_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       report, frequency: b.frequency, recipients: emails,
       hour_utc: Math.min(23, Math.max(0, Number(b?.hour_utc ?? 4))),
-      format: b?.format === 'json' ? 'json' : 'csv',
+      format: ['json', 'xlsx'].includes(b?.format) ? b.format : 'csv',
       enabled: b?.enabled !== false,
       created_by: me.id,
       last_run_at: null as any, last_status: null as any,
@@ -179,6 +179,7 @@ export class AdminScheduledReportsController {
     if (b?.enabled !== undefined) $set.enabled = !!b.enabled;
     if (b?.recipients !== undefined) $set.recipients = Array.isArray(b.recipients) ? b.recipients.map(String) : before.recipients;
     if (b?.hour_utc !== undefined) $set.hour_utc = Math.min(23, Math.max(0, Number(b.hour_utc)));
+    if (b?.format !== undefined && ['csv', 'json', 'xlsx'].includes(String(b.format))) $set.format = String(b.format);
     await this.conn.collection('scheduled_reports').updateOne({ id }, { $set });
     void me;
     const after: any = await this.conn.collection('scheduled_reports').findOne({ id }, { projection: { _id: 0 } });
