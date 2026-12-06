@@ -13,6 +13,7 @@ import { User, UserDocument } from '../../schemas/user.schema';
 import { ProviderDelta } from '../provider/schemas/provider-delta.schema';
 import { CreateSubAdminDto, UpdateSubAdminDto, CreateProviderDto, CleanupOrphansDto } from './admin.dto';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { recordAudit } from '../../common/audit-record';
 import { ProviderErasureService } from './provider-erasure.service';
 import { applyReportsMarketScope, resolveReportsMarketScope } from '../markets/reports-market-scope';
 
@@ -269,12 +270,17 @@ export class AdminController {
 
   /**
    * FP-A-39 (E-14): users CSV export — same filter as the directory list,
-   * same class guard (ADMIN role; the list carries no extra permission),
    * CSV shape = the reports shape (shared helper). Capped at 5,000 rows;
    * password/OTP material never leaves (same projection as the list).
+   * Reviewer hardening (PR #2907): a bulk PII dump needs more than the
+   * ADMIN role — the dedicated data.export permission, a fresh @StepUp()
+   * token, and one audit entry per execution (non-PII metadata only: the
+   * raw search term is never recorded, only that a search was applied).
    */
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('users/export')
-  async exportUsers(@Query('role') role: string | undefined, @Query('q') q: string | undefined, @Res() res: Response) {
+  async exportUsers(@Query('role') role: string | undefined, @Query('q') q: string | undefined, @Res() res: Response, @CurrentUser() u: any) {
     const items: any[] = await this.userModel
       .find(this.userDirectoryFilter(role, q), { password_hash: 0, otp_codes: 0 })
       .sort({ createdAt: -1 })
@@ -292,6 +298,10 @@ export class AdminController {
       createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : '',
       last_login_at: u.last_login_at ? new Date(u.last_login_at).toISOString() : '',
     }));
+    await recordAudit(this.connection, {
+      action: 'admin_users_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'users', severity: 'warn',
+      details: { format: 'csv', rows: rows.length, role_filter: role ?? null, search_applied: !!q?.trim() },
+    });
     sendReportsCsv(res, 'users', rows);
   }
 

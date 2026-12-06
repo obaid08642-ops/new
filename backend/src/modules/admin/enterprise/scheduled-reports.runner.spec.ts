@@ -1,4 +1,4 @@
-import { ScheduledReportsRunner, renderScheduledAttachment, scheduledFormatOf } from './scheduled-reports.runner';
+import { ScheduledReportsRunner, renderScheduledAttachment, scheduledFormatOf, toCsv } from './scheduled-reports.runner';
 
 /**
  * FP-A-41 (E-16): the scheduled runner must send the attachment in the
@@ -37,6 +37,30 @@ describe('renderScheduledAttachment', () => {
     expect(att.filename).toBe('revenue-p1.csv');
     expect(att.contentType).toBe('text/csv; charset=utf-8');
     expect((att.content as string).startsWith('\uFEFF')).toBe(true);
+  });
+});
+
+describe('formula-injection sanitization in scheduled attachments (reviewer, PR #2907)', () => {
+  it('csv: a formula-leading cell is prefixed; a negative number is not', async () => {
+    const att = await renderScheduledAttachment('csv', 'revenue', 'p1', [{ note: '=2+2', net: -5 }]);
+    const content = att.content as string;
+    expect(content).toContain(`"'=2+2"`);
+    expect(content).toContain('"-5"');
+    expect(content).not.toContain(`'-5`);
+  });
+
+  it('xlsx: a formula-leading cell is prefixed in the workbook; numeric cells stay numeric', async () => {
+    const att = await renderScheduledAttachment('xlsx', 'revenue', 'p1', [{ note: '@SUM(1)', net: 3 }]);
+    const ExcelJS = require('exceljs');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(att.content as Buffer);
+    const row = wb.getWorksheet('report').getRow(2);
+    expect(row.getCell(1).value).toBe("'@SUM(1)");
+    expect(row.getCell(2).value).toBe(3);
+  });
+
+  it('toCsv leaves a normal string untouched', () => {
+    expect(toCsv([{ a: 'plain' }])).toContain('"plain"');
   });
 });
 

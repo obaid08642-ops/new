@@ -1,8 +1,12 @@
 import { JwtAuthGuard, Roles, SelfService, CurrentUser } from '../../common/auth.guard';
 import { UserRole, PROVIDER_ROLES } from '../../common/enums';
-import { Controller, Delete, Get, Post, Patch, Body, Param, Query, Res, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Post, Patch, Body, Param, Query, Res, UseGuards, Optional } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 import { Response } from 'express';
 import { sendReportsCsv } from '../admin/enterprise/report-export.helpers';
+import { StepUp } from '../../common/step-up.guard';
+import { recordAudit } from '../../common/audit-record';
 import { SupportService } from './support.service';
 import { CreateDto, CreateTicketDto, ReplyDto, AdminUpdateDto, SupportSettingsDto, FaqUpsertDto, FeedbackDto } from './support.dto';
 
@@ -11,7 +15,10 @@ import { Permission, RequirePermissions } from '../../common/permissions';
 @Controller('support')
 @SelfService()
 export class SupportController {
-  constructor(private readonly svc: SupportService) {}
+  constructor(
+    private readonly svc: SupportService,
+    @Optional() @InjectConnection() private readonly conn?: Connection,
+  ) {}
   @Post('requests') create(@CurrentUser() u: any, @Body() b: CreateDto) { return this.svc.create(u, b); }
   // M2 alias: apps submit support tickets at /support/tickets
   @Post('tickets') createTicket(@CurrentUser() u: any, @Body() b: CreateTicketDto) { return this.svc.create(u, b); }
@@ -23,12 +30,16 @@ export class SupportController {
 
   // Admin endpoints — M5: role-restricted (was open to any authenticated user)
   @Get('admin/requests') @Roles(UserRole.ADMIN) adminList(@Query('status') status?: string) { return this.svc.adminList(status); }
-  // FP-A-39 (E-14): tickets CSV export — same guard as the list above (ADMIN
-  // role; the list carries no extra permission) and the same status filter,
+  // FP-A-39 (E-14): tickets CSV export — same status filter as the list above,
   // served through svc.adminList (its 200-row cap applies, as on the page).
   // CSV shape = the reports shape. Ticket thread/message bodies are excluded:
   // the export is the queue summary, not the conversation content.
-  @Get('admin/requests/export') @Roles(UserRole.ADMIN) async adminExport(@Query('status') status: string | undefined, @Res() res: Response) {
+  // Reviewer hardening (PR #2907): unlike the list, this bulk dump requires
+  // the dedicated data.export permission + a fresh @StepUp() token, and
+  // writes one audit entry per execution (status filter + row count only).
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
+  @Get('admin/requests/export') @Roles(UserRole.ADMIN) async adminExport(@Query('status') status: string | undefined, @Res() res: Response, @CurrentUser() u: any) {
     const list: any[] = (await this.svc.adminList(status)) as any[];
     const rows = list.map((t) => ({
       id: t.id || '',
@@ -43,6 +54,10 @@ export class SupportController {
       createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : '',
       resolved_at: t.resolved_at ? new Date(t.resolved_at).toISOString() : '',
     }));
+    await recordAudit(this.conn, {
+      action: 'admin_tickets_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'support_tickets', severity: 'warn',
+      details: { format: 'csv', rows: rows.length, status_filter: status ?? null },
+    });
     sendReportsCsv(res, 'tickets', rows);
   }
   @RequirePermissions(Permission.SUPPORT_MANAGE)

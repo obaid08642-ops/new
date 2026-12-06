@@ -6,6 +6,7 @@ import { AnalyticsSuiteService } from './analytics-suite.service';
 import { FinanceSuiteService, Granularity } from './finance-suite.service';
 import { MailService } from '../../mail/mail.module';
 import { ScheduledOnce } from '../../../common/scheduled-once';
+import { sanitizeExportCell } from './report-export.helpers';
 
 /**
  * A7 — scheduled reports runner.
@@ -139,7 +140,9 @@ export function scheduledFormatOf(row: any): ScheduledFormat {
  * CSV before this slice); xlsx = an exceljs workbook built exactly like the
  * reports helper in admin-reports.controller.ts (same columns/header/widths —
  * that helper is private to the controller, so the workbook build is mirrored
- * here rather than imported).
+ * here rather than imported). Cell values in BOTH formats pass through the
+ * shared sanitizeExportCell (report-export.helpers) so a formula-leading
+ * string is neutralized here exactly as in the interactive exports.
  */
 export async function renderScheduledAttachment(formatRaw: unknown, report: string, period: string, rows: any[]): Promise<{ format: ScheduledFormat; filename: string; content: string | Buffer; contentType: string }> {
   const format = scheduledFormatOf({ format: formatRaw });
@@ -156,7 +159,7 @@ export async function renderScheduledAttachment(formatRaw: unknown, report: stri
       const row: any = {};
       for (const c of cols) {
         const v = (r as any)?.[c];
-        row[c] = v instanceof Date ? v : (v ?? '');
+        row[c] = v instanceof Date ? v : sanitizeExportCell(v ?? '');
       }
       ws.addRow(row);
     }
@@ -172,10 +175,10 @@ const REPORT_AR: Record<string, string> = {
   cohorts: 'Cohorts والاحتفاظ', provider_league: 'ترتيب المزودين', anomalies: 'تنبيهات الشذوذ',
 };
 
-/** Minimal RFC-4180-ish CSV with UTF-8 BOM. */
+/** Minimal RFC-4180-ish CSV with UTF-8 BOM. String cells pass through the shared formula-injection sanitizer. */
 export function toCsv(rows: any[]): string {
   if (!rows.length) return '\uFEFF(no data)\n';
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r ?? {})))];
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => `"${String(sanitizeExportCell(v) ?? '').replace(/"/g, '""')}"`;
   return ['\uFEFF' + cols.join(','), ...rows.map((r) => cols.map((c) => esc((r ?? {})[c])).join(','))].join('\n') + '\n';
 }

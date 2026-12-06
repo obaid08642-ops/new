@@ -1,4 +1,6 @@
 import { SickLeaveService } from '../sick-leave/sick-leave.service';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { ownAppointmentId, ownedVisit } from './appointment-link';
@@ -33,6 +35,8 @@ import { ProviderImageProcessorService } from './services/provider-image-process
 import { Public, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
+import { recordAudit } from '../../common/audit-record';
 import { OtpPurpose } from './schemas';
 
 function meta(req: any) { return { ip: req?.ip || req?.headers?.['x-forwarded-for'], ua: req?.headers?.['user-agent'] }; }
@@ -164,14 +168,19 @@ export class ProviderOperatorsController {
 export class ProviderAdminController {
   constructor(
     private readonly svc: ProviderAdminService,
-    private readonly processor: ProviderImageProcessorService
+    private readonly processor: ProviderImageProcessorService,
+    @Optional() @InjectConnection() private readonly conn?: Connection,
   ) {}
   @Get() list(@CurrentUser() u: any, @Query() q: any): Promise<any> { return this.svc.list(u, q); }
   // FP-A-39 (E-14): providers CSV export — declared before ':id' so 'export' is
-  // not captured as an account id. Same guard as the list (controller-level
-  // ADMIN role + the service's assertAdmin; no extra permission, exactly like
-  // the list) and the same filters, paged through svc.list (100/page, the
-  // service cap) up to 5,000 rows. CSV shape = the reports shape.
+  // not captured as an account id. Same filters as the list, paged through
+  // svc.list (100/page, the service cap) up to 5,000 rows. CSV shape = the
+  // reports shape. Reviewer hardening (PR #2907): unlike the list, this bulk
+  // dump requires the dedicated data.export permission + a fresh @StepUp()
+  // token, and writes one audit entry per execution (filter KEYS only —
+  // filter values can carry search text, which is never recorded).
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('export')
   async exportProviders(@CurrentUser() u: any, @Query() q: any, @Res() res: Response) {
     const rows: any[] = [];
@@ -194,6 +203,10 @@ export class ProviderAdminController {
       status: i.status || '',
       createdAt: i.createdAt ? new Date(i.createdAt).toISOString() : '',
     }));
+    await recordAudit(this.conn, {
+      action: 'admin_providers_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'providers', severity: 'warn',
+      details: { format: 'csv', rows: mapped.length, filter_keys: Object.keys(q || {}).filter((k) => k !== 'page' && k !== 'limit').sort() },
+    });
     sendReportsCsv(res, 'providers', mapped);
   }
   // Full provider file by USER id (users-management "عرض الملف" — the admin clicks
@@ -256,8 +269,6 @@ export class ProviderAdminController {
 // ============================================================================
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
 import { v4 as uuid } from 'uuid';
 import { trackingId, TRACK_PREFIX } from '../../common/tracking';
 import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
