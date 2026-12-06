@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
+import { marketCurrencySchema } from "@/lib/api/payment-capabilities";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 
 type Context = { params: Promise<{ orderId: string }> };
 const idSchema = z.string().uuid();
 const capabilitySchema = z.object({
-  booking_id: z.string().uuid(), amount: z.number().finite().nonnegative(), currency: z.literal("SAR"),
+  booking_id: z.string().uuid(), amount: z.number().finite().nonnegative(), currency: marketCurrencySchema,
   methods: z.array(z.object({ id: z.enum(["card", "apple-pay", "google-pay"]), kind: z.literal("online") }).strict()),
 });
 
