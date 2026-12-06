@@ -11,7 +11,7 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
+  AuthenticatorTransport,
 } from '@simplewebauthn/server';
 import { PasskeyCredential } from './schemas/passkey-credential.schema';
 import { User } from '../../schemas/user.schema';
@@ -127,7 +127,7 @@ export class PasskeyService {
       // 'hybrid' enables cross-device QR (enroll from an old Mac via iPhone camera)
       excludeCredentials: existing.map((c: any) => ({
         id: c.credential_id,
-        transports: (c.transports || []) as AuthenticatorTransportFuture[],
+        transports: (c.transports || []) as AuthenticatorTransport[],
       })),
       supportedAlgorithmIDs: [-7, -257],
     });
@@ -214,7 +214,7 @@ export class PasskeyService {
       userVerification: 'required',
       allowCredentials: creds.map((c: any) => ({
         id: c.credential_id,
-        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransportFuture[],
+        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransport[],
       })),
     });
     await this.setChallenge(`webauthn_login:${user.id}`, options.challenge, LOGIN_CHAL_TTL);
@@ -269,7 +269,7 @@ export class PasskeyService {
           id: cred.credential_id,
           publicKey: new Uint8Array(cred.public_key),
           counter: storedCounter,
-          transports: (cred.transports || []) as AuthenticatorTransportFuture[],
+          transports: (cred.transports || []) as AuthenticatorTransport[],
         },
       });
     } catch (e: any) {
