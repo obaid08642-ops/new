@@ -2906,7 +2906,7 @@
   "returns.d.steps": "درخواست کی پیروی",
   "returns.step.submitted": "واپسی کی درخواست جمع ہوئی",
   "returns.step.review": "درخواست کا جائزہ",
-  "returns.step.refund": "رقم {method} میں واپس",
+  "returns.step.refund": "{method} میں واپس",
   "returns.new.stepOf": "مرحلہ {n} از 3",
   "returns.new.typeQuestion": "آپ کیا واپس کرنا چاہتے ہیں؟",
   "returns.new.next": "اگلا",
