@@ -70,7 +70,6 @@ jest.mock('../../../components/OtpModal', () => {
       visible ? R.createElement(Pressable, { testID: 'otp-ok', onPress: () => onVerify('123456') }, R.createElement(Text, null, 'otp')) : null,
   };
 });
-jest.mock('../../../components/SuccessScreen', () => ({ SuccessScreen: () => null }));
 
 import { PharmacyRegistration } from '../../pharmacy/PharmacyRegistration';
 import { FacilityRegistration } from '../../facility/FacilityRegistration';
