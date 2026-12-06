@@ -15,6 +15,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { currentPhoneConfig } from '../modules/markets/plugins/registry';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { RedisService } from '../modules/redis/redis.service';
+import { maskPii } from './structured-logger';
 
 /** OTPs one phone number may ask for in an hour. */
 export const MAX_OTP_PER_NUMBER_PER_HOUR = 5;
@@ -84,7 +85,9 @@ export class OtpAbuseGuard {
     // Normalise first: every limit below is keyed on the canonical E.164 form.
     const e164 = this.toE164(identifier);
     if (!e164) {
-      this.logger.warn(`otp refused: "${identifier.slice(0, 24)}" is not a usable phone number`);
+      // H-10: mask before bounding — a phone-shaped identifier must never
+      // reach the log in the clear (24 chars is longer than a full number).
+      this.logger.warn(`otp refused: "${String(maskPii(identifier)).slice(0, 24)}" is not a usable phone number`);
       return { allowed: false, code: 'otp_invalid_identifier' };
     }
 

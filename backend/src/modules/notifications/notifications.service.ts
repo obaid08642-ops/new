@@ -9,6 +9,7 @@ import { Notification, NotificationDocument } from '../../schemas/notification.s
 import { NotificationTemplate, NotificationTemplateDocument, TEMPLATE_LANGS } from '../../schemas/notification-template.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { NotificationPriority, NotificationType } from '../../common/enums';
+import { maskPii } from '../../common/structured-logger';
 import { EVENTS } from '../../common/events';
 import { resolveNotificationTarget } from './notification-target';
 import { NotificationRepository } from "./repositories/notification.repository";
@@ -430,7 +431,7 @@ export class NotificationsService {
 
   async sendWhatsApp(n: any, phone: string) {
     if (!process.env.INFOBIP_API_KEY) {
-      this.logger.debug(`WhatsApp queued to ${phone} for event: ${n.title_key}`);
+      this.logger.debug(`WhatsApp queued to ${maskPii(phone)} for event: ${n.title_key}`);
       return;
     }
     try {
