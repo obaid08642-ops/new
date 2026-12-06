@@ -7,6 +7,15 @@ interface WebMcpProviderProps {
   locale: Locale;
 }
 
+/**
+ * The tools run in the browser, so they call the public backend origin —
+ * env-configured via NEXT_PUBLIC_API_URL, the same origin the other client
+ * surfaces use (lib/api/catalog-lookup.ts, web-vitals-reporter.tsx). A
+ * same-origin `/api/v1/...` URL 404s here: the web origin serves no such
+ * rewrite (D-2).
+ */
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace(/\/$/, "");
+
 const DESCRIPTIONS: Record<string, Record<Locale, string>> = {
   search_medicines: {
     ar: "البحث في كتالوج صيدلية نبض بلس عن الأدوية، الأسعار، والمستحضرات الطبية المرخصة في المملكة.",
@@ -124,7 +133,7 @@ export function WebMcpProvider({ locale }: WebMcpProviderProps) {
       execute: async ({ query, lang }: { query: string; lang?: Locale }) => {
         try {
           const targetLang = lang || activeLocale;
-          const res = await fetch(`/api/v1/public/products/search?q=${encodeURIComponent(query)}&locale=${targetLang}`);
+          const res = await fetch(`${API_BASE}/api/v1/public/products/search?q=${encodeURIComponent(query)}&locale=${targetLang}`);
           if (!res.ok) throw new Error(`Status ${res.status}`);
           const data = await res.json();
           return { success: true, results: data?.items || [] };
@@ -152,7 +161,7 @@ export function WebMcpProvider({ locale }: WebMcpProviderProps) {
       execute: async ({ lang }: { lang?: Locale } = {}) => {
         try {
           const targetLang = lang || activeLocale;
-          const res = await fetch(`/api/v1/public/categories/${targetLang}`);
+          const res = await fetch(`${API_BASE}/api/v1/public/categories/${targetLang}`);
           if (!res.ok) throw new Error(`Status ${res.status}`);
           const data = await res.json();
           return { success: true, categories: data?.categories || [] };
@@ -192,7 +201,7 @@ export function WebMcpProvider({ locale }: WebMcpProviderProps) {
           const params = new URLSearchParams({ locale: targetLang });
           if (specialty) params.set("specialty", specialty);
           if (type) params.set("type", type);
-          const res = await fetch(`/api/v1/doctors?${params.toString()}`);
+          const res = await fetch(`${API_BASE}/api/v1/doctors?${params.toString()}`);
           if (!res.ok) throw new Error(`Status ${res.status}`);
           const data = await res.json();
           return { success: true, doctors: data?.doctors || [] };
@@ -231,7 +240,7 @@ export function WebMcpProvider({ locale }: WebMcpProviderProps) {
           const params = new URLSearchParams({ locale: targetLang });
           if (category) params.set("category", category);
           if (homeCollectionOnly) params.set("home_collection", "true");
-          const res = await fetch(`/api/v1/labs/services?${params.toString()}`);
+          const res = await fetch(`${API_BASE}/api/v1/labs/services?${params.toString()}`);
           if (!res.ok) throw new Error(`Status ${res.status}`);
           const data = await res.json();
           return { success: true, tests: data?.services || [] };
@@ -257,7 +266,7 @@ export function WebMcpProvider({ locale }: WebMcpProviderProps) {
       execute: async ({ lang }: { lang?: Locale } = {}) => {
         try {
           const targetLang = lang || activeLocale;
-          const res = await fetch(`/api/v1/home-care/services?locale=${targetLang}`);
+          const res = await fetch(`${API_BASE}/api/v1/home-care/services?locale=${targetLang}`);
           if (!res.ok) throw new Error(`Status ${res.status}`);
           const data = await res.json();
           return { success: true, services: data?.services || [] };
