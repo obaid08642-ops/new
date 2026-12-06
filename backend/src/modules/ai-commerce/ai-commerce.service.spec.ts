@@ -63,12 +63,13 @@ describe('AiCommerceService', () => {
       if (name === 'medicines') {
         return {
           countDocuments: jest.fn().mockResolvedValue(mockMedicines.length),
-          find: jest.fn().mockReturnValue({
-            skip: jest.fn().mockReturnValue({
-              limit: jest.fn().mockReturnValue({
-                toArray: jest.fn().mockResolvedValue(mockMedicines),
-              }),
-            }),
+          // A-29: one cursor shape serves both readers — the feed chains
+          // skip/limit, checkout validation (A-29) reads toArray() directly.
+          find: jest.fn().mockImplementation(() => {
+            const cursor: any = { toArray: jest.fn().mockResolvedValue(mockMedicines) };
+            cursor.skip = jest.fn().mockReturnValue(cursor);
+            cursor.limit = jest.fn().mockReturnValue(cursor);
+            return cursor;
           }),
           findOne: jest.fn().mockImplementation(({ $or }) => {
             // Unwrap scalar equality the same way Mongo matches { $eq: v }.
@@ -83,11 +84,13 @@ describe('AiCommerceService', () => {
       }
       if (name === 'provider_profiles') {
         return {
-          find: jest.fn().mockImplementation((f: any) => (feedFilters.doctor = f, {
-            limit: jest.fn().mockReturnValue({
-              toArray: jest.fn().mockResolvedValue(mockDoctors),
-            }),
-          })),
+          find: jest.fn().mockImplementation((f: any) => {
+            feedFilters.doctor = f;
+            const cursor: any = { toArray: jest.fn().mockResolvedValue(mockDoctors) };
+            cursor.skip = jest.fn().mockReturnValue(cursor);
+            cursor.limit = jest.fn().mockReturnValue(cursor);
+            return cursor;
+          }),
           findOne: jest.fn().mockImplementation(({ $or }) => {
             const scalar = (v: any) => (v && typeof v === 'object' && '$eq' in v ? v.$eq : v);
             const val = scalar($or[0]?.id) || scalar($or[1]?.slug);

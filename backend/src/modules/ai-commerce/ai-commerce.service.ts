@@ -212,17 +212,41 @@ export class AiCommerceService {
     const medCol = this.connection.collection(CATALOG_COLLECTIONS.medicines);
     const docCol = this.connection.collection('provider_profiles');
 
-    for (const item of dto.items) {
-      if (item.type === 'medicine') {
-        // item.id is DTO-validated as a string; pin each branch with $eq so
-        // query operators can never be injected into the filter.
-        // Only public, medically reviewed medicines can be sold here.
-        const med = await medCol.findOne({
-          $or: [{ id: { $eq: item.id } }, { slug: { $eq: item.id } }, { sku: Number(item.id) || -1 }],
+    // A-29 (D-8): every referenced medicine and doctor is read in ONE query per
+    // collection before the loop — validation used to run a findOne per item.
+    // The eligibility filters are the per-item reads' own, and the per-item
+    // match keeps their branch order (id, then slug, then sku), so the row an
+    // item resolves to — and the item that 404s — is unchanged.
+    const medIds = [...new Set(dto.items.filter((i: any) => i.type === 'medicine').map((i: any) => i.id))];
+    const docIds = [...new Set(dto.items.filter((i: any) => i.type === 'consultation').map((i: any) => i.id))];
+    const meds: any[] = medIds.length
+      ? await medCol.find({
+          $or: [{ id: { $in: medIds } }, { slug: { $in: medIds } }, { sku: { $in: medIds.map((x: any) => Number(x) || -1) } }],
           is_deleted: { $ne: true },
           public_eligibility: true,
           medical_review_status: 'approved',
-        });
+        }).toArray()
+      : [];
+    const doctors: any[] = docIds.length
+      ? await docCol.find({
+          $or: [{ id: { $in: docIds } }, { slug: { $in: docIds } }],
+          type: 'doctor',
+          status: 'active',
+          public_eligibility: true,
+          medical_review_status: 'approved',
+        }).toArray()
+      : [];
+    const medFor = (id: string) =>
+      meds.find((m: any) => m.id === id) || meds.find((m: any) => m.slug === id) || meds.find((m: any) => m.sku === (Number(id) || -1));
+    const docFor = (id: string) =>
+      doctors.find((d: any) => d.id === id) || doctors.find((d: any) => d.slug === id);
+
+    for (const item of dto.items) {
+      if (item.type === 'medicine') {
+        // item.id is DTO-validated as a string; the batched read above pins the
+        // same branches, so query operators can never be injected into the filter.
+        // Only public, medically reviewed medicines can be sold here.
+        const med = medFor(item.id);
         if (!med) throw new NotFoundException(`Medicine '${item.id}' not found`);
 
         const qty = Math.max(1, Number(item.quantity) || 1);
@@ -247,13 +271,7 @@ export class AiCommerceService {
           requires_prescription: Boolean(med.requires_prescription),
         });
       } else if (item.type === 'consultation') {
-        const doc = await docCol.findOne({
-          $or: [{ id: { $eq: item.id } }, { slug: { $eq: item.id } }],
-          type: 'doctor',
-          status: 'active',
-          public_eligibility: true,
-          medical_review_status: 'approved',
-        });
+        const doc = docFor(item.id);
         if (!doc) throw new NotFoundException(`Doctor '${item.id}' not found`);
 
         // The doctor's own clinic consultation price; never a flat default.
