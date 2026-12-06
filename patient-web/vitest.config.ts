@@ -35,6 +35,15 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   test: {
+    server: {
+      deps: {
+        // @phosphor-icons/react@2.1.10 declares "type": "module" but its "main"
+        // entry is a CJS file (dist/index.cjs.js). Vitest 5 externalizes it to
+        // native Node, which loads it as ESM and throws "exports is not defined
+        // in ES module scope". Inline it so Vite processes the module instead.
+        inline: [/@phosphor-icons\/react/],
+      },
+    },
     environment: "node",
     include: ["app/**/*.test.ts", "app/**/*.test.tsx", "app/**/*.spec.ts", "app/**/*.spec.tsx", "lib/**/*.test.ts", "lib/**/*.test.tsx", "lib/**/*.spec.ts", "lib/**/*.spec.tsx", "tests/**/*.test.ts", "tests/**/*.test.tsx", "tests/**/*.spec.ts", "tests/**/*.spec.tsx"],
     fileParallelism: process.env.RUN_SANDBOX_TESTS !== "true",
