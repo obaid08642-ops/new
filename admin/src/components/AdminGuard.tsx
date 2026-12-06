@@ -41,6 +41,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'المزودون والاعتمادات',
     items: [
       { href: '/admin/provider-moderation', label: 'تدقيق واعتماد المزودين' },
+      { href: '/admin/provider-360', label: 'ملف المزود 360', permission: 'crm.read' },
       { href: '/admin/license-expiry', label: 'تراخيص قاربت على الانتهاء' },
       { href: '/admin/seha-missing', label: 'تقارير طبية بلا رقم صحة' },
       { href: '/admin/facility-members', label: 'دعوات المنشآت وأعضاؤها' },
@@ -186,6 +187,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/shortage-reports': 'catalog.read',
   '/admin/image-suggestions': 'catalog.read',
   '/admin/crm': 'crm.read',
+  '/admin/provider-360': 'crm.read',
   '/admin/segments': 'crm.read',
   '/admin/support-tickets': 'crm.read',
   '/admin/live-chat-console': 'crm.read',
