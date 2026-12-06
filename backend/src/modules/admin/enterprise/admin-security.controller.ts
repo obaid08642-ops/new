@@ -15,6 +15,7 @@ import {
 import { invalidateDynamicRoleCache } from '../../../common/auth.guard';
 import { resolveStaffAccess } from '../../../common/effective-permissions';
 import { AdminAuditService } from './audit.service';
+import { buildSecurityTunables } from './security-tunables';
 
 const CATALOG = Object.values(Permission) as string[];
 
@@ -104,6 +105,21 @@ export class AdminSecurityController {
       is_super_admin: access.is_owner,
       permissions: access.permissions,
     };
+  }
+
+  // ── Security tunables (FP-A-40, E-13 phase 1) ────────────────
+
+  /**
+   * Read-only display of the security tunables enforced elsewhere (OTP
+   * limits, login lock, step-up/session TTLs, password policy), aggregated
+   * from the owning services' constants by buildSecurityTunables().
+   * There is deliberately no write route: editable-with-step-up is a later
+   * phase, not scoped here.
+   */
+  @Get('security/tunables')
+  @RequirePermissions(Permission.SECURITY_MANAGE)
+  securityTunables() {
+    return buildSecurityTunables();
   }
 
   // ── RBAC catalog ─────────────────────────────────────────────

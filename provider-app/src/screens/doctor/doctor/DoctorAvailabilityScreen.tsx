@@ -413,3 +413,36 @@ export function DoctorAvailabilityScreen({ onBack, onNavigate }: { onBack: () =>
  );
 }
 import { AvailabilityExceptions } from './AvailabilityExceptions';
+// Service-mode catalogue (consumed by DoctorServiceManagementScreen).
+export const MODE_MAP: Record<string, any> = {
+ video: {
+ nameAr: 'استشارة فيديو',
+ nameEn: 'Video Consult',
+ descAr: 'استشارة طبية عن بعد عبر مكالمة فيديو عالية الدقة',
+ descEn: 'Telehealth medical consult via high-def video call'
+ },
+ voice: {
+ nameAr: 'استشارة صوتية',
+ nameEn: 'Audio Consult',
+ descAr: 'استشارة طبية صوتية سريعة',
+ descEn: 'Quick audio-only medical consultation'
+ },
+ clinic: {
+ nameAr: 'كشف عيادة',
+ nameEn: 'Clinic Visit',
+ descAr: 'زيارة وحجز موعد بالعيادة الخاصة بالطبيب',
+ descEn: 'In-person clinic visit at doctor\'s practice'
+ },
+ home: {
+ nameAr: 'زيارة منزلية',
+ nameEn: 'Home Visit',
+ descAr: 'زيارة منزلية مخصصة للحالات المناسبة',
+ descEn: 'Direct home visit for eligible patients'
+ },
+ chat: {
+ nameAr: 'استشارة دردشة',
+ nameEn: 'Chat Consult',
+ descAr: 'استشارة طبية سريعة عبر المحادثة الفورية',
+ descEn: 'Fast medical consultation via instant messaging'
+ }
+};

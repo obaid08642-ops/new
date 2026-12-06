@@ -1,8 +1,4 @@
 {
   "note": "Literal UI strings per file (patient-web, patient-app, provider-app). Ratcheted: --update only ever lowers it. Rule: owner 2026-10-06, see QUALITY_STANDARDS.md section 8.",
-  "files": {
-    "provider-app/src/components/PlatformMap.web.tsx": 1,
-    "provider-app/src/screens/shared/InsuranceRequestsScreen.tsx": 2,
-    "provider-app/src/screens/shared/shared/WithdrawalWorkflow.tsx": 1
-  }
+  "files": {}
 }

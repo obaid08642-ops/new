@@ -21,7 +21,9 @@ import { maskPii } from './structured-logger';
 export const MAX_OTP_PER_NUMBER_PER_HOUR = 5;
 /** Distinct phone numbers one IP may target in an hour. */
 export const MAX_NUMBERS_PER_IP_PER_HOUR = 20;
-const HOUR = 60 * 60;
+/** Window both OTP limits above are counted over, in seconds. */
+export const OTP_WINDOW_SECONDS = 60 * 60;
+const HOUR = OTP_WINDOW_SECONDS;
 
 export type OtpAbuseRefusal =
   | 'otp_invalid_identifier'
