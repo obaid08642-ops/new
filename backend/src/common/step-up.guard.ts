@@ -12,7 +12,9 @@ import { PasskeyCredential } from '../modules/auth/schemas/passkey-credential.sc
 export const STEP_UP_KEY = 'stepUp';
 export const StepUp = () => SetMetadata(STEP_UP_KEY, true);
 
-const STEP_UP_TTL = 120; // 2 minutes
+export const STEP_UP_TTL = 120; // 2 minutes
+/** Seconds a step-up WebAuthn challenge stays usable, in seconds. */
+export const STEP_UP_CHALLENGE_TTL_SECONDS = 300;
 
 interface StepUpRecord {
   user_id: string;
@@ -51,7 +53,7 @@ export class StepUpService {
         transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransportFuture[],
       })),
     });
-    await this.setChallenge(`webauthn_stepup:${userId}`, options.challenge, 300);
+    await this.setChallenge(`webauthn_stepup:${userId}`, options.challenge, STEP_UP_CHALLENGE_TTL_SECONDS);
     return options;
   }
 

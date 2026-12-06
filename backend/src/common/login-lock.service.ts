@@ -13,11 +13,11 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { RedisService } from '../modules/redis/redis.service';
 
-const WINDOW_SECONDS = 30 * 60;
-const IP_THRESHOLD = 5;
-const GLOBAL_THRESHOLD = 20;
-const FIRST_LOCK_SECONDS = 60;
-const MAX_LOCK_SECONDS = 15 * 60;
+export const WINDOW_SECONDS = 30 * 60;
+export const IP_THRESHOLD = 5;
+export const GLOBAL_THRESHOLD = 20;
+export const FIRST_LOCK_SECONDS = 60;
+export const MAX_LOCK_SECONDS = 15 * 60;
 
 /** 60, 120, 240 … capped at 15 minutes, for the n-th failure at or after the threshold (n = 0 for the threshold itself). */
 export function lockSeconds(failuresPastThreshold: number): number {
