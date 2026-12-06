@@ -1,5 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
-import CryptoJS from 'crypto-js';
+import CryptoJS from 'crypto-js/core';
+import 'crypto-js/aes';
+import 'crypto-js/enc-utf8';
+import 'crypto-js/lib-typedarrays';
 
 const MASTER_KEY_ALIAS = 'nabdah_plus_master_key';
 
