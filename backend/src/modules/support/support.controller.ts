@@ -17,12 +17,12 @@ export class SupportController {
   @Get('provider/disputes') @Roles(...PROVIDER_ROLES, 'provider') providerDisputes(@CurrentUser() u: any) { return this.svc.providerDisputes(u); }
   @Get('requests/mine') mine(@CurrentUser() u: any) { return this.svc.mine(u); }
   @Get('requests/:id') one(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.getOne(u, id); }
-  @Post('requests/:id/reply') reply(@CurrentUser() u: any, @Param('id') id: string, @Body() b: ReplyDto) { return this.svc.reply(u, id, b.message); }
+  @Post('requests/:id/reply') reply(@CurrentUser() u: any, @Param('id') id: string, @Body() b: ReplyDto) { return this.svc.reply(u, id, b.message, { internal: b.internal === true }); }
 
   // Admin endpoints — M5: role-restricted (was open to any authenticated user)
-  @Get('admin/requests') @Roles(UserRole.ADMIN) adminList(@Query('status') status?: string) { return this.svc.adminList(status); }
+  @Get('admin/requests') @Roles(UserRole.ADMIN) adminList(@Query('status') status?: string, @Query('breached') breached?: string) { return this.svc.adminList(status, { breached: breached === '1' || breached === 'true' }); }
   @RequirePermissions(Permission.SUPPORT_MANAGE)
-  @Patch('admin/requests/:id') @Roles(UserRole.ADMIN) adminUpdate(@Param('id') id: string, @Body() b: AdminUpdateDto) { return this.svc.adminUpdateStatus(id, b.status, b.assigned_to); }
+  @Patch('admin/requests/:id') @Roles(UserRole.ADMIN) adminUpdate(@Param('id') id: string, @Body() b: AdminUpdateDto) { return this.svc.adminUpdateStatus(id, b.status, b.assignee ?? b.assigned_to); }
 
   // SETTINGS
   @Get('tickets')
