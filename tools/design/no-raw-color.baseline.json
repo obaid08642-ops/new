@@ -3,7 +3,7 @@
   "totals": {
     "patient-web": 3,
     "patient-app": 2,
-    "provider-app": 197,
+    "provider-app": 196,
     "admin": 53
   },
   "files": {
@@ -21,7 +21,6 @@
     "provider-app/src/constants/index.ts": 91,
     "provider-app/src/context/index.tsx": 6,
     "provider-app/src/screens/auth/AuthScreens.tsx": 6,
-    "provider-app/src/screens/doctor/doctor/AvailabilityPulseScreen.tsx": 1,
     "provider-app/src/screens/doctor/doctor/DoctorAvailabilityScreen.tsx": 2,
     "provider-app/src/screens/doctor/doctor/DoctorHomeTab.tsx": 5,
     "provider-app/src/screens/doctor/doctor/DoctorScheduleTab.tsx": 2,

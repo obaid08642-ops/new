@@ -33,7 +33,7 @@ import {
 } from '../../shared/BlueprintScreens';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { tokens, withAlpha } from '../../../theme/tokens';
-import { MODE_MAP } from './AvailabilityPulseScreen';
+import { MODE_MAP } from './DoctorAvailabilityScreen';
 
 export function DoctorServiceManagementScreen({ onBack }: { onBack: () => void }) {
  const { theme } = useTheme();

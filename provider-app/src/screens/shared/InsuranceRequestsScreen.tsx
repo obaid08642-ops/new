@@ -13,15 +13,16 @@ import { useTheme, useLang, useToast } from '../../context';
 import { NHeader, NCard, NBtn, NScroll, NBadge, NEmpty, NSkeleton } from '../../components/ui';
 import { SP, FS, FW, R } from '../../constants';
 import client from '../../api/client';
+import type { LocaleKey } from '../../i18n';
 
 type DecisionMode = 'approve_full' | 'approve_partial' | 'reject' | null;
 
-const STATE_META: Record<string, { ar: string; en: string; variant: string }> = {
-  PENDING_PROVIDER_REVIEW: { ar: 'بانتظار قرارك', en: 'Awaiting your decision', variant: 'warn' },
-  APPROVED_FULL: { ar: 'قبول كلي', en: 'Fully approved', variant: 'success' },
-  COPAY_PENDING: { ar: 'بانتظار دفع المريض', en: 'Awaiting patient copay', variant: 'info' },
-  COPAY_PAID: { ar: 'تم الدفع — ابدأ الخدمة', en: 'Paid — start service', variant: 'success' },
-  REJECTED: { ar: 'مرفوض', en: 'Rejected', variant: 'danger' },
+const STATE_META: Record<string, { key: LocaleKey; variant: string }> = {
+  PENDING_PROVIDER_REVIEW: { key: 'ins.state.awaitingDecision', variant: 'warn' },
+  APPROVED_FULL: { key: 'ins.state.approvedFull', variant: 'success' },
+  COPAY_PENDING: { key: 'ins.state.copayPending', variant: 'info' },
+  COPAY_PAID: { key: 'ins.state.copayPaid', variant: 'success' },
+  REJECTED: { key: 'common.rejected', variant: 'danger' },
 };
 
 export function InsuranceRequestsScreen({ onBack }: { onBack: () => void }) {
@@ -147,15 +148,17 @@ export function InsuranceRequestsScreen({ onBack }: { onBack: () => void }) {
           />
         ) : (
           items.map(req => {
-            const meta = STATE_META[req.state] || { ar: req.state, en: req.state, variant: 'info' };
+            const meta = STATE_META[req.state];
             const pending = req.state === 'PENDING_PROVIDER_REVIEW';
+            const copayPending = req.state === 'COPAY_PENDING';
+            const showRejection = req.state === 'REJECTED' && !!req.rejection_reason;
             return (
               <NCard key={req.id} style={{ marginBottom: SP.lg, borderColor: pending ? theme.warn : theme.border }}>
                 <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>
                     {req.patient_name || (tt('ins.c8b7f288'))}
                   </Text>
-                  <NBadge label={AR ? meta.ar : meta.en} variant={meta.variant as any} />
+                  <NBadge label={meta ? tt(meta.key) : req.state} variant={(meta?.variant ?? 'info') as any} />
                 </View>
 
                 <Text style={{ fontSize: FS.sm, color: theme.textSub, marginBottom: 4, textAlign: AR ? 'right' : 'left' }}>
@@ -169,12 +172,12 @@ export function InsuranceRequestsScreen({ onBack }: { onBack: () => void }) {
                     {(tt('ins.28242db7')) + (req.policy.company_name || req.policy.company)}
                   </Text>
                 )}
-                {req.state === 'COPAY_PENDING' && (
+                {copayPending && (
                   <Text style={{ fontSize: FS.sm, color: theme.warn, marginBottom: 4, textAlign: AR ? 'right' : 'left' }}>
                     {(tt('ins.2c38b747')) + (req.copay_amount ?? '—') + (tt('tpag.162dab42', { p1: String(req.copay_percent) }))}
                   </Text>
                 )}
-                {req.state === 'REJECTED' && !!req.rejection_reason && (
+                {showRejection && (
                   <Text style={{ fontSize: FS.sm, color: theme.danger, marginBottom: 4, textAlign: AR ? 'right' : 'left' }}>
                     {(tt('ins.28855033')) + req.rejection_reason}
                   </Text>
@@ -208,9 +211,9 @@ export function InsuranceRequestsScreen({ onBack }: { onBack: () => void }) {
             {/* Mode selector */}
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.lg }}>
               {([
-                { k: 'approve_full', ar: 'قبول كلي', en: 'Full', color: theme.success },
-                { k: 'approve_partial', ar: 'جزئي %', en: 'Partial %', color: theme.warn },
-                { k: 'reject', ar: 'رفض', en: 'Reject', color: theme.danger },
+                { k: 'approve_full', key: 'ins.decide.full', color: theme.success },
+                { k: 'approve_partial', key: 'ins.decide.partial', color: theme.warn },
+                { k: 'reject', key: 'common.reject', color: theme.danger },
               ] as const).map(opt => (
                 <TouchableOpacity
                   key={opt.k}
@@ -222,7 +225,7 @@ export function InsuranceRequestsScreen({ onBack }: { onBack: () => void }) {
                   }}
                 >
                   <Text style={{ color: mode === opt.k ? '#FFF' : theme.text, fontWeight: FW.bold, fontSize: FS.sm }}>
-                    {AR ? opt.ar : opt.en}
+                    {tt(opt.key)}
                   </Text>
                 </TouchableOpacity>
               ))}
