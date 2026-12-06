@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as ExpoCrypto from 'expo-crypto';
-import CryptoJS from 'crypto-js';
+import CryptoJS from 'crypto-js/core';
+import 'crypto-js/aes';
+import 'crypto-js/enc-utf8';
+import 'crypto-js/lib-typedarrays';
 
 const SECURE_KEY_NAME = 'REDUX_PERSIST_ENCRYPTION_KEY';
 const SECURE_KEY_VERSION = 'REDUX_PERSIST_KEY_VERSION';
