@@ -3,6 +3,60 @@ import Head from 'next/head';
 import { startRegistration } from '@simplewebauthn/browser';
 import { apiFetch } from '../../utils/api';
 
+interface SecurityTunable {
+  key: string;
+  group: string;
+  value: number | boolean;
+  unit: string;
+  source_file: string;
+  constant: string | null;
+  env_key: string | null;
+  fallback_value: number | boolean | null;
+  effective_source: string;
+}
+
+const TUNABLE_GROUP_LABELS_AR: Record<string, string> = {
+  otp: 'حدود رموز التحقق (OTP)',
+  login_lock: 'قفل تسجيل الدخول',
+  step_up: 'التحقق الإضافي (Step-up)',
+  admin_session: 'جلسة الإدارة',
+  password_policy: 'سياسة كلمة المرور',
+};
+
+const TUNABLE_LABELS_AR: Record<string, string> = {
+  'otp.max_per_number_per_hour': 'أقصى عدد رموز لرقم واحد في الساعة',
+  'otp.max_numbers_per_ip_per_hour': 'أقصى عدد أرقام مختلفة من عنوان IP واحد في الساعة',
+  'otp.window_seconds': 'نافذة عدّ رموز التحقق',
+  'login_lock.window_seconds': 'نافذة عدّ محاولات الدخول الفاشلة',
+  'login_lock.ip_threshold': 'محاولات فاشلة من عنوان IP واحد قبل القفل',
+  'login_lock.global_threshold': 'محاولات فاشلة من كل العناوين قبل القفل',
+  'login_lock.first_lock_seconds': 'مدة القفل الأولى (تتضاعف بعدها)',
+  'login_lock.max_lock_seconds': 'أقصى مدة للقفل',
+  'step_up.token_ttl_seconds': 'صلاحية رمز التحقق الإضافي',
+  'step_up.challenge_ttl_seconds': 'صلاحية تحدّي مفتاح الأمان للتحقق الإضافي',
+  'admin_session.idle_ttl_seconds': 'مهلة خمول جلسة الإدارة',
+  'password_policy.min_length': 'الحد الأدنى لطول كلمة المرور',
+  'password_policy.max_length_bytes': 'الحد الأقصى لحجم كلمة المرور',
+  'password_policy.breach_lookup_enabled': 'فحص كلمات المرور المسرّبة',
+  'password_policy.breach_shard_cache_ms': 'مدة الاحتفاظ بنتائج فحص التسرّب',
+  'password_policy.breach_fetch_timeout_ms': 'مهلة طلب فحص التسرّب',
+};
+
+const TUNABLE_UNIT_LABELS_AR: Record<string, string> = {
+  seconds: 'ثانية',
+  milliseconds: 'مللي ثانية',
+  count: '',
+  characters: 'حرفاً',
+  bytes: 'بايت',
+  flag: '',
+};
+
+function formatTunableValue(tunable: SecurityTunable): string {
+  if (typeof tunable.value === 'boolean') return tunable.value ? 'مفعّل' : 'معطّل';
+  const unit = TUNABLE_UNIT_LABELS_AR[tunable.unit] || '';
+  return unit ? `${tunable.value} ${unit}` : String(tunable.value);
+}
+
 interface PasskeyDevice {
   credential_id: string;
   device_name: string;
@@ -26,6 +80,7 @@ export default function AdminSecurity() {
   const [busy, setBusy] = useState(false);
   const [deviceName, setDeviceName] = useState('');
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [tunables, setTunables] = useState<SecurityTunable[] | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -40,6 +95,11 @@ export default function AdminSecurity() {
     } catch (e: any) {
       setMessage({ type: 'err', text: 'تعذر تحميل الأجهزة المسجلة' });
     }
+    try {
+      // FP-A-40: read-only security tunables (no editing in this phase).
+      const tun: any = await apiFetch('/api/admin/admin/security/tunables').catch(() => null);
+      setTunables(Array.isArray(tun?.tunables) ? tun.tunables : null);
+    } catch { /* tunables section is optional */ }
     try {
       const bound: any = await apiFetch('/api/admin/admin/devices');
       setBoundDevices(Array.isArray(bound) ? bound : []);
@@ -237,6 +297,40 @@ export default function AdminSecurity() {
           )}
         </div>
         </>
+        )}
+
+        {tunables && tunables.length > 0 && (
+          <div data-testid="security-tunables" style={{
+            borderRadius: 16, padding: 20, marginTop: 24,
+            background: 'var(--nabd-color-glass-scrim)', border: '1px solid var(--nabd-color-border-subtle)',
+          }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>إعدادات الأمان الحالية — للاطلاع فقط</h2>
+            <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 13, lineHeight: 1.9, marginBottom: 14 }}>
+              هذه القيم هي المفعّلة فعلياً في الخدمة الآن، وتُقرأ من ثوابت الخدمات المالكة لها. لا يمكن تعديلها من هذه الصفحة.
+            </p>
+            {Object.entries(TUNABLE_GROUP_LABELS_AR).map(([group, groupLabel]) => {
+              const rows = tunables.filter((x) => x.group === group);
+              if (rows.length === 0) return null;
+              return (
+                <div key={group} style={{ marginBottom: 16 }}>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>{groupLabel}</h3>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {rows.map((x) => (
+                      <div key={x.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>
+                        <span style={{ color: 'var(--nabd-color-text-secondary)' }}>
+                          {TUNABLE_LABELS_AR[x.key] || x.key}
+                          <span style={{ color: 'var(--nabd-color-text-tertiary)', fontSize: 11 }}>
+                            {' · '}{x.constant || x.env_key || ''}
+                          </span>
+                        </span>
+                        <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatTunableValue(x)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </>
