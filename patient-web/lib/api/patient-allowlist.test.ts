@@ -41,6 +41,12 @@ describe("patient API allowlist", () => {
   it("allows only governed pharmacy writes and rejects administrative, provider, or unlisted writes", () => {
     expect(isAllowedPatientApiPath("/admin/users")).toBe(false);
     expect(isAllowedPatientApiPath("/provider/queue")).toBe(false);
+    // Q59: my medicine suggestions — read own change requests, propose a new medicine, answer a clarification request
+    expect(isAllowedPatientApiPath("/medicines/my-change-requests")).toBe(true);
+    expect(isAllowedPatientApiRequest("/medicines/suggest-new-item", "POST")).toBe(true);
+    expect(isAllowedPatientApiRequest("/medicines/change-requests/91047ef2-ad36-422a-a184-629693e7c729/respond", "POST")).toBe(true);
+    expect(isAllowedPatientApiRequest("/medicines/change-requests/91047ef2-ad36-422a-a184-629693e7c729/respond", "GET")).toBe(false);
+    expect(isAllowedPatientApiRequest("/medicines/admin/change-requests/x/needs-info", "POST")).toBe(false);
     expect(isAllowedPatientApiRequest("/orders/mine", "GET")).toBe(true);
     expect(isAllowedPatientApiRequest("/orders/mine", "POST")).toBe(false);
     expect(isAllowedPatientApiRequest("/patient/pharmacy/orders", "POST")).toBe(true);
