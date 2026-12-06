@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
-import type { AuthenticatorTransportFuture } from '@simplewebauthn/server';
+import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import Redis from 'ioredis';
 import { webauthnOrigins, webauthnRpId } from './webauthn-config';
 import { PasskeyCredential } from '../modules/auth/schemas/passkey-credential.schema';
@@ -50,7 +50,7 @@ export class StepUpService {
       userVerification: 'required',
       allowCredentials: creds.map((c) => ({
         id: c.credential_id,
-        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransportFuture[],
+        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransport[],
       })),
     });
     await this.setChallenge(`webauthn_stepup:${userId}`, options.challenge, STEP_UP_CHALLENGE_TTL_SECONDS);
@@ -116,7 +116,7 @@ export class StepUpService {
           id: cred.credential_id,
           publicKey: new Uint8Array(cred.public_key),
           counter: cred.counter || 0,
-          transports: (cred.transports || []) as AuthenticatorTransportFuture[],
+          transports: (cred.transports || []) as AuthenticatorTransport[],
         },
       });
     } catch (e: any) {

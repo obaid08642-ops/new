@@ -2,7 +2,7 @@ import { IsArray, IsDefined, IsEmail, IsIn, IsInt, IsObject, IsOptional, IsStrin
 import { Type } from 'class-transformer';
 import type {
   AuthenticationExtensionsClientOutputs,
-  AuthenticatorTransportFuture,
+  AuthenticatorTransport,
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
 } from '@simplewebauthn/server';
@@ -23,7 +23,7 @@ export class AttestationResponseDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  transports?: AuthenticatorTransportFuture[];
+  transports?: AuthenticatorTransport[];
 }
 
 export class AssertionResponseDto {
