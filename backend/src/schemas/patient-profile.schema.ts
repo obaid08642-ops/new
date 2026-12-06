@@ -8,7 +8,9 @@ export class PatientProfile {
   // LJ-08: wishlist rows are snapshots ({ id, name_ar, price, ... }), not bare ids.
   @Prop({ type: [Object], default: [] }) wishlist?: any[];
   @Prop({ default: () => uuid() }) id: string;
-  @Prop({ required: true, index: true }) user_id: string;
+  // D-6: user_id is the findOne key for profile/insurance reads across modules, so it is unique, not merely
+  // indexed — duplicate profile rows would make those reads nondeterministic (compare users.phone, unique).
+  @Prop({ required: true, unique: true }) user_id: string;
   // D-32: the patient's photo as `media:<id>` (PATCH /users/me/profile); undeclared before, so strict mode dropped it.
   @Prop() avatar_url?: string;
   @Prop() age?: number;
