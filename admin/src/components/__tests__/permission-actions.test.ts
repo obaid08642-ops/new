@@ -14,7 +14,7 @@ const ROWS: Array<[string, string, string]> = [
   ['src/pages/admin/nursing-portal.tsx', 'order.reassign', '{canReassign && req.state'],
   ['src/pages/admin/pharmacy-procurement.tsx', 'pharmacy.inventory.edit', '{canIssueQuote && r.status'],
   ['src/pages/admin/config-portal.tsx', 'cms.edit', '{canEditUrgentHelp ? <button'],
-  ['src/pages/admin/pharmacy-price-review.tsx', 'catalog.update', 'canWriteCatalogPrice && canUpdateCatalog'],
+  ['src/pages/admin/price-reviews.tsx', 'catalog.update', 'canWriteCatalogPrice && canUpdateCatalog'],
   ['src/pages/admin/risk-dashboard.tsx', 'security.manage', '(canRescore ? <button'],
   ['src/pages/admin/service-proposals.tsx', 'catalog.approve', '{canDecide ? ('],
   ['src/pages/admin/locations.tsx', 'settings.edit', '{canEdit ? ('],

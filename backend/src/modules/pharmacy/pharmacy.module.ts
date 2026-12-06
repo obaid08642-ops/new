@@ -64,7 +64,7 @@ import { ProviderAccountProfileRepository } from "./services/repositories/provid
 // P5.3: merged from PharmacyOpsModule (pharmacy_ops/ → pharmacy/)
 import { PharmacyOpsController, ProviderPharmacyAliasController } from './pharmacy_ops.controller';
 import { PharmacyPriceReviewService } from './price-review.service';
-import { AdminPriceReviewController } from './price-review.controller';
+import { AdminPriceReviewController, AdminPriceReviewLegacyController } from './price-review.controller';
 import { PharmacyOpsService } from './pharmacy_ops.service';
 import { OrdersModule } from '../orders/orders.module';
 import { ProviderAvailabilityRepository } from "./services/repositories/provideravailability.repository";
@@ -164,6 +164,7 @@ import { PharmacyDeliveryService, ProviderPharmacyDeliveryController, AdminPharm
     ProviderInventoryExtController,
     AdminPharmacyController,
     AdminPriceReviewController,
+    AdminPriceReviewLegacyController,
     // F17: demo seeders exist ONLY in explicit test mode (404 elsewhere).
     ...(process.env.NODE_ENV === 'test' && process.env.ALLOW_TEST_SEED === 'true' ? [AdminPharmacySeedController] : []),
       ProviderBroadcastController, AdminBroadcastController, AdminFulfillmentPolicyController, AdminPharmacyInsuranceController,

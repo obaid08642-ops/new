@@ -25,6 +25,8 @@ const patientReadRoutes = [
   new RegExp(`^/promotions/offers/${orderId}/providers$`, "i"),
   new RegExp("^/medicines$", "i"),
   new RegExp("^/medicines/by-barcode/[^/]{1,64}$", "i"),
+  // Q59: the patient's own medicine change requests (components-next/pharmacy/my-suggestions).
+  new RegExp("^/medicines/my-change-requests$", "i"),
   new RegExp("^/insurance/requests/my$", "i"),
   new RegExp(`^/insurance/requests/${orderId}$`, "i"),
   new RegExp("^/users/me/addresses$", "i"),
@@ -208,6 +210,9 @@ const pharmacyMutationRoutes: Array<{ method: "POST" | "PATCH"; route: RegExp }>
   { method: "POST", route: new RegExp("^/users/me/wishlist/[A-Za-z0-9_-]{1,128}$") },
   // "Suggest an edit" on the product page (components-next/pharmacy/suggest-change): backend POST /medicines/:id/suggest-change, as the app sends it
   { method: "POST", route: new RegExp("^/medicines/[A-Za-z0-9_-]{1,128}/suggest-change$") },
+  // Q59: propose a medicine the catalogue does not carry yet, and answer a reviewer's clarification request (my-suggestions).
+  { method: "POST", route: new RegExp("^/medicines/suggest-new-item$") },
+  { method: "POST", route: new RegExp("^/medicines/change-requests/[A-Za-z0-9_-]{1,128}/respond$") },
 ];
 
 export function isAllowedPatientApiPath(path: string) {

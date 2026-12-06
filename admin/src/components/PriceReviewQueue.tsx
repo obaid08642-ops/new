@@ -4,9 +4,10 @@ import { dateLocale } from '../utils/dates';
 
 /**
  * Decision 12 queue: pharmacy offer lines with no catalogue match (`not_verified`) or priced above the catalogue
- * price (`price_above_catalogue`). Rows come from GET /admin/pharmacy/price-review (one row per offer, written by
- * PharmacyOfferService.reportPriceReview); "close" is POST /admin/pharmacy/price-review/:id/resolve (price_confirmed: the line was checked), the one route that closes a review. A line that matches
+ * price (`price_above_catalogue`). Rows come from GET /admin/pharmacy/price-reviews/offer-reviews (one row per offer, written by
+ * PharmacyOfferService.reportPriceReview); "close" is POST /admin/pharmacy/price-reviews/offer-reviews/:id/resolve (price_confirmed: the line was checked), the one route that closes a review. A line that matches
  * no catalogue item offers "create a catalogue item from this line" (the create form, prefilled).
+ * (FP-A-43: these are the merged-queue routes; the retired singular /admin/pharmacy/price-review routes are gone.)
  */
 
 export type PriceReviewLine = {
@@ -41,7 +42,7 @@ const REASON_LABELS: Record<PriceReviewLine['reason'], string> = {
   price_above_catalogue: 'أعلى من سعر الكتالوج',
 };
 
-const BASE = '/api/admin/admin/pharmacy/price-review';
+const BASE = '/api/admin/admin/pharmacy/price-reviews/offer-reviews';
 
 export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFromLine: (line: PriceReviewLine) => void; canCreate: boolean }) {
   const [status, setStatus] = useState<'open' | 'closed'>('open');
