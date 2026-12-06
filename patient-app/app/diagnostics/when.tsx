@@ -13,7 +13,7 @@ import { isOffline } from '../../src/utils/isOffline';
 import { logError } from '../../src/utils/logger';
 import { providerName, type OrderingMode } from '../../src/utils/ordering';
 import {
-  ASAP_MAX_POLLS, ASAP_POLL_MS, asapAllowed, bookingErrorKey, cancelAsap, getAsap, getDraft, groupsMissingTime, nextDays, requestWindows, setTime, startAsap,
+  ASAP_MAX_POLLS, ASAP_POLL_MS, asapAllowed, bookingErrorKey, cancelAsap, getAsap, getDraft, groupsMissingTime, nextDays, requestWindows, setPick, setTime, startAsap,
   windowsByDay, type Asap, type OrderingDraft, type TimePick, type WindowsAnswer,
 } from '../../src/utils/orderingBooking';
 import { riyadhWall } from '../../src/utils/riyadh';
@@ -176,6 +176,16 @@ export default function DiagnosticsWhen() {
   const byDay = answer?.kind === 'home' ? windowsByDay(answer.windows) : [];
   const dayWindows = byDay.find((d) => d.day === day) ?? byDay[0];
 
+  // A-1 (re-audit A2): on expiry the backend names the earliest window of the NEAREST provider that
+  // covers every item (ordering-broadcast.service.ts earliestWindow) — not necessarily the picked
+  // provider. The quote lists every mode-eligible provider and book() accepts any candidate of the
+  // quote, so the offer is actionable whenever that provider is one of this group's quote rows:
+  // taking it switches the pick to that provider, then sets its window. Only a fallback provider
+  // missing from the quote rows (or covering only part of the group) keeps the pick-below text.
+  const fb = asap?.status === 'expired' ? asap.fallback : null;
+  const fbRow = fb && group ? group.compare.find((r) => r.provider_id === fb.provider_id) : undefined;
+  const fbOffer = fb && fbRow && fbRow.covers_all ? { f: fb, row: fbRow } : null;
+
   return (
     <ConsultScreen testID="diagnostics-when" title={k('ordering.when.title')} onBack={goBackDiag} footer={footer} onRefresh={() => void load()}>
       {draft.quote.groups.length > 1 ? (
@@ -226,10 +236,10 @@ export default function DiagnosticsWhen() {
 
           {asap?.status === 'expired' ? (
             <Section title={k('ordering.when.asapNone')}>
-              {asap.fallback && asap.fallback.provider_id === pick?.row.provider_id ? (
+              {fbOffer ? (
                 <>
-                  <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{k('ordering.when.srchOr')}: {fmtDate(asap.fallback.start, DAY_OPTS)} · {range(asap.fallback.start, asap.fallback.end)}</Text>
-                  <Button theme={theme} size="md" label={k('ordering.when.takeEarliest')} onPress={() => { const f = asap.fallback; if (f) choose('home', { type: 'window', start: f.start, end: f.end }); setAsap(null); }} />
+                  <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{k('ordering.when.srchOr')}: {fbOffer.row.provider_id !== pick?.row.provider_id ? `${providerName(fbOffer.row, lang)} · ` : ''}{fmtDate(fbOffer.f.start, DAY_OPTS)} · {range(fbOffer.f.start, fbOffer.f.end)}</Text>
+                  <Button theme={theme} size="md" label={k('ordering.when.takeEarliest')} onPress={() => { const { f, row } = fbOffer; setDraft(setPick(group, row)); choose('home', { type: 'window', start: f.start, end: f.end }); setAsap(null); }} />
                 </>
               ) : (
                 <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{k('ordering.when.pickBelow')}</Text>
