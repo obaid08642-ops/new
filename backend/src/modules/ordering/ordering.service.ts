@@ -14,6 +14,7 @@ import { LabsService } from '../labs/labs.service';
 import { MedicalOrdersService } from '../medical-orders/medical-orders.service';
 import { CreateOrderingBookingDto, QuoteDto, WindowsQueryDto } from './ordering.dto';
 import { stampMarketFields } from '../markets/market-scope';
+import { ensureFamilyMemberIndexes } from './family-indexes';
 import {
   reliabilityRates, areaKey, Candidate, haversineKm, homeWindows, isOfferedWindow, Mode, mergeWeights, rank, round1, round2, sortCompare, suggestSplit, totalOf,
 } from './ordering-engine';
@@ -91,6 +92,8 @@ export class OrderingService implements OnModuleInit {
     await lc.createIndex({ booking_id: 1 }, { unique: true, name: 'lifecycle_booking_unique' });
     await lc.createIndex({ confirm_deadline_at: 1 }, { name: 'lifecycle_due' });
     await this.conn.collection(GAPS).createIndex({ service_kind: 1, mode: 1, area_key: 1 }, { unique: true, name: 'coverage_gap_cell_unique' });
+    // D-6: family_members (read by ownMember on the booking path) had no index defined anywhere in code.
+    await ensureFamilyMemberIndexes(this.conn, (m) => this.logger.warn(m));
   }
 
   // ---------- quote ----------
