@@ -87,6 +87,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: '/admin/price-reviews', label: 'مراجعات الأسعار (فوق الكتالوج)', permission: 'catalog.read' },
       { href: '/admin/guest-jobs', label: 'إعلانات وظائف الزوار', permission: 'facility.edit' },
       { href: '/admin/article-review', label: 'مراجعة مقالات الأطباء', permission: 'cms.edit' },
+      { href: '/admin/reviews-moderation', label: 'مراجعة تقييمات المرضى', permission: 'reviews.moderate' },
       { href: '/admin/pregnancy-weeks', label: 'أسابيع الحمل', permission: 'cms.edit' },
       { href: '/admin/loyalty-config', label: 'إعدادات الولاء' },
       { href: '/admin/live-chat-console', label: 'الشات الحي' },
@@ -197,6 +198,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/content-growth': 'cms.edit',
   '/admin/home-curation': 'cms.edit',
   '/admin/article-review': 'cms.edit',
+  '/admin/reviews-moderation': 'reviews.moderate',
   '/admin/pregnancy-weeks': 'cms.edit',
   '/admin/loyalty-config': 'coupons.manage',
   // Owner decision 29: these pages' writes need the permission the backend names on them.
