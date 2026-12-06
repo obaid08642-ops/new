@@ -21,5 +21,13 @@ export function mongoConnectionOptions(env: NodeJS.ProcessEnv = process.env) {
     heartbeatFrequencyMS: 10_000,
     appName: mongoAppName(env),
     connectTimeoutMS: 10_000,
+    // D-7 (FP-A-27): autoIndex pinned explicitly. `true` is the Mongoose 8 default this connection has
+    // always run with (the option was previously absent, so the library default applied — verified
+    // against mongoose 8.24.7, whose connection docs default autoIndex to true with no NODE_ENV flip),
+    // so this pin changes no behaviour today; it removes the ambiguity the audit flagged, where prod
+    // deployments commonly disable autoIndex out-of-band and schema indexes silently stop materialising.
+    // Flipping this to false is a behaviour change, not a tidy-up: it is only safe once the index
+    // manifest (tools/ci/index-manifest.mjs) proves every collection's indexes are ensured at runtime.
+    autoIndex: true,
   };
 }
