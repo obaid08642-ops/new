@@ -7,6 +7,7 @@ import { ShedOnOverload } from '../../../common/load-shedding.guard';
 import { UserRole } from '../../../common/enums';
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
 import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
+import { buildReportsXlsxBuffer, sendReportsCsv } from './report-export.helpers';
 
 export class ReportsQueryDto {
   @IsOptional()
@@ -75,12 +76,8 @@ export class AdminReportsController {
   }
 
   private csv(res: Response, name: string, rows: any[]) {
-    const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r || {}))));
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const body = [cols.join(',')].concat(rows.map((r) => cols.map((c) => esc((r as any)[c])).join(','))).join('\n');
-    res.setHeader('content-type', 'text/csv; charset=utf-8');
-    res.setHeader('content-disposition', `attachment; filename="${name}.csv"`);
-    res.send('\uFEFF' + body);
+    // FP-A-39: delegates to the shared reports-shape helper (identical output).
+    sendReportsCsv(res, name, rows);
   }
 
   private maybeCsv(res: Response | undefined, name: string, rows: any[], format?: string) {
@@ -93,21 +90,8 @@ export class AdminReportsController {
 
   /** R6-7: same rows as CSV, as a real .xlsx workbook (exceljs is a backend dep). */
   private async xlsx(res: Response, name: string, rows: any[]) {
-    const ExcelJS = require('exceljs');
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('report');
-    const cols = Array.from(new Set(rows.flatMap((r) => Object.keys(r || {}))));
-    ws.columns = cols.map((c) => ({ header: c, key: c, width: Math.max(12, Math.min(40, c.length + 2)) }));
-    for (const r of rows) {
-      const row: any = {};
-      for (const c of cols) {
-        const v = (r as any)?.[c];
-        row[c] = v instanceof Date ? v : (v ?? '');
-      }
-      ws.addRow(row);
-    }
-    ws.getRow(1).font = { bold: true };
-    const buf: Buffer = await wb.xlsx.writeBuffer();
+    // FP-A-39: workbook built by the shared reports-shape helper (identical output).
+    const buf: Buffer = await buildReportsXlsxBuffer(rows);
     res.setHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('content-disposition', `attachment; filename="${name}.xlsx"`);
     res.send(Buffer.from(buf));

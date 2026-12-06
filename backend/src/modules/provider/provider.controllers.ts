@@ -1,11 +1,15 @@
 import { SickLeaveService } from '../sick-leave/sick-leave.service';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { ownAppointmentId, ownedVisit } from './appointment-link';
 import { protectHealthDoc } from '../../common/health-fields';
 import { PROVIDER_ROLES } from '../../common/enums';
 import { isProviderRole } from '../../common/enums';
-import { Controller, Post, Get, Patch, Put, Delete, Body, Param, Query, Req, Inject } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Put, Delete, Body, Param, Query, Req, Res, Inject } from '@nestjs/common';
+import { Response } from 'express';
+import { sendReportsCsv } from '../admin/enterprise/report-export.helpers';
 import { ServiceUnavailableException, Optional } from '@nestjs/common';
 import { DisableDto, EndConsultationDto, IssueSickLeaveDto, IssueMedicalReportDto, SetAvailDto, PreviewAdHocDto, DispatchDto, WithdrawAliasDto, UploadProfileImageDto, ReplaceImageDto, AssignStaffDto } from './provider.controllers.dto';
 import { RegisterDto, LoginDto, RefreshDto, LogoutDto, SendOtpDto, VerifyEmailDto, ForgotDto, VerifyResetCodeDto, ResetDto, AddPhoneDto, UploadDocDto, UploadDocDto2, UpsertBankDto, SubmitDeltaDto, SubmitDeltaDto2, InviteDto, AcceptDto, UpdateDto2, RejectDeltaDto, RejectDeltaDto2, RejectBankDto, LicenseExpiryQueryDto, ApproveDto, RejectDto, NeedsChangesDto, SuspendDto, ReactivateDto, ReviewDocumentDto, AcceptDto2, RejectDto2, StartDto, CompleteDto, CancelDto, UpsertPharmaDto, UpsertLabDto, UpsertLabDto2, UpsertRadDto, UpsertRadDto2, UpsertDocDto, UpsertDocDto2, UpsertHcDto, UpsertHcDto2, UpsertDto, UpsertDto2 } from './provider.controllers.generated.dto';
@@ -31,6 +35,8 @@ import { ProviderImageProcessorService } from './services/provider-image-process
 import { Public, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
+import { recordAudit } from '../../common/audit-record';
 import { OtpPurpose } from './schemas';
 
 function meta(req: any) { return { ip: req?.ip || req?.headers?.['x-forwarded-for'], ua: req?.headers?.['user-agent'] }; }
@@ -162,9 +168,47 @@ export class ProviderOperatorsController {
 export class ProviderAdminController {
   constructor(
     private readonly svc: ProviderAdminService,
-    private readonly processor: ProviderImageProcessorService
+    private readonly processor: ProviderImageProcessorService,
+    @Optional() @InjectConnection() private readonly conn?: Connection,
   ) {}
   @Get() list(@CurrentUser() u: any, @Query() q: any): Promise<any> { return this.svc.list(u, q); }
+  // FP-A-39 (E-14): providers CSV export — declared before ':id' so 'export' is
+  // not captured as an account id. Same filters as the list, paged through
+  // svc.list (100/page, the service cap) up to 5,000 rows. CSV shape = the
+  // reports shape. Reviewer hardening (PR #2907): unlike the list, this bulk
+  // dump requires the dedicated data.export permission + a fresh @StepUp()
+  // token, and writes one audit entry per execution (filter KEYS only —
+  // filter values can carry search text, which is never recorded).
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
+  @Get('export')
+  async exportProviders(@CurrentUser() u: any, @Query() q: any, @Res() res: Response) {
+    const rows: any[] = [];
+    let page = 1;
+    let total = Number.POSITIVE_INFINITY;
+    while (rows.length < Math.min(total, 5000)) {
+      const r: any = await this.svc.list(u, { ...q, page, limit: 100 });
+      total = Number(r?.total || 0);
+      const items: any[] = Array.isArray(r?.items) ? r.items : [];
+      if (!items.length) break;
+      rows.push(...items);
+      page += 1;
+    }
+    const mapped = rows.slice(0, 5000).map((i) => ({
+      id: i.id || '',
+      display_name_ar: i.display_name_ar || '',
+      display_name_en: i.display_name_en || '',
+      email: i.email || '',
+      provider_type: i.provider_type || '',
+      status: i.status || '',
+      createdAt: i.createdAt ? new Date(i.createdAt).toISOString() : '',
+    }));
+    await recordAudit(this.conn, {
+      action: 'admin_providers_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'providers', severity: 'warn',
+      details: { format: 'csv', rows: mapped.length, filter_keys: Object.keys(q || {}).filter((k) => k !== 'page' && k !== 'limit').sort() },
+    });
+    sendReportsCsv(res, 'providers', mapped);
+  }
   // Full provider file by USER id (users-management "عرض الملف" — the admin clicks
   // any provider user and must see every registration detail, same as moderation).
   @Get('by-user/:userId') byUser(@CurrentUser() u: any, @Param('userId') userId: string) { return this.svc.detailByUser(u, userId); }
@@ -225,8 +269,6 @@ export class ProviderAdminController {
 // ============================================================================
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
 import { v4 as uuid } from 'uuid';
 import { trackingId, TRACK_PREFIX } from '../../common/tracking';
 import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
