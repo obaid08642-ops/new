@@ -32,6 +32,23 @@ export function isSlaBreached(ticket: { sla_due_at?: Date | string | null; statu
   return new Date(ticket.sla_due_at).getTime() < now.getTime();
 }
 
+/**
+ * Staff-only ticket fields (lead review on #2899): internal_notes are written by
+ * staff for staff, and sla_due_at / first_response_at are internal SLA bookkeeping.
+ * They live on the ticket document but must never reach a non-admin reader. Every
+ * non-admin read path in this service returns through this one serializer, so the
+ * strip holds by construction; admin paths return the document untouched. The
+ * stored document is never modified — this shapes the response only.
+ */
+export const STAFF_ONLY_TICKET_FIELDS = ['internal_notes', 'sla_due_at', 'first_response_at'] as const;
+
+export function stripStaffOnlyFields<T extends Record<string, any>>(doc: T): T {
+  if (!doc) return doc;
+  const obj: any = typeof (doc as any).toObject === 'function' ? (doc as any).toObject() : { ...doc };
+  for (const f of STAFF_ONLY_TICKET_FIELDS) delete obj[f];
+  return obj;
+}
+
 @Injectable()
 export class SupportService {
   constructor(
@@ -106,14 +123,15 @@ export class SupportService {
   }
 
   async mine(user: any) {
-    return this.req.find({ user_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80);
+    const rows = await this.req.find({ user_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80);
+    return rows.map((r: any) => stripStaffOnlyFields(r));
   }
 
   async getOne(user: any, id: string) {
     const r = await this.req.findOne({ id }, { _id: 0, __v: 0 });
     if (!r) throw new NotFoundException();
     if (r.user_id !== user.id && user.role !== 'admin') throw new NotFoundException();
-    return r;
+    return user.role === 'admin' ? r : stripStaffOnlyFields(r);
   }
 
   async reply(user: any, id: string, message: string, opts?: { internal?: boolean }) {
@@ -135,7 +153,8 @@ export class SupportService {
     // later replies (and patient replies) never move it.
     if (user.role === 'admin' && !r.first_response_at) r.first_response_at = new Date();
     await r.save();
-    return r.toObject();
+    const out = r.toObject();
+    return user.role === 'admin' ? out : stripStaffOnlyFields(out);
   }
 
   
@@ -169,7 +188,8 @@ export class SupportService {
 
   // SETTINGS
   async listTickets(user_id: string) {
-    return this.req.find({ user_id }).sort({ createdAt: -1 }).limit(80);
+    const rows = await this.req.find({ user_id }).sort({ createdAt: -1 }).limit(80);
+    return rows.map((r: any) => stripStaffOnlyFields(r));
   }
 
   async getSettings(user: any) {
