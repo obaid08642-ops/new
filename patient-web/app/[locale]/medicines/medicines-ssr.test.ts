@@ -16,8 +16,6 @@ vi.mock("@/components-next/core/core-states", () => ({ RetryErrorState: () => nu
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, setRequestLocale: vi.fn() }));
 vi.mock("@/lib/i18n", () => ({ isLocale: () => true, getDirection: () => "ltr" }));
 vi.mock("@/lib/auth/session", () => ({ requirePatientAccess: state.requirePatientAccess }));
-vi.mock("@/lib/api/medicines-server", () => ({ getPatientMedicines: state.getPatientMedicines }));
-vi.mock("@/lib/api/public-medicines-server", () => ({ getPublicMedicine: state.getPublicMedicine, getPublicMedicines: state.getPublicMedicines }));
 
 import MedicinesPage from "./page";
 import MedicineDetailPage from "./[medicineId]/page";

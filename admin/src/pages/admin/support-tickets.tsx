@@ -26,20 +26,24 @@ export default function SupportTicketsPage() {
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [internalNote, setInternalNote] = useState(false);
+  const [breachedOnly, setBreachedOnly] = useState(false);
+  const [assigneeDraft, setAssigneeDraft] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!canManage) { setLoading(false); return; }
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch(`/support/admin/requests${filter ? `?status=${filter}` : ''}`);
+      const qs = [filter ? `status=${filter}` : '', breachedOnly ? 'breached=1' : ''].filter(Boolean).join('&');
+      const data = await apiFetch(`/support/admin/requests${qs ? `?${qs}` : ''}`);
       setTickets(Array.isArray(data) ? data : data?.data || []);
     } catch (e: any) {
       setError(e?.message || 'تعذر تحميل التذاكر');
     } finally {
       setLoading(false);
     }
-  }, [filter, canManage]);
+  }, [filter, breachedOnly, canManage]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -53,11 +57,21 @@ export default function SupportTicketsPage() {
   const sendReply = async (id: string) => {
     if (!replyText.trim()) return;
     try {
-      await apiFetch(`/support/requests/${id}/reply`, { method: 'POST', body: JSON.stringify({ message: replyText.trim() }) });
+      await apiFetch(`/support/requests/${id}/reply`, { method: 'POST', body: JSON.stringify({ message: replyText.trim(), internal: internalNote }) });
       setReplyText('');
+      setInternalNote(false);
       load();
     } catch (e: any) { alert(e?.message || 'فشل إرسال الرد'); }
   };
+
+  const setAssignee = async (id: string, assignee: string) => {
+    try {
+      await apiFetch(`/support/admin/requests/${id}`, { method: 'PATCH', body: JSON.stringify({ assignee }) });
+      load();
+    } catch (e: any) { alert(e?.message || 'فشل تعيين المسؤول'); }
+  };
+
+  const isBreached = (t: any) => !!t.sla_due_at && t.status !== 'RESOLVED' && t.status !== 'CLOSED' && new Date(t.sla_due_at).getTime() < Date.now();
 
   if (!canManage) {
     return (
@@ -82,6 +96,12 @@ export default function SupportTicketsPage() {
                 {s === '' ? 'الكل' : STATUS_AR[s].ar}
               </button>
             ))}
+            <button
+              onClick={() => setBreachedOnly((v) => !v)}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${breachedOnly ? 'bg-red-600 text-white' : 'bg-white border border-red-200 text-red-600 hover:bg-red-50'}`}
+            >
+              متجاوزة SLA
+            </button>
             <div className="flex-1" />
             <button onClick={load} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm">تحديث </button>
           </div>
@@ -113,6 +133,17 @@ export default function SupportTicketsPage() {
                         <div className="text-xs text-slate-500 mt-1">
                           {t.user_name || t.user_phone || t.user_id} · {t.source_role === 'provider' ? 'مزود' : 'مريض'} · {t.category} · {t.createdAt ? new Date(t.createdAt).toLocaleString(dateLocale()) : '—'}
                         </div>
+                        <div className="text-xs mt-1 flex items-center gap-2">
+                          <span className="text-slate-500">مهلة SLA:</span>
+                          {t.sla_due_at ? (
+                            <span className={isBreached(t) ? 'font-bold text-red-600' : 'text-slate-600'}>
+                              {new Date(t.sla_due_at).toLocaleString(dateLocale())}
+                              {isBreached(t) ? ' · متجاوزة' : ''}
+                            </span>
+                          ) : <span className="text-slate-400">غير محددة</span>}
+                          <span className="text-slate-500">· المسؤول: {t.assigned_to || 'غير معيّن'}</span>
+                          {t.first_response_at ? <span className="text-slate-500">· أول رد: {new Date(t.first_response_at).toLocaleString(dateLocale())}</span> : null}
+                        </div>
                       </div>
                       <div className="flex gap-2">
                         {t.status !== 'IN_PROGRESS' && t.status !== 'RESOLVED' && t.status !== 'CLOSED' && (
@@ -132,6 +163,30 @@ export default function SupportTicketsPage() {
 
                     {isOpen && (
                       <div className="border-t border-slate-100 pt-3 space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label htmlFor={`assignee-${t.id}`} className="text-xs font-bold text-slate-600">تعيين مسؤول:</label>
+                          <input
+                            id={`assignee-${t.id}`}
+                            list="support-assignees"
+                            value={assigneeDraft[t.id] ?? t.assigned_to ?? ''}
+                            onChange={(e) => setAssigneeDraft((d) => ({ ...d, [t.id]: e.target.value }))}
+                            placeholder="معرّف مسؤول الدعم"
+                            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-56"
+                          />
+                          <button onClick={() => setAssignee(t.id, (assigneeDraft[t.id] ?? '').trim())} className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold">تعيين</button>
+                          {t.assigned_to ? <button onClick={() => { setAssigneeDraft((d) => ({ ...d, [t.id]: '' })); setAssignee(t.id, ''); }} className="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-bold">إلغاء التعيين</button> : null}
+                        </div>
+                        {(t.internal_notes || []).length ? (
+                          <div className="space-y-2">
+                            <div className="text-xs font-bold text-amber-700">ملاحظات داخلية (لا يراها المستخدم)</div>
+                            {(t.internal_notes || []).map((n: any, i: number) => (
+                              <div key={i} className="rounded-xl p-3 text-sm bg-amber-50 border border-amber-100">
+                                <div className="text-[10px] text-slate-400 mb-1">{n.by} · {n.at ? new Date(n.at).toLocaleString(dateLocale()) : '—'}</div>
+                                {n.message}
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                         <div className="max-h-56 overflow-y-auto space-y-2">
                           {(t.thread || []).map((m: any, i: number) => (
                             <div key={i} className={`rounded-xl p-3 text-sm max-w-[80%] ${m.role === 'admin' ? 'bg-teal-50 ms-auto' : 'bg-slate-100'}`}>
@@ -140,11 +195,18 @@ export default function SupportTicketsPage() {
                             </div>
                           ))}
                         </div>
+                        <datalist id="support-assignees">
+                          {Array.from(new Set(tickets.map((x) => x.assigned_to).filter(Boolean))).map((a) => <option key={a} value={a} />)}
+                        </datalist>
+                        <label className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                          <input type="checkbox" checked={internalNote} onChange={(e) => setInternalNote(e.target.checked)} />
+                          ملاحظة داخلية
+                        </label>
                         <div className="flex gap-2">
                           <input
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
-                            placeholder="اكتب رد الدعم…"
+                            placeholder={internalNote ? "اكتب ملاحظة داخلية…" : "اكتب رد الدعم…"}
                             className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"
                             onKeyDown={(e) => e.key === 'Enter' && sendReply(t.id)}
                           />
