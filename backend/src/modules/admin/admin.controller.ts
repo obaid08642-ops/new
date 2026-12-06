@@ -1,5 +1,7 @@
 import { StepUp } from '../../common/step-up.guard';
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Response } from 'express';
+import { sendReportsCsv } from './enterprise/report-export.helpers';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -254,6 +256,45 @@ export class AdminController {
    * User directory for the admin dashboard (users-management page):
    * paginated, filterable by role and free-text search (name/phone/email).
    */
+  /** The listUsers filter (role + free-text search), shared with the CSV export so both see the same rows. */
+  private userDirectoryFilter(role?: string, q?: string): any {
+    const filter: any = {};
+    if (role) filter.role = role;
+    if (q?.trim()) {
+      const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ full_name: rx }, { phone: rx }, { email: rx }];
+    }
+    return filter;
+  }
+
+  /**
+   * FP-A-39 (E-14): users CSV export — same filter as the directory list,
+   * same class guard (ADMIN role; the list carries no extra permission),
+   * CSV shape = the reports shape (shared helper). Capped at 5,000 rows;
+   * password/OTP material never leaves (same projection as the list).
+   */
+  @Get('users/export')
+  async exportUsers(@Query('role') role: string | undefined, @Query('q') q: string | undefined, @Res() res: Response) {
+    const items: any[] = await this.userModel
+      .find(this.userDirectoryFilter(role, q), { password_hash: 0, otp_codes: 0 })
+      .sort({ createdAt: -1 })
+      .limit(5000)
+      .lean();
+    const rows = items.map((u) => ({
+      id: u.id || String(u._id || ''),
+      full_name: u.full_name || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: u.role || '',
+      active: u.active !== false,
+      verified: !!u.verified,
+      city: u.city || '',
+      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : '',
+      last_login_at: u.last_login_at ? new Date(u.last_login_at).toISOString() : '',
+    }));
+    sendReportsCsv(res, 'users', rows);
+  }
+
   @Get('users')
   async listUsers(
     @Query('page') page = '1',
@@ -264,12 +305,7 @@ export class AdminController {
   ) {
     const p = Math.max(1, parseInt(page, 10) || 1);
     const l = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
-    const filter: any = {};
-    if (role) filter.role = role;
-    if (q?.trim()) {
-      const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ full_name: rx }, { phone: rx }, { email: rx }];
-    }
+    const filter = this.userDirectoryFilter(role, q);
     const sortMap: Record<string, any> = {
       activity: { last_login_at: -1, createdAt: -1 }, // most recently active first
       newest: { createdAt: -1 },
