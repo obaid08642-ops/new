@@ -1,4 +1,4 @@
-import { ServiceUnavailableException, Injectable, BadRequestException, NotFoundException, Logger, Inject } from '@nestjs/common';
+import { ServiceUnavailableException, Injectable, BadRequestException, NotFoundException, Inject } from '@nestjs/common';
 import { Model } from 'mongoose';
 import * as crypto from 'crypto';
 import { ProviderOtpCode, OtpPurpose, OtpStatus } from '../schemas';
@@ -13,7 +13,6 @@ const OTP_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class ProviderOtpService {
-  private logger = new Logger('ProviderOtp');
   constructor(
     @Inject('ProviderOtpCodeRepository') private readonly otpModel: ProviderOtpCodeRepository,
     @Inject('ProviderAuditLogRepository') private readonly audit: ProviderAuditLogRepository,
@@ -59,7 +58,10 @@ export class ProviderOtpService {
       throw new ServiceUnavailableException({ message: 'otp_no_channel', code: 'otp_channel_unavailable' });
     }
     await this.audit.create({ provider_account_id: meta.account_id, actor_id: meta.account_id || 'system', actor_role: 'system', action: 'otp.issued', target: { collection: 'provider_otp_codes', id: doc.id }, after: { purpose, send_status: send.status }, ip: meta.ip, user_agent: meta.ua });
-    if (send.status === 'logged') this.logger.warn(`(LOG_ONLY) OTP for ${email} purpose=${purpose} → ${code}`);
+    // H-2: a 'logged' mailer status must never write the code (or the account
+    // email) to the log — the mailer contract itself forbids logging codes
+    // (provider-mailer.service.ts header). The status is still reported to
+    // the caller via `log_only` below; nothing is logged here.
     return { sent: true, cooldown_seconds: OTP_RESEND_COOLDOWN_SEC, expires_in_seconds: OTP_EXP_MIN * 60, log_only: send.status === 'logged' };
   }
 
