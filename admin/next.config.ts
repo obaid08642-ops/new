@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       // Owner decision 2026-10-10 (D-1): community moderation is gone; the admin reviews doctor articles instead.
       { source: "/admin/community-moderation", destination: "/admin/article-review", permanent: true },
       { source: "/admin/catalog-governance", destination: "/admin/medicines-catalog", permanent: true },
+      // FP-A-43: the two price-review queues merged into one page; the offer-level queue is its second section.
+      { source: "/admin/pharmacy-price-review", destination: "/admin/price-reviews", permanent: true },
     ];
   },
   async headers() {

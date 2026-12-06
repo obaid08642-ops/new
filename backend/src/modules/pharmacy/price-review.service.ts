@@ -34,6 +34,9 @@ export class PharmacyPriceReviewService {
 
   private get col() { return this.conn.collection(PRICE_REVIEWS); }
 
+  /** FP-A-43: the offer-level rows (one per offer) live in their own collection, written by PharmacyOfferService.reportPriceReview. */
+  private get offerCol() { return this.conn.collection('pharmacy_price_reviews'); }
+
   async list(q: { status?: string; pharmacy_id?: string; min_percent?: string; page?: string; limit?: string }) {
     const filter: Record<string, unknown> = {};
     const status = q.status ?? 'open';
@@ -231,6 +234,84 @@ export class PharmacyPriceReviewService {
       await this.notifyPharmacy(row, 'غرامة بشأن سعر عرض', 'Penalty for an offer price', `خُصمت ${amount} ر.س بسبب سعر أعلى من الكتالوج. ${row.note}`, `${amount} SAR was deducted for a price above the catalogue. ${row.note}`).catch(() => undefined);
     } catch (e) { await this.release(id); throw e; }
     await this.audit(admin, row, 'penalty', { amount_sar: amount });
+    return row;
+  }
+
+  /**
+   * FP-A-43: the offer-level queue, ported unchanged from the retired AdminPharmacyController.priceReview
+   * (GET /admin/pharmacy/price-review). One row per offer in `pharmacy_price_reviews`; the row's lines are the ones that
+   * map to no catalogue item (`not_verified`) — plus, on rows written before the 2026-10-25 split, lines above the
+   * catalogue price. The pharmacy name and each line's catalogue match are enriched exactly as before.
+   */
+  async listOfferReviews(q: { status?: string; reason?: string; order_id?: string; page?: string; limit?: string }) {
+    const col = this.offerCol;
+    const filter: any = { status: q?.status === 'closed' ? 'closed' : 'open' };
+    if (typeof q?.order_id === 'string' && q.order_id) filter.order_id = { $eq: q.order_id };
+    if (q?.reason === 'price_above_catalogue' || q?.reason === 'not_verified') filter['lines.reason'] = q.reason;
+    const page = Math.max(1, Number(q?.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(q?.limit) || 25));
+    const [rows, total] = await Promise.all([
+      col.find(filter, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+      col.countDocuments(filter),
+    ]);
+    // The admin queue (medicines-catalog "items to review") shows which pharmacy priced each line.
+    const ids = [...new Set(rows.map((r: any) => r.pharmacy_account_id).filter((v: unknown): v is string => typeof v === 'string' && v.length > 0))];
+    const profiles: any[] = ids.length
+      ? await this.conn.collection('provider_profiles')
+        .find({ account_id: { $in: ids } }, { projection: { _id: 0, account_id: 1, display_name_ar: 1, display_name_en: 1, name_ar: 1, name_en: 1, business_name: 1, legal_name: 1 } })
+        .toArray()
+      : [];
+    const names = new Map(profiles.map((p) => {
+      const registered = p.business_name || p.legal_name || null;
+      const ar = p.display_name_ar || p.name_ar || registered;
+      const en = p.display_name_en || p.name_en || registered;
+      return [p.account_id, { pharmacy_name_ar: ar || en || null, pharmacy_name_en: en || ar || null }];
+    }));
+    // A `not_verified` line either matches no catalogue item (the admin can create one from it) or matches an item
+    // that has no reference price yet (sfda_price): say which, so the queue offers "create" only for the first.
+    const lineKeys = rows.flatMap((r: any) => (Array.isArray(r.lines) ? r.lines : []).flatMap((l: any) => [l.medicine_id, l.sku]))
+      .filter((v: unknown) => (typeof v === 'string' && v.length > 0) || typeof v === 'number').map((v: unknown) => String(v));
+    const keys = [...new Set(lineKeys)];
+    const meds: any[] = keys.length
+      ? await this.conn.collection('medicines')
+        .find({ is_deleted: { $ne: true }, $or: [{ id: { $in: keys } }, { sku: { $in: [...keys, ...keys.filter((k) => /^\d+$/.test(k)).map(Number)] } }] }, { projection: { _id: 0, id: 1, sku: 1 } })
+        .toArray()
+      : [];
+    const byKey = new Map<string, string>();
+    for (const m of meds) {
+      byKey.set(String(m.id), m.id);
+      if (m.sku !== undefined && m.sku !== null) byKey.set(String(m.sku), m.id);
+    }
+    const items = rows.map((r: any) => ({
+      ...r,
+      ...(names.get(r.pharmacy_account_id) ?? { pharmacy_name_ar: null, pharmacy_name_en: null }),
+      lines: (Array.isArray(r.lines) ? r.lines : []).map((l: any) => ({
+        ...l,
+        catalogue_item_id: (l.medicine_id && byKey.get(String(l.medicine_id))) || (l.sku !== null && l.sku !== undefined ? byKey.get(String(l.sku)) : undefined) || null,
+      })),
+    }));
+    return { items, total, page, limit };
+  }
+
+  /**
+   * FP-A-43: closes an open offer-level review, ported unchanged from the retired
+   * AdminPharmacyController.resolvePriceReview (POST /admin/pharmacy/price-review/:id/resolve): who, when, how and the
+   * note stay on the row, and the admin notice for the offer is marked read.
+   */
+  async resolveOfferReview(admin: any, id: string, body: { resolution: 'catalogue_updated' | 'price_confirmed'; note?: string }) {
+    const col = this.offerCol;
+    const now = new Date();
+    const res: any = await col.findOneAndUpdate(
+      { id: { $eq: String(id) }, status: 'open' },
+      { $set: { status: 'closed', resolution: body.resolution, resolution_note: body.note?.trim() || null, resolved_by: admin?.id ?? null, resolved_at: now, updatedAt: now } },
+      { returnDocument: 'after', projection: { _id: 0 } },
+    );
+    const row = res?.value ?? res;
+    if (!row?.id) {
+      const exists = await col.countDocuments({ id: { $eq: String(id) } });
+      throw exists ? new BadRequestException('price_review_already_closed') : new NotFoundException('price_review_not_found');
+    }
+    await this.conn.collection('notifications').updateMany({ role: 'admin', type: 'pharmacy_price_review', 'body.review_id': row.id }, { $set: { read: true, read_at: now } });
     return row;
   }
 }

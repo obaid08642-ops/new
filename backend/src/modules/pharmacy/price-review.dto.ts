@@ -23,3 +23,21 @@ export class PriceReviewListQuery {
   @IsOptional() @IsString() page?: string;
   @IsOptional() @IsString() limit?: string;
 }
+
+/**
+ * FP-A-43: the offer-level queue (one row per offer, `pharmacy_price_reviews`) moved into this controller pair when the two
+ * price-review queues merged. Its rows close with a resolution, exactly as the retired
+ * POST /admin/pharmacy/price-review/:id/resolve did.
+ */
+export class OfferReviewListQuery {
+  @IsOptional() @IsIn(['open', 'closed']) status?: string;
+  @IsOptional() @IsIn(['price_above_catalogue', 'not_verified']) reason?: string;
+  @IsOptional() @IsString() @MaxLength(80) order_id?: string;
+  @IsOptional() @IsString() page?: string;
+  @IsOptional() @IsString() limit?: string;
+}
+
+export class PriceReviewResolveDto {
+  @IsDefined() @IsIn(['catalogue_updated', 'price_confirmed']) resolution!: 'catalogue_updated' | 'price_confirmed';
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}

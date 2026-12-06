@@ -19,7 +19,7 @@ import { PriceReviewQueue, type PriceReviewLine } from '@/components/PriceReview
  *    approve → applied to DB, reject → discarded
  *  - reports tab: top-selling, most-used, most-reported-unavailable
  *  - items-to-review tab (decision 12): pharmacy offer lines with no catalogue match or above the catalogue price;
- *    a not-matched line opens the create form prefilled (GET /admin/pharmacy/price-review)
+ *    a not-matched line opens the create form prefilled (GET /admin/pharmacy/price-reviews/offer-reviews)
  *
  * Backend: /medicines/admin/catalog[...], /medicines/admin/change-requests[...],
  *          /medicines/admin/reports

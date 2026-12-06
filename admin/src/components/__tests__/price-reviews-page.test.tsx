@@ -13,6 +13,7 @@ vi.mock('@/utils/api', () => ({
     calls.push({ path, init });
     if (init?.method === 'POST') return { ...review, status: 'dismissed' };
     if (/price-reviews\/r1$/.test(path)) return { ...review, history: [{ id: 'old', status: 'dismissed', action: 'dismissed', percent_above: 8, offered_price: 10.8, created_at: '2026-10-20T08:00:00.000Z' }] };
+    if (path.includes('offer-reviews')) return { items: [], total: 0, page: 1, limit: 25 };
     return { items: [review], total: 1, page: 1, limit: 25 };
   }),
 }));
@@ -70,6 +71,13 @@ describe('admin Price reviews page', () => {
     await setNote('سبب كافٍ');
     await act(async () => { button('تحديث سعر الكتالوج إلى').click(); }); await flush();
     expect(calls.filter((c) => c.init?.method === 'POST').map((c) => c.path.split('/').pop())).toEqual(['update-catalogue']);
+  });
+
+  it('FP-A-43: the merged page also loads the offer-level queue section from the same controller', async () => {
+    await act(async () => { root.render(<PriceReviewsPage />); }); await flush();
+    expect(calls.some((c) => c.path.includes('/admin/admin/pharmacy/price-reviews/offer-reviews?status=open'))).toBe(true);
+    expect(text()).toContain('مراجعة عروض الصيدليات (أسطر بلا مطابقة)');
+    expect(text()).toContain('لا توجد عروض تنتظر مراجعة السعر.');
   });
 
   it('shows only the actions the admin may take', async () => {
