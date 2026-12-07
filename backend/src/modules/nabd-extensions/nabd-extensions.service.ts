@@ -704,19 +704,31 @@ export class NabdExtensionsService {
     ]);
   }
 
-  // Corporate accounts coverage limit checking
-  async verifyCorporateCredit(companyName: string, employeeId: string, requestedAmount: number): Promise<{ approved: boolean; limitRemaining: number }> {
+  // Corporate accounts coverage limit checking.
+  // B5-H4: this used to spend ANY company's credit for ANY caller — the controller never passed
+  // the caller, the employee was never verified, a negative amount REDUCED usedCredit, and the
+  // read-modify-write raced. Now: the caller is passed in and may only draw as themself (the
+  // codebase has no corporate roster/membership store — the authenticated identity is the only
+  // membership fact that exists, so employeeId must equal it), non-positive amounts are refused,
+  // and the draw is one atomic conditional update (the cap predicate rides in the filter, so
+  // two parallel draws cannot both pass the limit check).
+  async verifyCorporateCredit(callerId: string, companyName: string, employeeId: string, requestedAmount: number): Promise<{ approved: boolean; limitRemaining: number }> {
+    if (!(Number(requestedAmount) > 0)) throw new BadRequestException('requested_amount_must_be_positive');
+    if (!callerId || String(employeeId ?? '') !== String(callerId)) throw new ForbiddenException('employee_mismatch');
+
     const corp = await this.corporateModel.findOne({ companyName });
     if (!corp) throw new NotFoundException('Corporate account not found');
 
-    if (corp.usedCredit + requestedAmount > corp.individualCreditLimit) {
-      return { approved: false, limitRemaining: corp.individualCreditLimit - corp.usedCredit };
+    const updated: any = await this.corporateModel.findOneAndUpdate(
+      { companyName, $expr: { $lte: [{ $add: ['$usedCredit', requestedAmount] }, '$individualCreditLimit'] } },
+      { $inc: { usedCredit: requestedAmount } },
+      { new: true },
+    );
+    if (!updated) {
+      const fresh: any = await this.corporateModel.findOne({ companyName });
+      return { approved: false, limitRemaining: Math.max(0, Number(fresh?.individualCreditLimit ?? 0) - Number(fresh?.usedCredit ?? 0)) };
     }
-
-    corp.usedCredit += requestedAmount;
-    await corp.save();
-
-    return { approved: true, limitRemaining: corp.individualCreditLimit - corp.usedCredit };
+    return { approved: true, limitRemaining: Number(updated.individualCreditLimit) - Number(updated.usedCredit) };
   }
 
   // ==========================================
