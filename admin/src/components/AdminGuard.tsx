@@ -158,6 +158,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/appointments-oversight': 'appointment.read',
   '/admin/analytics-suite': 'analytics.read',
   '/admin/analytics': 'analytics.read',
+  '/admin/reports': 'analytics.read', // the nav already declared analytics.read for this page; the route map missed it (re-audit A3 NEW-1)
   '/admin/search-intelligence': 'analytics.read',
   '/admin/finance-suite': 'finance.read',
   '/admin/financial-ledger': 'finance.read',
@@ -191,6 +192,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/support-tickets': 'crm.read',
   '/admin/live-chat-console': 'crm.read',
   '/admin/users-management': 'user.read',
+  '/admin/search': 'user.read', // global search reads users first (nav already declared user.read); the route map missed it (re-audit A3 NEW-1)
   '/admin/gdpr': 'gdpr.manage',
   '/admin/legal-policies': 'gdpr.manage',
   '/admin/content-growth': 'cms.edit',
@@ -214,10 +216,15 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/rbac': 'rbac.manage',
   '/admin/scheduled-reports': 'reports.schedule.manage',
   '/admin/impersonation': 'user.impersonate',
+  // The page's only admin API (GET security/tunables) requires security.manage on the backend
+  // (admin-security.controller.ts), so the page is gated on it (re-audit A3 NEW-1). The page also hosts the
+  // admin's OWN passkey enrollment: a role that needs step-up actions must be granted security.manage
+  // so its holder can enroll — role templates own that pairing.
+  '/admin/security': 'security.manage',
   // /admin/approvals has no single permission: each row needs its own list permission and the page shows only the
-  // rows the role can read (useCan inside the page), so every admin can open it.
-  // NOTE: /admin/security manages the admin's OWN passkeys — intentionally
-  // unlisted so every authenticated admin keeps access to personal security.
+  // rows the role can read (useCan inside the page), so every admin can open it. It is the one deliberate
+  // exemption in the page-coverage test (route-permissions.test.ts) — no catalog permission fits an
+  // aggregator whose rows span facility.edit / finance.read / catalog.read / reviews.moderate.
 };
 
 // Exact match first, then longest-prefix (covers dynamic routes such as
