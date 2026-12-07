@@ -177,6 +177,10 @@ export function DoctorServiceSlotsCard() {
  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
  const [serviceType, setServiceType] = useState('clinic');
  const [slots, setSlots] = useState<any[]>([]);
+ // A2-1 Part A: slot writes are delta-mediated — the API answers pending_review:true and the change is NOT
+ // live until an admin approves the delta. Submitted changes are kept for this session and shown as
+ // pending rows, so the card never claims a change took effect before it did.
+ const [pending, setPending] = useState<Array<{ key: string; text: string }>>([]);
  const [loading, setLoading] = useState(true);
  const [day, setDay] = useState('1');
  const [start, setStart] = useState('09:00');
@@ -204,8 +208,13 @@ export function DoctorServiceSlotsCard() {
    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) { show(tt('stat.42bfa295'), 'error'); return; }
    setSaving(true);
    try {
-     await client.post('/provider/schedule-slots', { day_of_week: d, start_time: start, end_time: end, service_type: serviceType });
-     show(tt('stat.14f4e375'), 'success');
+     const res = await client.post('/provider/schedule-slots', { day_of_week: d, start_time: start, end_time: end, service_type: serviceType });
+     if ((res.data as any)?.pending_review === true) {
+       setPending(prev => [...prev, { key: String((res.data as any)?.data?.id || `add-${Date.now()}`), text: `${tt('tpj.3177bf53', { p1: String(d) })} · ${start}–${end} · ${serviceType}` }]);
+       show(tt('slots.submittedPending'), 'info');
+     } else {
+       show(tt('stat.14f4e375'), 'success');
+     }
      load();
    } catch (err: any) {
      show(err?.response?.data?.message || (tt('stat.78540137')), 'error');
@@ -215,9 +224,15 @@ export function DoctorServiceSlotsCard() {
  }
 
  async function remove(id: string) {
+   const slot = slots.find((s) => String(s.id) === id);
    try {
-     await client.delete(`/provider/schedule-slots/${id}`);
-     show(tt('stat.67225376'), 'success');
+     const res = await client.delete(`/provider/schedule-slots/${id}`);
+     if ((res.data as any)?.pending_review === true) {
+       if (slot) setPending(prev => [...prev, { key: String((res.data as any)?.data?.id || `del-${id}`), text: `${tt('tpj.3177bf53', { p1: String(slot.day_of_week) })} · ${slot.start_time}–${slot.end_time} · ${slot.service_type || 'all'}` }]);
+       show(tt('slots.submittedPending'), 'info');
+     } else {
+       show(tt('stat.67225376'), 'success');
+     }
      load();
    } catch {
      show(tt('stat.41f59f8d'), 'error');
@@ -241,6 +256,12 @@ export function DoctorServiceSlotsCard() {
  <View key={String(s.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
  <Text style={{ color: theme.text, fontSize: FS.sm }}>{tt('tpj.3177bf53', { p1: String(s.day_of_week) })} · {s.start_time}–{s.end_time} · {s.service_type || 'all'}</Text>
  <TouchableOpacity onPress={() => remove(String(s.id))}><Text style={{ color: theme.danger, fontSize: FS.sm }}>{tt('stat.2257cab6')}</Text></TouchableOpacity>
+ </View>
+ ))}
+ {pending.map((p) => (
+ <View key={p.key} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+ <Text style={{ color: theme.textSub, fontSize: FS.sm }}>{p.text}</Text>
+ <Text style={{ color: tokens.warning, fontSize: FS.xs, fontWeight: FW.bold }}>{tt('slots.pendingReview')}</Text>
  </View>
  ))}
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginTop: SP.md }}>
