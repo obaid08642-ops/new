@@ -5,6 +5,9 @@ import { AdminController } from './admin.controller';
 import { ProviderErasureService } from './provider-erasure.service';
 import { SearchModule } from '../search/search.controller';
 import { User, UserSchema } from '../../schemas/user.schema';
+import { PasskeyCredential, PasskeyCredentialSchema } from '../auth/schemas/passkey-credential.schema';
+import { StepUpService } from '../../common/step-up.guard';
+import { ReportsExportGuard } from './enterprise/reports-export.guard';
 import { ProviderDelta, ProviderDeltaSchema } from '../provider/schemas/provider-delta.schema';
 import { AppointmentSchema } from '../../schemas/appointment.schema';
 // P5.3: merged from AdminAuthorityModule (authority/ → admin/)
@@ -122,6 +125,8 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
       { name: Provider.name, schema: ProviderSchema },
       { name: SystemConfigExtended.name, schema: SystemConfigExtendedSchema },
       { name: 'ProviderWithdrawal', schema: ProviderWithdrawalSchema },
+      // S4-3: ReportsExportGuard needs the passkey model (step-up factor check).
+      { name: PasskeyCredential.name, schema: PasskeyCredentialSchema },
     ]),
   ],
   controllers: [
@@ -189,6 +194,9 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
     // P5.3: merged from AdminNotificationCenterModule
     AdminNotificationCenterService,
     AdminUrgentAlertsService,
+    // S4-3: export gate for AdminReportsController (?format=csv|xlsx).
+    StepUpService,
+    ReportsExportGuard,
   ],
   exports: [
     AdminAuthorityService,
