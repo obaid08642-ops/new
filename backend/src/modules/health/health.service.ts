@@ -459,8 +459,15 @@ export class HealthService {
         const latest = entries.sort((a: any, b: any) => new Date(b.at).getTime() - new Date(a.at).getTime())[0];
         // J13-N1: an unlogged dose whose time has passed today is missed, not pending — this derivation
         // is what the patient/family missed-dose views (and, via notifyDerivedMissed, the alerts) read.
+        // A dose can only be missed if its scheduled time did not already pass before the reminder
+        // existed: a dose predating creation was never actionable, and deriving it 'missed' at
+        // creation fires a false alert (and breaks the populated-lists live journey, which creates
+        // a Riyadh reminder after 08:00 and reads both doses as pending).
+        const createdDay = obj.createdAt ? this.localDayKey(obj.createdAt, time_zone) : null;
+        const createdTime = obj.createdAt ? this.localTimeKey(new Date(obj.createdAt), time_zone) : null;
+        const actionable = !createdDay || createdDay < today || (createdTime !== null && time_key >= createdTime);
         let status = latest?.status || 'pending';
-        if (!latest && inWindow && time_key <= nowTime) {
+        if (!latest && inWindow && time_key <= nowTime && actionable) {
           status = 'missed';
           await this.notifyDerivedMissed(obj, user.id, today, time_key);
         }

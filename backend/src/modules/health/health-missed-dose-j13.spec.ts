@@ -24,6 +24,7 @@ const baseDoc = () => ({
   id: 'rem-1', patient_id: 'pat-1', medicine_name_ar: 'دواء', dose: '1',
   time_zone: 'UTC', active: true, log: [], missed_notified: [],
   start_date: new Date(Date.now() - 86400_000),
+  createdAt: new Date(Date.now() - 86400_000),
   toObject() { return { ...this }; },
 });
 
@@ -65,6 +66,20 @@ describe('J13-N1 missed-dose derivation', () => {
 
   it('a reminder whose window has not started does not derive missed', async () => {
     const doc: any = { ...baseDoc(), times: ['00:01'], start_date: new Date(Date.now() + 86400_000) };
+    const { service, emit } = serviceFor(doc);
+    const rows: any[] = await (service as any).listReminders({ id: 'pat-1' });
+    expect(rows[0].today_doses[0].status).toBe('pending');
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('a dose whose time predates the reminder creation stays pending and fires nothing', async () => {
+    // The populated-lists live journey creates a Riyadh reminder after 08:00 and reads both
+    // doses as pending: the 08:00 dose was never actionable, so it must not derive missed.
+    const now = new Date();
+    const past = new Date(now.getTime() - 3600_000);
+    if (past.getUTCDate() !== now.getUTCDate()) return; // just after midnight UTC: no past dose today
+    const timeKey = `${String(past.getUTCHours()).padStart(2, '0')}:${String(past.getUTCMinutes()).padStart(2, '0')}`;
+    const doc: any = { ...baseDoc(), times: [timeKey], createdAt: new Date(now.getTime() - 600_000) };
     const { service, emit } = serviceFor(doc);
     const rows: any[] = await (service as any).listReminders({ id: 'pat-1' });
     expect(rows[0].today_doses[0].status).toBe('pending');
