@@ -239,6 +239,7 @@
   "pharmacy.ownDelivery.saveFailed": "تعذر حفظ إعدادات التوصيل",
   "profile.credential.pending": "بانتظار المراجعة: {value}",
   "profile.credential.sent": "أُرسل تعديل الاعتماد للمراجعة من الإدارة",
+  "profile.credential.license_number": "رقم الترخيص الطبي",
   "referral.requestedTests": "فحوصات مطلوبة",
   "tracker.empty.title": "لا مرضى حاليًا",
   "tracker.empty.sub": "المنوَّمون والمحجوزون لدى المنشأة سيظهرون هنا.",

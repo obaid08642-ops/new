@@ -34,7 +34,7 @@ export function OrderingCompletenessScreen({ kind, onBack, onNav }: OrderingScre
       default: return tt('sxzb.225927f7');
     }
   };
-  const target = (part: CompletenessPart) => (part === 'modes_hours' ? 'ordering_settings' : part === 'photo_licence' ? null : part === 'insurance' ? 'ordering_settings' : 'ordering_items');
+  const target = (part: CompletenessPart) => (part === 'modes_hours' ? 'ordering_settings' : part === 'photo_licence' ? 'profile_edit' : part === 'insurance' ? 'ordering_settings' : 'ordering_items');
   const ins = s ? insuranceSummary(s.accepted_insurance) : { companies: 0, classes: 0 };
   const fromPrice = (() => {
     const all = visible.flatMap((i) => Object.values(i.prices).filter((p): p is number => typeof p === 'number'));
