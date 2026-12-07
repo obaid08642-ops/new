@@ -25,6 +25,7 @@ import { InsuranceRequestsScreen } from '../../shared/InsuranceRequestsScreen';
 import { WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, GlobalSystemSettings, ChatSystem, MediaConfigScreen } from '../../shared/SharedScreens';
 import { DoctorStatsRow } from '../components/DoctorStatsRow';
 import { DoctorUrgentRequests } from '../components/DoctorUrgentRequests';
+import { DoctorInstantRequests, type InstantRequest } from '../components/DoctorInstantRequests';
 import { DoctorQueueList } from '../components/DoctorQueueList';
 import { FacilityInvitationsScreen } from '../FacilityInvitationsScreen';
 import {
@@ -60,6 +61,7 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  const AR = lang === 'ar';
  const [refreshing, setRefreshing] = useState(false);
  const [requests, setRequests] = useState<any[]>([]);
+ const [instantRequests, setInstantRequests] = useState<InstantRequest[]>([]);
  const [todayApts, setTodayApts] = useState<any[]>([]);
  const [stats, setStats] = useState({ todayCount: 0, revenue: 0, pendingCount: 0 });
  const [error, setError] = useState(false);
@@ -159,7 +161,42 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  fetchQueueRef.current = () => { void fetchQueue(); };
  useEffect(() => { fetchQueue(); }, [fetchQueue]);
 
- const onRefresh = async () => { setRefreshing(true); await fetchQueue(); setRefreshing(false); };
+ // A2-6: instant-consult broadcasts (GET /doctors/instant-requests) live for ~3 minutes and no socket event
+ // announces them, so while the doctor is online the list is polled; the backend answers [] while offline.
+ const fetchInstant = useCallback(async () => {
+   if (!user?.isOnline) { setInstantRequests([]); return; }
+   try {
+     const res = await client.get('/doctors/instant-requests');
+     setInstantRequests(Array.isArray(res.data) ? res.data : []);
+   } catch { /* keep the last known list; the next poll or refresh retries */ }
+ }, [user?.isOnline]);
+
+ useEffect(() => {
+   void fetchInstant();
+   if (!user?.isOnline) return;
+   const poll = setInterval(() => { void fetchInstant(); }, 20000);
+   return () => clearInterval(poll);
+ }, [fetchInstant]);
+
+ const handleAcceptInstant = (req: InstantRequest) => runOnce(`instant-accept:${req.id}`, async () => {
+   try {
+     await client.post(`/doctors/instant-requests/${req.id}/accept`);
+     setInstantRequests(prev => prev.filter(r => r.id !== req.id));
+     show(tt('instant.accepted'), 'success');
+     stopRingtone();
+     fetchQueue();
+   } catch (e) { show(serverMessage(e, tt('instant.actionFailed')), 'error'); void fetchInstant(); }
+ });
+
+ const handleDeclineInstant = (req: InstantRequest) => runOnce(`instant-decline:${req.id}`, async () => {
+   try {
+     await client.post(`/doctors/instant-requests/${req.id}/decline`);
+     setInstantRequests(prev => prev.filter(r => r.id !== req.id));
+     show(tt('instant.declined'), 'info');
+   } catch (e) { show(serverMessage(e, tt('instant.actionFailed')), 'error'); void fetchInstant(); }
+ });
+
+ const onRefresh = async () => { setRefreshing(true); await fetchQueue(); void fetchInstant(); setRefreshing(false); };
 
 	const handleAccept = (req: any) => runOnce(`accept:${req.id}`, async () => {
 	try {
@@ -225,7 +262,9 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
    </NCard>
  )}
 
- <NSecHeader title={tt('dochome.02688a0f')} action={tt('dochome.7ebaf022')} onAction={() => onNavigate('schedule')} />
+ <DoctorInstantRequests requests={instantRequests} onAccept={handleAcceptInstant} onDecline={handleDeclineInstant} />
+
+<NSecHeader title={tt('dochome.02688a0f')} action={tt('dochome.7ebaf022')} onAction={() => onNavigate('schedule')} />
 
  {requests.length === 0 ? (
  <NCard style={{ alignItems: 'center', padding: SP.xxl, marginBottom: SP.lg }}>
