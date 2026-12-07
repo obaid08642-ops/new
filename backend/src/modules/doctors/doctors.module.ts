@@ -143,10 +143,28 @@ export class DoctorsService implements OnModuleInit {
     return this.appts.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200).lean();
   }
 
+  /**
+   * S4-2: appointment ownership for this legacy surface, mirroring the
+   * governed care/appointments rules. Admin is excepted; a patient may only
+   * touch their own appointment; every other role must own the appointment's
+   * doctor profile (resolved exactly like doctorInbox does). Before this
+   * check existed, any non-patient account could read, message and
+   * transition any doctor's appointment.
+   */
+  private async assertAppointmentAccess(user: any, a: any) {
+    if (user.role === 'admin') return;
+    if (user.role === 'patient') {
+      if (a.patient_id !== user.id) throw new ForbiddenException();
+      return;
+    }
+    const doctorIds = (await this.doctors.find({ account_id: user.id }, { id: 1 }).lean()).map((d: any) => d.id);
+    if (!doctorIds.includes(a.doctor_id)) throw new ForbiddenException();
+  }
+
   async transition(user: any, id: string, to: AppointmentState) {
     const a = await this.appts.findOne({ id });
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     a.state_history.push({ from: a.state, to, by: user.id, at: new Date() });
     a.state = to;
     await a.save();
@@ -159,7 +177,7 @@ export class DoctorsService implements OnModuleInit {
   async appointmentDetail(user: any, id: string) {
     const a: any = await this.appts.findOne({ id: { $eq: id } }, { _id: 0, __v: 0 }).lean();
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     const doctor = await this.doctors.findOne({ id: { $eq: a.doctor_id } }, { _id: 0, __v: 0 }).lean();
     const note = await this.notes.findOne({ appointment_id: { $eq: id } }, { _id: 0, __v: 0 }).lean();
     return { ...a, doctor, consultation_note: note };
@@ -169,7 +187,7 @@ export class DoctorsService implements OnModuleInit {
   async listMessages(user: any, appointment_id: string) {
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } }).lean();
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     return this.msgs.find({ appointment_id }, { _id: 0, __v: 0 }).sort({ createdAt: 1 }).lean();
   }
 
@@ -179,6 +197,7 @@ export class DoctorsService implements OnModuleInit {
     if (/\b\d{8,}\b/.test(text) || /https?:\/\//i.test(text) || /(whatsapp|telegram|واتساب|تيلي)/i.test(text)) throw new BadRequestException('content_blocked');
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } }).lean();
     if (!a) throw new NotFoundException();
+    await this.assertAppointmentAccess(user, a);
     return this.msgs.create({ appointment_id, sender_account_id: user.id, sender_role: user.role, text });
   }
 
@@ -187,6 +206,7 @@ export class DoctorsService implements OnModuleInit {
     if (!['provider', 'doctor', 'admin'].includes(user.role)) throw new ForbiddenException();
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } });
     if (!a) throw new NotFoundException();
+    await this.assertAppointmentAccess(user, a);
     const exists = await this.notes.findOne({ appointment_id });
     if (exists) {
       Object.assign(exists, body);
