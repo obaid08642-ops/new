@@ -92,6 +92,29 @@ async function waitMailCode(to, sinceSec, timeoutMs = 30000) {
   return null;
 }
 
+/** One-line diagnosis of the sink file for the OTP timeout error: how many
+ * mails it holds, the newest timestamp, and whether anything was ever mailed
+ * to this address. A stale mail to the address proves the sink works but this
+ * login's OTP never arrived; no mail at all points at the sink or the send
+ * path. Printed with the failure so the next proof run names the leg. */
+function mailState(to) {
+  try {
+    const lines = fs.readFileSync(MAIL, 'utf8').split('\n').filter(Boolean);
+    let newest = 0; let toCount = 0; let newestTo = 0;
+    for (const line of lines) {
+      const m = JSON.parse(line);
+      if (typeof m.at === 'number' && m.at > newest) newest = m.at;
+      if ((m.to || []).some((t) => String(t).toLowerCase() === to)) {
+        toCount++;
+        if (typeof m.at === 'number' && m.at > newestTo) newestTo = m.at;
+      }
+    }
+    return `${MAIL}: ${lines.length} mail(s), newest at ${newest || 'none'}; ${toCount} to ${to} (newest ${newestTo || 'none'}), now ${Date.now() / 1000}`;
+  } catch (e) {
+    return `${MAIL}: unreadable (${e.message})`;
+  }
+}
+
 /**
  * A session token for the account, completing whichever second factor the
  * account currently has: e-mailed OTP while no passkey is enrolled (the
@@ -121,7 +144,7 @@ async function loginSession(email, password, keyData) {
   }
   if (dig(r.body, 'requires_2fa')) {
     const code = await waitMailCode(email, t0);
-    if (!code) throw new Error(`${email}: no OTP mail in ${MAIL} (is smtp_sink.py running?)`);
+    if (!code) throw new Error(`${email}: no OTP mail arrived within 30s — ${mailState(email)} (is smtp_sink.py running? did /auth/login send the OTP?)`);
     const v = await api('POST', '/auth/login/verify-2fa', { body: { identifier: email, code } });
     const token = tokenOf(v.body);
     if (!v.ok || !token) throw new Error(`${email}: OTP verify failed (${v.status}): ${JSON.stringify(v.body).slice(0, 300)}`);

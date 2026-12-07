@@ -45,8 +45,11 @@ fail=0
 restarts=0
 # The journeys log in as admin@nabd.test and nothing else seeds it, so on a fresh
 # DB the gate reports ~29 misleading 401/csrf step failures instead of the real
-# cause. Upsert it here (idempotent) so a fresh DB is self-sufficient.
-(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_admin.js") || { echo "admin seed FAILED"; fail=1; }
+# cause. Upsert it here (idempotent) so a fresh DB is self-sufficient. Setup
+# failures EXIT here: a seed that fails and lets the journeys run anyway used
+# to masquerade as dozens of journey failures (on the #2946 proof run a failed
+# legal seed became 39 journeys failing with policy_not_found).
+(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_admin.js") || { echo "admin seed FAILED — stopping the gate at setup"; exit 1; }
 # Passkeys for the gate admins (audit5 S1 made @StepUp() fail closed for accounts with none, and an
 # enrolled admin's login itself requires the passkey): enrol the gate's software authenticator through
 # the product's own enrolment endpoints, so the journeys complete real passkey login + step-up
@@ -55,9 +58,17 @@ restarts=0
 export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
 export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
 export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
-node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED"; fail=1; }
-# The site's policy pages need their published texts before any journey opens them (seed_legal.py).
-(cd "$ROOT/tools/live" && python3 seed_legal.py) || { echo "legal seed FAILED"; fail=1; }
+node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED — stopping the gate at setup: without an enrolled passkey every @StepUp() journey would 403, and the enrolment error above names the leg that failed"; exit 1; }
+# The site's policy pages need their published texts before any journey opens them. The texts are
+# published straight into the database first (seed_legal_db.js — test data, test database only):
+# the API path (seed_legal.py) publishes through a @StepUp() PUT, so it cannot be the thing that
+# CREATES the policy the journeys need — on the #2946 proof run its PUTs 403'd, no
+# provider_agreement row ever existed, and every provider journey failed at the agreement step.
+# seed_legal.py still runs after it as the verifier/fallback (it PUTs, via the step-up ceremony,
+# anything still missing). Then the agreement must read back, or the gate stops here.
+(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_legal_db.js") || { echo "legal DB seed FAILED — stopping the gate at setup"; exit 1; }
+(cd "$ROOT/tools/live" && python3 seed_legal.py) || { echo "legal seed FAILED — stopping the gate at setup"; exit 1; }
+if ! curl -s --max-time 10 "$API/api/v1/legal/policy/provider_agreement?lang=ar" | grep -q '"content"'; then echo "provider agreement NOT READABLE after seeding — stopping the gate at setup"; exit 1; fi
 # j_web_consult_locales needs a published doctor who works in a public facility (test data, test database only).
 (cd "$ROOT/backend" && node "$ROOT/tools/live/seed_consult_facility.js") || { echo "consult facility seed FAILED"; fail=1; }
 # j_web_map_links needs a public lab and a public doctor on the map; before this seed it found them only when an earlier journey of the same shard had published them.
