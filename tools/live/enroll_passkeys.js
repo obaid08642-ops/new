@@ -29,6 +29,17 @@ const auth = require('./webauthn_authenticator');
 
 const API = (process.env.NABD_API || 'http://127.0.0.1:8002/api/v1').replace(/\/$/, '');
 const MAIL = process.env.NABD_MAIL || '/tmp/nabd-mail.jsonl';
+// v4 — 7C-C2/C3: JwtAuthGuard rejects an admin JWT on ANY non-public route
+// without the admin-gate token (C3: x-admin-gate-token == ADMIN_GATE_TOKEN) and
+// an enrolled device (C2: x-admin-device in admin_devices). The gate backend
+// is started with ADMIN_GATE_TOKEN=live-gate-token (start-backend.sh) and the
+// Python harness sends both headers on every admin call (tools/live/lib.py);
+// this script called the API directly with NEITHER, so GET /auth/me 403'd on
+// the v3 proof run (annotation: "/auth/me returned no user id (403)") and the
+// gate died at setup. Same env names and defaults as lib.py — run_gate.sh
+// exports them before the setup seeds.
+const GATE_TOKEN = process.env.ADMIN_GATE_TOKEN || process.env.NABD_ADMIN_GATE_TOKEN || 'live-gate-token';
+const DEVICE_ID = process.env.NABD_ADMIN_DEVICE || 'live-gate-owner-macbook-01';
 const ACCOUNTS = [
   // Passwords: the seed's own env/defaults (tools/live/seed_admin.js) — test accounts on a test stack.
   { email: (process.env.LIVE_ADMIN_EMAIL || 'admin@nabd.test').toLowerCase(), password: process.env.LIVE_ADMIN_PASSWORD || 'Adm1n!Live-Pass' },
@@ -42,6 +53,14 @@ async function api(method, p, { token, body } = {}) {
       accept: 'application/json',
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // v4: both headers on EVERY call, like the Python Client. The public
+      // login legs ignore them; every authenticated leg requires them (C3 on
+      // all of them, C2 on all but /admin/devices/* and /auth/login|heartbeat
+      // — and /admin/devices/requests/:id/confirm reads the caller device
+      // from x-admin-device). Sending them unconditionally cannot 403 a leg
+      // that would otherwise pass: a public leg returns before C2/C3 run.
+      'x-admin-gate-token': GATE_TOKEN,
+      'x-admin-device': DEVICE_ID,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -73,15 +92,18 @@ function tokenOf(body) {
 }
 
 /** Newest 6-digit code mailed to `to` at/after `sinceSec` — the same read lib.py's mail_code does of
- * the SMTP sink file (whose `at` is time.time(), seconds). */
-async function waitMailCode(to, sinceSec, timeoutMs = 30000) {
+ * the SMTP sink file (whose `at` is time.time(), seconds). `subjectNeedle`, when given, restricts
+ * to mails whose subject contains it (v4: the device-enrolment code mail is 'New admin device
+ * approval code'; without the filter an OTP mail to the same address could be mistaken for it). */
+async function waitMailCode(to, sinceSec, timeoutMs = 30000, subjectNeedle) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     try {
       const lines = fs.readFileSync(MAIL, 'utf8').split('\n').filter(Boolean);
       for (let i = lines.length - 1; i >= 0; i--) {
         const m = JSON.parse(lines[i]);
-        if (m.at >= sinceSec && (m.to || []).some((t) => String(t).toLowerCase() === to)) {
+        if (m.at >= sinceSec && (m.to || []).some((t) => String(t).toLowerCase() === to)
+            && (!subjectNeedle || String(m.subject || '').toLowerCase().includes(subjectNeedle.toLowerCase()))) {
           const hit = `${m.subject || ''} ${m.body || ''}`.match(/(?<!\d)(\d{6})(?!\d)/);
           if (hit) return hit[1];
         }
@@ -153,10 +175,46 @@ async function loginSession(email, password, keyData) {
   throw new Error(`${email}: unexpected login answer (${r.status}): ${JSON.stringify(r.body).slice(0, 300)}`);
 }
 
+/**
+ * v4 — enrol the gate's shared device id for this account (D-35 bootstrap)
+ * BEFORE any authenticated call. The device id is the SAME one the Python
+ * harness sends (NABD_ADMIN_DEVICE, default live-gate-owner-macbook-01): the
+ * 2-device limit (MAX_ACTIVE_ADMIN_DEVICES) leaves no room for a second
+ * script-owned id — the browser device takes the second slot at journey time,
+ * and j_admin.py's enrolment of this id is then an idempotent no-op
+ * (already_enrolled). The FIRST device needs only the e-mailed code
+ * (admin-device-approval.service.ts confirm(): active == 0 skips approval);
+ * an already-enrolled id answers already_enrolled. A 409 here (limit, or
+ * approval_required because some other device got in first) fails loudly
+ * instead of letting /auth/me 403 later with no diagnosis.
+ */
+async function ensureGateDevice(token, email) {
+  const t0 = Date.now() / 1000; // the sink's `at` is in seconds; the code mail is sent by the enroll call below
+  const r = await api('POST', '/admin/devices/enroll', { token, body: { device_id: DEVICE_ID, name: 'live gate admin device' } });
+  if (dig(r.body, 'status') === 'already_enrolled') {
+    console.log(`admin device already enrolled for ${email} (${DEVICE_ID})`);
+    return;
+  }
+  if (!(r.status === 202 && dig(r.body, 'status') === 'pending_approval' && dig(r.body, 'request_id'))) {
+    throw new Error(`${email}: admin device enrol failed (${r.status}): ${JSON.stringify(r.body).slice(0, 300)}`);
+  }
+  const requestId = dig(r.body, 'request_id');
+  const code = await waitMailCode(email, t0, 30000, 'device approval');
+  if (!code) throw new Error(`${email}: no device-enrolment code mail arrived within 30s — ${mailState(email)} (is smtp_sink.py running? did /admin/devices/enroll send it?)`);
+  const c = await api('POST', `/admin/devices/requests/${requestId}/confirm`, { token, body: { code } });
+  if (!c.ok) throw new Error(`${email}: admin device confirm failed (${c.status}): ${JSON.stringify(c.body).slice(0, 300)}`);
+  console.log(`admin device enrolled for ${email} (${DEVICE_ID})`);
+}
+
 async function enrolAccount({ email, password }) {
   const keyData = auth.loadKeyFile();
   let entry = keyData.accounts[email] || null;
   const token = await loginSession(email, password, keyData);
+
+  // v4: the device must be enrolled before the first authenticated call —
+  // GET /auth/me below is that call, and it 403'd on the v3 proof run
+  // without these headers. Its success here proves C2+C3 both pass.
+  await ensureGateDevice(token, email);
 
   const me = await api('GET', '/auth/me', { token });
   const userId = dig(me.body, 'id') || dig(dig(me.body, 'user') || {}, 'id');

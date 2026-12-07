@@ -99,6 +99,14 @@ setup_step admin-seed node "$ROOT/tools/live/seed_admin.js" || { echo "admin see
 export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
 export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
 export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
+# 7C-C3 (v4: moved above the setup seeds — these exports used to sit after the
+# legal seeds, so enroll_passkeys.js never saw them from the shell and ran on
+# its own defaults): the backend network gate is active, so every admin call
+# must present the same shared secret the backend was started with (see
+# start-backend.sh), and the same enrolled device id the Python harness sends.
+export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
+export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
+export NABD_ADMIN_DEVICE="${NABD_ADMIN_DEVICE:-live-gate-owner-macbook-01}"
 setup_step enrolment node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED — stopping the gate at setup: without an enrolled passkey every @StepUp() journey would 403, and the enrolment error above names the leg that failed"; exit 1; }
 # The site's policy pages need their published texts before any journey opens them. The texts are
 # published straight into the database first (seed_legal_db.js — test data, test database only):
@@ -116,11 +124,6 @@ if ! curl -s --max-time 10 "$API/api/v1/legal/policy/provider_agreement?lang=ar"
 (cd "$ROOT/backend" && node "$ROOT/tools/live/seed_map_facilities.js") || { echo "map facilities seed FAILED"; fail=1; }
 # backend_alive()/ensure_backend() live above the setup seeds (they are also the
 # per-journey restart used below).
-# 7C-C3: the backend network gate is active, so every admin call must present the
-# same shared secret the backend was started with (see start-backend.sh).
-export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
-export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
-export NABD_ADMIN_DEVICE="${NABD_ADMIN_DEVICE:-live-gate-owner-macbook-01}"
 # one admin 2FA login per gate run (the login endpoint is rate limited per IP)
 export LIVE_ADMIN_SESSION="$(mktemp)"; rm -f "$LIVE_ADMIN_SESSION"
 # j_throttled_network drives patient-web in a real browser too (3G, 1% loss, offline banner). It reads NABD_PATIENT_WEB
