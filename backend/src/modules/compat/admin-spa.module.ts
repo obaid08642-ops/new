@@ -1156,8 +1156,12 @@ class AdminBulkUploadController extends AdminController {
 @UseGuards(JwtAuthGuard)
 class AdminNursingMyController extends AdminController {
   @Get('bookings/nursing/my')
-  async my(@CurrentUser() user: any, @Query('nurse_id') nurseId?: string) {
-    const target = String(nurseId || uid(user));
+  async my(@CurrentUser() user: any) {
+    // Self-scoped ONLY: the caller is the nurse. A caller-supplied nurse_id
+    // here was an IDOR — any authenticated account could enumerate another
+    // nurse's bookings incl. patient_id and home address. Cross-nurse views
+    // belong on an ADMIN + permission-guarded route, not on "my".
+    const target = String(uid(user));
     const rows = await this.conn.collection('homecarebookings')
       .find({ $or: [{ provider_id: target }, { nurse_id: target }, { provider_account_id: target }] } as any)
       .sort({ createdAt: -1 }).limit(200).toArray();

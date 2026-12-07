@@ -19,3 +19,20 @@ describe('admin nursing ops source contract', () => {
     expect(portal).toContain("'nursing_services.key': { $eq: b.service_id }");
   });
 });
+
+describe('admin nursing "my" list containment (IDOR)', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, 'admin-spa.module.ts'), 'utf8');
+  const mine = source.slice(source.indexOf('class AdminNursingMyController'), source.indexOf('/* ── system configuration singletons'));
+
+  it('the "my" list is bound to the authenticated caller only', () => {
+    expect(mine).toContain('const target = String(uid(user));');
+    expect(mine).toContain("Get('bookings/nursing/my')");
+  });
+
+  it('a caller-supplied nurse_id cannot steer the "my" list to another nurse', () => {
+    // Regression pin: the handler once read ?nurse_id= and listed THAT nurse's
+    // bookings (incl. patient_id + home address) for any authenticated account.
+    expect(mine).not.toContain("@Query('nurse_id')");
+    expect(mine).not.toContain('nurseId');
+  });
+});
