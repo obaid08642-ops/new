@@ -199,4 +199,4 @@ async function enrolAccount({ email, password }) {
   for (const account of ACCOUNTS) {
     await enrolAccount(account);
   }
-})().catch((e) => { console.error(`enroll_passkeys: ${e.message || e}`); process.exit(1); });
+})().catch((e) => { console.error(`enroll_passkeys: ${e.message || e}${e.cause ? ` (cause: ${e.cause.message || e.cause})` : ''}`); process.exit(1); });
