@@ -6,10 +6,11 @@ describe('C4: Step-up re-authentication', () => {
   let guard: StepUpGuard;
   let reflector: any;
 
-  // Whether the account has an enrolled passkey. Step-up is a SECOND factor, so
-  // the guard can only enforce it once one exists; with no factor there is
-  // nothing to re-present and demanding a token would lock the admin out of every
-  // sensitive action. Both branches are covered below.
+  // Whether the account has an enrolled passkey. Step-up is a SECOND factor and
+  // the guard fails CLOSED: with no enrolled factor a @StepUp() route cannot be
+  // satisfied at all (step_up_enrolment_required) — the account must enrol via
+  // the (ungated) PasskeyController enroll endpoints first. Both branches are
+  // covered below.
   let enrolledFactor: any;
 
   beforeEach(() => {
@@ -71,13 +72,23 @@ describe('C4: Step-up re-authentication', () => {
     expect(result).toBe(true);
   });
 
-  it('guard allows a step-up endpoint when no second factor is enrolled yet', async () => {
-    // Documented bootstrap: the base authentication is the strongest factor that
-    // exists, so requiring a token the admin cannot present would be a lockout.
+  it('guard denies a step-up endpoint when no second factor is enrolled (fail closed)', async () => {
+    // Fail closed: no enrolled passkey -> the route cannot be satisfied, even
+    // though the base session is valid. Enrolment stays reachable because the
+    // enroll endpoints are not @StepUp()-gated.
     enrolledFactor = null;
     reflector.getAllAndOverride.mockReturnValue(true);
-    const result = await guard.canActivate(ctx({ id: 'u1' }) as any);
-    expect(result).toBe(true);
+    await expect(guard.canActivate(ctx({ id: 'u1' }) as any)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(ctx({ id: 'u1' }) as any)).rejects.toThrow('step_up_enrolment_required');
+  });
+
+  it('guard denies a non-enrolled account even when it presents a token', async () => {
+    // The enrolment check runs before token verification: a token can never
+    // legitimately exist for an account with no credential to assert against.
+    enrolledFactor = null;
+    reflector.getAllAndOverride.mockReturnValue(true);
+    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token }) as any)).rejects.toThrow('step_up_enrolment_required');
   });
 
   it('guard skips non-step-up endpoints', async () => {

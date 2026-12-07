@@ -43,19 +43,34 @@ fi
 if [[ ${1:-} == --print-shard ]]; then printf '%s\n' "${JOURNEYS[@]}" "${TAIL_RUN[@]}"; exit 0; fi
 fail=0
 restarts=0
-# The journeys log in as admin@nabd.test and nothing else seeds it, so on a fresh
-# DB the gate reports ~29 misleading 401/csrf step failures instead of the real
-# cause. Upsert it here (idempotent) so a fresh DB is self-sufficient.
-(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_admin.js") || { echo "admin seed FAILED"; fail=1; }
-# The site's policy pages need their published texts before any journey opens them (seed_legal.py).
-(cd "$ROOT/tools/live" && python3 seed_legal.py) || { echo "legal seed FAILED"; fail=1; }
-# j_web_consult_locales needs a published doctor who works in a public facility (test data, test database only).
-(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_consult_facility.js") || { echo "consult facility seed FAILED"; fail=1; }
-# j_web_map_links needs a public lab and a public doctor on the map; before this seed it found them only when an earlier journey of the same shard had published them.
-(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_map_facilities.js") || { echo "map facilities seed FAILED"; fail=1; }
+# Setup failures must name the failing leg on the PUBLIC run page: the job log
+# needs owner 2FA to read, but check-run annotations are public (the v1 run's
+# journey annotations proved the channel). Every fail-fast setup exit below
+# annotates with the leg, so the next proof run names its failing leg without
+# anyone opening the log. setup_step() prints the step's own last output line
+# into the annotation, which carries the exact error.
+annotate_setup_fail() {
+  [[ -n ${GITHUB_ACTIONS:-} ]] || return 0
+  local detail; detail=$(printf '%s' "${2:-}" | tr '\n' ' ' | cut -c1-500)
+  echo "::error title=live-gate setup failed::$1: $detail"
+}
+setup_step() {
+  local leg="$1"; shift
+  local out rc last
+  out=$("$@" 2>&1) && { printf '%s\n' "$out"; return 0; }
+  rc=$?
+  printf '%s\n' "$out"
+  last=$(printf '%s\n' "$out" | grep -v '^$' | tail -1 | cut -c1-400)
+  annotate_setup_fail "$leg" "exit $rc: ${last:-no output}"
+  return $rc
+}
 # A backend killed mid-run (host memory pressure) turns into dozens of misleading
 # 502/401 step failures. Bring it back, but say so loudly and count it, so the
 # instability stays visible in the output instead of being silently healed.
+# (Defined here, before the setup seeds: the seeds are the first thing that
+# needs a live backend, and on the v2 proof run the gate died in ~2s at setup —
+# a backend that died during the build steps used to kill enrolment with a bare
+# connection-refused instead of being restarted.)
 backend_alive() { [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/api/v1/health/liveness" 2>/dev/null)" == "200" ]]; }
 ensure_backend() {
   backend_alive && return 0
@@ -68,11 +83,47 @@ ensure_backend() {
   echo "!! backend did not come back"
   return 1
 }
-# 7C-C3: the backend network gate is active, so every admin call must present the
-# same shared secret the backend was started with (see start-backend.sh).
+# The journeys log in as admin@nabd.test and nothing else seeds it, so on a fresh
+# DB the gate reports ~29 misleading 401/csrf step failures instead of the real
+# cause. Upsert it here (idempotent) so a fresh DB is self-sufficient. Setup
+# failures EXIT here: a seed that fails and lets the journeys run anyway used
+# to masquerade as dozens of journey failures (on the #2946 proof run a failed
+# legal seed became 39 journeys failing with policy_not_found).
+ensure_backend || { echo "backend NOT RUNNING at setup — stopping the gate"; annotate_setup_fail backend "backend did not answer /api/v1/health/liveness at setup (restart attempted, see /tmp/gate-backend.log)"; exit 1; }
+setup_step admin-seed node "$ROOT/tools/live/seed_admin.js" || { echo "admin seed FAILED — stopping the gate at setup"; exit 1; }
+# Passkeys for the gate admins (audit5 S1 made @StepUp() fail closed for accounts with none, and an
+# enrolled admin's login itself requires the passkey): enrol the gate's software authenticator through
+# the product's own enrolment endpoints, so the journeys complete real passkey login + step-up
+# ceremonies (tools/live/lib.py). The RP id/origin must match the backend's — start-backend.sh exports
+# the same defaults for the stack it starts, and the step shells here do not inherit them.
+export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
+export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
+export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
+# 7C-C3 (v4: moved above the setup seeds — these exports used to sit after the
+# legal seeds, so enroll_passkeys.js never saw them from the shell and ran on
+# its own defaults): the backend network gate is active, so every admin call
+# must present the same shared secret the backend was started with (see
+# start-backend.sh), and the same enrolled device id the Python harness sends.
 export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
 export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
 export NABD_ADMIN_DEVICE="${NABD_ADMIN_DEVICE:-live-gate-owner-macbook-01}"
+setup_step enrolment node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED — stopping the gate at setup: without an enrolled passkey every @StepUp() journey would 403, and the enrolment error above names the leg that failed"; exit 1; }
+# The site's policy pages need their published texts before any journey opens them. The texts are
+# published straight into the database first (seed_legal_db.js — test data, test database only):
+# the API path (seed_legal.py) publishes through a @StepUp() PUT, so it cannot be the thing that
+# CREATES the policy the journeys need — on the #2946 proof run its PUTs 403'd, no
+# provider_agreement row ever existed, and every provider journey failed at the agreement step.
+# seed_legal.py still runs after it as the verifier/fallback (it PUTs, via the step-up ceremony,
+# anything still missing). Then the agreement must read back, or the gate stops here.
+setup_step legal-db-seed node "$ROOT/tools/live/seed_legal_db.js" || { echo "legal DB seed FAILED — stopping the gate at setup"; exit 1; }
+(cd "$ROOT/tools/live" && python3 seed_legal.py) || { echo "legal seed FAILED — stopping the gate at setup"; annotate_setup_fail legal-seed "seed_legal.py failed (API seed via @StepUp() PUTs; its DB fallback runs first — see its output above)"; exit 1; }
+if ! curl -s --max-time 10 "$API/api/v1/legal/policy/provider_agreement?lang=ar" | grep -q '"content"'; then echo "provider agreement NOT READABLE after seeding — stopping the gate at setup"; annotate_setup_fail provider-agreement-readback "GET /legal/policy/provider_agreement has no content after both seeds"; exit 1; fi
+# j_web_consult_locales needs a published doctor who works in a public facility (test data, test database only).
+(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_consult_facility.js") || { echo "consult facility seed FAILED"; fail=1; }
+# j_web_map_links needs a public lab and a public doctor on the map; before this seed it found them only when an earlier journey of the same shard had published them.
+(cd "$ROOT/backend" && node "$ROOT/tools/live/seed_map_facilities.js") || { echo "map facilities seed FAILED"; fail=1; }
+# backend_alive()/ensure_backend() live above the setup seeds (they are also the
+# per-journey restart used below).
 # one admin 2FA login per gate run (the login endpoint is rate limited per IP)
 export LIVE_ADMIN_SESSION="$(mktemp)"; rm -f "$LIVE_ADMIN_SESSION"
 # j_throttled_network drives patient-web in a real browser too (3G, 1% loss, offline banner). It reads NABD_PATIENT_WEB
