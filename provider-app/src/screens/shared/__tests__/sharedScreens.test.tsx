@@ -99,7 +99,7 @@ describe('RevenueInsights is one screen with a role header (M4)', () => {
 
 describe('buildProfilePatch sends only what changed (M8)', () => {
   const base = {
-    nameAr: 'د', nameEn: 'Dr', descAr: '', descEn: '', website: '', exp: '5', specialty: 'Cardiology', degree: 'MD', clinicImages: ['a'],
+    nameAr: 'د', nameEn: 'Dr', descAr: '', descEn: '', website: '', exp: '5', specialty: 'Cardiology', degree: 'MD', licence: 'LIC-0', clinicImages: ['a'],
     avatarId: '', pin: { lat: 1, lng: 2 }, radius: '10', fee: '0', active: false, social: '',
   };
 
@@ -119,8 +119,12 @@ describe('buildProfilePatch sends only what changed (M8)', () => {
     expect(buildProfilePatch(base, cur, 'nursing')).toEqual({ display_name_en: 'N' });
   });
 
-  it('other roles only edit the public page', () => {
-    const cur = { ...base, nameEn: 'ignored', active: true, social: ' https://x.example ' };
-    expect(buildProfilePatch(base, cur, 'other')).toEqual({ public_eligibility: true, social: { website: 'https://x.example' } });
+  it('other roles edit profile + public, never doctor-only or location fields', () => {
+    const cur = { ...base, nameEn: 'Lab X', exp: '9', specialty: 'x', radius: '99', licence: 'LIC-1', active: true, social: ' https://x.example ' };
+    expect(buildProfilePatch(base, cur, 'other')).toEqual({ display_name_en: 'Lab X', medical_license_number: 'LIC-1', public_eligibility: true, social: { website: 'https://x.example' } });
+  });
+
+  it('a changed licence number is sent as the credential field', () => {
+    expect(buildProfilePatch(base, { ...base, licence: 'LIC-2' }, 'doctor')).toEqual({ medical_license_number: 'LIC-2' });
   });
 });

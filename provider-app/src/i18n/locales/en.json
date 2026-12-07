@@ -246,6 +246,7 @@
   "pharmacy.ownDelivery.saveFailed": "Could not save the delivery settings",
   "profile.credential.pending": "Pending review: {value}",
   "profile.credential.sent": "Credential change sent for admin review",
+  "profile.credential.license_number": "Medical license number",
   "referral.requestedTests": "Requested tests",
   "tracker.empty.title": "No patients right now",
   "tracker.empty.sub": "Inpatients and booked patients of the facility appear here.",

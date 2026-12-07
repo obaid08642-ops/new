@@ -21,12 +21,12 @@ export type ProfileSection = 'profile' | 'location' | 'public';
 const SECTIONS_BY_ROLE: Record<ProfileEditorRole, ProfileSection[]> = {
   doctor: ['profile', 'location', 'public'],
   nursing: ['profile', 'public'],
-  other: ['public'],
+  other: ['profile', 'public'],
 };
 
 interface ProfileForm {
   nameAr: string; nameEn: string; descAr: string; descEn: string; website: string;
-  exp: string; specialty: string; degree: string; clinicImages: string[];
+  exp: string; specialty: string; degree: string; licence: string; clinicImages: string[];
   avatarId: string;
   pin: { lat: number; lng: number } | null; radius: string; fee: string;
   active: boolean; social: string;
@@ -34,7 +34,7 @@ interface ProfileForm {
 
 interface ProfileResponse {
   display_name_ar?: string; display_name_en?: string; description_ar?: string; description_en?: string; bio?: string;
-  website?: string; years_of_experience?: number | string; specialty?: string; degree?: string;
+  website?: string; years_of_experience?: number | string; specialty?: string; degree?: string; medical_license_number?: string;
   profile_image_id?: string; clinic_images?: unknown[];
   geo?: { lat?: number | string; lng?: number | string }; max_delivery_radius_km?: number | string | null; delivery_fee?: number | string | null;
   public_eligibility?: boolean; social?: { website?: string; url?: string }; slug?: string;
@@ -43,7 +43,7 @@ interface ProfileResponse {
 }
 
 const EMPTY: ProfileForm = {
-  nameAr: '', nameEn: '', descAr: '', descEn: '', website: '', exp: '', specialty: '', degree: '', clinicImages: [],
+  nameAr: '', nameEn: '', descAr: '', descEn: '', website: '', exp: '', specialty: '', degree: '', licence: '', clinicImages: [],
   avatarId: '', pin: null, radius: '10', fee: '0', active: false, social: '',
 };
 
@@ -53,7 +53,7 @@ function toForm(p: ProfileResponse): ProfileForm {
     nameAr: p.display_name_ar || '', nameEn: p.display_name_en || '',
     descAr: p.description_ar || '', descEn: p.description_en || '', website: p.website || '',
     exp: p.years_of_experience != null ? String(p.years_of_experience) : '',
-    specialty: p.specialty || '', degree: p.degree || '',
+    specialty: p.specialty || '', degree: p.degree || '', licence: p.medical_license_number || '',
     clinicImages: Array.isArray(p.clinic_images) ? p.clinic_images.filter((x): x is string => typeof x === 'string') : [],
     avatarId: p.profile_image_id || '',
     pin: Number.isFinite(lat) && Number.isFinite(lng) && lat && lng ? { lat, lng } : null,
@@ -75,6 +75,8 @@ export function buildProfilePatch(base: ProfileForm, cur: ProfileForm, role: Pro
     if (cur.descEn !== base.descEn) out.description_en = cur.descEn;
     if (cur.website !== base.website) out.website = cur.website;
     if (cur.avatarId && cur.avatarId !== base.avatarId) out.profile_image_id = cur.avatarId;
+    // a credential field: the backend never writes it directly — it becomes a pending change the admin reviews (credential-changes.ts)
+    if (cur.licence !== base.licence) out.medical_license_number = cur.licence;
     if (role === 'doctor') {
       if (cur.exp !== base.exp) out.years_of_experience = parseInt(cur.exp, 10) || 0;
       if (cur.specialty !== base.specialty) out.specialty = cur.specialty;
@@ -199,6 +201,8 @@ export function ProviderProfileEditor({ role, onBack, initialSection }: { role: 
       <NInput label={tt('ppe.57506e5a')} value={form.descEn} onChange={(v: string) => set('descEn', v)} multi lines={3} />
       {role === 'doctor' && <NInput label={tt('ppe.4ca1465a')} value={form.exp} onChange={(v: string) => set('exp', v)} kbType="numeric" />}
       <NInput label={tt('ppe.a10e480e')} value={form.website} onChange={(v: string) => set('website', v)} />
+      <NInput label={t('profile.credential.license_number')} value={form.licence} onChange={(v: string) => set('licence', v)} />
+      {pendingCred.medical_license_number ? <Text style={{ fontSize: FS.xs, color: theme.warn }}>{t('profile.credential.pending', { value: pendingCred.medical_license_number })}</Text> : null}
       {role === 'doctor' && (
         <>
           <NInput label={tt('ppe.de60b396')} value={form.specialty} onChange={(v: string) => set('specialty', v)} />
