@@ -255,6 +255,16 @@ export function DoctorAvailabilityScreen({ onBack, onNavigate }: { onBack: () =>
  <NHeader title={tt('dav.f140d58f')} onBack={onBack} />
   <ScrollView contentContainerStyle={{ padding: SP.xl, paddingBottom: 100 }}>
  {loadingAvailability ? <ActivityIndicator color={theme.primary} style={{ marginVertical: SP.xl }} /> : null}
+ {/* A2-1 Part A: this screen's weekly schedule / vacation / exceptions are stored on provider_accounts.availability,
+     which no booking path reads — saying so plainly, and pointing at the slots card below that does drive bookings. */}
+ <NCard style={{ marginBottom: SP.xl }} accent={tokens.warning}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
+ {tt('slots.noticeTitle')}
+ </Text>
+ <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
+ {tt('slots.noticeBody')}
+ </Text>
+ </NCard>
  {/* Vacation Mode */}
  <NCard style={{ marginBottom: SP.xl, backgroundColor: vacationMode ? `${theme.danger}15` : theme.surface }} accent={vacationMode ? theme.danger : undefined}>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
