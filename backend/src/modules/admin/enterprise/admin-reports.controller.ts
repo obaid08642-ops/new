@@ -6,8 +6,10 @@ import { JwtAuthGuard, Roles } from '../../../common/auth.guard';
 import { ShedOnOverload } from '../../../common/load-shedding.guard';
 import { UserRole } from '../../../common/enums';
 import { IsDateString, IsIn, IsOptional } from 'class-validator';
+import { Permission, RequirePermissions } from '../../../common/permissions';
 import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
 import { buildReportsXlsxBuffer, sendReportsCsv } from './report-export.helpers';
+import { ReportsExportGuard } from './reports-export.guard';
 
 export class ReportsQueryDto {
   @IsOptional()
@@ -40,8 +42,12 @@ const DAY = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
  */
 @Controller('admin/reports')
 @ShedOnOverload() // 14.17: admin reports shed first under overload
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ReportsExportGuard)
 @Roles(UserRole.ADMIN)
+// S4-3: JSON reads require analytics.read (the permission the admin nav
+// itself declares for /admin/reports); the ?format=csv|xlsx export path is
+// gated separately by ReportsExportGuard (DATA_EXPORT + step-up + audit).
+@RequirePermissions(Permission.ANALYTICS_READ)
 export class AdminReportsController {
   constructor(@InjectConnection() private conn: Connection) {}
 
