@@ -9,7 +9,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType, NotificationPriority } from '../../common/enums';
 import { UniversalActivity, UniversalActivityDocument } from '../../schemas/universal-activity.schema';
 import { Wallet, WalletDocument, WalletTransaction, WalletTransactionDocument } from '../../schemas/wallet.schema';
-import { ReferralCode, ReferralCodeDocument, ReferralReward, ReferralRewardDocument } from '../../schemas/referral.schema';
 import { FeatureFlag, FeatureFlagDocument } from '../../schemas/feature-flag.schema';
 import { TreatmentProgram, TreatmentProgramDocument } from '../../schemas/treatment-program.schema';
 import { SlaLog, SlaLogDocument } from '../../schemas/sla-log.schema';
@@ -26,8 +25,6 @@ import { User, UserDocument } from '../../schemas/user.schema';
 import { UniversalActivityRepository } from "./repositories/universalactivity.repository";
 import { WalletRepository } from "./repositories/wallet.repository";
 import { WalletTransactionRepository } from "./repositories/wallettransaction.repository";
-import { ReferralCodeRepository } from "./repositories/referralcode.repository";
-import { ReferralRewardRepository } from "./repositories/referralreward.repository";
 import { FeatureFlagRepository } from "./repositories/featureflag.repository";
 import { TreatmentProgramRepository } from "./repositories/treatmentprogram.repository";
 import { SlaLogRepository } from "./repositories/slalog.repository";
@@ -51,8 +48,6 @@ export class NabdExtensionsService {
     @Inject('UniversalActivityRepository') private readonly activityModel: UniversalActivityRepository,
     @Inject('WalletRepository') private readonly walletModel: WalletRepository,
     @Inject('WalletTransactionRepository') private readonly walletTxModel: WalletTransactionRepository,
-    @Inject('ReferralCodeRepository') private readonly referralCodeModel: ReferralCodeRepository,
-    @Inject('ReferralRewardRepository') private readonly referralRewardModel: ReferralRewardRepository,
     @Inject('FeatureFlagRepository') private readonly featureFlagModel: FeatureFlagRepository,
     @Inject('TreatmentProgramRepository') private readonly treatmentProgramModel: TreatmentProgramRepository,
     @Inject('SlaLogRepository') private readonly slaLogModel: SlaLogRepository,
@@ -146,60 +141,12 @@ export class NabdExtensionsService {
     }
   }
 
-  // Referral
-  async generateReferralCode(ownerId: string): Promise<string> {
-    const existing = await this.referralCodeModel.findOne({ ownerId });
-    if (existing) return existing.code;
-
-    const code = `NABD-${ownerId.substring(0, 5).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-    await this.referralCodeModel.create({ ownerId, code, useCount: 0 });
-    return code;
-  }
-
-  async claimReferral(refereeId: string, code: string) {
-    const referralCode = await this.referralCodeModel.findOne({ code });
-    if (!referralCode) throw new NotFoundException('Referral code not found');
-    if (referralCode.ownerId === refereeId) throw new BadRequestException('Cannot use your own referral code');
-
-    const alreadyRewarded = await this.referralRewardModel.findOne({ refereeId });
-    if (alreadyRewarded) throw new BadRequestException('Referral reward already claimed');
-
-    // Create reward record
-    const reward = await this.referralRewardModel.create({
-      referrerId: referralCode.ownerId,
-      refereeId,
-      rewardType: 'wallet',
-      amount: 50, // 50 SAR bonus
-      status: 'completed',
-    });
-
-    referralCode.useCount += 1;
-    await referralCode.save();
-
-    // Credit referrer wallet
-    await this.processWalletTransaction({
-      ownerId: referralCode.ownerId,
-      ownerType: 'patient',
-      amount: 50,
-      type: 'credit',
-      referenceType: 'referral',
-      referenceId: reward.id,
-      description: `Referral bonus for recruiting user ${refereeId}`,
-    });
-
-    // Credit referee wallet
-    await this.processWalletTransaction({
-      ownerId: refereeId,
-      ownerType: 'patient',
-      amount: 50,
-      type: 'credit',
-      referenceType: 'referral',
-      referenceId: reward.id,
-      description: `Welcome referral bonus using code ${code}`,
-    });
-
-    return { success: true, rewardAmount: 50 };
-  }
+  // Referral: REMOVED (BACKEND-2 referral duplicate). generateReferralCode/claimReferral
+  // instantly credited 50 SAR of wallet cash to both parties at claim time, outside every
+  // guard of the canonical programme (modules/referral/referral.service.ts: loyalty points,
+  // reward only on the referee's first completed booking, account-age + phone/device
+  // one-person rules with unique indexes, monthly cap). No client called these methods —
+  // patient/provider apps use /referrals/*. Do not re-add a crediting path here.
 
   // Feature Flags
   async getFlags() {
