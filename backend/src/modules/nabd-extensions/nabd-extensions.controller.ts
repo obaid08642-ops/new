@@ -197,6 +197,7 @@ export class NabdExtensionsController {
   @SelfService()
   @Post('corporate/enroll')
   async enrollCorporate(@CurrentUser() user: any, @Body() body: EnrollCorporateDto) {
-    return this.svc.verifyCorporateCredit(body.companyName, body.employeeId, body.requestedAmount);
+    // B5-H4: the caller is part of the call — credit may only be drawn by the employee themself.
+    return this.svc.verifyCorporateCredit(user.id, body.companyName, body.employeeId, body.requestedAmount);
   }
 }

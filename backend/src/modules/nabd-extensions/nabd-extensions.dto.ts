@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsDefined, IsIn, IsNumber, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsDefined, IsIn, IsNumber, IsObject, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class BroadcastOfferItemDto {
@@ -137,8 +137,10 @@ export class EnrollCorporateDto {
   @IsString()
   employeeId: string;
 
+  // B5-H4: a non-positive amount is never a credit draw (a negative one used to REDUCE usedCredit).
   @IsDefined()
   @IsNumber()
+  @Min(1)
   requestedAmount: number;
 }
 
