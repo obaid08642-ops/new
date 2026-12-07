@@ -159,12 +159,17 @@ export class StepUpGuard implements CanActivate {
     const user = req.user;
     if (!user) throw new ForbiddenException('authentication_required');
 
-    // Step-up is a SECOND authentication. When the account has no passkey
-    // registered there is no second factor to re-present, so the base
-    // authentication is already the strongest available — requiring a step-up
-    // the user cannot perform would lock them out of every sensitive action.
+    // Step-up is a SECOND authentication and it fails CLOSED: an account with
+    // no enrolled passkey cannot satisfy a @StepUp() route at all. Waiving the
+    // check for non-enrolled accounts (the previous behaviour) left every
+    // sensitive action protected by the base session alone for exactly the
+    // accounts that never enrolled. Enrolment itself stays reachable — the
+    // PasskeyController enroll endpoints are not @StepUp()-gated — so a
+    // non-enrolled account enrols first, then re-presents the factor here.
+    // A failed lookup also denies (catch -> null): a security guard must not
+    // fail open on a database error.
     const hasFactor = await this.passkeyModel.findOne({ user_id: user.id || user.sub }).lean().catch(() => null);
-    if (!hasFactor) return true;
+    if (!hasFactor) throw new ForbiddenException('step_up_enrolment_required');
 
     const token = req.headers['x-step-up-token'];
     if (!token) throw new ForbiddenException('step_up_required');
