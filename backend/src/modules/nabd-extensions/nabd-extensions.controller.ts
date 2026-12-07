@@ -1,5 +1,5 @@
 import { PROVIDER_ROLES } from '../../common/enums';
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, UseGuards, BadRequestException, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, GoneException, Param, Patch, Post, Put, Query, UseGuards, BadRequestException, UseInterceptors } from '@nestjs/common';
 import { NabdExtensionsService } from './nabd-extensions.service';
 import { PharmacyOfferService } from '../pharmacy/services/pharmacy-offer.service';
 import { JwtAuthGuard, CurrentUser, Public, Roles, SelfService } from '../../common/auth.guard';
@@ -190,8 +190,14 @@ export class NabdExtensionsController {
   @RequirePermissions(Permission.COUPONS_MANAGE)
   @Post('admin/ads/bid')
   async placeAdBid(@CurrentUser() provider: any, @Body() body: CreateAdBidDto) {
-    await this.svc.logActivity('ads.bid_placed', undefined, provider.id, body);
-    return { success: true, message: 'Ad Bid placed successfully' };
+    // B5-H3: this was a fake-success stub — it logged 'ads.bid_placed' and returned success
+    // while persisting nothing (the injected AdPlacementRepository is used by no method, and
+    // nothing anywhere reads ad_placements: there is no ads flow to bid into). The bid DTO
+    // cannot even fill the AdPlacement schema (no dailyBudget; status has no 'pending').
+    // Until an ads feature is real, the route answers honestly instead of lying — the same
+    // treatment this controller's F04/F05 stubs got, one step further because there is no
+    // canonical service to delegate to.
+    throw new GoneException('ads_bidding_not_available');
   }
 
   @SelfService()
