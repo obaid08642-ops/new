@@ -3,7 +3,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import type { ConsultMode, DoctorCardProps, OfferCardProps, ProductCardProps, ProgressRingProps, TimelineProps } from '../../../ui/components/contract';
-import { tokens, type ThemeName } from '../../../design-tokens/dist/ts/tokens';
+import { tokens, type ThemeName } from '@nabd/design-tokens';
 import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX, type FillIconName } from '../../../ui/icons/fill';
 import { CLOCK_PATH, MARK_VIEWBOX_24, PLUS_SQUARE_PATH, SEAL_CHECK_PATH, SEAL_PATH } from '../../../ui/icons/marks';
 import { withAlpha } from '../shells/shellTokens';

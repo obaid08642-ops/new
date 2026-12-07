@@ -140,6 +140,7 @@ export class AiController {
     return this.svc.prescriptionOcr(base64);
   }
 
+  @Throttle({ default: { limit: 15, ttl: 60000 } }) // F-10: was the one paid-AI route with no throttle; matches the OCR routes
   @Post('parse-excel')
   @UseInterceptors(FileInterceptor('document', {
     limits: { fileSize: 10 * 1024 * 1024 }, // E5-F5: 10MB cap

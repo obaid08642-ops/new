@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import type { FIconProps } from '../../../ui/components/contract';
 import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX } from '../../../ui/icons/fill';
-import { tokens } from '../../../design-tokens/dist/ts/tokens';
+import { tokens } from '@nabd/design-tokens';
 
 /**
  * <FIcon> — React Native. Same geometry (packages/ui/icons/fill.ts, ported from

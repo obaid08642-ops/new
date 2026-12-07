@@ -6,10 +6,12 @@ import {
   BadRequestException,
   ConflictException,
   GoneException,
+  HttpException,
   ServiceUnavailableException,
   Inject,
   Optional,
 } from '@nestjs/common';
+import { randomInt } from 'crypto';
 import { Model, Connection } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -81,7 +83,50 @@ export class FamilyService {
   // ── helpers ────────────────────────────────────────────────────────────────
 
   private generateInviteCode(): string {
-    return Math.random().toString(36).substring(2, 8).toUpperCase();
+    // F-09: was Math.random() over 6 base-36 chars (~31 bits, brute-forceable
+    // against an unthrottled join). Now 10 chars from an unambiguous 30-symbol
+    // alphabet drawn with crypto randomInt (~49 bits).
+    const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 10; i++) code += ALPHABET[randomInt(ALPHABET.length)];
+    return code;
+  }
+
+  /** F-09: per-user failed-join lockout store. Accessed defensively — unit doubles
+   * fake the connection without .db; wherever the connection exposes collections
+   * (production always) the counter engages. The route throttle and the strong
+   * code above are the primary controls and stand regardless. */
+  private joinAttemptsCollection(): any | null {
+    try {
+      return (this.connection as any)?.db?.collection?.('family_join_attempts') ?? null;
+    } catch { return null; }
+  }
+
+  private async assertJoinNotLockedOut(userId: string) {
+    const coll = this.joinAttemptsCollection();
+    if (!coll) return;
+    try {
+      const doc: any = await coll.findOne({ user_id: userId });
+      const fresh = doc?.window_start && Date.now() - new Date(doc.window_start).getTime() < 15 * 60 * 1000;
+      if (fresh && (doc.fails ?? 0) >= 10) throw new HttpException('too_many_attempts', 429);
+    } catch (e) { if (e instanceof HttpException) throw e; }
+  }
+
+  private async recordFailedJoin(userId: string) {
+    const coll = this.joinAttemptsCollection();
+    if (!coll) return;
+    try {
+      const doc: any = await coll.findOne({ user_id: userId });
+      const fresh = doc?.window_start && Date.now() - new Date(doc.window_start).getTime() < 15 * 60 * 1000;
+      if (fresh) await coll.updateOne({ user_id: userId }, { $inc: { fails: 1 } });
+      else await coll.updateOne({ user_id: userId }, { $set: { fails: 1, window_start: new Date() } }, { upsert: true });
+    } catch { /* the counter must never break the join path */ }
+  }
+
+  private async clearFailedJoins(userId: string) {
+    const coll = this.joinAttemptsCollection();
+    if (!coll) return;
+    try { await coll.deleteOne({ user_id: userId }); } catch { /* best-effort cleanup */ }
   }
 
   private async findGroupByOwnerOrMember(userId: string) {
@@ -167,11 +212,16 @@ export class FamilyService {
   }
 
   async joinGroup(userId: string, inviteCode: string, displayName?: string, relation?: string, relationCode?: string) {
+    // F-09: locked-out users are refused before any code lookup.
+    await this.assertJoinNotLockedOut(userId);
     const group = await this.groupM.findOne({
       invite_code: String(inviteCode || '').trim(),
       is_deleted: { $ne: true },
     }).lean();
-    if (!group) throw new BadRequestException('invalid_invite_code');
+    if (!group) {
+      await this.recordFailedJoin(userId);
+      throw new BadRequestException('invalid_invite_code');
+    }
     if (!(group as any).invite_expires_at || new Date((group as any).invite_expires_at).getTime() <= Date.now()) {
       throw new GoneException('invite_expired');
     }
@@ -194,6 +244,8 @@ export class FamilyService {
         },
       },
     );
+    // F-09: a successful join resets the failure counter.
+    await this.clearFailedJoins(userId);
     // Notify owner
     this.emitEvent('family.invite_accepted', { group_id: (group as any).id, owner_id: (group as any).owner_id, new_member_id: userId });
     return { ok: true, group_id: (group as any).id };
@@ -244,7 +296,29 @@ export class FamilyService {
     const canView = HEALTH_KEYS.some((k) => this.hasPermission(group, requesterId, k));
     if (!canView) throw new ForbiddenException('You do not have permission to view this member\'s health data');
     // MedicalProfile is keyed by patient_id (not user_id)
-    return await this.connection.model('MedicalProfile').findOne({ patient_id: targetMemberId }).lean();
+    const profile: any = await this.connection.model('MedicalProfile').findOne({ patient_id: targetMemberId }).lean();
+    if (!profile) return profile;
+    // F-10: holding ONE granular key must not unlock the entire profile. Only
+    // view_health (and the group owner, who holds every key by construction)
+    // returns the full document; otherwise return just the fields the held keys
+    // cover. reports/appointments entitle no profile fields on their own — those
+    // sections are served by getMemberRecords.
+    if (this.hasPermission(group, requesterId, 'view_health')) return profile;
+    const FIELD_MAP: Record<string, string[]> = {
+      vitals: ['height_cm', 'weight_kg'],
+      meds: ['long_term_medications'],
+      emergency: ['blood_type', 'allergies', 'chronic_diseases', 'emergency_contact'],
+      reports: [],
+      appointments: [],
+    };
+    const picked: any = { patient_id: profile.patient_id };
+    if (profile.id !== undefined) picked.id = profile.id;
+    if (profile._id !== undefined) picked._id = profile._id;
+    for (const [key, fields] of Object.entries(FIELD_MAP)) {
+      if (!this.hasPermission(group, requesterId, key)) continue;
+      for (const f of fields) if (profile[f] !== undefined) picked[f] = profile[f];
+    }
+    return picked;
   }
 
   /**
@@ -480,6 +554,11 @@ export class FamilyService {
   async requestPermissions(requesterId: string, targetMemberId: string, permissions: string[]) {
     const group = await this.findGroupByOwnerOrMember(requesterId);
     if (!group) throw new NotFoundException('Not part of a family group');
+    // F-11: the target must be the group owner or a member of THIS group — previously
+    // any account id could be named, creating requests against strangers.
+    const targetInGroup = (group as any).owner_id === targetMemberId
+      || (group as any).members?.some((m: any) => m.user_id === targetMemberId);
+    if (!targetInGroup) throw new BadRequestException('target_not_in_group');
     const clean = (Array.isArray(permissions) ? permissions : [])
       .filter((p) => ALLOWED_MEMBER_PERMISSIONS.includes(p));
     if (clean.length === 0) throw new BadRequestException('No valid permissions requested');
@@ -506,7 +585,16 @@ export class FamilyService {
     if (!group) throw new ForbiddenException('Only group owner can respond to permission requests');
     const req: any = await this.permReqM.findOne({ id: requestId, group_id: (group as any).id }).lean();
     if (!req) throw new NotFoundException('Permission request not found');
-    await this.permReqM.updateOne({ id: requestId }, { status: decision, responded_at: new Date(), response_note: note });
+    // F-08: a decided request must stay decided — re-responding previously re-ran the
+    // grant, so an owner (or a second owner session) could flip or duplicate a decision.
+    if (req.status !== 'pending') throw new ConflictException('request_already_decided');
+    // Conditional update: only a still-pending row may transition. If a concurrent
+    // response won the race, matchedCount is 0 and nothing is granted.
+    const upd: any = await this.permReqM.updateOne(
+      { id: requestId, status: 'pending' },
+      { status: decision, responded_at: new Date(), response_note: note },
+    );
+    if (upd?.matchedCount === 0 || upd?.nMatched === 0) throw new ConflictException('request_already_decided');
     if (decision === 'approved') {
       // Grant the approved subset (owner may trim) — never more than requested
       const requested: string[] = req.requested_permissions || [];

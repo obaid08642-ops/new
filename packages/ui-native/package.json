@@ -10,6 +10,9 @@
   "files": [
     "src"
   ],
+  "dependencies": {
+    "@nabd/design-tokens": "link:../design-tokens"
+  },
   "peerDependencies": {
     "phosphor-react-native": ">=3.0.6",
     "react": ">=18",

@@ -119,9 +119,17 @@ export class HomeService {
 
     const [campaigns, doctors, medicines, labs, rads, articles, diseaseArticles, insurers, familyGroup]: any[] =
       await Promise.all([
-        this.promoModel.find({ $or: [{ title_ar: regex }, { title_en: regex }] }).limit(10).lean(),
+        // F-EH-7b: every branch now applies the same public-governance
+        // filters the catalogues enforce — search used to surface unreviewed,
+        // suspended and deleted providers/services and non-active campaigns
+        // that the offers/catalogue surfaces correctly hide.
+        // Campaigns: status 'active', exactly as getOffers (the campaign
+        // schema carries no validity-window fields).
+        this.promoModel.find({ status: 'active', $or: [{ title_ar: regex }, { title_en: regex }] }).limit(10).lean(),
         db.collection('provider_profiles').find({
-          type: 'doctor', status: 'active',
+          // PUBLIC_DOCTOR-equivalent (entity-graph.service.ts): publicly
+          // eligible, medically approved, not deleted.
+          type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true },
           $or: [{ name_ar: regex }, { name_en: regex }, { specialty: regex }, { hospital: regex }],
         } as any).limit(6).toArray(),
         db.collection(CATALOG_COLLECTIONS.medicines).find({
@@ -130,9 +138,12 @@ export class HomeService {
           $or: [{ name_ar: regex }, { name_en: regex }, { active_ingredient: regex }],
         } as any).limit(6).toArray(),
         db.collection(CATALOG_COLLECTIONS.lab_services).find({
+          // dbCatalog-equivalent governance: not deleted, not inactive.
+          is_deleted: { $ne: true }, is_active: { $ne: false }, active: { $ne: false },
           $or: [{ name_ar: regex }, { name_en: regex }, { short_code: regex }],
         } as any).limit(5).toArray(),
         db.collection(CATALOG_COLLECTIONS.radiology_services).find({
+          is_deleted: { $ne: true }, is_active: { $ne: false }, active: { $ne: false },
           $or: [{ name_ar: regex }, { name_en: regex }, { body_part: regex }],
         } as any).limit(5).toArray(),
         db.collection('articles').find({

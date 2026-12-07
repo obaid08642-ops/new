@@ -4,7 +4,7 @@ import * as bcrypt from '../../../common/password-hash';
 import { isEmail } from 'class-validator';
 import { JwtService } from '@nestjs/jwt';
 import { ProviderAccount, ProviderProfile, ProviderAuditLog } from '../schemas';
-import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS } from '../provider.enums';
+import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS , normalizeProviderType } from '../provider.enums';
 import { ProviderOtpService } from './provider-otp.service';
 import { OtpPurpose } from '../schemas';
 import { ProviderAccountRepository } from "./repositories/provideraccount.repository";
@@ -68,7 +68,7 @@ export class ProviderAuthService {
     await this.profiles.create({ account_id: acc.id, provider_type: input.provider_type });
     await this.audit.create({ provider_account_id: acc.id, actor_id: acc.id, actor_role: 'provider', action: 'auth.register', target: { collection: 'provider_accounts', id: acc.id } });
     const otpRes = await this.otp.issue(email, OtpPurpose.EMAIL_VERIFICATION, { ip: input.meta?.ip, ua: input.meta?.ua, account_id: acc.id });
-    return { account: this.publicAccount(acc), otp: otpRes, required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[input.provider_type] };
+    return { account: this.publicAccount(acc), otp: otpRes, required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(input.provider_type) as ProviderType] ?? [] };
   }
 
   private db() {
@@ -351,6 +351,6 @@ export class ProviderAuthService {
     const a = await this.accounts.findOne({ id: user.id });
     if (!a) throw new NotFoundException();
     const p = await this.profiles.findOne({ account_id: a.id });
-    return { account: this.publicAccount(a), profile: p?.toObject(), required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[a.provider_type] };
+    return { account: this.publicAccount(a), profile: p?.toObject(), required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(a.provider_type) as ProviderType] ?? [] };
   }
 }

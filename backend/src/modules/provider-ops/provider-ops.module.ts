@@ -1020,10 +1020,16 @@ export class ProviderCompatController {
     return this.svc.revenueByMonth(u.id, months);
   }
 
-  /** Doctor pricing settings (clinic/online/home) — persisted server-side. */
+  /** Doctor pricing settings (clinic/online/home) — persisted server-side. GET returns the approved
+   * pricing and, like tariffs, the change still waiting for admin review (`pending`), so the settings
+   * screen can show the submitted values instead of silently reverting to the approved ones (DOC-06). */
   @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
-  @Get('settings/pricing') async getPricing(@CurrentUser() u: any) {
-    return { pricing: await this.svc.getProviderSetting(u.id, 'pricing', null) };
+  @Get('settings/pricing') async getPricing(@CurrentUser() u: any): Promise<any> {
+    const [pricing, pending] = await Promise.all([
+      this.svc.getProviderSetting(u.id, 'pricing', null),
+      this.svc.pendingSettingChange(u.id, 'pricing'),
+    ]);
+    return { pricing, pending };
   }
   @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
   @Put('settings/pricing') async putPricing(@CurrentUser() u: any, @Body() b: PutPricingDto) {

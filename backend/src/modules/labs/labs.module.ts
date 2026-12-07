@@ -8,8 +8,6 @@ import { LabResultsService } from './lab-results.service';
 import { LabPdfService } from './lab-pdf.service';
 import { LabServiceSchema, LabBookingSchema, LabSampleSchema } from '../../schemas/lab.schema';
 import { LabResultSchema } from '../../schemas/lab-result.schema';
-import { LabBookingSchema as LabCenterBookingSchema } from './schemas/lab-booking.schema';
-import { LabCatalogSchema } from './schemas/lab-catalog.schema';
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 import { BusinessRulesModule } from '../business-rules/business-rules.module';
 import { InsuranceEngineModule } from '../insurance-engine/insurance-engine.module';
@@ -32,8 +30,11 @@ import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-p
     MongooseModule.forFeature([
       { name: 'LabService', schema: LabServiceSchema },
       { name: 'LabBooking', schema: LabBookingSchema },
-      { name: 'LabCenterBooking', schema: LabCenterBookingSchema },
-      { name: 'LabCatalog', schema: LabCatalogSchema },
+      // CAT F5: the 'LabCenterBooking' and 'LabCatalog' model registrations
+      // were dead — no provider in any module injects either model name
+      // (verified by an @InjectModel sweep of backend/src). The schema files
+      // stay: markets' plugin-collection-coverage spec compiles
+      // LabCenterBookingSchema directly as a collection-shape oracle.
       { name: 'LabResult', schema: LabResultSchema },
       { name: 'LabSample', schema: LabSampleSchema },
       { name: ProviderProfile.name, schema: ProviderProfileSchema },

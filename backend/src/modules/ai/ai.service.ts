@@ -77,10 +77,13 @@ export class AiService {
   }
 
   async updateAiConfig(body: any) {
-    // Runtime switching happens via AI_PROVIDER env; this endpoint reports
-    // what would apply so the admin portal stays honest about it.
+    // Runtime switching happens via AI_PROVIDER env; nothing is applied by
+    // this endpoint. F-5b: it used to answer success:true for that no-op —
+    // the response now says plainly that nothing was applied, while still
+    // reporting what WOULD apply so the admin portal stays honest about it.
     return {
-      success: true,
+      success: false,
+      applied: false,
       note: 'المزود النشط يُغيَّر عبر متغير البيئة AI_PROVIDER (gemini|openai|openrouter|groq) — بدون تعديل كود',
       requested: body,
       current: await this.gateway.listProviders(),
@@ -170,8 +173,75 @@ Return ONLY valid JSON with this exact structure:
     }
   }
 
+  /** Map parsed spreadsheet rows (either branch) to the checklist item shape. */
+  private spreadsheetRowsToItems(data: Record<string, unknown>[]) {
+    return data.map((row) => {
+      const name = row['Name'] || row['اسم الدواء'] || row['Item'] || row['name'] || Object.values(row)[0] || 'Unknown';
+      const qty = row['Quantity'] || row['الكمية'] || row['Qty'] || row['quantity'] || 1;
+      const notes = row['Notes'] || row['ملاحظات'] || '';
+      return {
+        medicine_id: null,
+        raw_name_string: String(name),
+        requested_quantity: parseInt(String(qty), 10) || 1,
+        notes: String(notes)
+      };
+    });
+  }
+
+  /** Minimal CSV reader (quoted fields, escaped quotes, CRLF, BOM) → header-keyed rows, same shape as the xlsx branch. */
+  private parseCsvToRows(text: string): Record<string, unknown>[] {
+    const clean = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (clean[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+        } else field += ch;
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field); field = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && clean[i + 1] === '\n') i++;
+        row.push(field); field = '';
+        rows.push(row); row = [];
+      } else field += ch;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    const headers = (rows[0] || []).map((h) => h.trim());
+    const data: Record<string, unknown>[] = [];
+    for (const r of rows.slice(1)) {
+      if (data.length >= 1_000) break;
+      const record: Record<string, unknown> = {};
+      headers.forEach((header, index) => { if (header) record[header] = r[index] ?? ''; });
+      if (Object.values(record).some((value) => value !== '')) data.push(record);
+    }
+    return data;
+  }
+
   async parseExcel(fileBuffer: Buffer) {
     try {
+      // F-5: the upload gate accepts .xls/.csv as well as .xlsx, but only the
+      // OOXML branch was ever implemented, so .xls/.csv uploads always failed
+      // 'excel_unreadable'. CSV now gets a real parser; a true .xls (OLE2
+      // compound file) is refused with an explicit convert instruction
+      // instead of a fake parse failure — no .xls reader exists among the
+      // backend's dependencies (exceljs reads OOXML only).
+      if (fileBuffer.length >= 4 && fileBuffer[0] === 0xd0 && fileBuffer[1] === 0xcf && fileBuffer[2] === 0x11 && fileBuffer[3] === 0xe0) {
+        throw codedError('BAD_REQUEST', 'xls_not_supported_convert_to_xlsx');
+      }
+      const isOoxml = fileBuffer.length >= 2 && fileBuffer[0] === 0x50 && fileBuffer[1] === 0x4b; // 'PK' zip container
+      if (!isOoxml) {
+        const csvData = this.parseCsvToRows(fileBuffer.toString('utf8'));
+        // A text buffer with no data rows is not a spreadsheet at all — keep
+        // the long-standing 'excel_unreadable' verdict for it (spec-pinned).
+        if (!csvData.length) throw codedError('BAD_REQUEST', 'excel_unreadable');
+        return { success: true, items: this.spreadsheetRowsToItems(csvData) };
+      }
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(fileBuffer as any);
       const sheet = workbook.worksheets[0];
@@ -191,20 +261,7 @@ Return ONLY valid JSON with this exact structure:
         if (Object.values(record).some((value) => value !== null && value !== undefined && value !== '')) data.push(record);
       });
 
-      // Map basic excel row to the requested checklist array format
-      const items = data.map((row) => {
-        const name = row['Name'] || row['اسم الدواء'] || row['Item'] || row['name'] || Object.values(row)[0] || 'Unknown';
-        const qty = row['Quantity'] || row['الكمية'] || row['Qty'] || row['quantity'] || 1;
-        const notes = row['Notes'] || row['ملاحظات'] || '';
-        return {
-          medicine_id: null,
-          raw_name_string: String(name),
-          requested_quantity: parseInt(String(qty), 10) || 1,
-          notes: String(notes)
-        };
-      });
-
-      return { success: true, items };
+      return { success: true, items: this.spreadsheetRowsToItems(data) };
     } catch (e) {
       if (e instanceof HttpException) throw e;
       this.logger.error('Failed to parse Excel file', e);

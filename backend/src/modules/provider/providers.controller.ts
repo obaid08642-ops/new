@@ -5,6 +5,7 @@ import { ProviderType, ProviderStatus, UserRole } from '../../common/enums';
 import { AdminCreateDto } from './providers.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 @Controller('providers')
 @Roles(UserRole.ADMIN)
 @UseGuards(JwtAuthGuard)
@@ -101,6 +102,13 @@ export class ProvidersSeedController {
   /** Admin: seed sample lab/radiology/home_care/hospital providers (idempotent — skips existing). */
   @Post('admin/seed-demo')
   @Roles(UserRole.ADMIN)
+  // S4-6: this route fabricates ACTIVE, licence-verified providers. A bare ADMIN role
+  // check is not enough — require the platform-settings permission AND a fresh step-up,
+  // on top of the F17 test-mode-only registration above. Under owner decision 29 the
+  // built-in ADMIN role grants [], so in practice this means super_admin/owner or a
+  // custom role holding settings.edit.
+  @RequirePermissions(Permission.SETTINGS_EDIT)
+  @StepUp()
   seedDemo() {
     return this.svc.seedDemoProviders();
   }

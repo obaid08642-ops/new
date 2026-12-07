@@ -124,7 +124,9 @@ export class CatalogsController {
       code: c.code,
       name_ar: c.name_ar,
       name_en: c.name_en,
-      image_url: c.logo_url || c.image_url || `https://cdn.nabd.plus/insurance/${c.code}.png`,
+      // CAT F4: no fabricated CDN URL — a company without a stored logo has no
+      // image (null), never a guessed cdn.nabd.plus path that 404s.
+      image_url: c.logo_url || c.image_url || null,
       is_active: c.is_active !== false,
       plans: (byCompany.get(c.id) || []).sort((a: any, b: any) => (a.tier_level || 0) - (b.tier_level || 0)).map(toPublicCatalogRow),
     }));

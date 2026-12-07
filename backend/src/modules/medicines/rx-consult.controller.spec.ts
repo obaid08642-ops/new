@@ -73,3 +73,46 @@ describe('RxConsultController', () => {
     expect([keyOf({ category: 'C', sub_category: 'S' }), keyOf({ category: 'C', sub_category: '' }), keyOf({ category: 'C' })]).toEqual(['S', 'C', 'C']);
   });
 });
+
+/**
+ * F-B2-4: the @Public lookup must apply the public-catalogue gate (not-deleted +
+ * public-eligibility + medical-review approved), like every other public medicines
+ * read. The fake above only evaluates $or; this one evaluates the whole filter the
+ * way MongoDB would, so a non-public record must answer 404 — no existence oracle.
+ */
+describe('RxConsultController public gate (F-B2-4)', () => {
+  const matches = (doc: any, q: any): boolean => Object.entries(q).every(([k, v]: [string, any]) => {
+    if (k === '$or') return v.some((c: any) => matches(doc, c));
+    if (v && typeof v === 'object' && '$ne' in v) return doc[k] !== v.$ne;
+    if (v && typeof v === 'object' && '$in' in v) return v.$in.includes(doc[k]);
+    return doc[k] === v;
+  });
+  const strictConn = (meds: any[]) => ({
+    collection: (name: string) => {
+      if (name === 'medicines') return { findOne: async (q: any) => meds.find((m) => matches(m, q)) ?? null };
+      if (name === 'system_configs') return { findOne: async () => null };
+      throw new Error(`unexpected collection ${name}`);
+    },
+  }) as any;
+  const PUBLIC_RX = { ...RX, is_deleted: false, public_eligibility: true, medical_review_status: 'approved' };
+
+  it('a public, approved Rx medicine still resolves', async () => {
+    const c = new RxConsultController(strictConn([PUBLIC_RX]));
+    await expect(c.consultSpecialty('m1')).resolves.toEqual(expect.objectContaining({ medicine_id: 'm1', requires_prescription: true }));
+  });
+
+  it('a non-public-eligible medicine is a 404, not an oracle', async () => {
+    const c = new RxConsultController(strictConn([{ ...PUBLIC_RX, public_eligibility: false }]));
+    await expect(c.consultSpecialty('m1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('an unapproved medicine is a 404', async () => {
+    const c = new RxConsultController(strictConn([{ ...PUBLIC_RX, medical_review_status: 'pending' }]));
+    await expect(c.consultSpecialty('augmentin')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('a soft-deleted medicine is a 404', async () => {
+    const c = new RxConsultController(strictConn([{ ...PUBLIC_RX, is_deleted: true }]));
+    await expect(c.consultSpecialty('m1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

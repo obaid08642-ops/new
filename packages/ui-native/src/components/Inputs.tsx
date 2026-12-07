@@ -22,7 +22,7 @@ import type {
 } from '../../../ui/components/contract';
 import Svg, { Path } from 'react-native-svg';
 
-import { tokens, type ThemeName } from '../../../design-tokens/dist/ts/tokens';
+import { tokens, type ThemeName } from '@nabd/design-tokens';
 import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX } from '../../../ui/icons/fill';
 import { Icon } from '../Icon';
 

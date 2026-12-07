@@ -21,4 +21,28 @@ describe('AiService Excel parsing', () => {
       response: { code: 'BAD_REQUEST', message: 'excel_unreadable' },
     });
   });
+
+  it('F-5: parses a CSV upload (the gate accepts .csv) into the same item shape', async () => {
+    const service = new AiService({ collection: jest.fn() } as any, {} as any);
+    const csv = 'Name,Quantity,Notes\n"Panadol, Extra",3,"after food"\nAspirin,1,\n';
+
+    const result = await service.parseExcel(Buffer.from(csv, 'utf8'));
+
+    expect(result).toEqual({
+      success: true,
+      items: [
+        { medicine_id: null, raw_name_string: 'Panadol, Extra', requested_quantity: 3, notes: 'after food' },
+        { medicine_id: null, raw_name_string: 'Aspirin', requested_quantity: 1, notes: '' },
+      ],
+    });
+  });
+
+  it('F-5: a true .xls (OLE2) buffer gets the explicit convert instruction, not a fake parse failure', async () => {
+    const service = new AiService({ collection: jest.fn() } as any, {} as any);
+    const ole2 = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(64)]);
+
+    await expect(service.parseExcel(ole2)).rejects.toMatchObject({
+      response: { code: 'BAD_REQUEST', message: 'xls_not_supported_convert_to_xlsx' },
+    });
+  });
 });

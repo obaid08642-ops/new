@@ -44,6 +44,14 @@ describe('LabsService technicians (R7-3)', () => {
       .rejects.toThrow(new ForbiddenException('technician_not_on_team'));
   });
 
+  it('CAT F2: refuses to assign a technician to a closed (REPORTED) booking', async () => {
+    const booking = { id: 'b-1', provider_account_id: 'lab-1', state: 'REPORTED', save: jest.fn() };
+    const service = serviceFor({ booking });
+    await expect(service.assignTechnician('b-1', { id: 'lab-1', role: 'lab' }, {}))
+      .rejects.toThrow(new BadRequestException('cannot_assign_in_REPORTED'));
+    expect(booking.save).not.toHaveBeenCalled();
+  });
+
   it('rejects zero/missing GPS coordinates', async () => {
     const booking = { id: 'b-1', provider_account_id: 'lab-1', save: jest.fn() };
     const service = serviceFor({ booking });

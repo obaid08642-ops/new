@@ -616,10 +616,18 @@ export class OrdersService {
     return this.transition(orderId, OrderState.ASSIGNED_TO_DELIVERY, by);
   }
 
-  async updateDelivery(orderId: string, state: DeliveryState, location?: any) {
+  async updateDelivery(orderId: string, state: DeliveryState, location?: any, user?: any) {
     const order = await this.orderModel.findOne({ id: orderId });
     if (!order) throw new NotFoundException();
     await this.assertNotCanonicalPharmacyOrder(order);
+    // B5-M7: the route is DELIVERY/ADMIN-gated, but the assigned driver was never checked —
+    // any driver could re-state and re-locate another driver's delivery (the controller did
+    // not even receive the user). Only the delivery's own driver, or an admin, may update it.
+    const role = String(user?.role || '').toLowerCase();
+    if (role !== 'admin' && role !== 'super_admin') {
+      const assigned = await this.delModel.findOne({ order_id: orderId });
+      if (!user || !assigned || assigned.driver_id !== user.id) throw new ForbiddenException('delivery_not_assigned');
+    }
     const del = await this.delModel.findOneAndUpdate(
       { order_id: orderId },
       { $set: { state, ...(location ? { current_location: location } : {}) } },

@@ -8,6 +8,7 @@ describe('FacilityOps Services', () => {
   let shiftsSvc: ShiftsService;
   let surgeriesSvc: SurgeriesService;
 
+  const mockUsersFindOne = jest.fn().mockResolvedValue({ _id: 'u1' });
   const mockModel = {
     find: jest.fn().mockReturnThis(),
     findOne: jest.fn(),
@@ -18,6 +19,9 @@ describe('FacilityOps Services', () => {
     sort: jest.fn().mockReturnThis(),
     limit: jest.fn().mockReturnThis(),
     lean: jest.fn(),
+    // Mongoose models expose .db in production; bookSurgery's patient/surgeon
+    // existence checks (F-EH-11) read users through it.
+    db: { collection: jest.fn(() => ({ findOne: mockUsersFindOne })) },
   };
 
   beforeEach(async () => {
@@ -71,13 +75,54 @@ describe('FacilityOps Services', () => {
 
   describe('SurgeriesService', () => {
     it('bookSurgery should book if no conflict', async () => {
-      mockModel.findOne.mockResolvedValueOnce(null);
+      mockModel.find.mockResolvedValueOnce([]);
       mockModel.create.mockResolvedValueOnce({ id: 'surg1' });
       const res = await surgeriesSvc.bookSurgery('fac1', {
         patient_id: 'p1', primary_surgeon_id: 'd1', ot_room_number: 'OT-1',
-        scheduled_at: new Date(), duration_mins: 60
+        scheduled_at: new Date(Date.now() + 3600_000), duration_mins: 60
       });
       expect(res).toBeDefined();
+    });
+
+    it('F-EH-11: bookSurgery rejects when a NON-first candidate overlaps (the old findOne check missed it)', async () => {
+      const start = new Date(Date.now() + 3600_000);
+      mockModel.find.mockResolvedValueOnce([
+        // first candidate ends before the new start — no overlap
+        { scheduled_at: new Date(start.getTime() - 7200_000), duration_mins: 60 },
+        // second candidate overlaps the new window
+        { scheduled_at: new Date(start.getTime() + 1800_000), duration_mins: 60 },
+      ]);
+      await expect(surgeriesSvc.bookSurgery('fac1', {
+        patient_id: 'p1', primary_surgeon_id: 'd1', ot_room_number: 'OT-1',
+        scheduled_at: start, duration_mins: 60
+      })).rejects.toThrow(BadRequestException);
+    });
+
+    it('F-EH-11: bookSurgery 404s an unknown patient', async () => {
+      mockUsersFindOne.mockResolvedValueOnce(null);
+      await expect(surgeriesSvc.bookSurgery('fac1', {
+        patient_id: 'ghost', primary_surgeon_id: 'd1', ot_room_number: 'OT-1',
+        scheduled_at: new Date(Date.now() + 3600_000), duration_mins: 60
+      })).rejects.toThrow(NotFoundException);
+    });
+
+    it('F-EH-11: bookSurgery rejects a non-positive duration', async () => {
+      await expect(surgeriesSvc.bookSurgery('fac1', {
+        patient_id: 'p1', primary_surgeon_id: 'd1', ot_room_number: 'OT-1',
+        scheduled_at: new Date(Date.now() + 3600_000), duration_mins: 0
+      })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('ShiftsService updateShift (F-EH-6)', () => {
+    it('rejects a malformed start_time the create path would refuse', async () => {
+      mockModel.findOne.mockResolvedValueOnce({ id: 'shift1', facility_id: 'fac1', user_id: 'u1' });
+      await expect(shiftsSvc.updateShift('fac1', 'shift1', { start_time: '8am' } as any)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects an invalid day_of_week', async () => {
+      mockModel.findOne.mockResolvedValueOnce({ id: 'shift1', facility_id: 'fac1', user_id: 'u1' });
+      await expect(shiftsSvc.updateShift('fac1', 'shift1', { day_of_week: 'Funday' } as any)).rejects.toThrow(BadRequestException);
     });
   });
 });

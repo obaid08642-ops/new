@@ -38,7 +38,7 @@ import {
   XIcon,
 } from './phosphorGlyphs';
 
-import { tokens, type ThemeName } from '../../design-tokens/dist/ts/tokens';
+import { tokens, type ThemeName } from '@nabd/design-tokens';
 import {
   ILLUSTRATED,
   ILLUSTRATED_ICONS,

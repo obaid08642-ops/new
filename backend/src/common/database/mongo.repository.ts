@@ -26,7 +26,11 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
   }
 
   updateOne(filterQuery: FilterQuery<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
-    return this.model.findOneAndUpdate(filterQuery, updateQuery, { new: true, ...options });
+    // F-A4: this is updateOne — it returns an UpdateResult (matched/modified counts) and
+    // fires updateOne middleware, NOT findOneAndUpdate. Callers that need the updated
+    // document back use findOneAndUpdate()/updateById() below. (Every in-tree caller of
+    // repository.updateOne ignores the result or treats it opaquely — verified by grep.)
+    return this.model.updateOne(filterQuery, updateQuery, options as any);
   }
 
   updateById(id: string, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
@@ -62,7 +66,11 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
   }
 
   softDelete(id: string): any {
-    return this.model.findByIdAndUpdate(id, { deletedAt: new Date() });
+    // The AuditPlugin's fields are is_deleted/deleted_at (snake_case) and its
+    // query hooks filter on is_deleted — the old write set a camelCase
+    // `deletedAt` no schema defines, so "soft-deleted" rows stayed fully
+    // visible to every hooked query.
+    return this.model.findByIdAndUpdate(id, { is_deleted: true, deleted_at: new Date() }, { new: true });
   }
   
   count(filterQuery?: FilterQuery<T>): any {

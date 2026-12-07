@@ -170,7 +170,31 @@ export class ConsistencyService {
           : o.kind === 'nursing' ? this.home
           : this.appts;
         const field = o.kind === 'consultation' ? 'status' : 'state';
-        await Model.updateOne({ id: o.id }, { $set: { [field]: 'CANCELLED' }, $push: { state_history: { from: 'orphan', to: 'CANCELLED', by_role: 'system', at: new Date(), note: 'orphan_owner_missing' } } });
+        // F-4: the cancellation used to be a bare updateOne — no workflow
+        // transition, no service.cancelled event, no notification — so a
+        // "fixed" orphan reappeared in this module's own mismatch audit (a
+        // cancelled booking with no cancellation event) and the parties were
+        // never told. It now routes through the workflow engine's transition
+        // (the canonical system-cancel path): the write runs as the
+        // transition's mutation and service.cancelled is emitted for it. A
+        // booking whose current state has no legal path to CANCELLED fails
+        // per-item and stays visible in the audit instead of being forced.
+        const row: any = await Model.findOne({ id: o.id }).lean();
+        if (!row) { results.push({ ...o, action: 'already_gone' }); continue; }
+        const from = String(row[field] ?? '');
+        if (/CANCELLED/i.test(from)) { results.push({ ...o, action: 'already_cancelled' }); continue; }
+        await this.engine.transition({
+          kind: o.kind,
+          entity_id: o.id,
+          from_domain: from,
+          to_domain: 'CANCELLED',
+          actor_role: 'system',
+          reason: 'orphan_owner_missing',
+          patient_account_id: o.missing_owner,
+          mutate: async () => {
+            await Model.updateOne({ id: o.id }, { $set: { [field]: 'CANCELLED' }, $push: { state_history: { from, to: 'CANCELLED', by_role: 'system', at: new Date(), note: 'orphan_owner_missing' } } });
+          },
+        });
         results.push({ ...o, action: 'cancelled' });
       } catch (e: any) { results.push({ ...o, action: 'failed', error: String(e?.message || e) }); }
     }

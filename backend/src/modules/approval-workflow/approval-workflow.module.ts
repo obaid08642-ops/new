@@ -230,9 +230,16 @@ export class ApprovalWorkflowService {
     return this.reqModel.find({ submitted_by: userId }).sort({ createdAt: -1 }).lean();
   }
 
-  async getRequestDetails(id: string) {
+  async getRequestDetails(id: string, user?: { id?: string; role?: string }) {
     const req = await this.reqModel.findOne({ id: { $eq: id } }).lean();
     if (!req) throw new NotFoundException('Request not found');
+    // The detail carries the full request incl. edit_data: only its submitter or an
+    // admin may read it. Everyone else gets the same 404 as a missing request, so
+    // the endpoint is not an existence oracle either (audit5 ADMIN F-5 / S4-7).
+    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    if (!isAdmin && (!user?.id || (req as any).submitted_by !== user.id)) {
+      throw new NotFoundException('Request not found');
+    }
     return req;
   }
 
@@ -372,8 +379,8 @@ export class ApprovalWorkflowController {
   }
 
   @Get('requests/:id')
-  details(@Param('id') id: string) {
-    return this.svc.getRequestDetails(id);
+  details(@CurrentUser() u: any, @Param('id') id: string) {
+    return this.svc.getRequestDetails(id, u);
   }
 
   @RequirePermissions(Permission.CATALOG_APPROVE)

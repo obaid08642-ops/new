@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import type { ButtonProps, IconButtonProps, Size, Variant } from '../../../ui/components/contract';
-import { tokens, type ThemeName } from '../../../design-tokens/dist/ts/tokens';
+import { tokens, type ThemeName } from '@nabd/design-tokens';
 import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX, type FillIconName } from '../../../ui/icons/fill';
 import type { IconName } from '../../../ui/icons/names';
 import { Icon, Spinner } from '../Icon';

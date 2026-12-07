@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { AccessibilityInfo, Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
 
-import { tokens } from '../../design-tokens/dist/ts/tokens';
+import { tokens } from '@nabd/design-tokens';
 
 /**
  * The shared motion of the native components (owner, 2026-10-26). Durations, easing, the press scale and the enter offset are the

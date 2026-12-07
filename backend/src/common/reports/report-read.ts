@@ -69,7 +69,17 @@ export async function cachedReport<T>(conn: Connection, key: string, params: unk
   const staleMax = (Number(process.env.REPORT_STALE_MAX_SEC) || 86_400) * 1000;
   const prev: any = await col.findOne({ _id: id } as any).catch(() => null);
   const age = prev ? now() - new Date(prev.computedAt).getTime() : Infinity;
-  const meta = (p: any, stale: boolean) => ({ ...(p.data as object), _snapshot: { computed_at: new Date(p.computedAt).toISOString(), stale } }) as any;
+  // F-B11: only plain-object results can be spread next to _snapshot. An array
+  // result spread into an object becomes index-keyed garbage and a primitive
+  // becomes {} — so non-object results are wrapped as { data, _snapshot }
+  // instead of being silently reshaped on every snapshot hit/stale serve.
+  const meta = (p: any, stale: boolean) => {
+    const snap = { computed_at: new Date(p.computedAt).toISOString(), stale };
+    const d = p.data;
+    const isPlainObject = d !== null && typeof d === 'object' && !Array.isArray(d)
+      && (Object.getPrototypeOf(d) === Object.prototype || Object.getPrototypeOf(d) === null);
+    return (isPlainObject ? { ...d, _snapshot: snap } : { data: d, _snapshot: snap }) as any;
+  };
   if (prev && age < ttlSec * 1000) { reportStats.snapshotHit++; return meta(prev, false); }
   const running = inflight.get(id);
   if (running) { reportStats.coalesced++; return (await running) as any; }

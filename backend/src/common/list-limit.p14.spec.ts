@@ -1,7 +1,7 @@
 import { Controller, Get, INestApplication, Query } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { capListLimits, LIST_LIMIT_CEILING, listLimitMiddleware } from './list-limit.middleware';
+import { capListLimits, capListLimitValues, LIST_LIMIT_CEILING, listLimitMiddleware, stripLineSeparatorsFromValues } from './list-limit.middleware';
 
 /** P14.25: no list endpoint can be asked for an unbounded page. */
 describe('list limit ceiling (P14.25)', () => {
@@ -12,6 +12,21 @@ describe('list limit ceiling (P14.25)', () => {
     expect(capListLimits('/api/v1/x?limit=abc')).toBe('/api/v1/x?limit=abc');
     expect(capListLimits('/api/v1/x')).toBe('/api/v1/x');
     expect(capListLimits('/api/v1/x?limit=1e9')).toBe(`/api/v1/x?limit=${LIST_LIMIT_CEILING}`);
+  });
+
+  it('caps values on an already-parsed query object (Fastify parity, F-A5)', () => {
+    const q: Record<string, unknown> = { limit: '1000000', per_page: 5000, page: '900000', take: 'abc', q: 'a' };
+    capListLimitValues(q);
+    expect(q).toEqual({ limit: String(LIST_LIMIT_CEILING), per_page: String(LIST_LIMIT_CEILING), page: '900000', take: 'abc', q: 'a' });
+    const ok: Record<string, unknown> = { limit: '50' };
+    capListLimitValues(ok);
+    expect(ok).toEqual({ limit: '50' });
+  });
+
+  it('strips line separators from parsed query values (Fastify parity, F-A5)', () => {
+    const q: Record<string, unknown> = { q: 'a\u2028b\u2029c', limit: '5' };
+    stripLineSeparatorsFromValues(q);
+    expect(q).toEqual({ q: 'a b c', limit: '5' });
   });
 
   it('a route reading @Query("limit") sees the capped value', async () => {

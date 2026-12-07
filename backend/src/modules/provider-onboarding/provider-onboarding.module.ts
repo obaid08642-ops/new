@@ -140,7 +140,7 @@ export class ProviderOnboardingService {
   async step2(user: any, body: any) {
     const profile = await this.providerModel.findOne({ user_id: user.id });
     if (!profile) throw new NotFoundException('profile_not_started');
-    const fields = ['name_ar', 'name_en', 'city', 'district', 'address', 'location', 'license_number', 'license_documents', 'coverage_radius_km', 'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'bio', 'languages', 'iban', 'bank_account_name', 'pharmacy_type', 'cr_number', 'moh_license_number', 'sfda_license_number', 'tax_number',
+    const fields = ['name_ar', 'name_en', 'city', 'district', 'address', 'location', 'license_number', 'license_documents', 'license_documents_typed', 'coverage_radius_km', 'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'bio', 'languages', 'iban', 'bank_account_name', 'pharmacy_type', 'cr_number', 'moh_license_number', 'sfda_license_number', 'tax_number',
       // widened: fields the apps already sent but that were silently dropped
       'clinic_images', 'scfhs_license_number', 'national_id', 'gender', 'clinic_name',
       'display_name_ar', 'display_name_en', 'profile_photo', 'logo',
@@ -320,6 +320,9 @@ export class ProviderOnboardingService {
       this.snapshotStep(profile, 'submit', { signer_name: body.signer_name, signer_role: body.signer_role, lat: body.lat, lng: body.lng });
     }
     await profile.save();
+    // A2-3/U-32: typed registration uploads become per-document KYC rows, so each submitted
+    // file carries its own review status from the moment of submission.
+    await this.createKycDocumentRows(user, profile);
     // These are required review artifacts. Fail visibly rather than leaving a
     // pending profile that cannot be found by moderation or contract review.
     await this.mirrorToModerationQueue(user, profile);
@@ -328,6 +331,52 @@ export class ProviderOnboardingService {
     await this.scfhs.recordAtSubmission(profile.toObject()).catch(() => null);
     this.bus.emit({ type: 'provider.submitted_for_review', entity_type: 'provider', entity_id: profile.id, actor_account_id: user.id, actor_role: 'provider', meta: { type: profile.type } }).catch(() => null);
     return profile.toObject();
+  }
+
+  /**
+   * A2-3/U-32: create provider_documents rows from the profile's TYPED registration uploads.
+   * Registration documents used to persist only as the untyped license_documents URL array on
+   * the onboarding profile, so per-document review status did not exist for submitted files
+   * and the KYC `missing` list kept showing every required document as missing until the
+   * provider re-uploaded it in Certificates. Positional typing of the untyped array was
+   * rejected as unsound (wizards compact it with filter(Boolean); wizard order ≠ required
+   * order) — only entries the wizard explicitly typed become rows. Legacy profiles without
+   * the typed array get no rows here; they gain rows on resubmission or via Certificates.
+   * Idempotent: a live (non-rejected/superseded) row for (account, doc_type) is kept; a
+   * pending/needs-replacement row pointing at a different storage object is re-pointed,
+   * mirroring uploadDocument's replace semantics. Entries whose doc_type is not a real
+   * ProviderDocumentType, or whose storage object does not exist / is not the user's, are
+   * skipped — a row is never fabricated.
+   */
+  private async createKycDocumentRows(user: any, profile: any): Promise<void> {
+    const typed: Array<{ doc_type?: unknown; storage_id?: unknown }> =
+      Array.isArray((profile as any).license_documents_typed) ? (profile as any).license_documents_typed : [];
+    if (!typed.length) return;
+    const { ProviderDocumentType } = await import('../provider/provider.enums');
+    const validTypes = new Set<string>(Object.values(ProviderDocumentType));
+    const db = this.providerModel.db;
+    const docsCol = db.collection('provider_documents');
+    const storageCol = db.collection('storage_objects');
+    const now = new Date();
+    for (const entry of typed) {
+      const docType = String(entry?.doc_type || '');
+      const storageId = String(entry?.storage_id || '');
+      if (!validTypes.has(docType) || !storageId) continue;
+      const stored = await storageCol.findOne({ id: storageId } as any).catch(() => null);
+      if (!stored || (stored.owner_id && stored.owner_id !== user.id)) continue;
+      const existing = await docsCol.find({ account_id: user.id, doc_type: docType } as any).sort({ createdAt: -1 }).limit(1).toArray();
+      const row = existing[0];
+      if (row && !['rejected', 'superseded'].includes(String(row.review_status))) {
+        if (row.storage_object_id !== storageId && ['pending', 'needs_replacement'].includes(String(row.review_status))) {
+          await docsCol.updateOne({ id: row.id } as any, { $set: { storage_object_id: storageId, updatedAt: now } });
+        }
+        continue;
+      }
+      await docsCol.insertOne({
+        id: uuidv4(), account_id: user.id, doc_type: docType, storage_object_id: storageId,
+        review_status: 'pending', createdAt: now, updatedAt: now,
+      } as any);
+    }
   }
 
   /** The agreement text and acceptance, and the clean signature, a contract is made from (typed errors when either is missing). */

@@ -89,16 +89,22 @@ describe('the admin console still sees the review state it edits', () => {
     const ctx: any = { switchToHttp: () => ({ getRequest: () => req }) };
     return lastValueFrom(new StripInternalReviewFieldsInterceptor().intercept(ctx, { handle: () => of(body) } as any) as any);
   };
-  it('an admin caller and an /admin/ route get the whole row; a patient, a provider and a guest get it stripped', async () => {
+  it('an admin caller gets the whole row; a patient, a provider and a guest get it stripped — even on an /admin/ path', async () => {
     expect(await run({ user: { role: 'admin' }, originalUrl: '/api/v1/labs/services' }, labRow)).toEqual(labRow);
     expect(await run({ user: { role: 'super_admin' }, originalUrl: '/api/v1/nursing/services' }, nurseRow)).toEqual(nurseRow);
-    expect(await run({ user: { role: 'lab' }, originalUrl: '/api/v1/labs/admin/catalog/x?y=1' }, labRow)).toEqual(labRow);   // the editors live on the vertical's controller
+    // The catalogue editors live on the vertical's controller under /admin/ paths, but the console's
+    // caller is an admin account. A non-admin role on the same path is stripped: the URL alone must
+    // never open the pass-through (audit5 F-B7 — a route or rewrite adding an `admin` segment to a
+    // patient/provider surface silently stopped stripping for everyone).
+    const viaAdminPath = await run({ user: { role: 'lab' }, originalUrl: '/api/v1/labs/admin/catalog/x?y=1' }, labRow);
+    expect(keysDeep(viaAdminPath).filter((k) => FORBIDDEN.test(k))).toEqual([]);
     for (const role of ['patient', 'lab', 'radiology', 'nurse', 'doctor', 'pharmacy', undefined]) {
       const out = await run({ user: role ? { role } : undefined, originalUrl: '/api/v1/labs/services' }, labRow);
       expect(keysDeep(out).filter((k) => FORBIDDEN.test(k))).toEqual([]);
     }
     expect(seesReviewState(undefined)).toBe(false);
-    expect(seesReviewState({ originalUrl: '/api/v1/labs/administration' })).toBe(false);   // only a real /admin/ segment
+    expect(seesReviewState({ originalUrl: '/api/v1/labs/admin/catalog/x' })).toBe(false);   // no caller -> no pass-through, whatever the path
+    expect(seesReviewState({ user: { role: 'patient' }, originalUrl: '/api/v1/admin/users' })).toBe(false);
   });
 });
 
