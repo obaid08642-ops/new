@@ -5,7 +5,7 @@ import { PharmacyOfferService } from '../pharmacy/services/pharmacy-offer.servic
 import { JwtAuthGuard, CurrentUser, Public, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { RedisCacheInterceptor } from '../../common/redis-cache.interceptor';
-import { RespondToBroadcastDto, ClaimReferralDto, UpdateFlagDto, EnrollProgramDto, CompleteSessionDto, MatchPharmacyDto, MatchNurseDto, VerifyNurseAttendanceDto, VerifyBarcodeDto, VerifyLabResultsDto, EnrollCorporateDto, CreateAdBidDto} from './nabd-extensions.dto';
+import { RespondToBroadcastDto, UpdateFlagDto, EnrollProgramDto, CompleteSessionDto, MatchPharmacyDto, MatchNurseDto, VerifyNurseAttendanceDto, VerifyBarcodeDto, VerifyLabResultsDto, EnrollCorporateDto, CreateAdBidDto} from './nabd-extensions.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 @Controller()
@@ -29,19 +29,11 @@ export class NabdExtensionsController {
     return this.svc.logActivity('notifications.read', user.id, undefined, { notificationId: id });
   }
 
-  @SelfService()
-  @Post('referral/code')
-  async getReferralCode(@CurrentUser() user: any) {
-    const code = await this.svc.generateReferralCode(user.id);
-    return { code };
-  }
-
-  @SelfService()
-  @Post('referral/claim')
-  async claimReferral(@CurrentUser() user: any, @Body() body: ClaimReferralDto) {
-    if (!body.code) throw new BadRequestException('Referral code is required');
-    return this.svc.claimReferral(user.id, body.code);
-  }
+  // B5-H5-adjacent (BACKEND-2 referral duplicate): POST /referral/code and /referral/claim
+  // used to live here — an unguarded duplicate of the canonical referral programme
+  // (modules/referral: loyalty points, first-completed-booking trigger, one-person rule)
+  // that instantly credited 50 SAR wallet cash to BOTH parties at claim time. The routes
+  // and their service methods are removed; clients use /referrals/my + /referrals/apply.
 
   @Public()
   @Get('config/flags')
