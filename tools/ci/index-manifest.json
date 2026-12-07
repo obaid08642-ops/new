@@ -3158,7 +3158,6 @@
         "backend/src/modules/medicines/medicines.service.ts",
         "backend/src/modules/medicines/rx-consult.controller.ts",
         "backend/src/modules/orders/ordered-count.ts",
-        "backend/src/modules/pharmacy/pharmacy.controllers.ts",
         "backend/src/modules/pharmacy/price-review.service.ts",
         "backend/src/modules/pharmacy/services/pharmacy-inventory-ext.service.ts",
         "backend/src/modules/pharmacy/services/pharmacy-offer.service.ts",
@@ -3347,7 +3346,7 @@
         "backend/src/modules/medicines/medicines.service.ts",
         "backend/src/modules/nabd-extensions/nabd-extensions.service.ts",
         "backend/src/modules/pharmacy/pharmacy-compat.controller.ts",
-        "backend/src/modules/pharmacy/pharmacy.controllers.ts",
+        "backend/src/modules/pharmacy/price-review.service.ts",
         "backend/src/modules/pharmacy/price-review.ts",
         "backend/src/modules/provider-ops/provider-ops.module.ts"
       ],
@@ -4461,7 +4460,7 @@
       "schema_indexes": [],
       "runtime_ensures": [],
       "referenced_in": [
-        "backend/src/modules/pharmacy/pharmacy.controllers.ts",
+        "backend/src/modules/pharmacy/price-review.service.ts",
         "backend/src/modules/pharmacy/services/pharmacy-offer.service.ts"
       ],
       "covered": false
@@ -5494,7 +5493,6 @@
         "backend/src/modules/orders/orders.service.ts",
         "backend/src/modules/pharmacy/offers-detail.controller.ts",
         "backend/src/modules/pharmacy/pharmacy-delivery.ts",
-        "backend/src/modules/pharmacy/pharmacy.controllers.ts",
         "backend/src/modules/pharmacy/price-review.service.ts",
         "backend/src/modules/pharmacy/promotions-offers.controller.ts",
         "backend/src/modules/pharmacy/services/pharmacy-chat.service.ts",

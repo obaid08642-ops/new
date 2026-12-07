@@ -16,7 +16,9 @@ export class CustomServicesController {
   @Get('mine') mine(@CurrentUser() u: any, @Query('kind') k?: string) { return this.svc.mine(u, k); }
   @Get(':id') one(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.one(u, id); }
 
-  // Admin/provider list & status update
+  // Admin list & status update
+  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ORDER_REASSIGN)
   @Get('admin/list') list(@Query('kind') k?: string, @Query('status') s?: string) { return this.svc.adminList(k, s); }
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.ORDER_REASSIGN)
