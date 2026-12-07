@@ -360,8 +360,34 @@ export class ProviderOpsService {
   }
 
   // ═══ NURSING: checklists + signature + GPS + escalation ══════════════════
+  /**
+   * Ownership for every nursing op below (B5-H1): the booking must be assigned to the caller.
+   * Mirrors home-care's assertProviderMutation and the nursing-compat bind: the caller's ids are
+   * their account id plus their provider_accounts row (id and user_id); a booking that names an
+   * assignee (provider_id / nurse_id / provider_account_id) may be touched only by that assignee
+   * or an admin. A booking with no assignee yet is the unassigned pool any nursing-role caller
+   * may work (the routes already gate the role). A missing booking is a 404, not a silent no-op.
+   */
+  private async assertNursingBookingAccess(user: any, bookingId: string): Promise<any> {
+    const b: any = await this.conn.collection('homecarebookings').findOne({ id: bookingId });
+    if (!b) throw new NotFoundException('booking not found');
+    if (user?.role === 'admin' || user?.role === 'super_admin') return b;
+    const callerIds = new Set<string>([String(user?.id ?? '')]);
+    const account: any = await this.conn.collection('provider_accounts').findOne({
+      $or: [{ id: String(user?.id ?? '') }, { user_id: String(user?.id ?? '') }],
+    }).catch(() => null);
+    if (account?.id) callerIds.add(String(account.id));
+    if (account?.user_id) callerIds.add(String(account.user_id));
+    const assigned = [b.provider_id, b.nurse_id, b.provider_account_id].filter(Boolean).map(String);
+    if (assigned.length && !assigned.some((a) => callerIds.has(a))) {
+      throw new ForbiddenException('booking_not_assigned_to_provider');
+    }
+    return b;
+  }
+
   async nursingChecklist(user: any, bookingId: string, phase: 'before' | 'supplies' | 'after', items: Record<string, boolean>) {
     if (!['before', 'supplies', 'after'].includes(phase)) throw new BadRequestException('phase must be before|supplies|after');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $set: { [`checklists.${phase}`]: { items, completed_at: new Date(), by: user.id }, updatedAt: new Date() } },
@@ -372,6 +398,7 @@ export class ProviderOpsService {
   async nursingSign(user: any, bookingId: string, signatureBase64: string, signerName: string) {
     if (!signatureBase64 || signatureBase64.length < 100) throw new BadRequestException('signature required');
     if (!signerName?.trim()) throw new BadRequestException('signer name required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       {
@@ -389,6 +416,7 @@ export class ProviderOpsService {
 
   async nursingTrack(user: any, bookingId: string, lat: number, lng: number) {
     if (typeof lat !== 'number' || typeof lng !== 'number') throw new BadRequestException('lat/lng required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $push: { track_points: { lat, lng, at: new Date(), by: user.id } } as any, $set: { updatedAt: new Date() } },
@@ -398,6 +426,7 @@ export class ProviderOpsService {
 
   async nursingEscalate(user: any, bookingId: string, reason: string) {
     if (!reason?.trim()) throw new BadRequestException('reason required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $set: { emergency_escalation: { reason, by: user.id, at: new Date() }, state: 'ESCALATED', updatedAt: new Date() } },
