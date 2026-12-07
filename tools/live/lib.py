@@ -8,6 +8,19 @@ import json, os, re, time, uuid, urllib.request, urllib.error, urllib.parse
 
 BASE = os.environ.get('NABD_API', 'http://127.0.0.1:8002/api/v1')
 MAIL = os.environ.get('NABD_MAIL', '/tmp/nabd-mail.jsonl')
+# Passkeys for the gate admins. run_gate.sh enrols a software authenticator for admin@nabd.test +
+# owner@nabd.test through the product's own enrolment endpoints (tools/live/enroll_passkeys.js) right after
+# seed_admin.js, and keeps the private key in this per-run file — never in the repo. An enrolled account
+# meets two ceremonies the password-only seed never had: passkey login (auth.service.ts gives an admin
+# WITH a passkey no OTP fallback) and step-up (@StepUp() routes; audit5 S1 refuses an account with no
+# passkey outright). The helpers below complete both, the way the real admin client does.
+PASSKEY_FILE = os.environ.get('LIVE_PASSKEY_FILE') or '/tmp/nabd-live-passkeys.json'
+_LIVE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Chromium counts a virtual authenticator's assertions from the credential's signCount; the API
+# ceremonies (webauthn_assert.js) count from the key file's stored counter. Reserving a range per
+# signer keeps every presented counter strictly increasing for the server, which rejects a counter
+# that does not move (a cloned-authenticator signal).
+BROWSER_COUNTER_RANGE = 100000
 # 7C: admin hardening headers. The gate backend requires every direct
 # /api/v1/admin/* call to carry an enrolled device id (C2) and the network
 # gate token (C3). Non-admin clients are unaffected.
@@ -144,6 +157,11 @@ class Client:
         self.token, self.label = token, label
         # 7C: admin API clients carry the device + gate headers the backend requires.
         self.is_admin = admin or 'admin' in str(label or '')
+        # The gate account this session belongs to, when it has an enrolled passkey: req() then answers
+        # a @StepUp() refusal with the real step-up ceremony (step_up_token) and retries once. Set by
+        # j_admin.login for the seeded gate admins; None for every other client (patients, sub-admins
+        # created mid-journey — they hold no step-up identity and their refusals stay refusals).
+        self.stepup_email = None
 
     def req(self, method, path, body=None, headers=None, idem=True):
         # Owner decision 2026-11-09: every patient create of a booking or an order carries the refund-policy tick. The journeys play an updated client: the field is added unless the
@@ -196,6 +214,23 @@ class Client:
                     return self.req(method, path, body, headers, idem)
                 finally:
                     self._busy_tries = 0 if tries == 0 else tries
+        # Step-up (@StepUp() routes): the guard answers 403 step_up_required / step_up_invalid when the call
+        # carries no (or a spent) single-use token. The real admin client (admin/src/lib/step-up.ts) performs
+        # the passkey ceremony for the exact action and retries once with x-step-up-token; a gate client whose
+        # account has an enrolled passkey does the same here. The guard refused before the handler ran, so the
+        # retry is the first execution, with a fresh idempotency key. When the ceremony cannot complete, the
+        # original refusal is returned untouched — a step that needs step-up then fails honestly.
+        if (status == 403 and self.stepup_email and not getattr(self, '_stepup_retrying', False)
+                and not getattr(self, '_in_stepup', False) and isinstance(parsed, dict)
+                and (parsed.get('message') in ('step_up_required', 'step_up_invalid')
+                     or parsed.get('code') in ('step_up_required', 'step_up_invalid'))):
+            token = step_up_token(self, method, path)
+            if token:
+                self._stepup_retrying = True
+                try:
+                    return self.req(method, path, body, {**(headers or {}), 'x-step-up-token': token}, idem)
+                finally:
+                    self._stepup_retrying = False
         return Resp(status, parsed, hdrs)
 
     def get(self, p, **kw): return self.req('GET', p, **kw)
@@ -230,6 +265,107 @@ def mail_to(to, since, timeout=10):
                 return hits
         time.sleep(0.5)
     return []
+
+
+def passkey_entry(email):
+    """The enrolled software-authenticator record for a gate account (key file written by
+    enroll_passkeys.js), or None when this run has none for the account."""
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            return (json.load(f).get('accounts') or {}).get((email or '').lower())
+    except Exception:
+        return None
+
+
+def webauthn_assertion(email, challenge):
+    """One assertion from the gate account's enrolled authenticator (tools/live/webauthn_assert.js),
+    as an AuthenticationResponseJSON dict — or None when the account has no usable credential here."""
+    import subprocess
+    if not challenge or not passkey_entry(email):
+        return None
+    try:
+        out = subprocess.run(['node', os.path.join(_LIVE_DIR, 'webauthn_assert.js')],
+                             input=json.dumps({'email': email, 'challenge': challenge}),
+                             capture_output=True, text=True, timeout=30)
+        if out.returncode == 0:
+            return json.loads(out.stdout)
+    except Exception:
+        pass
+    return None
+
+
+def step_up_token(client, method, path):
+    """The step-up ceremony of the real admin client (admin/src/lib/step-up.ts), server to server:
+    assertion options for the signed-in admin, one assertion from the enrolled authenticator, then
+    the single-use token bound to the exact action the guard recomputes from the request —
+    `METHOD:/api/v1/<concrete path>` (query excluded). Returns the token, or None when any leg
+    fails (no passkey, refused assertion): the caller then surfaces the guard's original refusal."""
+    email = getattr(client, 'stepup_email', None)
+    if not email:
+        return None
+    p = path
+    if p.startswith('http'):
+        p = urllib.parse.urlparse(p).path
+    elif not p.startswith('/api/v1'):
+        p = '/api/v1' + p
+    action = f"{method}:{p.split('?')[0]}"
+    client._in_stepup = True
+    try:
+        r = client.post('/auth/step-up/options', {})
+        assertion = webauthn_assertion(email, r.get('challenge')) if r.ok else None
+        if not assertion:
+            return None
+        r = client.post('/auth/step-up/issue', {'identifier': email, 'action': action, 'response': assertion})
+        return r.get('token') if r.ok else None
+    finally:
+        client._in_stepup = False
+
+
+def browser_passkey_authenticator(ctx, page, email):
+    """Register the gate account's enrolled passkey as a Chromium virtual authenticator (CDP
+    WebAuthn), so the real browser login's passkey step completes against the same credential the
+    API ceremonies use. The stored counter first jumps BROWSER_COUNTER_RANGE ahead and the browser
+    counts from the pre-jump value: browser assertions (j_admin_clicks runs last in its shard) stay
+    below every later API assertion, so the server's monotonic-counter check holds for both
+    signers. Returns False — a failed step, never a silent skip — when no credential is enrolled."""
+    import base64
+    entry = passkey_entry(email)
+    if not entry:
+        step('browser passkey: enrolled credential present for the virtual authenticator', False,
+             f'no passkey for {email} in {PASSKEY_FILE} (enroll_passkeys.js runs at gate setup)')
+        return False
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            data = json.load(f)
+        acct = data['accounts'][email.lower()]
+        start = int(acct.get('counter') or 0)
+        acct['counter'] = start + BROWSER_COUNTER_RANGE
+        tmp = PASSKEY_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf8') as f:
+            json.dump(data, f)
+        os.replace(tmp, PASSKEY_FILE)
+        os.chmod(PASSKEY_FILE, 0o600)
+    except Exception as e:
+        step('browser passkey: counter range reserved for the virtual authenticator', False, str(e))
+        return False
+    credential = {
+        'credentialId': entry['credential_id'],
+        'isResidentCredential': True,
+        'rpId': os.environ.get('WEBAUTHN_RP_ID') or os.environ.get('PASSKEY_RP_ID') or 'nabd.plus',
+        'privateKey': entry['private_key'],
+        'signCount': start,
+    }
+    if entry.get('user_id'):
+        credential['userHandle'] = base64.urlsafe_b64encode(str(entry['user_id']).encode()).decode().rstrip('=')
+    cdp = ctx.new_cdp_session(page)
+    cdp.send('WebAuthn.enable')
+    v = cdp.send('WebAuthn.addVirtualAuthenticator', {'options': {
+        'protocol': 'ctap2', 'transport': 'internal', 'hasResidentKey': True,
+        'hasUserVerification': True, 'isUserVerified': True, 'automaticPresenceSimulation': True,
+    }})
+    cdp.send('WebAuthn.addCredential', {'authenticatorId': v['authenticatorId'], 'credential': credential})
+    step('browser passkey: virtual authenticator holds the enrolled credential', True, '')
+    return True
 
 
 def uniq(prefix='u'):

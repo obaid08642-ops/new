@@ -47,6 +47,15 @@ restarts=0
 # DB the gate reports ~29 misleading 401/csrf step failures instead of the real
 # cause. Upsert it here (idempotent) so a fresh DB is self-sufficient.
 (cd "$ROOT/backend" && node "$ROOT/tools/live/seed_admin.js") || { echo "admin seed FAILED"; fail=1; }
+# Passkeys for the gate admins (audit5 S1 made @StepUp() fail closed for accounts with none, and an
+# enrolled admin's login itself requires the passkey): enrol the gate's software authenticator through
+# the product's own enrolment endpoints, so the journeys complete real passkey login + step-up
+# ceremonies (tools/live/lib.py). The RP id/origin must match the backend's — start-backend.sh exports
+# the same defaults for the stack it starts, and the step shells here do not inherit them.
+export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
+export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
+export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
+node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED"; fail=1; }
 # The site's policy pages need their published texts before any journey opens them (seed_legal.py).
 (cd "$ROOT/tools/live" && python3 seed_legal.py) || { echo "legal seed FAILED"; fail=1; }
 # j_web_consult_locales needs a published doctor who works in a public facility (test data, test database only).
