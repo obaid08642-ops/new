@@ -37,6 +37,7 @@ import { styles } from './_shared';
 import { fmtTime } from '../../../utils/dates';
 
 export function NotificationsScreen({ onBack }: { onBack: () => void }) {
+ const insets = useSafeAreaInsets();
  const { theme } = useTheme();
  const { lang, t: tt } = useLang();
  const { show } = useToast();
@@ -59,13 +60,6 @@ export function NotificationsScreen({ onBack }: { onBack: () => void }) {
     }).catch(() => {});
   }, []);
 
- const [DOCTORS, setDOCTORS] = useState<any[]>([]);
-  useEffect(() => {
-    client.get('/provider/directory')
-      .then(res => setDOCTORS(res.data || []))
-      .catch(() => {});
-  }, []);
-
  const filters = [
  { k:'all', ar:'الكل', en:'All' },
  { k:'unread', ar:'غير مقروء',en:'Unread' },
@@ -81,7 +75,7 @@ export function NotificationsScreen({ onBack }: { onBack: () => void }) {
 
  return (
  <View style={{ flex: 1, backgroundColor: theme.bg }}>
- <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+ <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
  <TouchableOpacity onPress={onBack}>
  <Text style={{ color: theme.primary, fontSize: FS.md }}>{AR ? '→' : '←'}</Text>
  </TouchableOpacity>
@@ -121,6 +115,13 @@ export function NotificationsScreen({ onBack }: { onBack: () => void }) {
  contentContainerStyle={{ padding: SP.lg, paddingBottom: 100 }}
  renderItem={({ item }) => (
  <TouchableOpacity onPress={() => {
+    // Opening a notification marks it read on the server (POST /provider/notifications/:id/read);
+    // the row clears its unread state locally on success. Mark-all already worked via read-all.
+    if (item.unread && item.id) {
+      client.post(`/provider/notifications/${encodeURIComponent(String(item.id))}/read`, {})
+        .then(() => setNOTIFS((prev) => prev.map((n) => n.id === item.id ? { ...n, unread: false } : n)))
+        .catch(() => {});
+    }
     if (item.type === 'radiology_result' && item.metadata?.pdfUrl) {
       import('react-native').then(({ Linking }) => {
         if (typeof window !== 'undefined' && window.open) window.open(item.metadata.pdfUrl, '_blank');

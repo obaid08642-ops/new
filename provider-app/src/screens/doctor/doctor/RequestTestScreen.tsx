@@ -37,11 +37,20 @@ import { styles } from './_shared';
 
 import { PatientFileScreen } from './PatientFileScreen';
 import { DoctorSettingsTab } from './DoctorSettingsTab';
+import { buildIssueReferralBody, ISSUE_REFERRAL_URL } from './issueReferral';
+
+const MISSING_LABEL = {
+  visit: 'issueReferral.missing.visit',
+  patient: 'issueReferral.missing.patient',
+  doctor: 'issueReferral.missing.doctor',
+  items: 'issueReferral.missing.items',
+} as const;
 export function RequestTestScreen({ apt, onBack }:
  { apt: any; onBack: () => void }) {
  const { theme } = useTheme();
  const { lang, t, t: tt } = useLang();
  const { show } = useToast();
+ const { user } = useAuth();
  const AR = lang === 'ar';
  const [type, setType] = useState<'lab'|'radiology'|'nursing'>(apt?.initialType || 'lab');
  const [selected, setSelected] = useState<string[]>([]);
@@ -93,9 +102,12 @@ export function RequestTestScreen({ apt, onBack }:
  <View style={{ flex: 1 }}>
  <Text style={{ fontSize: FS.md, color: theme.text, fontWeight: FW.med,
  textAlign: AR ? 'right' : 'left' }}>{AR ? item.ar : item.en}</Text>
- <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: 2 }}>
- ⏱ {item.hours} {tt('qqak.ecc567e1')}{item.fasting ? ` · ${tt('rram.e0006d0d')}` : ''}
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+ <I name="timer" size={12} color={theme.textSub} />
+ <Text style={{ fontSize: FS.xs, color: theme.textSub }}>
+ {item.hours} {tt('qqak.ecc567e1')}{item.fasting ? ` · ${tt('rram.e0006d0d')}` : ''}
  </Text>
+ </View>
  </View>
  </View>
  </NCard>
@@ -115,15 +127,28 @@ export function RequestTestScreen({ apt, onBack }:
         show(tt('rram.83f4b74d'), 'error');
         return;
       }
-      // A doctor's request is a referral of the patient to a lab, a radiology centre or a nursing service (POST /provider/referrals); the
-      // patient booking routes (/labs/bookings ...) book for the caller and need a slot, so they could never take a doctor's request.
-      await client.post('/provider/referrals', {
-        appointment_id: apt?.id || apt?.appointment_id,
-        target_type: type,
-        requested_tests: selected,
-        notes: notes.trim() || t('referral.requestedTests'),
-        patient_id: patientId,
+      // DOC-02: this screen used to POST /provider/referrals, which writes outbound_referrals — a
+      // collection no surface reads and nobody is notified about, so the request reached nobody.
+      // The working path is the encounter referral (IssueReferralsDto, the same one IssueReferralScreen
+      // sends): the patient sees it in the visit outcomes with Book buttons. Lab/radiology selections
+      // map onto labTests/radScans directly (same services catalog). The DTO has no itemised nursing
+      // field, so selected nursing services are named in homeCareNotes, the field the patient reads.
+      const nursingNames = type === 'nursing'
+        ? items.filter((i: any) => selected.includes(i.id)).map((i: any) => i.en || i.ar).filter(Boolean)
+        : [];
+      const built = buildIssueReferralBody({
+        appointmentId: apt?.id || apt?.appointment_id,
+        patientId,
+        doctorId: user?.id,
+        labTests: type === 'lab' ? selected : [],
+        radScans: type === 'radiology' ? selected : [],
+        homeCareNotes: [notes.trim(), ...(nursingNames.length ? [`Nursing services requested: ${nursingNames.join(', ')}`] : [])].filter(Boolean).join('\n'),
       });
+      if ('missing' in built) {
+        show(tt(MISSING_LABEL[built.missing]), 'warning');
+        return;
+      }
+      await client.post(ISSUE_REFERRAL_URL, built.body);
  show(AR?`تم إرسال طلب ${selected.length} فحص `:`${selected.length} test(s) requested `,'success'); 
  onBack(); 
  } catch(e) {

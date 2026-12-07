@@ -373,6 +373,12 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
         iban: data.iban,
         bank_account_name: data.accountHolderName || data.legalName || undefined,
         license_documents: [idFrontUrl, scfhsUrl, extraUrl].filter(Boolean),
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: [
+          idFrontUrl ? { doc_type: 'national_id', storage_id: idFrontUrl } : null,
+          scfhsUrl ? { doc_type: 'medical_license', storage_id: scfhsUrl } : null,
+          extraUrl ? { doc_type: 'other', storage_id: extraUrl } : null,
+        ].filter(Boolean),
       });
       return true;
     } catch (e: any) {

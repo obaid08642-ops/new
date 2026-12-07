@@ -221,6 +221,10 @@ export class ProviderOnboardingService {
         'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'test_categories', 'consultation_modes', 'price_clinic', 'price_home',
         'radiation_safety_license', 'available_equipment_text', 'schedule_home',
         'scan_insurance_map', 'vacation_date',
+        // R-1 (audit4): the shared lab/radiology wizard collects these for radiology too
+        // (per-scan turnaround + home collectors) and the DTO + profile schema carry them —
+        // they were silently dropped for RADIOLOGY only because this whitelist omitted them.
+        'test_turnaround_map', 'home_collector_count', 'home_collector_gender',
         'test_prices', 'scan_prices', 'home_collection_fee', 'target_genders', 'tech_officer_name', 'tech_officer_scfhs',
       ],
       [ProviderType.PHARMACY]: [

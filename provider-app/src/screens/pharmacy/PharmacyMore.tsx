@@ -24,6 +24,7 @@ export const PHARMACY_MENU: MenuSection[] = [
     ar: 'المخزون', en: 'Stock',
     rows: [
       { icon: 'pill', route: 'product_catalog', ar: 'المخزون والكتالوج', en: 'Inventory & catalogue' },
+      { icon: 'plus', route: 'add_product', ar: 'إضافة منتج', en: 'Add a product' },
       { icon: 'scan', route: 'scanner', ar: 'ماسح الباركود', en: 'Barcode scanner' },
       { icon: 'clock', route: 'expiry_monitor', ar: 'مراقبة الصلاحية', en: 'Expiry monitor' },
       { icon: 'alert', route: 'shortage', ar: 'الإبلاغ عن نقص دواء', en: 'Report a drug shortage' },

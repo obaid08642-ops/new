@@ -17,20 +17,62 @@ export function FacilityInternalChatScreen({ onBack }: { onBack: () => void }) {
   const [channels, setChannels] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const [inputText, setInputText] = useState('');
+  // FAC-12: channel creation state (name + staff selection).
+  const [creating, setCreating] = useState(false);
+  const [channelName, setChannelName] = useState('');
+  const [staff, setStaff] = useState<any[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
 
-  useEffect(() => {
+  const loadChannels = () => {
     client.get('/chat/threads')
       .then(res => {
         const list = Array.isArray(res.data) ? res.data : (res.data?.threads || []);
-        setChannels(list.map((t: any) => ({
+        // FAC-12: this is the facility's INTERNAL chat — only group threads are internal
+        // channels. Direct/booking threads (patient conversations) do not belong here, and
+        // the unread badge reads the thread's real per-participant unread_counts instead of
+        // the hardcoded 0 it used to show.
+        setChannels(list.filter((t: any) => t.type === 'group').map((t: any) => ({
           id: t.id,
           name: t.name || (tt('rras.4ab8e3e4')),
           lastMessage: t.last_message || '',
-          unread: 0,
+          unread: (user?.id && t.unread_counts?.[user.id]) || 0,
         })));
       })
       .catch(() => setChannels([]));
-  }, [AR]);
+  };
+
+  useEffect(() => { loadChannels(); }, [AR]);
+
+  const openChannel = (id: string) => {
+    setActiveChat(id);
+    // Opening a channel marks it read server-side and clears the local badge.
+    client.post(`/chat/threads/${id}/read`).catch(() => undefined);
+    setChannels(prev => prev.map(c => (c.id === id ? { ...c, unread: 0 } : c)));
+  };
+
+  const startCreate = () => {
+    setCreating(true);
+    setChannelName('');
+    setPicked([]);
+    client.get('/hospital/staff')
+      .then(res => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setStaff(list.map((x: any) => ({ id: x.id || x._id, name: x.full_name })).filter((x: any) => x.id && x.id !== user?.id));
+      })
+      .catch(() => setStaff([]));
+  };
+
+  const createChannel = async () => {
+    if (!channelName.trim() || picked.length === 0) { show(tt('internalChat.pickStaff'), 'error'); return; }
+    try {
+      await client.post('/chat/threads/group', { name: channelName.trim(), participant_ids: picked });
+      setCreating(false);
+      loadChannels();
+      show(tt('internalChat.created'), 'success');
+    } catch (e) {
+      show(tt('rras.09f35c0e'), 'error');
+    }
+  };
 
   useEffect(() => {
     if (activeChat) {
@@ -102,8 +144,43 @@ export function FacilityInternalChatScreen({ onBack }: { onBack: () => void }) {
           {tt('rras.be78e71d')}
         </Text>
 
+        {/* FAC-12: channel creation (POST /chat/threads/group existed; this screen had no way to create one). */}
+        {!creating ? (
+          <TouchableOpacity onPress={startCreate} style={{ marginBottom: SP.lg }}>
+            <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.primary, textAlign: AR ? 'right' : 'left' }}>{tt('internalChat.newChannel')}</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ marginBottom: SP.lg, gap: SP.sm }}>
+            <TextInput
+              style={{ backgroundColor: theme.surface2, borderRadius: R.md, paddingHorizontal: SP.md, paddingVertical: SP.sm, color: theme.text, textAlign: AR ? 'right' : 'left' }}
+              placeholder={tt('internalChat.channelName')}
+              placeholderTextColor={theme.textSub}
+              value={channelName}
+              onChangeText={setChannelName}
+            />
+            {staff.map(member => {
+              const on = picked.includes(member.id);
+              return (
+                <TouchableOpacity key={member.id} onPress={() => setPicked(prev => (on ? prev.filter(x => x !== member.id) : [...prev, member.id]))}>
+                  <Text style={{ fontSize: FS.sm, color: on ? theme.primary : theme.text, fontWeight: on ? FW.bold : FW.reg, textAlign: AR ? 'right' : 'left' }}>
+                    {on ? '✓ ' : ''}{member.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
+              <TouchableOpacity onPress={createChannel}>
+                <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.primary }}>{tt('internalChat.create')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setCreating(false)}>
+                <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{tt('internalChat.cancel')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {channels.map(ch => (
-          <TouchableOpacity key={ch.id} onPress={() => setActiveChat(ch.id)}>
+          <TouchableOpacity key={ch.id} onPress={() => openChannel(ch.id)}>
             <NCard style={{ marginBottom: SP.md, flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md }}>
               <View style={{ width: 50, height: 50, borderRadius: R.full, backgroundColor: theme.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
                 <I name="chat" size={20} color={theme.textSub} />

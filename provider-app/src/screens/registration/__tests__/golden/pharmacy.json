@@ -29,6 +29,20 @@
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/sfda.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/sfda.jpg"
+            }
           ]
         }
       ]
@@ -119,6 +133,20 @@
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/sfda.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/sfda.jpg"
+            }
           ],
           "logo": "https://cdn.test/logo.jpg",
           "languages": [

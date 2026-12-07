@@ -35,10 +35,22 @@
           "license_number": "1010202020",
           "cr_number": "1010202020",
           "moh_license_number": "MOH-H-777",
+          "iban": "SA0380000000608010167519",
+          "bank_account_name": "Nabd Hospital Co",
           "license_expiry_date": "2099-12-31",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh-old.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh-old.jpg"
+            }
           ],
           "clinic_images": [
             "https://cdn.test/f0.jpg",
@@ -62,6 +74,7 @@
               "name": "د. سامي",
               "email": "sami@example.com",
               "specialty": "cardiology",
+              "license_number": "L-1",
               "modes": [
                 "clinic",
                 "online"
@@ -219,6 +232,8 @@
             "mohLicense": "MOH-H-777",
             "licenseExpiry": "2099-12-31",
             "mohDocUri": "https://cdn.test/moh-old.jpg",
+            "iban": "SA0380000000608010167519",
+            "accountHolderName": "Nabd Hospital Co",
             "region": "riyadh",
             "city": "riyadh_city",
             "district": "olaya",
@@ -338,9 +353,7 @@
             "hasInsuranceCoordinator": true,
             "signerName": "Sara Omar",
             "signerRole": "General Manager",
-            "termsAgreed": false,
-            "iban": "SA0380000000608010167519",
-            "accountHolderName": "Nabd Hospital Co"
+            "termsAgreed": false
           }
         }
       ]
