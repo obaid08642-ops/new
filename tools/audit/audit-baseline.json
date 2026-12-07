@@ -1,17 +1,12 @@
 {
   "apps": {
     "backend": {
-      "fastify": "high",
       "nodemailer": "high"
     },
     "admin": {},
     "patient-web": {},
     "patient-app": {
       "@expo/cli": "high",
-      "axios": "high",
-      "brace-expansion": "high",
-      "node-forge": "high",
-      "shell-quote": "critical",
       "zod": "high"
     },
     "provider-app": {
@@ -21,15 +16,12 @@
       "@grpc/grpc-js": "high",
       "@react-native-firebase/app": "high",
       "@react-native-firebase/messaging": "high",
-      "axios": "high",
       "firebase": "high",
-      "node-forge": "high",
-      "shell-quote": "critical",
       "zod": "high"
     }
   },
   "reasons": {
-    "backend": "fastify and nodemailer need a MAJOR upgrade (owner decision); same list the gate carried inline before",
+    "backend": "nodemailer needs a MAJOR upgrade (owner decision; held back in deps-n1). fastify was cleared in range by deps-n1 (5.12.8, PR #2945) and removed from the list above.",
     "patient-app": "Expo SDK 58 / React Native / Metro build tooling and its transitive packages; fixes need an Expo SDK major upgrade (mobile team); nothing here runs on the server",
     "provider-app": "Expo SDK 58 / React Native / Firebase / Metro; fixes need an Expo SDK and Firebase major upgrade (mobile team); @maplibre/maplibre-react-native is flagged only through its expo peer (@expo/cli, already listed), no advisory of its own"
   }
