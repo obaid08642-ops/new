@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
-import ProviderFullDetail from '@/components/ProviderFullDetail';
+import ProviderFullDetail, { StorageFileLink } from '@/components/ProviderFullDetail';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GeoPicker } from "../../components/GeoPicker";
 
@@ -25,7 +25,7 @@ interface DeltaMutation {
   oldData?: { [key: string]: any };
   newData: { [key: string]: any };
   /** a credentials change: the proof the provider uploaded (oldData holds the values before) */
-  proof?: { document_id: string; doc_type: string; review_status?: string | null }[];
+  proof?: { document_id: string; doc_type: string; storage_object_id?: string | null; review_status?: string | null }[];
   target?: string;
 }
 
@@ -245,6 +245,23 @@ export default function ProviderModeration() {
     }
   };
 
+  // A3-3: suspend an approved provider from this page (the action used to exist only in
+  // users-management, so a moderator reviewing a provider had to leave the queue to stop them).
+  // Same route + reason discipline as reactivate below: POST /admin/providers/:id/suspend { reason }.
+  const handleSuspend = (id: string) => askReason('سبب إيقاف المزود', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${id}/suspend`, {
+        method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert('تم إيقاف المزود — لن يظهر للمرضى حتى إعادة تفعيله.');
+      setPendingProviders(prev => prev.filter(p => p.id !== id));
+      setSelectedProvider(null);
+    } catch (err: any) {
+      alert('فشل الإيقاف: ' + (err?.message || 'خطأ'));
+    }
+  });
+
   // P6.x-8: reactivate a suspended provider (reason audited server-side).
   const handleReactivate = (id: string) => askReason('سبب إعادة التفعيل', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
     try {
@@ -409,6 +426,9 @@ export default function ProviderModeration() {
                 <button onClick={() => handleReactivate(selectedProvider.id)} className="flex-1 bg-green-100 hover:bg-green-200 text-green-700 font-bold py-3 rounded-lg shadow-sm border border-green-200 transition text-lg">
                   Reactivate (إعادة تفعيل)
                 </button>
+                <button onClick={() => handleSuspend(selectedProvider.id)} className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                  Suspend (إيقاف)
+                </button>
                 {['pending', 'under_review'].includes(String(providerDetail?.bank?.review_status)) && (
                   <button onClick={() => handleApproveBank(selectedProvider.id)} disabled={bankBusy} className="flex-1 bg-white hover:bg-slate-100 text-slate-700 font-bold py-3 rounded-lg shadow-sm border border-slate-300 transition text-lg disabled:opacity-50">
                     Approve bank account (اعتماد الحساب البنكي)
@@ -461,7 +481,11 @@ export default function ProviderModeration() {
                         <p className="font-bold text-gray-600 mb-1">المستندات المرفوعة كإثبات</p>
                         {selectedDelta.proof && selectedDelta.proof.length > 0
                           ? selectedDelta.proof.map((pd) => (
-                              <p key={pd.document_id} className="text-gray-700" dir="ltr">{pd.doc_type} · {pd.review_status || '—'}</p>
+                              <p key={pd.document_id} className="text-gray-700 flex items-center gap-2" dir="ltr">
+                                <span>{pd.doc_type} · {pd.review_status || '—'}</span>
+                                {/* A3-2: the backend supplies the proof document's storage id — the admin must be able to SEE the licence before approving a credential change (C-43). */}
+                                <StorageFileLink id={pd.storage_object_id} label="عرض المستند" />
+                              </p>
                             ))
                           : <p className="text-red-600">لم يرفع المزود مستنداً لهذا التعديل.</p>}
                       </div>
