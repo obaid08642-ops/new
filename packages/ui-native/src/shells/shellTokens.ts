@@ -1,6 +1,6 @@
 import { I18nManager } from 'react-native';
 
-import { tokens, type ThemeName } from '@nabd/design-tokens';
+import { tokens, type ThemeName } from '../../../design-tokens/dist/ts/tokens';
 
 /**
  * What the native shells read from `@nabd/design-tokens` (DEVICE_STANDARD §1:

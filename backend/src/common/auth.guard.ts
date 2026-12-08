@@ -318,8 +318,10 @@ export class JwtAuthGuard implements CanActivate {
         const modelName = ownershipOptions.model;
         const model = this.connection.model(modelName);
         if (model) {
-          // Attempt string match or ObjectId match
-          const query = { id: resourceId };
+          // Attempt string match or ObjectId match ($eq-wrapped: resourceId
+          // arrives from params/query/body and must never be read as a
+          // query-operator object).
+          const query = { id: { $eq: resourceId } };
           const resource = (await model.findOne(query).lean()) as any;
           if (!resource) {
             throw new NotFoundException(`Resource ${modelName} not found`);

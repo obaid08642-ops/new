@@ -106,6 +106,48 @@ describe('FacilityOps Services', () => {
       })).rejects.toThrow(NotFoundException);
     });
 
+    it('F-EH-11: bookSurgery accepts a surgeon named by their HospitalStaff record id', async () => {
+      // The facility flow names the surgeon by the staff record POST
+      // /hospital/staff returned (its _id), not by the login user's id: the
+      // users-by-id lookup misses, the staff record resolves, and its linked
+      // user exists — so the booking proceeds.
+      const staffId = '665f1f2e8f4b3a2c1d0e9a01';
+      const usersFindOne = jest.fn()
+        .mockResolvedValueOnce({ _id: 'u1' }) // patient
+        .mockResolvedValueOnce(null) // surgeon by login id — miss
+        .mockResolvedValueOnce({ _id: 'u2' }); // surgeon via the staff record's user_id
+      const staffFindOne = jest.fn().mockResolvedValue({ _id: staffId, user_id: 'u2' });
+      (mockModel.db.collection as any).mockImplementation((name: string) => ({ findOne: name === 'users' ? usersFindOne : staffFindOne }));
+      mockModel.find.mockResolvedValueOnce([]);
+      mockModel.create.mockResolvedValueOnce({ id: 'surg2' });
+      try {
+        const res = await surgeriesSvc.bookSurgery('fac1', {
+          patient_id: 'p1', primary_surgeon_id: staffId, ot_room_number: 'OT-1',
+          scheduled_at: new Date(Date.now() + 3600_000), duration_mins: 60
+        });
+        expect(res).toBeDefined();
+        expect(staffFindOne).toHaveBeenCalled();
+      } finally {
+        (mockModel.db.collection as any).mockImplementation(() => ({ findOne: mockUsersFindOne }));
+      }
+    });
+
+    it('F-EH-11: bookSurgery 404s a surgeon id that is neither a user nor a staff record', async () => {
+      const usersFindOne = jest.fn()
+        .mockResolvedValueOnce({ _id: 'u1' }) // patient
+        .mockResolvedValue(null); // surgeon by login id — miss
+      const staffFindOne = jest.fn().mockResolvedValue(null); // no such staff record
+      (mockModel.db.collection as any).mockImplementation((name: string) => ({ findOne: name === 'users' ? usersFindOne : staffFindOne }));
+      try {
+        await expect(surgeriesSvc.bookSurgery('fac1', {
+          patient_id: 'p1', primary_surgeon_id: '665f1f2e8f4b3a2c1d0e9a99', ot_room_number: 'OT-1',
+          scheduled_at: new Date(Date.now() + 3600_000), duration_mins: 60
+        })).rejects.toThrow(NotFoundException);
+      } finally {
+        (mockModel.db.collection as any).mockImplementation(() => ({ findOne: mockUsersFindOne }));
+      }
+    });
+
     it('F-EH-11: bookSurgery rejects a non-positive duration', async () => {
       await expect(surgeriesSvc.bookSurgery('fac1', {
         patient_id: 'p1', primary_surgeon_id: 'd1', ot_room_number: 'OT-1',

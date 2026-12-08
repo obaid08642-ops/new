@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Animated, Easing, I18nManager, Pressable, Text, View } from 'react-native';
 
 import type { RadioProps, SegmentedProps, StatusChipProps, ToggleProps } from '../../../ui/components/contract';
-import { tokens, type ThemeName } from '@nabd/design-tokens';
+import { tokens, type ThemeName } from '../../../design-tokens/dist/ts/tokens';
 
 /**
  * Segmented, Toggle, Radio and StatusChip — handoff §3, React Native. Same props

@@ -37,7 +37,7 @@ import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX, SERVICE_ICONS } from '../../../ui/i
 import { NAV_ART, NAV_ART_TONE, NAV_FAB_ART, NAV_FAB_ROLE_TOKEN, NAV_ART_VIEWBOX, type NavArtKey } from '../../../ui/icons/nav-art';
 import type { CategoryArtRole } from '../../../ui/icons/category-art';
 import { TabBar as ShellTabBar } from '../shells/TabBar';
-import { tokens } from '@nabd/design-tokens';
+import { tokens } from '../../../design-tokens/dist/ts/tokens';
 import { withAlpha } from '../shells/shellTokens';
 
 /**

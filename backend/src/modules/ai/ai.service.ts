@@ -190,6 +190,10 @@ Return ONLY valid JSON with this exact structure:
 
   /** Minimal CSV reader (quoted fields, escaped quotes, CRLF, BOM) → header-keyed rows, same shape as the xlsx branch. */
   private parseCsvToRows(text: string): Record<string, unknown>[] {
+    // The upload gate caps spreadsheet files at 10 MB (ai.controller's
+    // FileInterceptor limits), but bound the text here too so the character
+    // loop below is provably finite for any caller, not just the HTTP route.
+    if (text.length > 10 * 1024 * 1024) throw codedError('BAD_REQUEST', 'excel_unreadable');
     const clean = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
     const rows: string[][] = [];
     let row: string[] = [];

@@ -1,7 +1,7 @@
 import { Module, Injectable, Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
 import { CreateShiftDto, CreateAnnouncementDto, CreateResourceDto, UpdateResourceDto, CreateWardDto, AdmitDto, CheckInDto, BookSurgeryDto, DischargeDto, UpdateShiftDto} from './facility-ops.dto';
 import { InjectModel, InjectConnection, MongooseModule } from '@nestjs/mongoose';
-import { Model, Connection } from 'mongoose';
+import { Model, Connection, Types } from 'mongoose';
 import { JwtAuthGuard, CurrentUser, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { v4 as uuid } from 'uuid';
@@ -137,7 +137,7 @@ export class BedsService {
     } catch (e) {
       if (admission?.id) await this.admissionModel.deleteOne({ id: admission.id }).catch(() => null);
       await this.bedModel.updateOne(
-        { id: { $eq: bedId }, status: 'occupied', occupied_by_patient_id: patientId },
+        { id: { $eq: bedId }, status: 'occupied', occupied_by_patient_id: { $eq: patientId } },
         { $set: { status: 'available', occupied_by_patient_id: null } }
       ).catch(() => null);
       throw e;
@@ -389,7 +389,20 @@ export class SurgeriesService {
     const users = this.surgeryModel.db.collection('users');
     const patient = await users.findOne({ id: { $eq: String(body.patient_id || '') } }, { projection: { _id: 1 } });
     if (!patient) throw new NotFoundException('patient_not_found');
-    const surgeon = await users.findOne({ id: { $eq: String(body.primary_surgeon_id || '') } }, { projection: { _id: 1 } });
+    const surgeonId = String(body.primary_surgeon_id || '');
+    let surgeon = await users.findOne({ id: { $eq: surgeonId } }, { projection: { _id: 1 } });
+    if (!surgeon && Types.ObjectId.isValid(surgeonId)) {
+      // A facility surgeon is normally named by the HospitalStaff record the
+      // facility created for them: POST /hospital/staff returns that record
+      // and the staff list + surgery screen carry its _id, not the login
+      // user's id. The record is backed by a real user (its user_id) — which
+      // is what F-EH-11 requires to exist — so resolve through it.
+      const staff = await this.surgeryModel.db.collection('hospitalstaffs')
+        .findOne({ _id: new Types.ObjectId(surgeonId) }, { projection: { _id: 1, user_id: 1 } });
+      if (staff?.user_id) {
+        surgeon = await users.findOne({ _id: staff.user_id }, { projection: { _id: 1 } });
+      }
+    }
     if (!surgeon) throw new NotFoundException('surgeon_not_found');
 
     // F-EH-11: the conflict check used to test ONE findOne() candidate — if

@@ -19,7 +19,7 @@ import type {
 import { Icon } from '../Icon';
 import { FIcon } from './FIcon';
 import type { FillIconName, ServiceTone } from '../../../ui/icons/fill';
-import { tokens } from '@nabd/design-tokens';
+import { tokens } from '../../../design-tokens/dist/ts/tokens';
 import { Button } from './Button';
 import { FadeIn, PopIn, Pulse } from '../motion';
 

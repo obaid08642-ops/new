@@ -37,6 +37,15 @@ describe('AiService Excel parsing', () => {
     });
   });
 
+  it('F-5: a CSV buffer over the 10 MB upload cap is refused before the parser loop runs', async () => {
+    const service = new AiService({ collection: jest.fn() } as any, {} as any);
+    const oversized = Buffer.alloc(10 * 1024 * 1024 + 1, 'a');
+
+    await expect(service.parseExcel(oversized)).rejects.toMatchObject({
+      response: { code: 'BAD_REQUEST', message: 'excel_unreadable' },
+    });
+  });
+
   it('F-5: a true .xls (OLE2) buffer gets the explicit convert instruction, not a fake parse failure', async () => {
     const service = new AiService({ collection: jest.fn() } as any, {} as any);
     const ole2 = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(64)]);
