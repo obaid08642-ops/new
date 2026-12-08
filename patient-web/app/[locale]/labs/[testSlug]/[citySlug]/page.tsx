@@ -1,7 +1,7 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { medicalWebPage, breadcrumbList, labTest } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
       title: t("meta.labsEmpty.title", vars),
       description: t("meta.labsEmpty.description", vars),
-      alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`)])), "x-default": localizedUrl("ar", `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`) } },
+      alternates: { canonical, languages: contentLanguageAlternates(`/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`) },
       robots: { index: false, follow: true },
     };
   }
@@ -64,15 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(
-          locales.map((l) => [
-            l,
-            localizedUrl(l, `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
-          ]),
-        ),
-        "x-default": localizedUrl("ar", `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
-      },
+      languages: contentLanguageAlternates(`/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
     },
     openGraph: { title, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { callPatientApi } from "@/lib/api/upstream";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   identifier: z.string().trim().min(3).max(320),
@@ -25,6 +26,8 @@ function isExchangeCookie(setCookie: string | null) {
 }
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = schema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_otp_verify" }, { status: 400 });
 

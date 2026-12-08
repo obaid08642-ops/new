@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { authCookieNames } from "@/lib/auth/cookies";
+import { requirePatientAccess } from "@/lib/auth/session";
 import { getPatientDashboardProfile, getPatientDashboardUpcomingAppointment } from "@/lib/api/dashboard-server";
 import { callPatientApi } from "@/lib/api/upstream";
 import { parseAccount } from "@/lib/loyalty/view";
@@ -27,8 +26,7 @@ function greetingKey(now: Date, timeZone: string): "greetingMorning" | "greeting
 export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) redirect("/ar/login");
-  const token = (await cookies()).get(authCookieNames.access)?.value;
-  if (!token) redirect(`/${locale}/login`);
+  const token = await requirePatientAccess(locale);
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "HomeWeb" });
   const dashboard = await getTranslations({ locale, namespace: "Dashboard" });

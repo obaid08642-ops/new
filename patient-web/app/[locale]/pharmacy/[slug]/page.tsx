@@ -4,7 +4,7 @@ import { PROVIDER_PAGES_TAG } from "@/lib/api/doctors-server";
 import { pharmacy, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,10 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/pharmacy/${encodeURIComponent(slug)}`)])),
-        "x-default": localizedUrl("ar", `/pharmacy/${encodeURIComponent(slug)}`),
-      },
+      languages: contentLanguageAlternates(`/pharmacy/${encodeURIComponent(slug)}`),
     },
     openGraph: { title: name, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },

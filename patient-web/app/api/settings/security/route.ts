@@ -4,11 +4,14 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const bodySchema = z.object({ two_factor: z.boolean() }).strict();
 
 /** PATCH /users/me/security-settings: the two-factor switch (biometric sign-in is a device setting and stays read-only). */
 export async function PATCH(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = bodySchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_security_payload" }, { status: 400 });
   const token = (await cookies()).get(authCookieNames.access)?.value;

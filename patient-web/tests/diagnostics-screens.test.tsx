@@ -99,7 +99,9 @@ describe("the diagnostics client screens", () => {
     expect(home).toContain("With insurance");
     expect(home).not.toMatch(/>Cash payment</);
     expect(home).toContain("Address for the home sample");
-    expect((home.match(/aria-pressed/g) ?? []).length).toBe(7 + 6 + 2);
+    // 7 days + 2 payment methods. The appointment times are NOT in the server render any more (W-18):
+    // they load from the provider's real availability (/api/diagnostics/slots), never a fixed list.
+    expect((home.match(/aria-pressed/g) ?? []).length).toBe(7 + 2);
     const facility = html(<DiagnosticsCheckoutForm locale="en" items={["cbc"]} labId="lab-1" initialLocation="facility" />);
     expect(facility).toMatch(/>Cash payment</);
     expect(facility).not.toContain("Address for the home sample");

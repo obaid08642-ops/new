@@ -4,9 +4,12 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { shareIdSchema } from "@/lib/consult/report-share";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /** Stop sharing the report with a doctor (DELETE /medical-reports/:id/share/:doctorId). */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ reportId: string; doctorId: string }> }) {
+  const blocked = assertSameOrigin(_request);
+  if (blocked) return blocked;
   const { reportId, doctorId } = await params;
   if (!shareIdSchema.safeParse(reportId).success || !shareIdSchema.safeParse(doctorId).success) return NextResponse.json({ message: "invalid_share" }, { status: 400 });
   const token = (await cookies()).get(authCookieNames.access)?.value;

@@ -5,6 +5,7 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { setSessionCookies } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 function tokenPair(data: unknown) {
   const parsed = z.object({ token: z.object({ accessToken: z.string().min(1), refreshToken: z.string().min(1) }) }).passthrough().safeParse(data);
@@ -20,6 +21,8 @@ const bodySchema = z.object({
 
 /** Converts the current guest session into a full account (zero-loss merge server-side). */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = bodySchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_convert_payload" }, { status: 400 });
   const store = await cookies(); const accessToken = store.get(authCookieNames.access)?.value;

@@ -27,7 +27,8 @@ export async function GET(request: Request) {
   const modality = url.searchParams.get("modality") ?? undefined;
   const bodyPart = url.searchParams.get("body_part") ?? undefined;
   const result = await loadCatalogPage({ kind, page, search: filter.q || undefined, sort: catalogSortOf(filter.sort), category: serverCategoryOf(kind, chip), modality, bodyPart, homeVisit: url.searchParams.get("home_visit") === "true", lowestPrice: url.searchParams.get("lowest_price") === "true", highestRated: url.searchParams.get("highest_rated") === "true" });
-  if (!result.ok) return NextResponse.json({ message: "catalog_unavailable" }, { status: 502, headers: { "cache-control": "no-store" } });
+  // W-23: pass the loader's upstream status on when there is one (a 404/429 is not a 502).
+  if (!result.ok) return NextResponse.json({ message: "catalog_unavailable" }, { status: result.status ?? 502, headers: { "cache-control": "no-store" } });
   const rows = catalogRows(kind, [result], { place, pay, noFasting: url.searchParams.get("nofast") === "1", sameDay: url.searchParams.get("sameday") === "1" }, {
     locale,
     tr: (key, values) => t(key, values),

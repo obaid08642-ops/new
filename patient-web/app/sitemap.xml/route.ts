@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const entries: string[] = [
     `${siteOrigin()}/sitemaps/static.xml`,
+    `${siteOrigin()}/sitemaps/categories.xml`,
     `${siteOrigin()}/sitemaps/doctors.xml`,
     `${siteOrigin()}/sitemaps/facilities.xml`,
     `${siteOrigin()}/sitemaps/conditions.xml`,

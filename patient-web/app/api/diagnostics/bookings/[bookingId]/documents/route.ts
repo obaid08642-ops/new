@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ bookingId: string }> };
 const schema = z.object({
@@ -13,6 +14,8 @@ const schema = z.object({
 });
 
 export async function POST(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { bookingId } = await context.params;
   if (!bookingId || bookingId.length > 128) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const parsed = schema.safeParse(await request.json().catch(() => null));

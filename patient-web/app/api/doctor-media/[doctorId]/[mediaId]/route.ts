@@ -29,7 +29,10 @@ export async function GET(_request: Request, context: Context) {
     }
   }
   const type = upstream.headers.get("content-type") || "";
-  if (!upstream.ok || !type.startsWith("image/")) return NextResponse.json({ message: "media_not_found" }, { status: 404 });
+  // W-23: a backend failure keeps its own status (a 503 is "unavailable", not "photo does not exist");
+  // only a successful non-image answer is a genuine not-found.
+  if (!upstream.ok) return NextResponse.json({ message: upstream.status === 404 ? "media_not_found" : "media_unavailable" }, { status: upstream.status });
+  if (!type.startsWith("image/")) return NextResponse.json({ message: "media_not_found" }, { status: 404 });
   return new NextResponse(await upstream.arrayBuffer(), {
     status: 200,
     headers: { "content-type": type, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" },

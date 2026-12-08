@@ -39,4 +39,25 @@ describe("change-password BFF", () => {
     expect(response.status).toBe(401);
     expect(response.cookies.get("nabd_access")).toBeUndefined();
   });
+
+  it("answers session_expired when the access token is refused and the refresh is refused too", async () => {
+    state.cookieStore.get.mockImplementation((name: string) => (name === "nabd_access" ? { value: "stale" } : name === "nabd_refresh" ? { value: "refresh-1" } : name === "nabd_device" ? { value: "dev-1" } : undefined));
+    state.callPatientApi.mockResolvedValue(new Response(JSON.stringify({ message: "unauthorized" }), { status: 401 }));
+    const response = await POST(request(valid));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ message: "session_expired" });
+    expect(state.callPatientApi).toHaveBeenCalledWith("/auth/refresh", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("retries once with the rotated pair when only the access token had lapsed", async () => {
+    state.cookieStore.get.mockImplementation((name: string) => (name === "nabd_access" ? { value: "stale" } : name === "nabd_refresh" ? { value: "refresh-1" } : name === "nabd_device" ? { value: "dev-1" } : undefined));
+    state.callPatientApi
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "unauthorized" }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: "a2", refreshToken: "r2" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, access_token: "a3", refresh_token: "r3" }), { status: 201 }));
+    const response = await POST(request(valid));
+    expect(response.status).toBe(200);
+    expect(state.callPatientApi.mock.calls.map((call) => call[0])).toEqual(["/users/me/change-password", "/auth/refresh", "/users/me/change-password"]);
+    expect(response.cookies.get("nabd_access")?.value).toBe("a3");
+  });
 });

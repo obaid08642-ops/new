@@ -5,9 +5,11 @@ import { parseRefreshedTokens, refreshRequestBody } from "@/lib/auth/refresh";
 import { isAllowedPatientApiTarget } from "@/lib/api/patient-allowlist";
 import { forwardApiResponse } from "@/lib/api/response";
 import { callPatientApi } from "@/lib/api/upstream";
+import { assertSameOrigin } from "@/lib/api/csrf";
 type Context = { params: Promise<{ path: string[] }> };
 async function refreshSession() { const store = await cookies(); const refreshToken = store.get(authCookieNames.refresh)?.value; const deviceId = store.get(authCookieNames.device)?.value; if (!refreshToken || !deviceId) return null; const response = await callPatientApi("/auth/refresh", { method: "POST", headers: { "content-type": "application/json", "x-device-id": deviceId }, body: refreshRequestBody(refreshToken) }); if (!response.ok) return null; const tokens = parseRefreshedTokens(await response.json().catch(() => null)); if (!tokens) return null; return { tokens, deviceId }; }
 async function proxy(request: NextRequest, context: Context) {
+  if (request.method !== "GET") { const blocked = assertSameOrigin(request); if (blocked) return blocked; }
   const { path: parts } = await context.params;
   const path = `/${parts.map(encodeURIComponent).join("/")}`;
   if (!isAllowedPatientApiTarget(path, request.nextUrl.search, request.method)) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });

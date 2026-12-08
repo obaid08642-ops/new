@@ -8,8 +8,9 @@ import { SocialLoginButtons } from "./social-login-buttons";
 import type { SocialButtons } from "@/lib/auth/social-config";
 import { Icon } from "@/components-next/ui-generated/src/Icon";
 import { authErrorKind } from "@/lib/auth/auth-errors";
+import { safeNextPath } from "@/lib/auth/safe-next";
 import { announceSignedIn } from "@/lib/auth/session-identity";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, registerProblem } from "@/lib/auth/password-rule";
+import { MIN_PASSWORD_LENGTH, passwordOutOfRule, registerProblem } from "@/lib/auth/password-rule";
 import type { Locale } from "@/lib/i18n";
 import styles from "./auth/auth.module.css";
 
@@ -21,8 +22,11 @@ const policyIds = {
 };
 
 /** What a failed registration means to the person. A 5xx may come AFTER the account was created (the code could not be sent), so it never says "no account was created". */
-export function registerErrorMessage(t: (key: string) => string, status: number, passwordRuleBroken = false): string {
+export function registerErrorMessage(t: (key: string) => string, status: number, passwordRuleBroken = false, serverCode?: string): string {
   if (status === 400 && passwordRuleBroken) return t("errPassword");
+  // The BFF's own 503: the server's policy configuration is incomplete. That is not the person's
+  // connection and not a half-finished form, so it never wears the generic "incomplete" text.
+  if (status === 503 && serverCode === "registration_policy_configuration_missing") return t("policyUnavailable");
   switch (authErrorKind(status)) {
     case "conflict": return t("alreadyRegistered");
     case "rateLimited": return t("rateLimited");
@@ -91,11 +95,19 @@ export function RegisterForm({ locale, social = {} }: { locale: Locale; social?:
       });
       if (!response.ok) {
         setMessageOk(false);
-        // The proxy answers 400 invalid_registration when the password is outside its length rule.
         const rejected: unknown = await response.json().catch(() => null);
-        const passwordRule = (rejected as { message?: unknown } | null)?.message === "invalid_registration"
-          && (form.password.length < MIN_PASSWORD_LENGTH || form.password.length > MAX_PASSWORD_LENGTH);
-        setMessage(registerErrorMessage(t, response.status, passwordRule));
+        const body = rejected as { message?: unknown; code?: unknown } | null;
+        const code = typeof body?.code === "string" ? body.code : typeof body?.message === "string" ? body.message : null;
+        // The BFF surfaces the backend's own error codes now (W-12): name the password rule that broke.
+        if (code === "password_compromised") { setMessage(t("errPasswordCompromised")); return; }
+        if (code === "password_too_long") { setMessage(t("errPasswordLong")); return; }
+        if (code === "password_too_short") { setMessage(t("errPassword")); return; }
+        // The proxy answers 400 invalid_registration when the password is outside its length rule.
+        // PACK C: merged with the mopup4-auth half — the server code is also passed through
+        // to registerErrorMessage (its 4th parameter); MAX_PASSWORD_LENGTH is not used here
+        // (the byte-based passwordOutOfRule from W-12 is the rule check).
+        const passwordRule = body?.message === "invalid_registration" && passwordOutOfRule(form.password);
+        setMessage(registerErrorMessage(t, response.status, passwordRule, code ?? undefined));
         return;
       }
       // The account exists even when the code could not be sent (issue 434): the code page then says so and offers resend.
@@ -103,7 +115,10 @@ export function RegisterForm({ locale, social = {} }: { locale: Locale; social?:
       const sent = !(result && typeof result === "object" && (result as { otp_sent?: unknown }).otp_sent === false);
       setMessageOk(true);
       setMessage(t("success"));
-      router.push(`/${locale}/otp${sent ? "" : "?sent=0"}`);
+      // Carry a return destination through the code screen, like the sign-in form does.
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      const otpQuery = [sent ? "" : "sent=0", next ? `next=${encodeURIComponent(next)}` : ""].filter(Boolean).join("&");
+      router.push(`/${locale}/otp${otpQuery ? `?${otpQuery}` : ""}`);
     } catch {
       setMessageOk(false);
       setMessage(t("unavailable"));

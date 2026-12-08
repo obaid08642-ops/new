@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ memberId: string }> };
 const idSchema = z.string().min(1).max(128);
@@ -16,6 +17,8 @@ async function tokenOr401() {
 }
 
 export async function PATCH(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { memberId } = await context.params;
   if (!idSchema.safeParse(memberId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
@@ -33,6 +36,8 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
+  const blocked = assertSameOrigin(_request);
+  if (blocked) return blocked;
   const { memberId } = await context.params;
   if (!idSchema.safeParse(memberId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const accessToken = await tokenOr401();

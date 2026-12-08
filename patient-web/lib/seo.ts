@@ -71,3 +71,19 @@ export function hubMetadata(locale: Locale, path: string, title: string, descrip
     robots: { index: true, follow: true },
   };
 }
+
+/**
+ * hreflang alternates for ENTITY detail pages (audit6 W-46): the underlying records —
+ * doctors, facilities, articles, conditions, labs, services — carry Arabic and English
+ * content only; the other four locales render the same content under translated chrome.
+ * Claiming all six locales as alternates of that content over-claims, so detail pages
+ * declare ar + en (+ x-default → ar). Hub and list pages keep the full six-locale set:
+ * their content is the translated chrome itself.
+ */
+export function contentLanguageAlternates(path: string) {
+  return {
+    ar: localizedUrl("ar", path),
+    en: localizedUrl("en", path),
+    "x-default": localizedUrl("ar", path),
+  };
+}
