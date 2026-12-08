@@ -101,6 +101,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'النظام',
     items: [
       { href: '/admin/rbac', label: 'الأدوار والصلاحيات', permission: 'rbac.manage' },
+      { href: '/admin/sub-admins', label: 'المسؤولون الفرعيون', permission: 'rbac.manage' },
       { href: '/admin/system-ops', label: 'تشغيل النظام', permission: 'ops.queues.manage' },
       // D-16 / #953 (owner 2026-10-10): module switches are super-admin only: the new permission modules.manage (the reviewer adds it on the backend route).
       { href: '/admin/module-switches', label: 'مفاتيح الخدمات', permission: 'modules.manage' },
@@ -214,6 +215,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/audit-logs': 'data.export',
   '/admin/logs': 'system.logs.view',
   '/admin/rbac': 'rbac.manage',
+  '/admin/sub-admins': 'rbac.manage',
   '/admin/scheduled-reports': 'reports.schedule.manage',
   '/admin/impersonation': 'user.impersonate',
   // The page's only admin API (GET security/tunables) requires security.manage on the backend

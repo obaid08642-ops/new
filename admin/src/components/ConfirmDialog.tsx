@@ -23,7 +23,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel = 'تأكي�
     const opener = document.activeElement as HTMLElement | null;
     cancelButton.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.stopPropagation(); onCancel(); return; }
+      if (event.key === 'Escape') { event.stopPropagation(); if (!busy) onCancel(); return; }
       if (event.key !== 'Tab' || !panel.current) return;
       const items = Array.from(panel.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, a[href]'));
       if (!items.length) return;
@@ -34,11 +34,11 @@ export function ConfirmDialog({ open, title, children, confirmLabel = 'تأكي�
     };
     document.addEventListener('keydown', onKey, true);
     return () => { document.removeEventListener('keydown', onKey, true); opener?.focus?.(); };
-  }, [open, onCancel]);
+  }, [open, onCancel, busy]);
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!busy) onCancel(); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} dir="rtl" onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
         <h2 id={titleId} className="text-lg font-black text-slate-900">{title}</h2>
         <div className="space-y-2 text-sm text-slate-700">{children}</div>
