@@ -8,5 +8,5 @@ import { forwardApiResponse } from "@/lib/api/response";
  * credential and no query is passed on: the answer is the same for everyone.
  */
 export async function GET() {
-  return forwardApiResponse(await callPatientApi("/providers/map"));
+  return forwardApiResponse(await callPatientApi("/providers/map"), { boundErrors: true, fallback: "providers_failed" });
 }

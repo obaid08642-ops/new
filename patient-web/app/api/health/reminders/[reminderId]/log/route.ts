@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ reminderId: string }> };
 const schema = z.object({
@@ -13,6 +14,8 @@ const schema = z.object({
 
 /** F69: log a dose (same endpoint as the app). */
 export async function POST(req: Request, context: Context) {
+  const blocked = assertSameOrigin(req);
+  if (blocked) return blocked;
   const { reminderId } = await context.params;
   const store = await cookies();
   const accessToken = store.get(authCookieNames.access)?.value;

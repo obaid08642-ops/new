@@ -387,12 +387,25 @@ export class EntityGraphService implements OnModuleInit {
     const docCol = this.connection.collection('provider_profiles');
     const query: any = { ...PUBLIC_DOCTOR };
 
+    // F-EH-10: filter semantics are per-branch BY DESIGN and documented here
+    // so the echoed `filters` stop implying otherwise — `type` never narrows
+    // this doctors branch (PUBLIC_DOCTOR fixes type:'doctor'; `type` drives
+    // the typed-providers branch below), and `service` has no doctor-profile
+    // field to match (it narrows facilities' departments; doctors narrow by
+    // `specialty`).
     if (filters.specialty) {
       query.specialty = new RegExp(`^${escapeRegex(String(filters.specialty))}$`, 'i');
     }
 
     if (filters.city) {
       query.city = new RegExp(escapeRegex(String(filters.city)), 'i');
+    }
+
+    // W-10: the district narrows the doctors too (provider profiles carry it, as the facility query below
+    // already assumes) — without this the neighborhood page listed the whole city's doctors under a
+    // neighborhood title.
+    if (filters.district) {
+      query.district = new RegExp(escapeRegex(String(filters.district)), 'i');
     }
 
     if (filters.insurance) {
@@ -405,7 +418,7 @@ export class EntityGraphService implements OnModuleInit {
 
     const doctors = await docCol
       .find(query)
-      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, facility_id: 1, experience_years: 1 })
+      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, district: 1, facility_id: 1, experience_years: 1 })
       .limit(20)
       .toArray();
 
@@ -415,10 +428,21 @@ export class EntityGraphService implements OnModuleInit {
     if (filters.city) facQuery.city = new RegExp(escapeRegex(String(filters.city)), 'i');
     if (filters.district) facQuery.district = new RegExp(escapeRegex(String(filters.district)), 'i');
     if (filters.insurance) facQuery.accepted_insurance = new RegExp(escapeRegex(String(filters.insurance)), 'i');
-    if (filters.specialty) facQuery.departments = new RegExp(escapeRegex(String(filters.specialty)), 'i');
+    // F-EH-10: specialty and service both matched `departments`, so when a
+    // caller passed both, the service regex silently overwrote the specialty
+    // one. Both conditions now apply ($and) — a facility must match each.
+    if (filters.specialty && filters.service) {
+      facQuery.$and = [
+        { departments: new RegExp(escapeRegex(String(filters.specialty)), 'i') },
+        { departments: new RegExp(escapeRegex(String(filters.service)), 'i') },
+      ];
+    } else if (filters.specialty) {
+      facQuery.departments = new RegExp(escapeRegex(String(filters.specialty)), 'i');
+    } else if (filters.service) {
+      facQuery.departments = new RegExp(escapeRegex(String(filters.service)), 'i');
+    }
     // 785/786: facility type (pharmacy/lab/…) and test-or-service slug narrow the list.
     if (filters.type) facQuery.type = new RegExp(`^${escapeRegex(String(filters.type))}$`, 'i');
-    if (filters.service) facQuery.departments = new RegExp(escapeRegex(String(filters.service)), 'i');
 
     const facilities = await facCol
       .find(facQuery)

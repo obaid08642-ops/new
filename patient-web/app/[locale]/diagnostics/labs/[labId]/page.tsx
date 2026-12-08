@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getPublicLab, extractLab } from "@/lib/api/labs-server";
 import { isLocale, locales } from "@/lib/i18n";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { allowedImageUrl } from "@/lib/image-hosts";
 import { CatalogImage } from "@/components-next/pharmacy/catalog-image";
 import { ConsultPage } from "@/components-next/consult/consult-page";
@@ -24,10 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: t("subtitle"),
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/diagnostics/labs/${encodeURIComponent(labId)}`)])),
-        "x-default": localizedUrl("ar", `/diagnostics/labs/${encodeURIComponent(labId)}`),
-      },
+      languages: contentLanguageAlternates(`/diagnostics/labs/${encodeURIComponent(labId)}`),
     },
     openGraph: { type: "website", url: canonical },
     robots: { index: true, follow: true },

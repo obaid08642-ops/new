@@ -22,7 +22,12 @@ export function SignOutButton({ locale, className }: { locale: Locale; className
   async function signOut() {
     if (busy) return;
     setBusy(true);
+    // W-26: an explicit error branch — sign-out is deliberately fail-open (a patient must always be
+    // able to sign out on this device; the logout route itself clears the cookies and revokes the
+    // backend session even when the backend is unreachable), so a failed call still completes the
+    // local sign-out instead of surfacing an unhandled rejection.
     try { await fetch("/api/auth/logout", { method: "POST" }); }
+    catch { /* local sign-out proceeds */ }
     finally { clearSwr(); forgetRecentSearches(); announceSignedOut(); router.replace(`/${locale}`); router.refresh(); }
   }
 

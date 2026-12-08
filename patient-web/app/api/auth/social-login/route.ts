@@ -5,6 +5,7 @@ import { isNonPatientRole, wrongAppResponse } from "@/lib/auth/wrong-app";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { guestMergeHeaders } from "@/lib/auth/guest-merge";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const socialSchema = z.object({
   provider: z.enum(["google", "apple", "x", "snapchat"]),
@@ -24,6 +25,8 @@ function tokenPair(data: unknown) {
 }
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = socialSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_social_payload" }, { status: 400 });
   const upstream = await callPatientApi("/auth/social-login", { method: "POST", headers: await guestMergeHeaders({ "content-type": "application/json" }), body: JSON.stringify(input.data) });

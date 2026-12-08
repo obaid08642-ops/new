@@ -2,7 +2,7 @@ import { JsonLd } from "@/components-next/json-ld";
 import { localizedText } from "@/lib/i18n/localized-field";
 import { medicalWebPage, medicalCondition, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t("meta.condition.title", { name }),
     description: desc.slice(0, 160),
-    alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/condition/${encodeURIComponent(slug)}`)] )), "x-default": localizedUrl("ar", `/condition/${encodeURIComponent(slug)}`) } },
+    alternates: { canonical, languages: contentLanguageAlternates(`/condition/${encodeURIComponent(slug)}`) },
     openGraph: { title: name, description: desc, url: canonical, type: "article" },
     robots: { index: true, follow: true },
   };
@@ -71,7 +71,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
   return (
     <LandingPage locale={locale} title={title} intro={overview} introIsAnswer backHref={`/${locale}`}>
       {/* // i18n-ok: structured data is kept exactly as published (SEO) */}
-      <JsonLd data={[medicalWebPage({ title, locale: locale as Locale, path: `/condition/${slug}`, speakable: Boolean(overview) }), medicalCondition({ name: title, path: `/condition/${slug}`, locale: locale as Locale, symptoms: cond.symptoms ?? undefined, overview }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbHealthGuide"), locale: locale as Locale, path: "/health" }, { name: title, locale: locale as Locale, path: `/condition/${slug}` }])]} />
+      <JsonLd data={[medicalWebPage({ title, locale: locale as Locale, path: `/condition/${slug}`, speakable: Boolean(overview) }), medicalCondition({ name: title, path: `/condition/${slug}`, locale: locale as Locale, symptoms: cond.symptoms ?? undefined, overview }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: title, locale: locale as Locale, path: `/condition/${slug}` }])]} />
 
       {symptoms.length ? (
         <LandingSection id="symptoms" title={t("condition.symptoms")}>
@@ -117,7 +117,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
         </LandingSection>
       ) : null}
 
-      <ActionLinks actions={[{ href: `/${locale}/consultations`, label: t("condition.book") }]} />
+      <ActionLinks actions={[{ href: `/${locale}/consultations/doctors`, label: t("condition.book") }]} />
     </LandingPage>
   );
 }

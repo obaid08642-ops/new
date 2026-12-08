@@ -48,6 +48,10 @@ describe("public discovery policy", () => {
       expect(xml).toContain(`https://nabd.plus/${locale}/diagnostics/labs<`);
       expect(xml).toContain(`https://nabd.plus/${locale}/diagnostics/radiology<`);
     }
-    expect(xml).not.toMatch(/dashboard|orders|profile|medicine-catalog|wallet|share-report/);
+    // PACK C: medicine-catalog left the forbidden list — it is a PUBLIC page (a permanent
+    // redirect to the canonical /c, which is listed above) and W-28 deliberately added it to
+    // the public-indexable policy; the proxy tests treat it as public too. dashboard/orders/
+    // profile/wallet/share-report stay forbidden (authenticated surfaces).
+    expect(xml).not.toMatch(/dashboard|orders|profile|wallet|share-report/);
   });
 });

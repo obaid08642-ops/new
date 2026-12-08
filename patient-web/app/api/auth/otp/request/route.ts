@@ -3,6 +3,7 @@ import { z } from "zod";
 import { callPatientApi } from "@/lib/api/upstream";
 import { setOtpIdentifier } from "@/lib/auth/cookies";
 import { isNoChannel } from "@/lib/auth/otp-flow";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({ identifier: z.string().trim().min(3).max(320) });
 // The backend answers {otp_sent: true, channel, expires_in} (AuthService.requestPatientOtp), the same body
@@ -13,6 +14,8 @@ const successSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = schema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_otp_request" }, { status: 400 });
 

@@ -4,12 +4,15 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ list: string }> };
 const LISTS = ["chronic-diseases", "allergies", "surgeries", "long-term-medications"] as const;
 const bodySchema = z.object({ name: z.string().trim().min(1).max(200) });
 
 export async function POST(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { list } = await context.params;
   if (!(LISTS as readonly string[]).includes(list)) {
     return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
