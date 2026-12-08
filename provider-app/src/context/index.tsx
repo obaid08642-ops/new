@@ -124,6 +124,7 @@ interface ToastCtxType { show: (msg: string, type?: ToastType, dur?: number) => 
 const ToastCtx = createContext<ToastCtxType | null>(null);
 
 function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone: () => void }) {
+ const { theme } = useTheme();
  const y = useRef(new Animated.Value(-100)).current;
  const op = useRef(new Animated.Value(0)).current;
  const cfg: Record<ToastType,{bg:string;icon:string}> = {
@@ -150,7 +151,7 @@ function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone
 
  return (
  <Animated.View style={[tStyles.toast, { backgroundColor:bg, transform:[{translateY:y}], opacity:op }]}>
- <I name={icon} size={20} color="#FFFFFF" />
+ <I name={icon} size={20} color={theme.textInv} />
  <Text style={tStyles.toastTxt} numberOfLines={2}>{msg}</Text>
  </Animated.View>
  );
