@@ -31,6 +31,16 @@ describe('OC C-9 explore filters', () => {
     expect(String(q.departments).toLowerCase()).toContain('cbc');
   });
 
+  it('filters doctors by district, like facilities (W-10)', async () => {
+    const { service, doctorFind, facFind } = serviceFor();
+    await service.explore({ city: 'Jeddah', district: 'Al Rawdah' });
+    const dq = doctorFind.mock.calls[0][0];
+    expect(dq.district).toBeDefined();
+    expect(dq.district.toString()).toMatch(/Al Rawdah/i);
+    const fq = facFind.mock.calls[0][0];
+    expect(fq.district).toBeDefined();
+  });
+
   it('returns reviews_count on doctors', async () => {
     const service: any = Object.create(EntityGraphService.prototype);
     let proj: any = null;

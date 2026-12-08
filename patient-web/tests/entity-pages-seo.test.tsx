@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Owner 2026-10-12 (SEO/GEO/AEO): for every public entity type and every locale, the page has its
- * own translated title and description, a canonical with the six hreflang alternates and x-default,
+ * own translated title and description, a canonical with hreflang alternates and x-default,
  * the right JSON-LD, and a direct answer right under the title built from the entity's own fields.
+ * Amended by audit6 W-46: the alternates name the entity CONTENT's languages (Arabic + English)
+ * only — the records carry no ur/hi/bn/fil content, so claiming those four was an over-claim.
  */
 vi.mock("next-intl/server", () => ({
   getTranslations: async (arg?: string | { locale: string; namespace: string }) => {
@@ -60,14 +62,18 @@ const PAGES: Array<{ type: string; load: () => Promise<PageModule>; params: Reco
 ];
 
 describe.each(PAGES)("$type page", ({ load, params, path, ld, answer, title }) => {
-  it.each(LOCALES)("%s: own title, canonical, six hreflang + x-default, indexable", async (locale) => {
+  it.each(LOCALES)("%s: own title, canonical, content-language hreflang + x-default, indexable", async (locale) => {
     stubBackend();
     const mod = await load();
     const meta = await mod.generateMetadata({ params: Promise.resolve({ locale, ...params }) });
     expect(String(meta.title)).toMatch(title);
     expect(String(meta.description || "").length).toBeGreaterThan(0);
     expect(meta.alternates.canonical).toBe(`https://nabd.plus/${locale}${path}`);
-    for (const l of LOCALES) expect(meta.alternates.languages[l]).toBe(`https://nabd.plus/${l}${path}`);
+    // audit6 W-46: exactly the content languages (ar + en) plus x-default — the four
+    // chrome-only locales must NOT be claimed as alternates of ar/en content.
+    expect(meta.alternates.languages.ar).toBe(`https://nabd.plus/ar${path}`);
+    expect(meta.alternates.languages.en).toBe(`https://nabd.plus/en${path}`);
+    for (const l of ["ur", "hi", "bn", "fil"] as const) expect(meta.alternates.languages[l]).toBeUndefined();
     expect(meta.alternates.languages["x-default"]).toBe(`https://nabd.plus/ar${path}`);
     expect(meta.robots).toMatchObject({ index: true, follow: true });
   });

@@ -18,6 +18,9 @@ export async function GET() {
     { path: "", changefreq: "weekly", priority: "1.0" },
     { path: "/articles", changefreq: "daily", priority: "0.8" },
     { path: "/c", changefreq: "daily", priority: "0.9" },
+    // W-28: indexable entry points that were missing from every sitemap.
+    { path: "/map", changefreq: "weekly", priority: "0.7" },
+    { path: "/medicine-catalog", changefreq: "daily", priority: "0.8" },
     { path: "/consultations/doctors", changefreq: "daily", priority: "0.8" },
     { path: "/diagnostics/labs", changefreq: "daily", priority: "0.8" },
     { path: "/diagnostics/radiology", changefreq: "daily", priority: "0.8" },

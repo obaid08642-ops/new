@@ -5,6 +5,7 @@ import { requirePatientAccess } from "@/lib/auth/session";
 import { isLocale } from "@/lib/i18n";
 import { Timeline } from "@/components-next/ui-generated/components/Cards";
 import { ConsultPage } from "@/components-next/consult/consult-page";
+import { ConsultState } from "@/components-next/consult/consult-state";
 import { AutoRefresh } from "@/components-next/consult/auto-refresh";
 import { Notice, SectionCard } from "@/components-next/consult/consult-parts";
 
@@ -23,10 +24,20 @@ export default async function HomeVisitTrackingPage({ params, searchParams }: Pr
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId)) notFound();
   const t = await getTranslations("HomeVisitTracking");
   const c = await getTranslations("ConsultWeb");
+  const rs = await getTranslations("RouteState");
   const token = await requirePatientAccess(locale);
   const res = await getPatientAppointment(token, appointmentId);
   if (res.status === 401) redirect(`/${locale}/login`);
   if (res.status === 403 || res.status === 404) notFound();
+  // W-19: an upstream failure is an error state with a retry — never a fabricated "PENDING" timeline for a
+  // visit whose real state is unknown.
+  if (!res.ok) {
+    return (
+      <ConsultPage locale={locale} title={t("title")} backHref={`/${locale}/appointments/${encodeURIComponent(appointmentId)}`}>
+        <ConsultState kind="error" title={rs("errorTitle")} body={rs("errorBody")} retryLabel={rs("retry")} />
+      </ConsultPage>
+    );
+  }
   const payload = res.ok ? await res.json().catch(() => null) : null;
   const appt = payload?.data ?? payload;
   const status = String(appt?.status ?? "PENDING").toUpperCase();

@@ -1,7 +1,7 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { physician, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ doctorId:
     description: t("subtitle"),
     alternates: {
       canonical: localizedUrl(locale, profilePath),
-      languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, profilePath)])), "x-default": localizedUrl("ar", profilePath) },
+      languages: contentLanguageAlternates(profilePath),
     },
     openGraph: { type: "profile", url: localizedUrl(locale, profilePath), title: name },
     robots: { index: false, follow: true },

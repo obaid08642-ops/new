@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components-next/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import { breadcrumbList, medicalWebPage, nursingService } from "@/lib/seo/structured-data";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { extractHomeCareService, findHomeCareServiceInCatalog, parseHomeCareServiceId } from "@/lib/api/home-care-services";
 import { getPublicNursingCatalog, getPublicNursingService } from "@/lib/api/nursing-catalog-server";
@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${name} | ${t("serviceTitle")}`,
     description,
-    alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, path)])), "x-default": localizedUrl("ar", path) } },
+    alternates: { canonical, languages: contentLanguageAlternates(path) },
     openGraph: { type: "website", url: canonical, title: name, description },
     robots: { index: true, follow: true },
   };
