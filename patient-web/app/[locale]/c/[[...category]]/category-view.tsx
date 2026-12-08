@@ -51,6 +51,18 @@ function parsePage(raw?: string) {
   return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 1;
 }
 
+/** The product count of the addressed category from the public tree, or null when the segment does not resolve to a tree node (the tree has names only, no ids — audit6 W-45). */
+async function categoryProductCount(locale: Locale, decoded: string[]): Promise<number | null> {
+  const { data } = await readPublicCategories(locale);
+  if (!data) return null;
+  const [main, sub] = decoded;
+  const top = data.categories.find((c) => c.name === main);
+  if (!top) return null;
+  if (!sub) return top.count;
+  const n = top.subs?.[sub];
+  return typeof n === "number" ? n : null;
+}
+
 export async function categoryMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, category } = await params;
   if (!isLocale(locale)) return {};
@@ -60,9 +72,28 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
   const page = parsePage((await searchParams)?.page);
   const name = decoded[decoded.length - 1];
   const path = `/c${decoded.length ? `/${decoded.map(encodeURIComponent).join("/")}` : ""}`;
+  // W-09: a category path that does not resolve against the catalogue tree must not advertise itself as
+  // indexable — the view answers it with a real 404, and the metadata mirrors that with noindex (the
+  // doctors-by-city pattern). A tree that cannot be read proves nothing, so the metadata then stays as-is.
+  let indexable = page <= 1;
+  if (decoded.length > 2) indexable = false;
+  else if (decoded.length > 0 && decoded[0] !== "all" && decoded[0] !== "الكل") {
+    const tree = (await readPublicCategories(locale as Locale)).data;
+    if (tree) {
+      const active = tree.categories.find((c) => c.name === decoded[0]);
+      if (!active) indexable = false;
+      else if (decoded[1] && !Object.prototype.hasOwnProperty.call(active.subs, decoded[1])) indexable = false;
+    }
+  }
   const canonical = localizedUrl(locale, path);
   const title = name ? name : t("allTitle");
-  const description = `${title} — ${brand}`;
+  // A real description when the segment resolves in the category tree (name + product count,
+  // localised); the bare "name — brand" remains only for segments the tree does not know.
+  let description = `${title} — ${brand}`;
+  if (name) {
+    const count = await categoryProductCount(locale as Locale, decoded);
+    if (count != null) description = t("categoryDescription", { name, count, brand });
+  }
   return {
     title,
     description,
@@ -79,7 +110,7 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
       title,
       description,
     },
-    robots: page > 1 ? { index: false, follow: true } : { index: true, follow: true },
+    robots: indexable ? { index: true, follow: true } : { index: false, follow: true },
   };
 }
 
@@ -127,6 +158,14 @@ export async function CategoryView({ params, searchParams }: Props) {
   const activeCategory = isAll ? undefined : categories.find((c) => c.name === main);
   // the API sends a count per sub-category; it orders the chips and is never shown (owner, 2026-10-26)
   const subs = activeCategory ? Object.entries(activeCategory.subs).sort((a, b) => b[1] - a[1]) : [];
+
+  // W-09: a category path that does not resolve against the tree this page already fetched is a real 404,
+  // not an indexable empty page. (A failed tree read threw above; a null tree proves nothing and keeps the
+  // previous behaviour.)
+  if (!isAll && tree) {
+    if (!activeCategory) notFound();
+    if (sub && !Object.prototype.hasOwnProperty.call(activeCategory.subs, sub)) notFound();
+  }
 
   // The active filters as removable chips (addition a): each link is the same page without that one filter.
   const hrefWithout = (drop: Array<keyof typeof filters>) => {

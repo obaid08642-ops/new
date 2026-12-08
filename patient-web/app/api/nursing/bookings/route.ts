@@ -6,6 +6,7 @@ import { callPatientApi } from "@/lib/api/upstream";
 import { getPatientAddresses } from "@/lib/api/addresses-server";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { hasLocation, parseDeliveryAddresses } from "@/lib/pharmacy/delivery-address";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /**
  * journeys#60 (issue 1069): a home nursing visit booked on the website, as the app books it (POST /nursing/bookings):
@@ -40,6 +41,8 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "invalid_booking_payload" }, { status: 400 });
   const scheduled = new Date(parsed.data.scheduled_at);

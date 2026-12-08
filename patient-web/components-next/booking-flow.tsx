@@ -56,6 +56,30 @@ function newIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+type Translate = (key: string) => string;
+
+/**
+ * The localised reason for a booking refusal, or null when the server's answer carries no
+ * recognised reason (the caller then falls back to the generic failure text). The backend
+ * refuses with stable codes (appointments.service / payment-policy / kill-switches), which
+ * the BFF passes through bounded in `message`/`code`; the patient only ever sees the mapped
+ * locale string, never the raw code (needs-review issue 1039, audit6 W-22).
+ */
+export function bookingRefusalMessage(t: Translate, data: unknown): string | null {
+  const body = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  const message = typeof body.message === "string" ? body.message : "";
+  const code = typeof body.code === "string" ? body.code : "";
+  const hay = `${code} ${message}`;
+  if (hay.includes("slot_taken") || hay.includes("slot_already_booked")) return t("slotTaken");
+  if (hay.includes("NO_INSURANCE_POLICY")) return t("insuranceNotReady");
+  if (hay.includes("doctor_license_expired")) return t("doctorUnavailable");
+  if (hay.includes("booking_declined_by_provider")) return t("bookingDeclined");
+  if (hay.includes("kill_switch_off")) return t("serviceUnavailable");
+  if (/payment_method_.+_not_allowed_for_/.test(hay)) return t("paymentMethodNotAllowed");
+  if (message.includes("slot_start must be in the future")) return t("slotInPast");
+  return null;
+}
+
 /** A saved address with a map location, for a home visit (journeys#29). */
 export type HomeAddress = { id: string; label: string; line: string; lat: number; lng: number };
 
@@ -182,20 +206,15 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
       // booking success and releases it on failure, so double-submits and a
       // second device can never double-book (P3-e, web adoption).
       let slotLockId: string | undefined;
-      try {
-        const lockRes = await fetch("/api/slot-locks/reserve", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ provider_id: doctorId, slot_start: selectedSlot }),
-        });
-        const lockData = await lockRes.json().catch(() => null);
-        if (!lockRes.ok) throw new Error(typeof lockData?.message === "string" ? lockData.message : "slot_hold_failed");
-        slotLockId = lockData?.id;
-      } catch (lockErr: any) {
-        const code = String(lockErr?.message || "");
-        setError(code.includes("slot_taken") ? t("slotTaken") : "booking_failed");
-        return;
-      }
+      const lockRes = await fetch("/api/slot-locks/reserve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider_id: doctorId, slot_start: selectedSlot }),
+      }).catch(() => null);
+      if (!lockRes) { setError("booking_failed"); return; }
+      const lockData = await lockRes.json().catch(() => null);
+      if (!lockRes.ok) { setError(bookingRefusalMessage(t, lockData) ?? "booking_failed"); return; }
+      slotLockId = lockData?.id;
       const res = await fetch("/api/appointments/book", {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": newIdempotencyKey() },
@@ -234,8 +253,9 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
         setConsentAsked(true);
         return;
       }
-      // Never show the server's raw message (English/codes) to the patient (needs-review issue 1039).
-      setError(String(data?.message ?? "").includes("slot_taken") ? t("slotTaken") : "booking_failed");
+      // Never show the server's raw message (English/codes) to the patient (needs-review issue 1039):
+      // map the refusal code to its locale string, generic text when the reason is unrecognised.
+      setError(bookingRefusalMessage(t, data) ?? "booking_failed");
     } catch {
       setError("booking_failed");
     } finally {

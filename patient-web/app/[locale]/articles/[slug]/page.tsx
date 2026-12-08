@@ -56,9 +56,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: {
       canonical,
+      // hreflang follows the content that actually exists (audit6 W-46): an article is
+      // Arabic, English, or both — never all six locales.
       languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, pathWithoutLocale)])),
-        "x-default": localizedUrl("ar", pathWithoutLocale),
+        ...(article.titleAr ? { ar: localizedUrl("ar", pathWithoutLocale) } : {}),
+        ...(article.titleEn ? { en: localizedUrl("en", pathWithoutLocale) } : {}),
+        "x-default": localizedUrl(article.titleAr ? "ar" : "en", pathWithoutLocale),
       },
     },
     openGraph: {

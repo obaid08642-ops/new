@@ -401,6 +401,13 @@ export class EntityGraphService implements OnModuleInit {
       query.city = new RegExp(escapeRegex(String(filters.city)), 'i');
     }
 
+    // W-10: the district narrows the doctors too (provider profiles carry it, as the facility query below
+    // already assumes) — without this the neighborhood page listed the whole city's doctors under a
+    // neighborhood title.
+    if (filters.district) {
+      query.district = new RegExp(escapeRegex(String(filters.district)), 'i');
+    }
+
     if (filters.insurance) {
       const insRe = new RegExp(escapeRegex(String(filters.insurance)), 'i');
       query.$or = [
@@ -411,7 +418,7 @@ export class EntityGraphService implements OnModuleInit {
 
     const doctors = await docCol
       .find(query)
-      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, facility_id: 1, experience_years: 1 })
+      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, district: 1, facility_id: 1, experience_years: 1 })
       .limit(20)
       .toArray();
 

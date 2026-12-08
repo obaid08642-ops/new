@@ -1,11 +1,12 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { readPublicEntity } from "@/lib/api/public-read";
+import { patientApiUrl } from "@/lib/api/upstream";
 import { readSegment, type ExploreResult } from "@/lib/api/entity-explore";
 import { CONSULT } from "@/components-next/consult/consult-parts";
 import { DoctorListCard } from "@/components-next/consult/doctor-list-card";
@@ -22,11 +23,11 @@ export function generateStaticParams() {
   return [];
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus";
-
 async function fetchDoctorsByLocation(specialty: string, city: string) {
+  // Through the shared upstream layer (internal API base), like every other SSR read —
+  // this page used to fetch the PUBLIC API origin directly from the server (audit6 W-30).
   return readPublicEntity<ExploreResult>(
-    `${API_BASE}/api/v1/entity-graph/explore?specialty=${encodeURIComponent(specialty)}&city=${encodeURIComponent(city)}`,
+    patientApiUrl(`/entity-graph/explore?specialty=${encodeURIComponent(specialty)}&city=${encodeURIComponent(city)}`),
     3600,
   );
 }
@@ -52,10 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}`)])),
-        "x-default": localizedUrl("ar", `/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}`),
-      },
+      languages: contentLanguageAlternates(`/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}`),
     },
     openGraph: { title, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },

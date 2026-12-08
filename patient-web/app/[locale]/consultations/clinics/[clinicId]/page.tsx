@@ -1,6 +1,6 @@
 import { optimizedImageSrc } from "@/lib/media/optimized-image";
 import { isLocale, locales } from "@/lib/i18n";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -35,10 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: t("subtitle"),
     alternates: {
       canonical: localizedUrl(locale, facilityPath),
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, facilityPath)])),
-        "x-default": localizedUrl("ar", facilityPath),
-      },
+      languages: contentLanguageAlternates(facilityPath),
     },
     openGraph: { type: "website", url: localizedUrl(locale, facilityPath), title: name },
     robots: { index: false, follow: true },
