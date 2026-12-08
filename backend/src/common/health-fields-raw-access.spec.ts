@@ -28,6 +28,7 @@ const REVIEWED: Record<string, Record<string, number>> = {
   'modules/medical-reports/medical-reports.service.ts': { appointments: 2 },         // create: the linked visit must be the report's patient's, and Q95 one existence read for an appointment between this provider and this patient (both projection _id only, no health fields returned)
   'modules/medical-reports/medical-reports.controller.ts': { appointments: 1, prescriptions: 1 }, // timeline projections
   'modules/nabd-extensions/nabd-extensions.service.ts': { appointments: 1 },         // fraud aggregate
+  'modules/notifications/notifications.service.ts': { appointments: 1 },         // F-06 waitlist offer reads the freed visit: projection doctor_id/slot_start only, no health field
   'modules/ops/ops.controller.ts': { appointments: 2 },                              // counts
   'modules/pharmacy/services/pharmacy-order.service.ts': { prescriptions: 2 },       // ownership check, projection id
   'modules/pharmacy/services/rx-rules.ts': { prescriptions: 1 },                     // existence check

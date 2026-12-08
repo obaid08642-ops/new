@@ -50,6 +50,9 @@ export class ProcurementService {
   // ─── PHARMACY: Get single request ─────────────────────────────────────────
   async getPharmacyRequest(pharmacyId: string, requestId: string): Promise<any> {
     // requestId is always the Mongo `_id` (see ID CONTRACT above).
+    // F-B2-1: a malformed id threw a BSON cast error (500); it is simply a
+    // request that cannot exist, so it takes the same 404 as a missing one.
+    if (!Types.ObjectId.isValid(requestId)) throw new NotFoundException('Procurement request not found');
     const req = await this.procurementModel
       .findOne({ _id: new Types.ObjectId(requestId), pharmacy_id: String(pharmacyId) })
       .lean() as any;
@@ -64,6 +67,8 @@ export class ProcurementService {
     dto: PharmacyQuotationFeedbackDto,
   ): Promise<any> {
     // requestId is always the Mongo `_id` (see ID CONTRACT above).
+    // F-B2-1: same malformed-id guard as getPharmacyRequest (404, not a BSON 500).
+    if (!Types.ObjectId.isValid(requestId)) throw new NotFoundException('Procurement request not found');
     const req = await this.procurementModel.findOne({ _id: new Types.ObjectId(requestId), pharmacy_id: String(pharmacyId) });
     if (!req) throw new NotFoundException('Procurement request not found');
 

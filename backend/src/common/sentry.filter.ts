@@ -35,20 +35,22 @@ export class SentryExceptionFilter extends BaseExceptionFilter {
       exception = translated;
     }
 
-    // Attach active user context to Sentry event if authenticated
     const user = request?.user;
-    if (user) {
-      Sentry.setUser(sentryUserContext(user));
-    }
 
     // Determine HTTP status code
-    const status = exception instanceof HttpException 
-      ? exception.getStatus() 
+    const status = exception instanceof HttpException
+      ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;
 
     // Report only server-side errors (500+) to keep Sentry clean of validation/auth (4xx) noise
     if (status >= 500) {
-      Sentry.captureException(exception);
+      // F-B10: attach the user on an isolation scope for THIS capture only.
+      // Sentry.setUser mutates the global hub, so under concurrency one
+      // request's event could carry another request's user id.
+      Sentry.withScope((scope) => {
+        if (user) scope.setUser(sentryUserContext(user));
+        Sentry.captureException(exception);
+      });
       this.answerServerError(exception, status, request, ctx.getResponse());
       return;
     }

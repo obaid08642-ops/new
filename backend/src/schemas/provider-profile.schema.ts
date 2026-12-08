@@ -49,6 +49,10 @@ export class ProviderProfile {
   @Prop({ type: String, enum: ['pending_documents', 'pending_verification', 'verified', 'rejected', 'suspended', 'expired'], default: 'pending_documents' })
   license_status: string;
   @Prop({ default: [] }) license_documents: string[]; // s3/r2 document urls
+  // A2-3/U-32: the same uploads with their document types, as the wizards send them; submit()
+  // turns each entry into a provider_documents KYC row (the untyped array alone cannot —
+  // positional mapping is unsound). Never exposed publicly (provider-private-fields).
+  @Prop({ type: [Object], default: [] }) license_documents_typed: Array<{ doc_type: string; storage_id: string }>;
   @Prop({ default: false }) license_verified: boolean;
   // Public discovery requires a separate, reviewed publication decision.
   @Prop({ default: false, index: true }) public_eligibility: boolean;

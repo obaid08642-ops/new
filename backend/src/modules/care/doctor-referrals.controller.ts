@@ -7,6 +7,7 @@ import { EncounterReferral } from './schemas/encounter-referrals.schema';
 import { DoctorProfileExtended } from './schemas/doctor-profile-extended.schema';
 import { UserRole } from '../../common/enums';
 import { DiagnosticCallbackDto, IssueReferralsDto, REFERRAL_ID } from './doctor-referrals.dto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @UseGuards(JwtAuthGuard, NoGuestsGuard)
 @Controller('provider/doctor-referrals')
@@ -16,6 +17,7 @@ export class DoctorReferralsController {
     @InjectModel(EncounterReferral.name) private referralModel: Model<EncounterReferral>,
     @InjectModel(DoctorProfileExtended.name) private doctorProfileModel: Model<DoctorProfileExtended>,
     @InjectConnection() private readonly conn: Connection,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** Referral rows key doctors by Mongo _id; JWT carries the uuid id — resolve and compare both. */
@@ -123,7 +125,17 @@ export class DoctorReferralsController {
       prescription_routing_status: prescriptionStatus
     });
 
-    return { 
+    // F-04: the response below has always claimed instant alerts were sent to
+    // the patient; nothing was ever emitted. notifications.service now
+    // consumes this event and creates the real notification, so the claim is
+    // finally true.
+    this.events.emit('doctor_referral.issued', {
+      patient_account_id: patientUser.id || String(patientUser._id),
+      referral_id: String(referral._id),
+      doctor_id: String(doctorUser._id),
+    });
+
+    return {
       success: true, 
       message: 'تم حفظ الروشتة والإحالات التشخيصية، وإرسال التنبيهات الفورية للمريض.', 
       referral_id: referral._id,
@@ -132,12 +144,19 @@ export class DoctorReferralsController {
   }
 
   @Patch('diagnostic-callback/:appointmentId')
-  async diagnosticCallback(@Param('appointmentId') appointmentId: string, @Body() body: DiagnosticCallbackDto) {
+  async diagnosticCallback(@Req() req: any, @Param('appointmentId') appointmentId: string, @Body() body: DiagnosticCallbackDto) {
     // appointment_id is a Mongo ObjectId — reject uuids with 400 instead of
     // letting the cast fail downstream.
     if (!REFERRAL_ID.test(appointmentId)) throw new BadRequestException('invalid appointment id');
     const appt = await this.appointmentByAnyId(appointmentId);
     if (!appt) throw new BadRequestException('No active medical referral found linking to this appointment ID.');
+    // F-03: the callback mutates the referral and notifies its doctor, so the caller
+    // must own that referral (admins excepted) — previously any signed-in doctor
+    // account could fire it for another doctor's referral. Load the row first and
+    // assert ownership before any write.
+    const existing = await this.referralModel.findOne({ appointment_id: appt._id });
+    if (!existing) throw new BadRequestException('No active medical referral found linking to this appointment ID.');
+    await this.assertDoctorOwnership(req, String(existing.doctor_id));
     // Intercepted from Lab/Radiology Upload webhook to alert the parent Doctor automatically
     const referral = await this.referralModel.findOneAndUpdate(
       { appointment_id: appt._id },
@@ -154,7 +173,17 @@ export class DoctorReferralsController {
 
     if (!referral) throw new BadRequestException('No active medical referral found linking to this appointment ID.');
 
-    // Code logic to inject a high-priority push notification route to the mapped doctor user id
+    // F-04: same gap as the issue route — the message claimed the treating
+    // doctor was auto-alerted while no notification existed. Emit the event
+    // notifications.service turns into the doctor's real notification.
+    if ((referral as any).doctor_id) {
+      const doctorUser = await this.userByAnyId(String((referral as any).doctor_id));
+      this.events.emit('doctor_referral.results_returned', {
+        doctor_account_id: doctorUser?.id || String((referral as any).doctor_id),
+        referral_id: String((referral as any)._id),
+        appointment_id: appointmentId,
+      });
+    }
     return { success: true, message: 'تم ربط نتائج التحاليل المخبرية بملف الإحالة، وتنبيه الطبيب المعالج تلقائياً.' };
   }
 }

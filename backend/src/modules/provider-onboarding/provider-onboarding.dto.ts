@@ -67,6 +67,12 @@ export class WorkingHoursEntryDto {
   @IsOptional() @IsBoolean() closed?: boolean;
 }
 
+/** One typed registration upload (A2-3/U-32): the wizard states which document each storage object is. */
+export class LicenseDocumentTypedDto {
+  @IsString() @MaxLength(64) doc_type: string;
+  @IsString() @MaxLength(256) storage_id: string;
+}
+
 export class Step2Dto {
   @IsOptional()
   @IsString()
@@ -102,6 +108,16 @@ export class Step2Dto {
   @IsArray()
   @IsString({ each: true })
   license_documents?: string[];
+
+  // A2-3/U-32: the same uploads, typed. The wizards know which file is which at the moment
+  // they upload it; positional mapping from the compacted license_documents array is unsound
+  // (filter(Boolean) drops gaps and wizard order ≠ required-doc order), so the type travels
+  // with the storage id and submit() turns each entry into a provider_documents KYC row.
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LicenseDocumentTypedDto)
+  license_documents_typed?: LicenseDocumentTypedDto[];
 
   @IsOptional()
   @IsNumber()

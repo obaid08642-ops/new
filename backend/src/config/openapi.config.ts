@@ -35,12 +35,25 @@ export function buildNabdahOpenApiConfig() {
 
 export function createNabdahOpenApiDocument(app: INestApplication): OpenAPIObject {
   const document = SwaggerModule.createDocument(app, buildNabdahOpenApiConfig());
-  const normalizedPaths = Object.entries(document.paths).map(([path, item]) => [
-    path.replace(/^\/api\/v1(?=\/|$)|^\/v1(?=\/|$)/, '') || '/',
-    item,
-  ]);
+  // F-A8: two scanned paths can normalise to the same key (e.g. `/api/v1/x` and
+  // `/v1/x`). Building the map with fromEntries silently dropped the earlier
+  // path item's operations. Merge per method instead: every operation from
+  // every raw path survives; for a method present in both, the first scanned
+  // registration wins (they are the same route registered under two prefixes).
+  const mergedPaths: Record<string, any> = {};
+  for (const [path, item] of Object.entries(document.paths)) {
+    const key = path.replace(/^\/api\/v1(?=\/|$)|^\/v1(?=\/|$)/, '') || '/';
+    const existing = mergedPaths[key];
+    if (!existing) {
+      mergedPaths[key] = { ...(item as any) };
+      continue;
+    }
+    for (const [method, operation] of Object.entries(item as any)) {
+      if (!(method in existing)) existing[method] = operation;
+    }
+  }
 
-  document.paths = Object.fromEntries(normalizedPaths);
+  document.paths = mergedPaths;
   addPatientContractPackPaths(document);
   declareTemplatedPathParams(document);
   return document;
@@ -80,7 +93,10 @@ function addPatientContractPackPaths(document: OpenAPIObject) {
   const json = { 'application/json': { schema: { type: 'object' } } };
   const bearer = [{ [NABDAH_ACCESS_TOKEN_SECURITY_SCHEME]: [] }];
   const idempotency = [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', format: 'uuid' } }];
-  Object.assign(paths, {
+  // F-A8: Object.assign overwrote any Swagger-scanned operation for these paths
+  // with the generic {type:'object'} schemas below, losing the real DTO schemas.
+  // Add per path+method only what the scan did not already produce.
+  const contractPack: Record<string, any> = {
     '/auth/otp/request': {
       post: { summary: 'Request an opaque patient OTP', requestBody: { required: true, content: json }, responses: { 200: { description: 'Opaque delivery result', content: json }, 429: { description: 'Rate limited', content: json } } },
     },
@@ -108,5 +124,15 @@ function addPatientContractPackPaths(document: OpenAPIObject) {
     '/cart/items': {
       post: { summary: 'Add a pharmacy cart item resolved by the server catalog', security: bearer, requestBody: { required: true, content: json }, responses: { 201: { description: 'Cart result', content: json }, 404: { description: 'Medicine not found', content: json } } },
     },
-  });
+  };
+  for (const [path, item] of Object.entries(contractPack)) {
+    const existing = paths[path];
+    if (!existing) {
+      paths[path] = item;
+      continue;
+    }
+    for (const [method, operation] of Object.entries(item)) {
+      if (!(method in existing)) existing[method] = operation;
+    }
+  }
 }

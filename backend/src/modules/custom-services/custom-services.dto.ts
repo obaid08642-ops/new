@@ -1,17 +1,25 @@
-import { IsArray, IsDefined, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsDefined, IsIn, IsOptional, IsString } from 'class-validator';
+import { CustomServiceKind } from '../../schemas/custom-service.schema';
+
+/** The priority vocabulary a custom-service request may carry (service default: 'medium'). */
+export const CUSTOM_SERVICE_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 
 export class CreateDto {
-  @IsOptional()
-  @IsString()
-  kind?: string;
-
-  @IsOptional()
-  @IsString()
-  name_ar: string;
+  // F-7: requiredness was inverted vs CustomServicesService.create — the DTO
+  // required name_en (optional in the service) while kind/name_ar (required
+  // by the service, kind as an enum) were optional here, so a client sending
+  // exactly the service contract was rejected by the validation pipe.
+  @IsDefined()
+  @IsIn(Object.values(CustomServiceKind))
+  kind: string;
 
   @IsDefined()
   @IsString()
-  name_en: string;
+  name_ar: string;
+
+  @IsOptional()
+  @IsString()
+  name_en?: string;
 
   @IsOptional()
   @IsString()
@@ -29,12 +37,9 @@ export class CreateDto {
   @IsArray()
   attachments?: unknown[];
 
-
   @IsOptional()
-  @IsString()
+  @IsIn(CUSTOM_SERVICE_PRIORITIES)
   priority?: string;
-
-
 }
 
 export class UpdateStatusDto {

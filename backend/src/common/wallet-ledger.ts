@@ -15,8 +15,58 @@ let indexReady: Promise<unknown> | null = null;
 
 /** One unique key per ledger row: the same business event can never be recorded twice, even by two requests at once. */
 function ensureIndex(conn: Conn) {
-  indexReady ??= conn.collection('wallet_transactions').createIndex({ ...WALLET_TX_INDEX.keys }, { ...WALLET_TX_INDEX.options }).catch(() => null);
+  // F-B5: a FAILED creation must not be memoised. The old `.catch(() => null)`
+  // swallowed the failure and cached the dead promise process-wide, so every
+  // later post ran without the unique index while appearing protected. On
+  // failure the memo is cleared and the error propagates — posting fails until
+  // the index is confirmed, and a later call retries the creation.
+  indexReady ??= conn.collection('wallet_transactions').createIndex({ ...WALLET_TX_INDEX.keys }, { ...WALLET_TX_INDEX.options })
+    .catch((e: unknown) => { indexReady = null; throw e; });
   return indexReady;
+}
+
+/** Thrown when a wallet stays locked past the wait budget — fail closed rather than post unlocked. */
+export class WalletLedgerBusyError extends Error {
+  constructor(public readonly walletId: string) { super(`Wallet ${walletId} is busy`); }
+}
+
+const LOCK_TTL_MS = 30_000;
+const LOCK_WAIT_MS = 10_000;
+
+/**
+ * F-B5: per-wallet mutual exclusion through a `wallet_locks` row, so the balance
+ * guard in postWalletEntry is checked and posted atomically per wallet. The lock
+ * is taken with an atomic upsert; an expired lock may be stolen via a token
+ * compare-and-swap; the TTL is the backstop if a holder dies mid-post. Release
+ * is token-checked, so a stale holder can never release someone else's lock.
+ */
+async function acquireWalletLock(conn: Conn, walletId: string): Promise<string> {
+  const locks = conn.collection('wallet_locks');
+  const token = randomUUID();
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    const res: any = await locks.updateOne(
+      { walletId },
+      { $setOnInsert: { walletId, token, expires_at: new Date(Date.now() + LOCK_TTL_MS) } },
+      { upsert: true },
+    );
+    if ((res?.upsertedCount ?? 0) > 0 || res?.upsertedId) return token;
+    const doc: any = await locks.findOne({ walletId });
+    if (doc && doc.expires_at && new Date(doc.expires_at).getTime() <= Date.now()) {
+      await locks.findOneAndUpdate(
+        { walletId, token: doc.token },
+        { $set: { token, expires_at: new Date(Date.now() + LOCK_TTL_MS) } },
+      );
+      const after: any = await locks.findOne({ walletId });
+      if (after?.token === token) return token;
+    }
+    if (Date.now() >= deadline) throw new WalletLedgerBusyError(walletId);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+async function releaseWalletLock(conn: Conn, walletId: string, token: string) {
+  try { await conn.collection('wallet_locks').deleteOne({ walletId, token }); } catch { /* the TTL is the backstop */ }
 }
 
 /** What the ledger says a wallet holds: credits minus debits. The balance is never adjusted by hand; this is the only figure. */
@@ -55,28 +105,42 @@ export async function postWalletEntry(
   const cur = walletCurrency(wallet);
   const amount = roundIn(entry.amount, cur);
   await ensureIndex(conn);
-  // a row written before the idempotency key existed (same wallet, direction and reference) counts as already recorded
-  const legacy = await conn.collection('wallet_transactions').findOne({ walletId: wallet.id, type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId });
-  if (legacy) return { credited: false, balance: await walletLedgerBalance(conn, wallet.id, cur) };
-  // one key per wallet, direction and business event: the same reference on another wallet, or the opposite direction on this one
-  // (a debit and its reversal, a patient credit and a provider debit on one order), is a different entry and is recorded
-  const key = `${wallet.id}:${entry.type}:${entry.referenceType}:${entry.referenceId}`;
-  const now = new Date();
-  const res: any = await conn.collection('wallet_transactions').updateOne(
-    { idempotency_key: key },
-    { $setOnInsert: { id: randomUUID(), walletId: wallet.id, amount, ...moneyShadows({ amount }, ['amount'], cur), type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId, description: entry.description, idempotency_key: key, createdAt: now, updatedAt: now } },
-    { upsert: true },
-  );
-  const created = (res?.upsertedCount ?? 0) > 0 || !!res?.upsertedId;
-  let balance = await walletLedgerBalance(conn, wallet.id, cur);
-  if (created && entry.type === 'debit' && balance < 0) {
-    // a debit never leaves the wallet below zero, even when two debits race: the row that overdraws is taken back
-    await conn.collection('wallet_transactions').deleteOne({ idempotency_key: key });
-    balance = await walletLedgerBalance(conn, wallet.id, cur);
-    throw new WalletInsufficientError(balance);
+  // F-B5: everything below runs under the per-wallet lock — the legacy/keyed
+  // existence checks, the debit guard and the row write are one atomic section
+  // per wallet, so concurrent posts can no longer interleave.
+  const lockToken = await acquireWalletLock(conn, wallet.id);
+  try {
+    // a row written before the idempotency key existed (same wallet, direction and reference) counts as already recorded
+    const legacy = await conn.collection('wallet_transactions').findOne({ walletId: wallet.id, type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId });
+    if (legacy) return { credited: false, balance: await walletLedgerBalance(conn, wallet.id, cur) };
+    // one key per wallet, direction and business event: the same reference on another wallet, or the opposite direction on this one
+    // (a debit and its reversal, a patient credit and a provider debit on one order), is a different entry and is recorded
+    const key = `${wallet.id}:${entry.type}:${entry.referenceType}:${entry.referenceId}`;
+    // an exact repeat of THIS event is a benign no-op, never an error — checked
+    // before the debit guard so a retried debit cannot throw after it landed.
+    const existing = await conn.collection('wallet_transactions').findOne({ idempotency_key: key });
+    if (existing) return { credited: false, balance: await walletLedgerBalance(conn, wallet.id, cur) };
+    if (entry.type === 'debit') {
+      // F-B5: the overdraft guard is a PRE-check inside the lock. The old code
+      // inserted the debit row first and deleted it when the recomputed balance
+      // went negative — a transient negative-balance window, and two racing
+      // debits could pick the wrong winner. Same error, same balance value.
+      const before = await walletLedgerBalance(conn, wallet.id, cur);
+      if (before - amount < 0) throw new WalletInsufficientError(before);
+    }
+    const now = new Date();
+    const res: any = await conn.collection('wallet_transactions').updateOne(
+      { idempotency_key: key },
+      { $setOnInsert: { id: randomUUID(), walletId: wallet.id, amount, ...moneyShadows({ amount }, ['amount'], cur), type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId, description: entry.description, idempotency_key: key, createdAt: now, updatedAt: now } },
+      { upsert: true },
+    );
+    const created = (res?.upsertedCount ?? 0) > 0 || !!res?.upsertedId;
+    const balance = await walletLedgerBalance(conn, wallet.id, cur);
+    if (created) await conn.collection('wallets').updateOne({ _id: wallet._id }, { $set: { balance, ...moneyShadows({ balance }, ['balance'], cur), updatedAt: now } });   // R11 P1: integer halalas next to the double
+    return { credited: created, balance };
+  } finally {
+    await releaseWalletLock(conn, wallet.id, lockToken);
   }
-  if (created) await conn.collection('wallets').updateOne({ _id: wallet._id }, { $set: { balance, ...moneyShadows({ balance }, ['balance'], cur), updatedAt: now } });   // R11 P1: integer halalas next to the double
-  return { credited: created, balance };
 }
 
 /** A debit larger than what the ledger holds. */

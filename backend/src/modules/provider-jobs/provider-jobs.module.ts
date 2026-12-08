@@ -266,17 +266,27 @@ export class ProviderJobsService {
     const kind = this.kindAliases[type];
     if (!kind) throw new NotFoundException('invalid_type');
     const entity = await this.findEntity(kind, id, user.id);
-    const status = insuranceDetails?.approvalStatus || 'PENDING';
+    const status = String(insuranceDetails?.approvalStatus || 'PENDING').toUpperCase();
+    // B5-M4: a coverage DECISION is not the provider's to stamp on their own job. This route
+    // records the provider's insurance SUBMISSION only (PENDING / SUBMITTED); decisions —
+    // APPROVED / PARTIAL / REJECTED — run through the governed decision paths, which record
+    // the decision reference and the decider (home-care coverage-decision for visits, the
+    // provider-requests insurance-copay path for consultations, the production module's
+    // insurance-decision for orders). This module's own accept flow says the same: insurance
+    // "is decided through the coverage decision, not here".
+    if (!['PENDING', 'SUBMITTED'].includes(status)) {
+      throw new BadRequestException('insurance_decision_requires_coverage_decision');
+    }
     entity.insurance_details = {
       ...(entity.insurance_details || {}),
       ...insuranceDetails,
       approvalStatus: status,
-      // Only stamp approval metadata when the claim is actually approved —
-      // a PENDING submission must not look approved downstream.
-      ...(status === 'APPROVED' ? { approvalDate: new Date(), approvedBy: user.id } : {}),
       submittedBy: user.id,
       submittedAt: new Date(),
     };
+    // A caller-supplied approval stamp is never persisted from this route.
+    delete entity.insurance_details.approvedBy;
+    delete entity.insurance_details.approvalDate;
     if (entity.markModified) {
       entity.markModified('insurance_details');
     }

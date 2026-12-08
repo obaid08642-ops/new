@@ -96,8 +96,8 @@ export class MedicalReportsService {
       if (!MedicalReportsService.providerFieldsOf(appt).some((v) => ids.includes(v))) throw new ForbiddenException('no_care_relationship');
       return;
     }
-    if (await linked('lab_bookings', body.lab_booking_id)) return;
-    if (await linked('radiology_bookings', body.radiology_booking_id)) return;
+    if (await linked('labbookings', body.lab_booking_id)) return;
+    if (await linked('radiologybookings', body.radiology_booking_id)) return;
     const apptFilter: any = {
       patient_id: { $eq: patientId },
       status: { $nin: ['CANCELLED', 'NO_SHOW'] },
@@ -105,7 +105,7 @@ export class MedicalReportsService {
     };
     const appt: any = await this.connection.collection('appointments').findOne(apptFilter, { projection: { _id: 1 } }).catch(() => null);
     if (appt) return;
-    for (const collection of ['lab_bookings', 'radiology_bookings']) {
+    for (const collection of ['labbookings', 'radiologybookings']) {
       let rows: any[] = [];
       try {
         // Same exclusion as the appointments existence read above, in these collections'

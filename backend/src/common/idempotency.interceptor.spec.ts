@@ -42,6 +42,25 @@ describe('IdempotencyInterceptor', () => {
     expect(next.handle).not.toHaveBeenCalled();
   });
 
+  it('rejects a contract-required PUT without an Idempotency-Key (F-B6: PUT is a mutation)', async () => {
+    const next = { handle: jest.fn(() => of({ unexpected: true })) };
+    const putCtx = {
+      getHandler: () => ({ name: 'handler' }),
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: 'PUT',
+          headers: {},
+          user: { id: 'patient-a' },
+          body: { quantity: 1 },
+          originalUrl: '/cart/items',
+        }),
+      }),
+    } as any;
+
+    await expect(interceptor.intercept(putCtx, next)).rejects.toThrow(BadRequestException);
+    expect(next.handle).not.toHaveBeenCalled();
+  });
+
   it('global + handler-level instances on one request process it exactly once (no self-conflict 409)', async () => {
     // Payment intent/retry: explicit @UseInterceptors, no @RequireIdempotency.
     const reflector = { get: jest.fn().mockReturnValue(false) } as any;

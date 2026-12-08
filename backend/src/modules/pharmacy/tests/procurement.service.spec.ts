@@ -148,6 +148,13 @@ describe('ProcurementService', () => {
       const dto = { status: ProcurementStatus.APPROVED_BY_PHARMACY };
       await expect(service.submitPharmacyFeedback(PHARMACY_ID, REQ_ID, dto as any)).rejects.toThrow(BadRequestException);
     });
+
+    it('F-B2-1: a malformed request id is a 404, not a BSON 500', async () => {
+      const dto = { status: ProcurementStatus.APPROVED_BY_PHARMACY };
+      await expect(service.submitPharmacyFeedback(PHARMACY_ID, 'not-an-object-id', dto as any)).rejects.toThrow(NotFoundException);
+      await expect(service.getPharmacyRequest(PHARMACY_ID, 'not-an-object-id')).rejects.toThrow(NotFoundException);
+      expect(mockProcurementModel.findOne).not.toHaveBeenCalled();
+    });
   });
 
   // ─── adminCancelRequest ───────────────────────────────────────────────────

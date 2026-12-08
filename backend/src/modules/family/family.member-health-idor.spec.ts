@@ -11,7 +11,7 @@ import { FamilyService } from './family.service';
 describe('FamilyService.getMemberHealth only reads members of the requester group (Q92)', () => {
   let service: FamilyService;
   let profileFindOne: jest.Mock;
-  const group = { id: 'grp-1', owner_id: 'owner-1', members: [{ user_id: 'member-1', permissions: ['vitals'] }] };
+  const group = { id: 'grp-1', owner_id: 'owner-1', members: [{ user_id: 'member-1', permissions: ['vitals'] }, { user_id: 'member-2', permissions: ['emergency'] }] };
 
   beforeEach(async () => {
     profileFindOne = jest.fn((q: any) => ({ lean: jest.fn().mockResolvedValue({ patient_id: q.patient_id, allergies: [{ name: 'x' }] }) }));
@@ -41,5 +41,18 @@ describe('FamilyService.getMemberHealth only reads members of the requester grou
   it('a member with a health permission can read the group owner', async () => {
     const res: any = await service.getMemberHealth('member-1', 'owner-1');
     expect(res.patient_id).toBe('owner-1');
+  });
+
+  it('F-10: a vitals-only member does NOT receive the rest of the profile', async () => {
+    const res: any = await service.getMemberHealth('member-1', 'owner-1');
+    expect(res.patient_id).toBe('owner-1');
+    // The mock profile carries allergies — a vitals grant must not leak them.
+    expect(res.allergies).toBeUndefined();
+  });
+
+  it('F-10: an emergency-only member receives the emergency fields', async () => {
+    const res: any = await service.getMemberHealth('member-2', 'owner-1');
+    expect(res.patient_id).toBe('owner-1');
+    expect(res.allergies).toEqual([{ name: 'x' }]);
   });
 });

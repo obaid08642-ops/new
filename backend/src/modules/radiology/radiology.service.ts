@@ -514,6 +514,23 @@ export class RadiologyOpsService {
    *  - a new scan goes through the approval workflow the lab dashboard uses (`/approval-workflow/requests`);
    *  - a schedule update is a settings change waiting for review (`provider_deltas`, applied on approval).
    */
+  /**
+   * A5-N2: read-back for the availability editor. `schedule` is the APPROVED schedule from
+   * provider_settings (the same document radiologyWindows() consumes for slot generation);
+   * `pending` is the newest still-pending schedule_update delta's value, or null. Read-only.
+   */
+  async mySchedule(user: any) {
+    const accountId = user.account_id ?? user.id;
+    if (!this.conn) return { schedule: null, pending: null };
+    const settings: any = await this.conn.collection('provider_settings')
+      .findOne({ provider_id: { $eq: accountId } }, { projection: { _id: 0, radiology_schedule: 1 } }).catch(() => null);
+    const schedule = settings?.radiology_schedule ?? null;
+    const delta: any = await this.conn.collection('provider_deltas')
+      .find({ provider_id: accountId, status: 'pending', 'requested_changes.settings_key': 'radiology_schedule' } as any)
+      .sort({ createdAt: -1 }).limit(1).toArray().then((rows: any[]) => rows[0] ?? null).catch(() => null);
+    return { schedule, pending: delta?.requested_changes?.value ?? null };
+  }
+
   async catalogDeltaRequest(user: any, body: any) {
     if (!this.approvals || !this.conn) throw new ServiceUnavailableException('approval_workflow_unavailable');
     const accountId = user.account_id ?? user.id;
