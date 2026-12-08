@@ -58,6 +58,65 @@ export default function LocationsAdminPage() {
     finally { setBusy(''); }
   };
 
+  // A4-ADM-4: the backend has always supported edit (PUT :code), reactivation
+  // (PUT with is_active) and bulk import (POST import) — the page only exposed
+  // create + deactivate, so a deactivated location could never come back and a
+  // name typo could never be fixed from the console.
+  const [editing, setEditing] = useState<Loc | null>(null);
+  const [editForm, setEditForm] = useState({ name_ar: '', name_en: '', aliases: '' });
+  const startEdit = (r: Loc) => {
+    setEditing(r);
+    setEditForm({ name_ar: r.name_ar || '', name_en: r.name_en || '', aliases: ((r as any).aliases || []).join('، ') });
+    setError('');
+  };
+  const saveEdit = async () => {
+    if (!editing) return;
+    if (!editForm.name_ar.trim() || !editForm.name_en.trim()) { setError('الاسمان مطلوبان'); return; }
+    setBusy('edit'); setError('');
+    try {
+      await apiFetch(`/api/admin/admin/locations/${encodeURIComponent(editing.code)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name_ar: editForm.name_ar.trim(),
+          name_en: editForm.name_en.trim(),
+          aliases: editForm.aliases.split(/[،,]/).map((a) => a.trim()).filter(Boolean),
+        }),
+      });
+      setEditing(null);
+      await load();
+    } catch (e: any) { setError(errorText(e, 'فشل التعديل')); }
+    finally { setBusy(''); }
+  };
+  const reactivate = async (code: string) => {
+    setBusy(code); setError('');
+    try {
+      await apiFetch(`/api/admin/admin/locations/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify({ is_active: true }) });
+      await load();
+    } catch (e: any) { setError(errorText(e, 'فشل التفعيل')); }
+    finally { setBusy(''); }
+  };
+
+  const [importText, setImportText] = useState('');
+  const [importSource, setImportSource] = useState('');
+  const [importResult, setImportResult] = useState<{ imported: number; rejected: Array<{ code: string; reason: string }> } | null>(null);
+  const runImport = async () => {
+    setError(''); setImportResult(null);
+    let parsed: unknown;
+    try { parsed = JSON.parse(importText); } catch { setError('نص الاستيراد ليس JSON صالحاً'); return; }
+    if (!Array.isArray(parsed)) { setError('الاستيراد يتطلب مصفوفة JSON من المواقع'); return; }
+    if (!importSource.trim()) { setError('مصدر الاستيراد مطلوب'); return; }
+    setBusy('import');
+    try {
+      const r: any = await apiFetch('/api/admin/admin/locations/import', {
+        method: 'POST',
+        body: JSON.stringify({ source: importSource.trim(), locations: parsed }),
+      });
+      setImportResult({ imported: r?.imported ?? 0, rejected: Array.isArray(r?.rejected) ? r.rejected : [] });
+      await load();
+    } catch (e: any) { setError(errorText(e, 'فشل الاستيراد')); }
+    finally { setBusy(''); }
+  };
+
   return (<><Head><title>إدارة المدن والأحياء | نبض</title></Head>
   <div className="p-8 space-y-6">
     <h1 className="text-2xl font-black">إدارة المدن والأحياء</h1>
@@ -75,6 +134,39 @@ export default function LocationsAdminPage() {
       <button onClick={create} disabled={busy === 'create'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">إضافة</button>
     </div>
     ) : null}
+    {canEdit && editing ? (
+    <div className="bg-white rounded-xl border p-5 space-y-3">
+      <h2 className="font-black">تعديل موقع: <span dir="ltr" className="font-mono text-sm">{editing.code}</span></h2>
+      <div className="grid gap-2 md:grid-cols-3">
+        <input value={editForm.name_ar} onChange={(e) => setEditForm({ ...editForm, name_ar: e.target.value })} placeholder="الاسم بالعربية" className="border rounded px-3 py-2"/>
+        <input value={editForm.name_en} onChange={(e) => setEditForm({ ...editForm, name_en: e.target.value })} placeholder="الاسم بالإنجليزية" className="border rounded px-3 py-2"/>
+        <input value={editForm.aliases} onChange={(e) => setEditForm({ ...editForm, aliases: e.target.value })} placeholder="أسماء بديلة (افصل بفاصلة)" className="border rounded px-3 py-2"/>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={saveEdit} disabled={busy === 'edit'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">حفظ التعديل</button>
+        <button onClick={() => setEditing(null)} className="border px-6 py-2 rounded-xl font-bold">إلغاء</button>
+      </div>
+    </div>
+    ) : null}
+    {canEdit ? (
+    <div className="bg-white rounded-xl border p-5 space-y-3">
+      <h2 className="font-black">استيراد جماعي (JSON)</h2>
+      <p className="text-sm text-slate-500">مصفوفة JSON من المواقع: code و name_ar و name_en و type (region/city/district/sub_area) و parent_code اختياري. تُرفض الصفوف غير الصالحة وتُذكر أسبابها — لا تُكتب أبداً.</p>
+      <input value={importSource} onChange={(e) => setImportSource(e.target.value)} placeholder="مصدر الاستيراد (مثال: الهيئة العامة للإحصاء)" className="border rounded px-3 py-2 w-full"/>
+      <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={6} dir="ltr" placeholder='[{"code":"sa-riyadh","name_ar":"الرياض","name_en":"Riyadh","type":"city","parent_code":"sa-central"}]' className="border rounded px-3 py-2 w-full font-mono text-xs"/>
+      <button onClick={runImport} disabled={busy === 'import'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">استيراد</button>
+      {importResult ? (
+        <div className="text-sm space-y-1">
+          <p>تم استيراد {importResult.imported} موقعاً. رُفض {importResult.rejected.length}.</p>
+          {importResult.rejected.length ? (
+            <ul className="list-disc pr-5 text-rose-700">
+              {importResult.rejected.slice(0, 20).map((r, i) => <li key={i}><span dir="ltr" className="font-mono text-xs">{r.code}</span>: {r.reason}</li>)}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+    ) : null}
     <div className="flex gap-2">
       <select value={type} onChange={(e) => setType(e.target.value)} className="border rounded px-3 py-2"><option value="region">مناطق</option><option value="city">مدن</option><option value="district">أحياء</option></select>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث" className="border rounded px-3 py-2"/>
@@ -90,7 +182,17 @@ export default function LocationsAdminPage() {
         { key: 'en', header: 'إنجليزي', render: (r) => r.name_en },
         { key: 'parent', header: 'الأب', className: 'font-mono text-xs', render: (r) => <span dir="ltr">{r.parent_code || '—'}</span> },
         { key: 'status', header: 'الحالة', render: (r) => (r.is_active === false ? 'معطّل' : 'نشط') },
-        { key: 'action', header: 'إجراء', actions: true, render: (r) => (canEdit && r.is_active !== false ? <button disabled={busy === r.code} onClick={() => void deactivate(r.code)} className="rounded border px-2 py-1 text-xs text-rose-700">تعطيل</button> : <span className="text-xs text-slate-400">—</span>) },
+        { key: 'action', header: 'إجراء', actions: true, render: (r) => (!canEdit ? <span className="text-xs text-slate-400">—</span> : r.is_active === false ? (
+          <span className="flex gap-1">
+            <button disabled={busy === r.code} onClick={() => void reactivate(r.code)} className="rounded border px-2 py-1 text-xs text-teal-700">تفعيل</button>
+            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="rounded border px-2 py-1 text-xs">تعديل</button>
+          </span>
+        ) : (
+          <span className="flex gap-1">
+            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="rounded border px-2 py-1 text-xs">تعديل</button>
+            <button disabled={busy === r.code} onClick={() => void deactivate(r.code)} className="rounded border px-2 py-1 text-xs text-rose-700">تعطيل</button>
+          </span>
+        )) },
       ]}
     />)}
   </div></>);

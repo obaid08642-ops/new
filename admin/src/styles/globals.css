@@ -1,41 +1,34 @@
 @import "./dist/tokens.css";
 @import "tailwindcss";
 
-/* V3 Ultra-Premium — Forest Ink #1E332E, Cream #FDFDFC, line #E8EDEE, Fair Mint #5FD9B3 */
-:root {
-  --background: #FDFDFC;
-  --foreground: #1E332E;
-  --line: #E8EDEE;
-  --brand: #5FD9B3;
-  --brand-deep: #3DBB9A;
-  --canvas: #FDFDFC;
-  --surface: #FFFFFF;
-  --ink: #1E332E;
-  --muted: #64748B;
-  --radius-lg: 20px;
-  --space-2: 8px;
-  --space-4: 16px;
-  color-scheme: light;
+/* Identity: packages/design-tokens (dist/tokens.css above) governs this app.
+ * The retired V3 palette that used to be redefined in this file (the Forest
+ * Ink / Fair Mint palette — tokens.json: it "is retired and must not be used
+ * anywhere") is removed; the semantic slots below point at the token vars.
+ * Dark follows the token file's [data-theme="dark"] mechanism, not the old
+ * media query that only flipped the page background. */
+/* Readex Pro, self-hosted like patient-web (the CSP allows font-src 'self'
+ * only): the variable font from patient-web/app/fonts (SIL OFL, licence in
+ * public/fonts/OFL-ReadexPro.txt). */
+@font-face {
+  font-family: 'Readex Pro';
+  src: url('/fonts/ReadexPro-Variable.woff2') format('woff2');
+  font-weight: 160 700;
+  font-style: normal;
+  font-display: swap;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b131f;
-    --foreground: #f0f6fc;
-  }
+  --color-background: var(--nabd-color-bg-canvas);
+  --color-foreground: var(--nabd-color-text-primary);
+  --font-sans: var(--nabd-font-family-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--nabd-color-bg-canvas);
+  color: var(--nabd-color-text-primary);
+  font-family: var(--nabd-font-family-sans);
   overflow-wrap: anywhere;
 }
 /* 8pt grid, glass 16px, radius 20 enforced via utilities + cards */
@@ -71,10 +64,10 @@ img, video, svg { max-inline-size: 100%; }
   /* Tables become cards: <DataTable> and any plain table with one header row (see useLegacyTableCards). */
   table[data-cards], table[data-cards] tbody, table[data-cards] tr, table[data-cards] td { display: block; inline-size: 100%; min-inline-size: 0; }
   table[data-cards] thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table[data-cards] tr { margin: 0; padding: 12px 16px; border-block-start: 1px solid var(--line); }
+  table[data-cards] tr { margin: 0; padding: 12px 16px; border-block-start: 1px solid var(--nabd-color-border-subtle); }
   table[data-cards] tr:first-child { border-block-start: 0; }
   table[data-cards] td { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border: 0; text-align: start; }
-  table[data-cards] td[data-label]::before { content: attr(data-label); flex: none; max-inline-size: 45%; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  table[data-cards] td[data-label]::before { content: attr(data-label); flex: none; max-inline-size: 45%; font-size: 0.75rem; font-weight: 600; color: var(--nabd-color-text-secondary); }
   table[data-cards] td[data-label] { text-align: end; }
   /* First column = card title. */
   table[data-cards] tr:not([data-cards-note]) > td:first-child { display: block; padding-block-end: 8px; font-weight: 700; text-align: start; }

@@ -11,28 +11,44 @@ const DAY_AR: Record<string, string> = {
 };
 
 /** Resolve a storage object UUID (or passthrough an http/data URL) to a viewable URL. */
-const urlCache = new Map<string, string | null>();
+type UrlCacheEntry = { url: string | null; expiresAt: number };
+const urlCache = new Map<string, UrlCacheEntry>();
+// Signed delivery URLs are valid for five minutes server-side. Cache them for
+// four minutes at most so an already-rendered page cannot keep handing out a
+// URL after it has expired; failures are only cached briefly.
+const SIGNED_URL_CACHE_MS = 4 * 60_000;
+const FALLBACK_URL_CACHE_MS = 15 * 60_000;
+const FAILED_URL_CACHE_MS = 30_000;
+
+function cacheStorageUrl(id: string, url: string | null, ttlMs: number) {
+  urlCache.set(id, { url, expiresAt: Date.now() + ttlMs });
+  return url;
+}
+
 export async function resolveStorageUrl(idOrUrl?: string | null): Promise<string | null> {
   if (!idOrUrl) return null;
   if (/^(https?:)?\/\//i.test(idOrUrl) || idOrUrl.startsWith('data:')) return idOrUrl;
-  if (urlCache.has(idOrUrl)) return urlCache.get(idOrUrl) || null;
+  const cached = urlCache.get(idOrUrl);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  if (cached) urlCache.delete(idOrUrl);
   try {
     // Prefer a signed delivery URL — private Cloudinary assets (provider photos,
     // clinic galleries, KYC docs) 401 on their raw external_url.
     const sres = await fetchWithAdminGuard(`/api/admin/storage/${idOrUrl}/signed-url`);
     if (sres.ok) {
       const sd = await sres.json();
-      if (sd.url) { urlCache.set(idOrUrl, sd.url); return sd.url; }
+      if (sd.url) {
+        const serverTtlMs = Number(sd.expires_in) > 60 ? (Number(sd.expires_in) - 60) * 1000 : SIGNED_URL_CACHE_MS;
+        return cacheStorageUrl(idOrUrl, sd.url, Math.min(SIGNED_URL_CACHE_MS, serverTtlMs));
+      }
     }
     const res = await fetchWithAdminGuard(`/api/admin/storage/${idOrUrl}`);
-    if (!res.ok) { urlCache.set(idOrUrl, null); return null; }
+    if (!res.ok) return cacheStorageUrl(idOrUrl, null, FAILED_URL_CACHE_MS);
     const d = await res.json();
     const u = d.external_url || (d.data_base64 ? `data:${d.mime || 'application/octet-stream'};base64,${d.data_base64}` : null);
-    urlCache.set(idOrUrl, u);
-    return u;
+    return cacheStorageUrl(idOrUrl, u, u ? FALLBACK_URL_CACHE_MS : FAILED_URL_CACHE_MS);
   } catch {
-    urlCache.set(idOrUrl, null);
-    return null;
+    return cacheStorageUrl(idOrUrl, null, FAILED_URL_CACHE_MS);
   }
 }
 
@@ -208,6 +224,84 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
   const [contractMeta, setContractMeta] = useState<any | null>(null);
   const [contractState, setContractState] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
   const [contractBusy, setContractBusy] = useState(false);
+
+  // A4-ADM-10: the provider image processor has admin maintenance endpoints
+  // (reprocess, replace, retry failed jobs, processing logs) that no console
+  // surface called. They live here, next to the images they operate on.
+  const [imageBusy, setImageBusy] = useState<'reprocess' | 'retry' | 'replace' | 'logs' | null>(null);
+  const [imageNotice, setImageNotice] = useState('');
+  const [imageError, setImageError] = useState('');
+  const [imageLogs, setImageLogs] = useState<any[] | null>(null);
+  const [replacement, setReplacement] = useState<{ data_base64: string; mime: string; name: string } | null>(null);
+
+  const runImageAction = async (action: 'reprocess' | 'retry') => {
+    if (!cid) return;
+    setImageBusy(action); setImageNotice(''); setImageError('');
+    try {
+      const path = action === 'reprocess' ? 'reprocess-image' : 'retry-image-jobs';
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/${path}`, { method: 'POST', body: JSON.stringify({}) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setImageNotice(action === 'reprocess'
+        ? 'أُعيدت جدولة معالجة آخر صورة مرفوعة.'
+        : `أُعيدت جدولة ${Number(data?.retriedCount || 0)} مهمة صورة فاشلة.`);
+    } catch (e: any) {
+      setImageError(`تعذر تنفيذ صيانة الصورة: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
+
+  const loadImageLogs = async () => {
+    if (!cid) return;
+    setImageBusy('logs'); setImageError('');
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/image-logs`);
+      const data = await res.json().catch(() => []);
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setImageLogs(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      setImageError(`تعذر تحميل سجل معالجة الصور: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
+
+  const chooseReplacement = (file: File | null) => {
+    setReplacement(null); setImageError('');
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageError('اختر صورة JPEG أو PNG أو WebP.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setImageError('تعذرت قراءة ملف الصورة.');
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      if (comma < 0) { setImageError('تعذرت قراءة ملف الصورة.'); return; }
+      setReplacement({ data_base64: result.slice(comma + 1), mime: file.type, name: file.name });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const replaceImage = async () => {
+    if (!cid || !replacement) return;
+    setImageBusy('replace'); setImageNotice(''); setImageError('');
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/replace-image`, {
+        method: 'POST', body: JSON.stringify({ data_base64: replacement.data_base64, mime: replacement.mime }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setReplacement(null);
+      setImageNotice('استُبدلت الصورة وأُضيفت إلى قائمة المعالجة.');
+    } catch (e: any) {
+      setImageError(`تعذر استبدال الصورة: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
 
   // The facts of the signed contract (no PDF): shown as soon as the page opens.
   useEffect(() => {
@@ -543,6 +637,38 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
         )}
         {docs.length === 0 && (ob.license_documents || []).length === 0 && (ob.clinic_images || []).length === 0 && !ob.profile_photo && !ob.logo && (
           <p className="text-gray-500 text-sm">لم يرفع المزود أي مستندات بعد.</p>
+        )}
+        {canReviewDocs && cid && (
+          <div className="border border-indigo-200 bg-indigo-50/50 rounded-lg p-3 space-y-3">
+            <div>
+              <label className="text-sm font-bold text-gray-700 block">صيانة معالجة صورة الملف</label>
+              <p className="text-xs text-gray-500 mt-1">إعادة المعالجة والاستبدال وإعادة محاولة المهام الفاشلة تضع العمل في قائمة المعالجة؛ لا تكتمل الصورة الجديدة فوراً.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('reprocess')} className="px-3 py-1.5 rounded-md text-xs font-bold bg-indigo-700 text-white disabled:opacity-50">إعادة معالجة آخر صورة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('retry')} className="px-3 py-1.5 rounded-md text-xs font-bold border border-indigo-300 text-indigo-800 disabled:opacity-50">إعادة محاولة المهام الفاشلة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void loadImageLogs()} className="px-3 py-1.5 rounded-md text-xs font-bold border border-gray-300 text-gray-700 disabled:opacity-50">{imageLogs ? 'تحديث سجل المعالجة' : 'عرض سجل المعالجة'}</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="اختيار صورة بديلة" onChange={(e) => chooseReplacement(e.target.files?.[0] || null)} className="text-xs" />
+              <button type="button" disabled={!replacement || imageBusy !== null} onClick={() => void replaceImage()} className="px-3 py-1.5 rounded-md text-xs font-bold bg-teal-700 text-white disabled:opacity-50">استبدال الصورة</button>
+              {replacement && <span className="text-xs text-gray-500">{replacement.name}</span>}
+            </div>
+            {imageNotice && <p className="text-xs font-bold text-emerald-700">{imageNotice}</p>}
+            {imageError && <p role="alert" className="text-xs font-bold text-rose-700">{imageError}</p>}
+            {imageLogs && (
+              <div className="space-y-1">
+                {imageLogs.length === 0 ? <p className="text-xs text-gray-500">لا توجد سجلات معالجة صور لهذا المزود.</p> : imageLogs.slice(0, 20).map((log: any, i: number) => (
+                  <div key={log.id || log._id || i} className="text-xs bg-white border border-gray-200 rounded px-3 py-2 flex flex-wrap gap-2">
+                    <span className={log.processing_result === 'success' ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'}>{log.processing_result === 'success' ? 'ناجحة' : 'فاشلة'}</span>
+                    <span className="text-gray-500">{String(log.processing_date || log.createdAt || '').slice(0, 19).replace('T', ' ')}</span>
+                    <span>{log.selected_provider || ''}</span>
+                    {log.failure_reason && <span className="text-rose-600">{log.failure_reason}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {docs.length > 0 && (
           <div className="space-y-2">

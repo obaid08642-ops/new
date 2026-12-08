@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Optional, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -7,7 +7,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 import { UserRole } from '../../../common/enums';
 import { validateReason, ReasonError } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
-import { UpsertDto, PublishDto, ScheduleDto, UnpublishDto } from './admin-cms.dto';
+import { UpsertDto, PublishDto, ScheduleDto, UnpublishDto, DeleteArticleDto } from './admin-cms.dto';
 
 /**
  * A5 — CMS: full article authoring on top of the existing articles module —
@@ -126,6 +126,31 @@ export class AdminCmsController {
       reason, after: { scheduled_at: at.toISOString() },
     });
     return { ok: true, id, scheduled_at: at.toISOString() };
+  }
+
+  /**
+   * A4-5 (audit4): articles could be created and (via upsert-with-id) edited
+   * but never deleted — the list already filters `is_deleted`, so deletion is
+   * a soft delete in the platform's own pattern, audited like every other
+   * CMS mutation.
+   */
+  @RequirePermissions(Permission.CMS_EDIT)
+  @Delete('articles/:id')
+  async remove(@Param('id') id: string, @Body() b: DeleteArticleDto, @CurrentUser() me: any) {
+    let reason: string;
+    try { reason = validateReason(b?.reason); } catch (e) { if (e instanceof ReasonError) throw new BadRequestException(e.code); throw e; }
+    const before: any = await this.conn.collection('articles').findOne({ id, is_deleted: { $ne: true } });
+    if (!before) throw new NotFoundException('article_not_found');
+    await this.conn.collection('articles').updateOne(
+      { id },
+      { $set: { is_deleted: true, deleted_at: new Date(), deleted_by: me.id, updatedAt: new Date() } },
+    );
+    await this.audit.write({
+      action: 'cms_article_delete', actor: me, target_type: 'article', target_id: id, reason,
+      before: { title_ar: before.title_ar, status: before.status }, after: { is_deleted: true },
+    });
+    this.events?.emit('article.changed', { id });
+    return { ok: true, id };
   }
 
   @RequirePermissions(Permission.CMS_EDIT)
