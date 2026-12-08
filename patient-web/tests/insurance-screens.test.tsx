@@ -184,6 +184,23 @@ describe("the page of one insurance request", () => {
     expect(html).toContain("Continue without insurance");
   });
 
+  it("F-01: a rejection offers the appeal, the resubmit and the cancel; an appeal on file hides the appeal", async () => {
+    const html = await open({ state: "REJECTED", rejection_reason: "Not covered by plan", resubmission_count: 0 });
+    expect(html).toContain("Appeal the rejection");
+    expect(html).toContain("Resubmit the request");
+    expect(html).toContain("Cancel this request");
+    const appealed = await open({ state: "REJECTED", rejection_reason: "Not covered by plan", resubmission_count: 3, appeal: { reason: "filed" } });
+    expect(appealed).not.toContain("Appeal the rejection");
+    expect(appealed).not.toContain("Resubmit the request");
+  });
+
+  it("F-01: the appeal state renders its own title, and a paid request offers no cancel", async () => {
+    const pending = await open({ state: "APPEAL_PENDING" });
+    expect(pending).toContain("Appeal under review");
+    const paid = await open({ state: "COPAY_PAID", copay_amount: 10 });
+    expect(paid).not.toContain("Cancel this request");
+  });
+
   it("covered in full: no payment, a way to the booking when the server names one", async () => {
     const html = await open({ state: "APPROVED_FULL", booking_id: ID2 });
     expect(html).toContain("Approved in full");

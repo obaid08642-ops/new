@@ -119,12 +119,14 @@ export function SupportChatView() {
 
 interface TicketRow { id: string; subject?: string; status?: string; lastUpdate?: string; date?: string }
 
-/** `/support/ticket`: my support requests. A request opens the chat; "New" starts a message to support. */
+/** `/support/ticket`: my support requests. A request opens its own thread (audit5 F-08); "New" starts a message to support. */
 export function SupportTicketsView() {
   const { k, theme, t, c, flow } = useScreenUi();
   const list = useRemote(async () => rowsOf<TicketRow>(await apiFetch('/support/requests/mine')), [], 'support:tickets');
   const rows = list.data ?? [];
   const chat = () => router.push('/support/chat' as Href);
+  // audit5 F-08: an existing request opens its own thread; the generic chat is for new conversations only
+  const openTicket = (rowId: string) => router.push({ pathname: '/support/ticket-detail', params: { id: rowId } } as unknown as Href);
   return (
     <AccountScreen
       title={k('support.tickets.title')}
@@ -137,7 +139,7 @@ export function SupportTicketsView() {
           <EmptyState icon="headset" tone="ink" title={k('support.tickets.empty')} body={k('support.tickets.emptyBody')} actionLabel={k('support.tickets.new')} onAction={chat} theme={theme} />
         ) : (
           rows.map((row) => (
-            <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={[row.subject, supportStatus(row.status) ? k(supportStatus(row.status)!.key) : null, row.date].filter(Boolean).join(', ')} onPress={chat} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })} testID={`ticket-${row.id}`}>
+            <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={[row.subject, supportStatus(row.status) ? k(supportStatus(row.status)!.key) : null, row.date].filter(Boolean).join(', ')} onPress={() => openTicket(row.id)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })} testID={`ticket-${row.id}`}>
               <Card padding="sm" theme={theme}>
                 <View style={{ gap: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>

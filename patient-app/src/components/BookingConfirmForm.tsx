@@ -64,6 +64,10 @@ export default function BookingConfirmScreen() {
   const { isGuest, requireAuth } = useGuestGuard();
   const [visitType, setVisitType] = useState((params.visitType as string) || 'clinic');
   const [payMethod, setPayMethod] = useState<'card' | 'cash' | 'insurance'>('card');
+  // A4-1: never carry an insurance selection into a video submit (see options below).
+  useEffect(() => {
+    if (visitType === 'video' && payMethod === 'insurance') setPayMethod('card');
+  }, [visitType, payMethod]);
   // PT-08: "I need a medical report" (a recommended rest period): a request the doctor decides on
   // PT-03: the guardian's dependants (people with no account) the visit can be for; the guardian stays the booker and payer
   const [dependants, setDependants] = useState<DependantRow[]>([]);
@@ -217,9 +221,16 @@ export default function BookingConfirmScreen() {
     }
   };
 
+  // A4-1: server payment policy (common/payment-policy.ts) allows insurance
+  // for clinic and home visits only — online (video) consultations are
+  // card-only, and the server refuses insurance for them. The old shared
+  // non-clinic branch offered insurance for video too, so the booking
+  // creation failed after the patient had picked it.
   const options = visitType === 'clinic'
     ? [{ value: 'card', label: k('consult.confirm.card') }, { value: 'cash', label: k('consult.confirm.cash') }, { value: 'insurance', label: k('consult.confirm.insurance') }]
-    : [{ value: 'card', label: k('consult.confirm.card') }, { value: 'insurance', label: k('consult.confirm.insurance') }];
+    : visitType === 'video'
+      ? [{ value: 'card', label: k('consult.confirm.card') }]
+      : [{ value: 'card', label: k('consult.confirm.card') }, { value: 'insurance', label: k('consult.confirm.insurance') }];
   const hint = payMethod === 'insurance' ? 'consult.confirm.hintInsurance' : payMethod === 'card' ? 'consult.confirm.hintCard' : 'consult.confirm.hintCash';
   const submit = payMethod === 'insurance' ? 'consult.confirm.submitInsurance' : payMethod === 'card' ? 'consult.confirm.submitCard' : 'consult.confirm.submitCash';
 
