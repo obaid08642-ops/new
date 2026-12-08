@@ -4,7 +4,7 @@
     "patient-web": 3,
     "patient-app": 2,
     "provider-app": 194,
-    "admin": 36
+    "admin": 47
   },
   "files": {
     "patient-web/app/favicon.ico/route.ts": 2,
