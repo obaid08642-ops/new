@@ -12,12 +12,22 @@ import {
 import { useTheme, useLang, useToast } from '../context';
 import { tokens } from '../theme/tokens';
 import { SP, R, FS, FW, SH_MD, C } from '../constants';
-import { I, hasIcon } from './icons';
+import { I, hasIcon, type IconName } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import client from '../api/client';
 import { useUploadsEnabled } from '../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from './UploadsUnavailable';
+
+// An icon name either resolves through the vector set (icons.tsx) or it does not render at all:
+// an unknown name must never be drawn as text (it printed the word itself on buttons, inputs and
+// cards). Empty = a layout-preserving spacer; unknown = a neutral placeholder + a dev warning.
+function SafeIcon({ name, size, color }: { name: string; size: number; color: string }) {
+  if (!name) return <View style={{ width: size, height: size }} />;
+  if (hasIcon(name)) return <I name={name} size={size} color={color} />;
+  if (__DEV__) console.warn(`[ui] unknown icon name "${name}" — rendering placeholder`);
+  return <I name="alert-circle" size={size} color={color} />;
+}
 
 // DEVICE_STANDARD §3: layout reads the live window (rotation, split-screen, foldables) through
 // useWindowDimensions inside each component, never a module-level Dimensions.get snapshot.
@@ -105,9 +115,9 @@ export function NBtn({
  {loading
  ? <ActivityIndicator color={fg} size="small" />
  : <>
- {icon && (hasIcon(icon) ? <I name={icon} size={fs+2} color={fg} /> : <Text style={{ fontSize:fs+2 }}>{icon}</Text>)}
+ {icon && <SafeIcon name={icon} size={fs+2} color={fg} />}
  <Text style={[{ color:fg, fontSize:fs, fontWeight:FW.semi, textAlign:'center' }, labelStyle]}>{label}</Text>
- {iconRight && (hasIcon(iconRight) ? <I name={iconRight} size={fs+2} color={fg} /> : <Text style={{ fontSize:fs+2 }}>{iconRight}</Text>)}
+ {iconRight && <SafeIcon name={iconRight} size={fs+2} color={fg} />}
  </>}
  </TouchableOpacity>
  </Animated.View>
@@ -161,9 +171,7 @@ export function NInput({
             alignItems:multi?'flex-start':'center',
             opacity:editable?1:0.6,
           }]}>
-            {icon && (hasIcon(icon)
-              ? <View style={{ paddingTop:multi?SP.xs:0, justifyContent:'center' }}><I name={icon} size={20} color={focused?theme.primary:theme.textHint} /></View>
-              : <Text style={[s.inputIcon, { color:focused?theme.primary:theme.textHint, paddingTop:multi?SP.xs:0 }]}>{icon}</Text>)}
+            {icon && <View style={{ paddingTop:multi?SP.xs:0, justifyContent:'center' }}><SafeIcon name={icon} size={20} color={focused?theme.primary:theme.textHint} /></View>}
             <TextInput
               ref={inputRef}
               value={value} onChangeText={onChange}
@@ -529,14 +537,14 @@ export function NSkeleton({ w, h, br=R.md, style }:{ w:number|string; h:number; 
 }
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
-// An `icon` prop is either the name of a vector icon ("calendar") or a ready glyph ("◔", an emoji). Drawing a name as
-// text printed the word itself on empty states, stat cards and success screens.
+// An `icon` prop is the name of a vector icon ("calendar") — typed as IconName so an
+// unresolvable name is a compile error, and SafeIcon guarantees it is never drawn as text.
 function NIcon({ icon, size, color }: { icon: string; size: number; color: string }) {
-  return hasIcon(icon) ? <I name={icon} size={size} color={color} /> : <Text style={{ fontSize:size }}>{icon}</Text>;
+  return <SafeIcon name={icon} size={size} color={color} />;
 }
 
 export function NEmpty({ icon='', title, sub, subtitle, actionLabel, onAction }:
- { icon?:string; title:string; sub?:string; subtitle?:string; actionLabel?:string; onAction?:()=>void }) {
+ { icon?:IconName|''; title:string; sub?:string; subtitle?:string; actionLabel?:string; onAction?:()=>void }) {
  sub = sub ?? subtitle;
  const { theme } = useTheme();
  return (
@@ -552,7 +560,7 @@ export function NEmpty({ icon='', title, sub, subtitle, actionLabel, onAction }:
 
 // ─── Success Screen ───────────────────────────────────────────────────────────
 export function NSuccess({ icon='', title, sub, primaryLabel, onPrimary, secLabel, onSec }:
- { icon?:string; title:string; sub?:string; primaryLabel?:string; onPrimary?:()=>void; secLabel?:string; onSec?:()=>void }) {
+ { icon?:IconName|''; title:string; sub?:string; primaryLabel?:string; onPrimary?:()=>void; secLabel?:string; onSec?:()=>void }) {
  const { theme } = useTheme();
  const { t, t: tt } = useLang();
  const sc = useRef(new Animated.Value(0)).current;
@@ -617,7 +625,7 @@ export function NOTP({ target, otp, setOtp, onVerify, loading, onResend, error }
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 export function NStatCard({ icon, label, value, color, unit, style }:
- { icon:string; label:string; value:string; color?:string; unit?:string; style?:object }) {
+ { icon:IconName|''; label:string; value:string; color?:string; unit?:string; style?:object }) {
  const { theme } = useTheme();
  const { isRTL, t: tt } = useLang();
  return (

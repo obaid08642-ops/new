@@ -32,6 +32,7 @@ import client from '../../api/client';
 import { setActiveCall } from '../../calls/activeCall';
 import { onCallHold } from '../../calls/callHold';
 import { enableLocalMedia, isPermissionError, mediaProblemText, MediaProblem } from './callMedia';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useLang } from '../../context';
 import { NBtn } from '../../components/ui';
 import { I } from '../../components/icons';
@@ -60,6 +61,7 @@ interface VideoCallRoomProps {
 }
 
 export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, peerName, voiceOnly, onEnd }: VideoCallRoomProps) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { lang, t: tt } = useLang();
   const AR = lang === 'ar';
@@ -321,7 +323,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
 
       {/* Local PiP */}
       {!voiceOnly && (
-        <View style={st.pip}>
+        <View style={[st.pip, { bottom: insets.bottom + 96 }]}>
           {localTrack && camOn && VideoView ? (
             <VideoView style={StyleSheet.absoluteFill as any} videoTrack={localTrack as any} mirror={true} />
           ) : (
@@ -332,7 +334,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
 
       {/* Camera blocked or missing: the call goes on with audio only, and says why */}
       {problem && (
-        <View style={st.banner}>
+        <View style={[st.banner, { top: insets.top + SP.md }]}>
           <Text style={st.bannerText}>{mediaProblemText(problem, AR)}</Text>
           {problem === 'camera_denied' && (
             <TouchableOpacity onPress={() => { void Linking.openSettings(); }}>
@@ -342,7 +344,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
         </View>
       )}
       {/* Status over the call: reconnecting (the same call resumes) and sound only (weak link) */}
-      <View style={st.status} pointerEvents="box-none">
+      <View style={[st.status, { top: insets.top + SP.md }]} pointerEvents="box-none">
         {reconnecting ? <Text accessibilityLiveRegion="polite" style={[st.notice, { backgroundColor: theme.overlay }]}>{tt('sxk.9f0bbea0')}</Text> : null}
         {audioOnly ? <Text accessibilityLiveRegion="polite" style={[st.notice, { backgroundColor: theme.overlay }]}>{tt('sxk.d9fdf96e')}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -356,7 +358,7 @@ export function VideoCallRoom({ appointmentId, sessionId: answeredSessionId, pee
       </View>
 
       {/* Controls */}
-      <View style={st.controls}>
+      <View style={[st.controls, { bottom: insets.bottom + SP.lg }]}>
         <TouchableOpacity style={st.ctrl} onPress={() => setMicOn(v => !v)} accessibilityLabel={tt('sxk.c285d464')}>
           <I name={micOn ? 'mic' : 'mic-off'} size={22} color={C.white} />
         </TouchableOpacity>

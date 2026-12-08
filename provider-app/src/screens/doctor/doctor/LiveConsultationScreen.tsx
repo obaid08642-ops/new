@@ -156,6 +156,8 @@ export function LiveConsultationScreen({ apt, onBack, onNavigate }: { apt: any; 
     )}
     <NBtn label={t('medicalReport.open')} variant="outline" onPress={() => onNavigate('sick_leave', fullApt)} style={{ marginBottom: SP.md }} />
     <NBtn label={t('medicalReport.openList')} variant="outline" onPress={() => onNavigate('medical_reports_list')} style={{ marginBottom: SP.md }} />
+    <NBtn label={t('doctorRx.title')} variant="outline" onPress={() => onNavigate('my_prescriptions')} style={{ marginBottom: SP.md }} />
+    <NBtn label={t('renew.title')} variant="outline" onPress={() => onNavigate('renew_requests')} style={{ marginBottom: SP.md }} />
     <NBtn label={tt('live.fe376ee2')} variant="outline" onPress={() => onNavigate('medical_report', fullApt)} style={{ marginBottom: SP.md }} />
     <NBtn label={tt('live.8f87011c')} variant="outline" onPress={() => onNavigate('referral', fullApt)} style={{ marginBottom: SP.md }} />
     <NBtn label={t('consultation.issueReferral')} variant="outline" onPress={() => onNavigate('issue_referral', fullApt)} style={{ marginBottom: SP.md }} />

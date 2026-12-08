@@ -192,6 +192,15 @@ def _value(key, kind):
     if key == 'nursing_services':
         # NursingRegistration sends one entry per enabled service: {key, name_ar, price}.
         return [{'key': 'wound_care', 'name_ar': 'العناية بالجروح', 'price': 50}]
+    if key == 'license_documents_typed':
+        # Registration screens send one entry per uploaded licence document: {doc_type, storage_id}.
+        # doc_type must be a real ProviderDocumentType (backend enum) and storage_id a string
+        # within the DTO limits (LicenseDocumentTypedDto: doc_type <= 64, storage_id <= 256).
+        # The generic array<object> fabrication below ([{'name': ...}]) is rejected by the
+        # DTO whitelist, which is what failed every live-gate shard on #2958. At submit,
+        # createKycDocumentRows skips entries whose storage object does not exist, so this
+        # fabricated entry never creates a KYC row.
+        return [{'doc_type': 'national_id', 'storage_id': 'test-document-1'}]
     if kind.startswith('array<object>'):
         if 'schedule' in k or 'hours' in k:
             return [{'day': 'sunday', 'open': '09:00', 'close': '17:00', 'closed': False}]

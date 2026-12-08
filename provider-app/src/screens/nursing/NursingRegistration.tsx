@@ -86,9 +86,10 @@ const INIT: NurseRegData = {
 // ─── What the nurse / nursing company sends when the application is submitted (same fields as before) ───
 async function sendNursing(data: NurseRegData, uploads: Uploader): Promise<void> {
   const docs: string[] = [];
-  if (data.crUri) docs.push(await uploads.file(data.crUri, 'cr'));
-  if (data.mohUri) docs.push(await uploads.file(data.mohUri, 'moh'));
-  if (data.scfhsUri) docs.push(await uploads.file(data.scfhsUri, 'scfhs'));
+  const docsTyped: Array<{ doc_type: string; storage_id: string }> = [];
+  if (data.crUri) { const u = await uploads.file(data.crUri, 'cr'); docs.push(u); docsTyped.push({ doc_type: 'commercial_registration', storage_id: u }); }
+  if (data.mohUri) { const u = await uploads.file(data.mohUri, 'moh'); docs.push(u); docsTyped.push({ doc_type: 'facility_license', storage_id: u }); }
+  if (data.scfhsUri) { const u = await uploads.file(data.scfhsUri, 'scfhs'); docs.push(u); docsTyped.push({ doc_type: 'medical_license', storage_id: u }); }
   const photoUrl = data.photoUri ? await uploads.file(data.photoUri, 'photo') : undefined;
 
   const workingHours = data.is24_7 ? [
@@ -136,6 +137,7 @@ async function sendNursing(data: NurseRegData, uploads: Uploader): Promise<void>
     scfhs_expiry: data.scfhsExpiry || undefined,
     license_expiry_date: data.scfhsExpiry,
     license_documents: docs,
+    license_documents_typed: docsTyped,
     profile_photo: data.photoUri ? photoUrl : undefined,
   });
 }
@@ -277,8 +279,12 @@ function NS1({ data, update, submitRef }: StepProps<NurseRegData>) {
         password: data.password,
         full_name: data.managerName,
         email: data.managerEmail,
-        type: 'home_care',
-      }, 'home_care');
+        // X-3 (audit4): the mode picker IS the type choice — an independent nurse is a
+        // `nursing` account (its own backend doc set + step3 whitelist); only a company
+        // is `home_care`. The hardcoded home_care registered individuals against the
+        // company KYC set under the wrong type.
+        type: data.mode === 'individual' ? 'nursing' : 'home_care',
+      }, data.mode === 'individual' ? 'nursing' : 'home_care');
       if (!r.ok) setErrs({ phone: r.message || 'Error' });
       return r.ok;
     } finally {
@@ -382,17 +388,20 @@ function NS2({ data, update, submitRef, uploads }: StepProps<NurseRegData>) {
     setLoading(true);
     try {
       const urls: string[] = [];
+      const urlsTyped: Array<{ doc_type: string; storage_id: string }> = [];
       if (isIndiv) {
-        urls.push(await uploads.file(data.scfhsUri, 'scfhs'));
-        urls.push(await uploads.file(data.photoUri, 'photo'));
+        const scfhs = await uploads.file(data.scfhsUri, 'scfhs'); urls.push(scfhs); if (scfhs) urlsTyped.push({ doc_type: 'medical_license', storage_id: scfhs });
+        const photo = await uploads.file(data.photoUri, 'photo'); urls.push(photo); if (photo) urlsTyped.push({ doc_type: 'profile_photo', storage_id: photo });
       } else {
-        urls.push(await uploads.file(data.crUri, 'cr'));
-        urls.push(await uploads.file(data.mohUri, 'moh'));
+        const cr = await uploads.file(data.crUri, 'cr'); urls.push(cr); if (cr) urlsTyped.push({ doc_type: 'commercial_registration', storage_id: cr });
+        const moh = await uploads.file(data.mohUri, 'moh'); urls.push(moh); if (moh) urlsTyped.push({ doc_type: 'facility_license', storage_id: moh });
       }
 
       await ProviderApi.step2({
         license_number: isIndiv ? data.scfhsNumber : data.crNumber,
         license_documents: urls.filter(Boolean),
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: urlsTyped,
         national_id: isIndiv ? data.nationalId : undefined,
         scfhs_license_number: isIndiv ? data.scfhsNumber : undefined,
         cr_number: !isIndiv ? data.crNumber : undefined,

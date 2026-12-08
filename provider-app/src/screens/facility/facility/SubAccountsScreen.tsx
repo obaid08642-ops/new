@@ -50,8 +50,13 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  const { show } = useToast();
  const AR = lang === 'ar';
  const [search, setSearch] = useState('');
- const [roleFilter, setRole] = useState<'all'|'doctor'|'insurance'|'reception'>('all');
+ const [roleFilter, setRole] = useState<'all'|'doctor'|'insurance'|'reception'|'nurse'|'lab'|'pharmacist'|'radiologist'>('all');
  const [showDelete, setShowDelete] = useState<string | null>(null);
+ // FAC-07: the staff edit sheet (PATCH /hospital/staff/:id + suspend + reset-password).
+ const [editing, setEditing] = useState<any | null>(null);
+ const [editForm, setEditForm] = useState<Record<string, string>>({});
+ const [savingEdit, setSavingEdit] = useState(false);
+ const [newPassword, setNewPassword] = useState('');
 
  const [staffList, setStaffList] = useState<any[]>([]);
  const [loading, setLoading] = useState(false);
@@ -62,6 +67,8 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  reception: { ar:'استقبال', en:'Reception', icon:'', color:tokens.warning },
  nurse: { ar: 'ممرض/ممرضة', en: 'Nurse', icon: '', color: tokens.pink },
  lab: { ar: 'محلل مختبر', en: 'Lab Tech', icon: '', color: tokens.purple },
+ pharmacist: { ar: 'صيدلي', en: 'Pharmacist', icon: '', color: tokens.info },
+ radiologist: { ar: 'أخصائي أشعة', en: 'Radiologist', icon: '', color: tokens.warning },
  };
 
  const fetchStaff = async () => {
@@ -75,6 +82,15 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  spec: x.department || (tt('sxo.47ebd5a9')),
  status: x.suspended ? 'inactive' : 'active',
  phone: x.phone,
+ // FAC-07: keep the editable profile fields the list already returns (the service projects
+ // only password_hash/_id/__v out) so the edit sheet can prefill and diff against them.
+ email: x.email || '',
+ department: x.department || '',
+ specialty: x.specialty || '',
+ degree: x.degree || '',
+ license_number: x.license_number || '',
+ years_experience: x.years_experience != null ? String(x.years_experience) : '',
+ consultation_fee: x.consultation_fee != null ? String(x.consultation_fee) : '',
  }));
  setStaffList(formatted);
  } catch (e) {
@@ -100,6 +116,84 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
    } finally {
      setShowDelete(null);
    }
+ };
+
+ const openEdit = (staff: any) => {
+ setEditing(staff);
+ setNewPassword('');
+ setEditForm({
+ name: staff.name || '', phone: staff.phone || '', email: staff.email || '',
+ department: staff.department || '', specialty: staff.specialty || '', degree: staff.degree || '',
+ license_number: staff.license_number || '', years_experience: staff.years_experience || '',
+ consultation_fee: staff.consultation_fee || '',
+ });
+ };
+
+ const saveEdit = async () => {
+ if (!editing) return;
+ // Send only fields the admin actually changed (and never an emptied value), so a field the
+ // list did not return can never be blanked by accident. Mirrors UpdateStaffDto field names.
+ const body: Record<string, any> = {};
+ const put = (formKey: string, dtoKey: string, current: any, numeric = false) => {
+ const v = (editForm[formKey] ?? '').trim();
+ if (!v || v === String(current ?? '')) return;
+ body[dtoKey] = numeric ? Number(v) : v;
+ };
+ put('name', 'full_name', editing.name);
+ put('phone', 'phone', editing.phone);
+ put('email', 'email', editing.email);
+ put('department', 'department', editing.department);
+ put('specialty', 'specialty', editing.specialty);
+ put('degree', 'degree', editing.degree);
+ put('license_number', 'license_number', editing.license_number);
+ put('years_experience', 'years_experience', editing.years_experience, true);
+ put('consultation_fee', 'consultation_fee', editing.consultation_fee, true);
+ if (!Object.keys(body).length) { setEditing(null); return; }
+ setSavingEdit(true);
+ try {
+ await client.patch(`/hospital/staff/${editing.id}`, body);
+ show(tt('staffEdit.saved'), 'success');
+ setEditing(null);
+ fetchStaff();
+ } catch (err: any) {
+ const msg = err.response?.data?.message || err.message;
+ show(tt('tpq.b2c3bd22', { p1: String(msg) }), 'error');
+ } finally {
+ setSavingEdit(false);
+ }
+ };
+
+ const toggleSuspend = async () => {
+ if (!editing) return;
+ const suspend = editing.status === 'active';
+ setSavingEdit(true);
+ try {
+ await client.post(`/hospital/staff/${editing.id}/suspend`, { suspended: suspend });
+ show(tt(suspend ? 'staffEdit.suspended' : 'staffEdit.reactivated'), 'success');
+ setEditing(null);
+ fetchStaff();
+ } catch (err: any) {
+ const msg = err.response?.data?.message || err.message;
+ show(tt('tpq.b2c3bd22', { p1: String(msg) }), 'error');
+ } finally {
+ setSavingEdit(false);
+ }
+ };
+
+ const resetPassword = async () => {
+ if (!editing) return;
+ if (newPassword.trim().length < 6) { show(tt('staffEdit.passwordTooShort'), 'error'); return; }
+ setSavingEdit(true);
+ try {
+ await client.post(`/hospital/staff/${editing.id}/reset-password`, { password: newPassword.trim() });
+ show(tt('staffEdit.passwordReset'), 'success');
+ setNewPassword('');
+ } catch (err: any) {
+ const msg = err.response?.data?.message || err.message;
+ show(tt('tpq.b2c3bd22', { p1: String(msg) }), 'error');
+ } finally {
+ setSavingEdit(false);
+ }
  };
 
  const filtered = staffList.filter(sa =>
@@ -131,7 +225,7 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  {/* Role filter */}
  <ScrollView horizontal showsHorizontalScrollIndicator={false}
  contentContainerStyle={{ gap: SP.sm, marginBottom: SP.lg }}>
- {(['all','doctor','insurance','reception'] as const).map(r => (
+ {(['all','doctor','insurance','reception','nurse','lab','pharmacist','radiologist'] as const).map(r => (
  <TouchableOpacity key={r} onPress={() => setRole(r)}
  style={[s.chipBtn, {
  backgroundColor: roleFilter === r ? theme.primary : theme.surface2,
@@ -192,7 +286,7 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  </View>
  <View style={{ gap: SP.xs }}>
  <TouchableOpacity style={[s.iconBtn2, { backgroundColor: theme.primaryLight }]}
- onPress={() => onNavigate('add_subaccount', staff.role)}>
+ onPress={() => openEdit(staff)}>
  <I name="user" size={16} color={theme.primary} />
  </TouchableOpacity>
  <TouchableOpacity style={[s.iconBtn2, { backgroundColor: theme.dangerBg }]}
@@ -220,6 +314,27 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  );
  })}
  </ScrollView>
+
+ {/* FAC-07 staff edit sheet: profile fields (PATCH), suspend/reactivate, password reset —
+     the backend endpoints existed; this screen previously offered only create + delete. */}
+ <NSheet visible={!!editing} onClose={() => setEditing(null)} title={tt('staffEdit.title')} height={640}>
+ <ScrollView contentContainerStyle={{ padding: SP.md, gap: SP.sm }}>
+ <NInput label={tt('staffEdit.name')} value={editForm.name || ''} onChange={(v: string) => setEditForm(f => ({ ...f, name: v }))} />
+ <NInput label={tt('staffEdit.phone')} value={editForm.phone || ''} onChange={(v: string) => setEditForm(f => ({ ...f, phone: v }))} />
+ <NInput label={tt('staffEdit.email')} value={editForm.email || ''} onChange={(v: string) => setEditForm(f => ({ ...f, email: v }))} />
+ <NInput label={tt('staffEdit.department')} value={editForm.department || ''} onChange={(v: string) => setEditForm(f => ({ ...f, department: v }))} />
+ <NInput label={tt('staffEdit.specialty')} value={editForm.specialty || ''} onChange={(v: string) => setEditForm(f => ({ ...f, specialty: v }))} />
+ <NInput label={tt('staffEdit.degree')} value={editForm.degree || ''} onChange={(v: string) => setEditForm(f => ({ ...f, degree: v }))} />
+ <NInput label={tt('staffEdit.license')} value={editForm.license_number || ''} onChange={(v: string) => setEditForm(f => ({ ...f, license_number: v }))} />
+ <NInput label={tt('staffEdit.experience')} value={editForm.years_experience || ''} onChange={(v: string) => setEditForm(f => ({ ...f, years_experience: v }))} kbType="numeric" />
+ <NInput label={tt('staffEdit.fee')} value={editForm.consultation_fee || ''} onChange={(v: string) => setEditForm(f => ({ ...f, consultation_fee: v }))} kbType="numeric" />
+ <NBtn label={tt('staffEdit.save')} loading={savingEdit} onPress={saveEdit} style={{ marginTop: SP.sm }} />
+ <NBtn label={editing?.status === 'active' ? tt('staffEdit.suspend') : tt('staffEdit.reactivate')} variant="secondary" loading={savingEdit} onPress={toggleSuspend} style={{ marginTop: SP.sm }} />
+ <NSecHeader title={tt('staffEdit.resetPassword')} />
+ <NInput label={tt('staffEdit.newPassword')} value={newPassword} onChange={setNewPassword} secure />
+ <NBtn label={tt('staffEdit.resetPassword')} variant="secondary" loading={savingEdit} onPress={resetPassword} style={{ marginTop: SP.sm }} />
+ </ScrollView>
+ </NSheet>
 
  <NConfirm
  visible={!!showDelete}

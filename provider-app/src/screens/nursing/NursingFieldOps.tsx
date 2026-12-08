@@ -46,6 +46,9 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
   const [temp, setTemp] = useState('');
   const [followUp, setFollowUp] = useState('');
   const [files, setFiles] = useState<PickedVisitFile[]>([]);
+  const [covRef, setCovRef] = useState('');
+  const [covCopay, setCovCopay] = useState('');
+  const [covReason, setCovReason] = useState('');
 
   const load = useCallback(async () => {
     if (!visitId) { setLoading(false); return; }
@@ -92,6 +95,41 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
       await load();
     } catch (error) {
       show(errMsg(error, tt('nfo.b1ec89a1')), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A5-C2: an insurance booking cannot be accepted until the coverage decision is recorded
+  // (the governed accept answers insurance_booking_requires_coverage_decision). The decision
+  // endpoint is POST /home-care/bookings/:id/coverage-decision with NursingCoverageDto:
+  // APPROVED_FULL needs decision_reference, APPROVED_PARTIAL also copay_percent 1-99,
+  // REJECTED needs reason. Full vs partial is derived from the copay field, as in the lab flow.
+  const decideCoverage = async (kind: 'approve' | 'reject') => {
+    let body: Record<string, unknown>;
+    if (kind === 'approve') {
+      if (!covRef.trim()) { show(tt('ins.38103dfd'), 'error'); return; }
+      const copayText = covCopay.trim();
+      if (copayText !== '') {
+        const pct = parseInt(copayText, 10);
+        if (Number.isNaN(pct) || pct < 1 || pct > 99) { show(tt('ins.a1a03089'), 'error'); return; }
+        body = { decision: 'APPROVED_PARTIAL', decision_reference: covRef.trim(), copay_percent: pct };
+      } else {
+        body = { decision: 'APPROVED_FULL', decision_reference: covRef.trim() };
+      }
+    } else {
+      if (!covReason.trim()) { show(tt('ins.ae5f1efa'), 'error'); return; }
+      body = { decision: 'REJECTED', reason: covReason.trim() };
+    }
+    setBusy(true);
+    try {
+      await client.post(`/home-care/bookings/${visitId}/coverage-decision`, body);
+      show(tt('ins.168a8019'), 'success');
+      setCovRef(''); setCovCopay(''); setCovReason('');
+      onRefresh();
+      await load();
+    } catch (error) {
+      show(errMsg(error, tt('ins.d69aa40c')), 'error');
     } finally {
       setBusy(false);
     }
@@ -160,6 +198,10 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
 
   const state: string = String(visit?.state || visit?.status || '');
   const isNewOrAssigned = state === 'NEW_REQUEST' || state === 'PROVIDER_ASSIGNED';
+  // The coverage decision is open exactly while the booking waits on it: insurance unpaid-by-insurer
+  // (status pending) in a state the endpoint accepts (NEW_REQUEST / PENDING_INSURANCE / PROVIDER_ASSIGNED).
+  const insurancePending = visit?.payment_method === 'insurance' && visit?.insurance_status === 'pending'
+    && ['NEW_REQUEST', 'PENDING_INSURANCE', 'PROVIDER_ASSIGNED'].includes(state);
   const isConfirmedState = state === 'CONFIRMED';
   const isInTransitState = state === 'IN_TRANSIT';
   const isArrivedState = state === 'ARRIVED';
@@ -209,6 +251,17 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
             </NCard>
 
             <NSecHeader title={tt('nfo.0d7ee11c')} />
+            {insurancePending && (
+              <NCard style={{ gap: SP.md }}>
+                <NSecHeader title={tt('nfo.coverage.title')} />
+                <NBadge label={tt('ins.state.awaitingDecision')} />
+                <NInput label={tt('ins.7d21576e')} value={covRef} onChange={setCovRef} />
+                <NInput label={tt('ins.e616803a')} value={covCopay} onChange={setCovCopay} kbType="numeric" />
+                <NInput label={tt('ins.67a1e9c4')} value={covReason} onChange={setCovReason} />
+                <NBtn label={tt('nfo.coverage.approve')} loading={busy} onPress={() => void decideCoverage('approve')} />
+                <NBtn label={tt('nfo.coverage.reject')} variant="danger" disabled={busy} onPress={() => void decideCoverage('reject')} />
+              </NCard>
+            )}
             {isNewOrAssigned && (
               <>
                 <NBtn label={tt('nfo.8a6e9842')} loading={busy} onPress={() => void decide('accept')} />

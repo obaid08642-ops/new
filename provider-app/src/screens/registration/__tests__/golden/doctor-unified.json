@@ -32,6 +32,20 @@
             "https://cdn.test/id.jpg",
             "https://cdn.test/scfhs.jpg",
             "https://cdn.test/extra.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "national_id",
+              "storage_id": "https://cdn.test/id.jpg"
+            },
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/extra.jpg"
+            }
           ]
         }
       ]

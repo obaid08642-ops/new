@@ -108,7 +108,10 @@ export function InsuranceConfigScreen({ onBack }: { onBack: () => void }) {
        companies: active.map(i => i.id),
        tiers: Object.fromEntries(active.filter(i => i.selectedPlans.length).map(i => [i.id, i.selectedPlans])),
      });   // a failure here is shown too: the enforcement matrix decides which requests reach this provider
-     show(tt('rrdl.67e9abca'), 'success');
+     // DOC-07: the two writes have DIFFERENT effects and the old single "saved" toast hid that:
+     // the profile delta above applies only after admin approval, while the enforcement matrix
+     // just saved takes effect immediately. The feedback now says both, separately.
+     show(`${tt('insConfig.savedProfilePending')}\n${tt('insConfig.savedMatrixNow')}`, 'success');
      onBack();
    } catch (e: any) {
      show(AR ? `فشل الحفظ: ${e?.response?.data?.message || e?.message || ''}` : 'Save failed', 'error');

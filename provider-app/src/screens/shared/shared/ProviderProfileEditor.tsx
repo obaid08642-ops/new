@@ -3,13 +3,9 @@ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Share } fr
 import client from '../../../api/client';
 import { useTheme, useLang, useAuth, useToast } from '../../../context';
 import { NBtn, NCard, NInput, NHeader, NAvatar, NToggle, NSecHeader, NProfileImageUploader } from '../../../components/ui';
-import { I, IBg } from '../../../components/icons';
+import { I } from '../../../components/icons';
 import { SP, R, FS, FW, publicPageUrl } from '../../../constants';
-import { useUploadsEnabled } from '../../../hooks/useUploadsEnabled';
-import { UploadsUnavailable } from '../../../components/UploadsUnavailable';
-import { announceScan } from '../../../components/ScanStatusBadge';
-import { scanStateOfRequestError, scanOfStored } from '../../../utils/scanRegistry';
-import { scanStateOfUpload } from '../../../utils/scanStatus';
+
 
 // One profile editor for every provider role. Same record, same calls for all:
 //   GET /provider/profile, PATCH /provider/profile (and the image calls inside NProfileImageUploader).
@@ -26,16 +22,25 @@ const SECTIONS_BY_ROLE: Record<ProfileEditorRole, ProfileSection[]> = {
 
 interface ProfileForm {
   nameAr: string; nameEn: string; descAr: string; descEn: string; website: string;
-  exp: string; specialty: string; degree: string; licence: string; clinicImages: string[];
+  exp: string; specialty: string; degree: string; licence: string;
   avatarId: string;
   pin: { lat: number; lng: number } | null; radius: string; fee: string;
   active: boolean; social: string;
+  // D-2 (doctor only): education history, priced procedures and follow-up pricing — the fields
+  // onboarding step 3 stores but this editor never surfaced. Years/prices stay strings in the
+  // form and are converted in buildProfilePatch.
+  education: Array<{ university: string; graduation_year: string; fellowship_board: string }>;
+  procedures: Array<{ name_ar: string; name_en: string; price: string }>;
+  followUpPrice: string; followUpWindow: string;
 }
 
 interface ProfileResponse {
   display_name_ar?: string; display_name_en?: string; description_ar?: string; description_en?: string; bio?: string;
   website?: string; years_of_experience?: number | string; specialty?: string; degree?: string; medical_license_number?: string;
-  profile_image_id?: string; clinic_images?: unknown[];
+  profile_image_id?: string;
+  education?: Array<{ university?: string; graduation_year?: number | null; fellowship_board?: string | null }> | null;
+  procedures?: Array<{ name_ar?: string; name_en?: string | null; price?: number | null }> | null;
+  follow_up_price?: number | null; follow_up_window_days?: number | null;
   geo?: { lat?: number | string; lng?: number | string }; max_delivery_radius_km?: number | string | null; delivery_fee?: number | string | null;
   public_eligibility?: boolean; social?: { website?: string; url?: string }; slug?: string;
   /** credential changes waiting for admin review (specialty, degree, licence): shown as "pending review" */
@@ -43,8 +48,9 @@ interface ProfileResponse {
 }
 
 const EMPTY: ProfileForm = {
-  nameAr: '', nameEn: '', descAr: '', descEn: '', website: '', exp: '', specialty: '', degree: '', licence: '', clinicImages: [],
+  nameAr: '', nameEn: '', descAr: '', descEn: '', website: '', exp: '', specialty: '', degree: '', licence: '',
   avatarId: '', pin: null, radius: '10', fee: '0', active: false, social: '',
+  education: [], procedures: [], followUpPrice: '', followUpWindow: '',
 };
 
 function toForm(p: ProfileResponse): ProfileForm {
@@ -54,7 +60,17 @@ function toForm(p: ProfileResponse): ProfileForm {
     descAr: p.description_ar || '', descEn: p.description_en || '', website: p.website || '',
     exp: p.years_of_experience != null ? String(p.years_of_experience) : '',
     specialty: p.specialty || '', degree: p.degree || '', licence: p.medical_license_number || '',
-    clinicImages: Array.isArray(p.clinic_images) ? p.clinic_images.filter((x): x is string => typeof x === 'string') : [],
+    education: Array.isArray(p.education) ? p.education.map((e) => ({
+      university: e?.university || '',
+      graduation_year: e?.graduation_year != null ? String(e.graduation_year) : '',
+      fellowship_board: e?.fellowship_board || '',
+    })) : [],
+    procedures: Array.isArray(p.procedures) ? p.procedures.map((x) => ({
+      name_ar: x?.name_ar || '', name_en: x?.name_en || '',
+      price: x?.price != null ? String(x.price) : '',
+    })) : [],
+    followUpPrice: p.follow_up_price != null ? String(p.follow_up_price) : '',
+    followUpWindow: p.follow_up_window_days != null ? String(p.follow_up_window_days) : '',
     avatarId: p.profile_image_id || '',
     pin: Number.isFinite(lat) && Number.isFinite(lng) && lat && lng ? { lat, lng } : null,
     radius: p.max_delivery_radius_km != null ? String(p.max_delivery_radius_km) : '10',
@@ -81,7 +97,32 @@ export function buildProfilePatch(base: ProfileForm, cur: ProfileForm, role: Pro
       if (cur.exp !== base.exp) out.years_of_experience = parseInt(cur.exp, 10) || 0;
       if (cur.specialty !== base.specialty) out.specialty = cur.specialty;
       if (cur.degree !== base.degree) out.degree = cur.degree;
-      if (cur.clinicImages.join('|') !== base.clinicImages.join('|')) out.clinic_images = cur.clinicImages;
+      // DOC-09: clinic_images is NOT patched here any more. The gallery has ONE write path —
+      // Media settings (POST /provider/settings/delta, reviewed before it goes public). This
+      // editor used to PATCH the same field through a second delta queue, so the two screens
+      // disagreed about what was live.
+      // D-2: education / procedures / follow-up pricing, in the exact shapes onboarding stores.
+      const edu = cur.education.filter((e) => e.university.trim() || e.graduation_year.trim() || e.fellowship_board.trim())
+        .map((e) => ({
+          university: e.university.trim(),
+          graduation_year: e.graduation_year.trim() ? parseInt(e.graduation_year, 10) : null,
+          fellowship_board: e.fellowship_board.trim() || null,
+        }));
+      const baseEdu = base.education.filter((e) => e.university.trim() || e.graduation_year.trim() || e.fellowship_board.trim())
+        .map((e) => ({
+          university: e.university.trim(),
+          graduation_year: e.graduation_year.trim() ? parseInt(e.graduation_year, 10) : null,
+          fellowship_board: e.fellowship_board.trim() || null,
+        }));
+      if (JSON.stringify(edu) !== JSON.stringify(baseEdu)) out.education = edu;
+      const procs = cur.procedures.filter((x) => x.name_ar.trim() || x.name_en.trim() || x.price.trim())
+        .map((x) => ({ name_ar: x.name_ar.trim(), name_en: x.name_en.trim() || null, price: Number(x.price) || 0 }));
+      const baseProcs = base.procedures.filter((x) => x.name_ar.trim() || x.name_en.trim() || x.price.trim())
+        .map((x) => ({ name_ar: x.name_ar.trim(), name_en: x.name_en.trim() || null, price: Number(x.price) || 0 }));
+      if (JSON.stringify(procs) !== JSON.stringify(baseProcs)) out.procedures = procs;
+      // (clearing back to empty sends nothing: the PATCH contract has no null form for these two)
+      if (cur.followUpPrice !== base.followUpPrice && cur.followUpPrice.trim()) out.follow_up_price = Number(cur.followUpPrice);
+      if (cur.followUpWindow !== base.followUpWindow && cur.followUpWindow.trim()) out.follow_up_window_days = parseInt(cur.followUpWindow, 10);
     }
   }
   if (sections.includes('location')) {
@@ -97,7 +138,6 @@ export function buildProfilePatch(base: ProfileForm, cur: ProfileForm, role: Pro
 }
 
 export function ProviderProfileEditor({ role, onBack, initialSection }: { role: ProfileEditorRole; onBack: () => void; initialSection?: ProfileSection }) {
-  const uploadsOn = useUploadsEnabled();
   const { theme } = useTheme(); const { lang, t, t: tt } = useLang(); const { show } = useToast(); const { user } = useAuth();
   const AR = lang === 'ar';
   const [pendingCred, setPendingCred] = useState<Record<string, string>>({});
@@ -108,7 +148,6 @@ export function ProviderProfileEditor({ role, onBack, initialSection }: { role: 
   const [slug, setSlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploadingClinic, setUploadingClinic] = useState(false);
   const [locating, setLocating] = useState(false);
   const set = useCallback(<K extends keyof ProfileForm>(k: K, v: ProfileForm[K]) => setForm(prev => ({ ...prev, [k]: v })), []);
 
@@ -158,22 +197,6 @@ export function ProviderProfileEditor({ role, onBack, initialSection }: { role: 
     } finally { setLocating(false); }
   }
 
-  async function addClinicImage() {
-    try {
-      const DocPicker = await import('expo-document-picker');
-      const picked = await DocPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true });
-      const asset = picked.canceled ? undefined : picked.assets?.[0];
-      if (!asset?.uri) return;
-      setUploadingClinic(true);
-      const { ProviderApi } = await import('../../../api/provider');
-      const id = await ProviderApi.uploadFile(asset.uri, asset.mimeType || 'image/jpeg', asset.name || 'clinic.jpg');
-      if (typeof id === 'string' && id) { set('clinicImages', [...form.clinicImages, id]); announceScan(show, lang, scanOfStored(id)); }
-      else show(tt('ppe.59cfd960'), 'error');
-    } catch (e) {
-      if (scanStateOfRequestError(e) === 'rejected') announceScan(show, lang, 'rejected');
-      else show(tt('ppe.59cfd960'), 'error');
-    } finally { setUploadingClinic(false); }
-  }
 
   const sectionLabel: Record<ProfileSection, string> = {
     profile: tt('ppe.59a58272'),
@@ -209,25 +232,48 @@ export function ProviderProfileEditor({ role, onBack, initialSection }: { role: 
           {pendingCred.specialty ? <Text style={{ fontSize: FS.xs, color: theme.warn }}>{t('profile.credential.pending', { value: pendingCred.specialty })}</Text> : null}
           <NInput label={tt('ppe.e84f2f98')} value={form.degree} onChange={(v: string) => set('degree', v)} />
           {pendingCred.degree ? <Text style={{ fontSize: FS.xs, color: theme.warn }}>{t('profile.credential.pending', { value: pendingCred.degree })}</Text> : null}
-          <NSecHeader title={tt('ppe.7171854b')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={{ flexDirection: row, gap: SP.md }}>
-              {uploadsOn ? (
-<TouchableOpacity onPress={addClinicImage} style={{ width: 100, height: 100, borderRadius: R.md, backgroundColor: theme.surface2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border, borderStyle: 'dashed' }}>
-                <I name="plus" size={24} color={theme.primary} />
-                <Text style={{ fontSize: FS.xs, color: theme.primary, marginTop: SP.xs }}>{uploadingClinic ? (tt('ppe.e49dd8d1')) : (tt('ppe.8fc87ec3'))}</Text>
+          {/* DOC-09: the clinic gallery is edited ONLY in Media settings (its own reviewed
+              delta path); it is intentionally not editable here any more. */}
+          <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>
+            {tt('profileEditor.galleryMoved')}
+          </Text>
+
+          {/* D-2: education history */}
+          <NSecHeader title={tt('profileEditor.education')} />
+          {form.education.map((e, i) => (
+            <View key={i} style={{ gap: SP.sm }}>
+              <NInput label={tt('profileEditor.university')} value={e.university} onChange={(v: string) => set('education', form.education.map((x, j) => j === i ? { ...x, university: v } : x))} />
+              <NInput label={tt('profileEditor.graduationYear')} value={e.graduation_year} onChange={(v: string) => set('education', form.education.map((x, j) => j === i ? { ...x, graduation_year: v } : x))} kbType="numeric" />
+              <NInput label={tt('profileEditor.fellowship')} value={e.fellowship_board} onChange={(v: string) => set('education', form.education.map((x, j) => j === i ? { ...x, fellowship_board: v } : x))} />
+              <TouchableOpacity onPress={() => set('education', form.education.filter((_, j) => j !== i))}>
+                <Text style={{ color: theme.danger, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{tt('profileEditor.remove')}</Text>
               </TouchableOpacity>
-) : <UploadsUnavailable />}
-              {form.clinicImages.map((id) => (
-                <View key={id} style={{ width: 100, height: 100, borderRadius: R.md, backgroundColor: theme.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-                  <TouchableOpacity onPress={() => set('clinicImages', form.clinicImages.filter((x) => x !== id))} style={{ position: 'absolute', top: 4, right: 4, zIndex: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
-                    <I name="close" size={12} color={theme.textInv} />
-                  </TouchableOpacity>
-                  <IBg name="image" size={32} color={theme.textSub} bg="transparent" />
-                </View>
-              ))}
             </View>
-          </ScrollView>
+          ))}
+          <TouchableOpacity onPress={() => set('education', [...form.education, { university: '', graduation_year: '', fellowship_board: '' }])}>
+            <Text style={{ color: theme.primary, fontSize: FS.sm, fontWeight: FW.semi, textAlign: AR ? 'right' : 'left' }}>{tt('profileEditor.addEducation')}</Text>
+          </TouchableOpacity>
+
+          {/* D-2: priced procedures */}
+          <NSecHeader title={tt('profileEditor.procedures')} />
+          {form.procedures.map((x, i) => (
+            <View key={i} style={{ gap: SP.sm }}>
+              <NInput label={tt('profileEditor.procedureNameAr')} value={x.name_ar} onChange={(v: string) => set('procedures', form.procedures.map((y, j) => j === i ? { ...y, name_ar: v } : y))} />
+              <NInput label={tt('profileEditor.procedureNameEn')} value={x.name_en} onChange={(v: string) => set('procedures', form.procedures.map((y, j) => j === i ? { ...y, name_en: v } : y))} />
+              <NInput label={tt('profileEditor.procedurePrice')} value={x.price} onChange={(v: string) => set('procedures', form.procedures.map((y, j) => j === i ? { ...y, price: v } : y))} kbType="numeric" />
+              <TouchableOpacity onPress={() => set('procedures', form.procedures.filter((_, j) => j !== i))}>
+                <Text style={{ color: theme.danger, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{tt('profileEditor.remove')}</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TouchableOpacity onPress={() => set('procedures', [...form.procedures, { name_ar: '', name_en: '', price: '' }])}>
+            <Text style={{ color: theme.primary, fontSize: FS.sm, fontWeight: FW.semi, textAlign: AR ? 'right' : 'left' }}>{tt('profileEditor.addProcedure')}</Text>
+          </TouchableOpacity>
+
+          {/* D-2: follow-up pricing */}
+          <NSecHeader title={tt('profileEditor.followUp')} />
+          <NInput label={tt('profileEditor.followUpPrice')} value={form.followUpPrice} onChange={(v: string) => set('followUpPrice', v)} kbType="numeric" />
+          <NInput label={tt('profileEditor.followUpWindow')} value={form.followUpWindow} onChange={(v: string) => set('followUpWindow', v)} kbType="numeric" />
         </>
       )}
     </View>

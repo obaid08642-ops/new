@@ -33,11 +33,10 @@ fetchCentralCatalog().then((m) => Object.assign(centralTestMap, m)).catch(() => 
 const lookupTest = (tid: string) => centralTestMap[String(tid || '').toLowerCase()];
 import {
  PromotionsDashboard, CreateCampaignScreen, 
- ReputationHub, LiveOrderAlarmModal, CrmHub, RevenueInsights,
- LabSampleScannerScreen
+ ReputationHub, LiveOrderAlarmModal, CrmHub, RevenueInsights
 } from '../shared/BlueprintScreens';
-import { MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, WithdrawalWorkflow, ProviderHomeStats, GlobalSystemSettings, ChatSystem } from '../shared/SharedScreens';
-import { WorkingHoursEditorScreen, SecurityManagementScreen, NotificationsCenterScreen } from '../shared/RealScreens';
+import { MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, WithdrawalWorkflow, ProviderHomeStats, GlobalSystemSettings, ChatSystem, SupportCenter } from '../shared/SharedScreens';
+import { WorkingHoursEditorScreen, SecurityManagementScreen, NotificationsCenterScreen, ReviewsAndRatingsScreen } from '../shared/RealScreens';
 import { LabBundlesScreen, LabHomeServiceScreen } from '../shared/RealScreensExtended';
 import { MyServicesScreen } from '../shared/MyServicesScreen';
 
@@ -97,6 +96,7 @@ const SAMPLE_STAGES = [
 // ══════════════════════════════════════════════════════════════════
 
 function LabOrdersTab({ onNav }: { onNav: (s: string, p?: any) => void }) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme(); const { lang, t, t: tt } = useLang(); const AR = lang === 'ar';
   const [subTab, setSubTab] = useState<'incoming' | 'scheduled' | 'processing' | 'results'>('incoming');
   const [orders, setOrders] = useState<any[]>([]);
@@ -127,7 +127,7 @@ function LabOrdersTab({ onNav }: { onNav: (s: string, p?: any) => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={[s.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+      <View style={[s.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
         <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>{tt('labdash.a98be3bb')}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.surface, maxHeight: 60 }}>
@@ -220,7 +220,7 @@ export function LabDashboardNavigator({ onLogout }: { onLogout:()=>void }) {
             
              <LiveOrderAlarmModal
              visible={alarmVisible}
-             onAccept={() => { setAlarmVisible(false); go('lab_scanner'); }}
+             onAccept={() => { setAlarmVisible(false); setTab('orders'); }}
              onDecline={() => setAlarmVisible(false)}
              />
            </View>
@@ -246,10 +246,10 @@ export function LabDashboardNavigator({ onLogout }: { onLogout:()=>void }) {
      <Stack.Screen name="create_promo">{({ navigation }: any) => <CreateCampaignScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="web_config">{({ navigation }: any) => <ProviderProfileEditor role="other" initialSection="public" onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="profile_edit">{({ navigation }: any) => <ProviderProfileEditor role="other" onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="reputation">{({ navigation }: any) => <ReputationHub onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="reputation">{({ navigation }: any) => <ReviewsAndRatingsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="support">{({ navigation }: any) => <SupportCenter onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="crm">{({ navigation }: any) => <CrmHub onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="revenue_insights">{({ navigation }: any) => <RevenueInsights onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="lab_scanner">{({ navigation }: any) => <LabSampleScannerScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="medical_jobs">{({ navigation }: any) => <MedicalJobsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="drug_index">{({ navigation }: any) => <MedicalDrugIndexScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="insurance_config">{({ navigation }: any) => <InsuranceConfigScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
@@ -262,8 +262,6 @@ export function LabDashboardNavigator({ onLogout }: { onLogout:()=>void }) {
       {orderingStackScreens(Stack, 'lab')}
      <Stack.Screen name="working_hours">{({ navigation }: any) => <WorkingHoursEditorScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="password">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="2fa">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="devices">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="notifications">{({ navigation }: any) => <NotificationsCenterScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
    </Stack.Navigator>
  );
@@ -337,9 +335,9 @@ function LabHome({ onNav, onTriggerAlarm }:{ onNav:(s:string,p?:any)=>void; onTr
  contentContainerStyle={{padding:SP.xl,paddingBottom:100}} showsVerticalScrollIndicator={false}>
  {/* Stats */}
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:SP.md,marginBottom:SP.xl}}>
- <NStatCard icon="⊥" label={tt('labdash.42d2477b')} value={String(stats.todayCount)} color={tokens.info} style={{width:'47%'}} />
- <NStatCard icon="◔" label={tt('labdash.3b93ab46')} value={String(stats.analyzingCount)} color={tokens.warning} style={{width:'47%'}} />
- <NStatCard icon="◈" label={tt('labdash.eea3276e')} value={String(stats.revenue)} unit={tt('labdash.a629499b')} color={tokens.success} style={{width:'47%'}} />
+ <NStatCard icon="testTube" label={tt('labdash.42d2477b')} value={String(stats.todayCount)} color={tokens.info} style={{width:'47%'}} />
+ <NStatCard icon="hourglass" label={tt('labdash.3b93ab46')} value={String(stats.analyzingCount)} color={tokens.warning} style={{width:'47%'}} />
+ <NStatCard icon="money" label={tt('labdash.eea3276e')} value={String(stats.revenue)} unit={tt('labdash.a629499b')} color={tokens.success} style={{width:'47%'}} />
  <NStatCard icon="" label={tt('labdash.c513492d')} value={String(stats.readyCount)} color={tokens.purple} style={{width:'47%'}} />
  </View>
 
@@ -946,7 +944,7 @@ function BundleMgmt({ onBack }:{ onBack:()=>void }) {
  <NScroll>
  <NHeader title={tt('labdash.a111b6c7')} onBack={onBack} />
  <View style={{flexDirection:'row',gap:SP.md,marginBottom:SP.xl}}>
- <NStatCard icon="◈" label={tt('labdash.e4927cc4')} value={String(bundlesList.length)} color={tokens.purple} style={{flex:1}} />
+ <NStatCard icon="list" label={tt('labdash.e4927cc4')} value={String(bundlesList.length)} color={tokens.purple} style={{flex:1}} />
  <NStatCard icon="" label={tt('labdash.f9ffe17e')} value={String(bundlesList.filter(b=>b.active).length)} color={tokens.success} style={{flex:1}} />
  </View>
  {bundlesList.map(b=>(
@@ -1276,7 +1274,7 @@ function TATTracker({ onBack }:{ onBack:()=>void }) {
  {loading ? <ActivityIndicator color={theme.primary} style={{ marginTop: 40 }} /> : samples.length === 0 ? (
  <NEmpty title={tt('labdash.986d7e8c')} icon="flask" />
  ) : (<>
- <NStatCard icon="◷" label={tt('labdash.e87a57c2')} value={`${pct}%`} color={tokens.success} />
+ <NStatCard icon="chart" label={tt('labdash.e87a57c2')} value={`${pct}%`} color={tokens.success} />
  {[['received', tt('labdash.c327cdfa')], ['analyzing', tt('labdash.08f4668d')], ['result_ready', tt('labdash.ba1b4758')], ['sent', tt('labdash.1eeb6648')]].map(([st, label]) => (
  <NCard key={st} style={{ marginBottom: SP.sm }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{label}: {byStage(st).length}</Text>
@@ -1424,7 +1422,7 @@ function LabInsurance({ onBack }:{ onBack:()=>void }) {
  {loading ? <Text style={{textAlign: 'center', color: theme.textSub, marginTop: 50}}>{tt('labdash.2ac42d8b')}</Text> : (
  <>
  <View style={{flexDirection:'row',gap:SP.md,marginBottom:SP.xl}}>
- <NStatCard icon="◔" label={tt('labdash.94139241')} value={String(orders.filter(c=>c.insurance_status==='pending').length)} color={tokens.warning} style={{flex:1}} />
+ <NStatCard icon="hourglass" label={tt('labdash.94139241')} value={String(orders.filter(c=>c.insurance_status==='pending').length)} color={tokens.warning} style={{flex:1}} />
  <NStatCard icon="" label={tt('labdash.aec833ec')} value={String(orders.filter(c=>c.insurance_status!=='pending'&&c.insurance_status!=='none').length)} color={tokens.success} style={{flex:1}} />
  </View>
  {orders.map(cl=>(
@@ -1489,8 +1487,8 @@ function LabSettings({ onLogout, onNavigate }:{ onLogout:()=>void; onNavigate:(s
  { icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
  { icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
  { icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
+ { icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNavigate('support') },
  { icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
- { icon:'scan', ar:'ماسح باركود العينات (Vial)', en:'Vial Barcode Scanner', action:()=>onNavigate('lab_scanner') },
  ].map((row, i) => (
  <NSettingsRow key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
  ))}
@@ -1505,8 +1503,6 @@ function LabSettings({ onLogout, onNavigate }:{ onLogout:()=>void; onNavigate:(s
  <NCard style={{marginBottom:SP.xl}}>
  {[
  { icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('password') },
- { icon: 'shield', ar:'التحقق الثنائي', en:'Two-Factor Auth', action: () => onNavigate('2fa') },
- { icon: 'scan', ar:'الأجهزة', en:'Devices', action: () => onNavigate('devices') }
  ].map((r,i)=>(
  <NSettingsRow key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
  ))}

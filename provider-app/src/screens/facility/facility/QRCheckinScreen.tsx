@@ -114,7 +114,7 @@ export function QRCheckinScreen({ onBack }: { onBack: () => void }) {
  {[
  { k:'scan', ar:'مسح QR', en:'Scan QR' },
  { k:'manual', ar:'يدوي', en:'Manual' },
- { k:'history', ar:'السجل', en:'History' },
+ { k:'history', ar:'وصول اليوم', en:"Today's Arrivals" },
  ].map(m => (
  <TouchableOpacity key={m.k} onPress={() => setMode(m.k as any)}
  style={[{ flex:1, paddingVertical:SP.md, borderRadius:R.lg, borderWidth:1.5, alignItems:'center' }, {

@@ -25,7 +25,7 @@ interface IconProps {
 }
 
 // ─── SVG Path Data (Lucide-inspired, stroke-based, 24x24 viewBox) ─────────
-const PATHS: Record<string, string[]> = {
+const PATHS = {
  // Navigation
  home: ['M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z','M9 22V12h6v10'],
  calendar: ['M19 4H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2z','M16 2v4','M8 2v4','M3 10h18'],
@@ -159,15 +159,31 @@ const PATHS: Record<string, string[]> = {
  'video-off': ['M16 16v1a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2h2','M10.66 6H14a2 2 0 012 2v2.34l1 1L23 7v10','M1 1l22 22'],
  'alert-circle': ['M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z','M12 8v4','M12 16h.01'],
  'check-circle': ['M22 11.08V12a10 10 0 11-5.93-9.14','M22 4L12 14.01l-3-3'],
+ // ─── Added for the icon-integrity pass (names screens already used that resolved to nothing) ───
+ activity: ['M22 12h-4l-3 9L9 3l-3 9H2'],
+ 'log-out': ['M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4','M16 17l5-5-5-5','M21 12H9'],
+ 'credit-card': ['M4 5h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2z','M2 10h20'],
+ grid: ['M3 3h7v7H3z','M14 3h7v7h-7z','M14 14h7v7h-7z','M3 14h7v7H3z'],
+ 'mic-off': ['M2 2l20 20','M18.89 13.23A7.12 7.12 0 0019 12v-2','M5 10v2a7 7 0 0012 5','M15 9.34V5a3 3 0 00-5.94-.6','M9 9v3a3 3 0 005.12 2.12','M12 19v4','M8 23h8'],
+ award: ['M12 14a6 6 0 100-12 6 6 0 000 12z','M15.48 12.89L17 22l-5-3-5 3 1.52-9.11'],
+ male: ['M10 19a5 5 0 100-10 5 5 0 000 10z','M19 5l-5.4 5.4','M19 11V5','M13 5h6'],
+ female: ['M12 13a5 5 0 100-10 5 5 0 000 10z','M12 13v8','M9 18h6'],
+ 'chevron-left': ['M15 18l-6-6 6-6'],
+ 'arrow-up-right': ['M7 7h10v10','M7 17L17 7'],
+ 'arrow-down-left': ['M17 7L7 17','M16 17H7V8'],
 };
 
 // ─── Main Icon Component (SVG) ────────────────────────────────────────────────
 // Names screens pass that are spelled differently from the PATHS keys.
-const ICON_ALIASES: Record<string, string> = {
+const ICON_ALIASES = {
   test_tube: 'testTube', trending_up: 'trendUp', orders: 'delivery', jobs: 'briefcase', drugs: 'pill',
   flask: 'testTube', notifications: 'bell', hospital: 'facility', checklist: 'list',
-};
-const iconKey = (name: string): string => ICON_ALIASES[name] ?? name;
+  dollarSign: 'money', truck: 'delivery', checkCircle: 'check-circle',
+} as const;
+const iconKey = (name: string): string => (ICON_ALIASES as Record<string, string>)[name] ?? name;
+
+/** Every icon name that resolves to a real vector glyph (PATHS keys + aliases). */
+export type IconName = keyof typeof PATHS | keyof typeof ICON_ALIASES;
 
 export function I({ name, size = 22, color, strokeWidth = 1.8, style }: IconProps) {
  const { theme } = useTheme();
@@ -176,7 +192,7 @@ export function I({ name, size = 22, color, strokeWidth = 1.8, style }: IconProp
  // Normalize icon names (aliases)
  const key = iconKey(name);
 
- const paths = PATHS[key];
+ const paths = (PATHS as Record<string, string[]>)[key];
  if (!paths) return <View style={{ width: size, height: size }} />;
 
  return (
@@ -195,7 +211,7 @@ export function I({ name, size = 22, color, strokeWidth = 1.8, style }: IconProp
 export function hasIcon(name: string): boolean {
  if (!name) return false;
  const key = iconKey(name);
- return !!PATHS[key];
+ return !!(PATHS as Record<string, string[]>)[key];
 }
 
 // ─── Icon with Background Circle ──────────────────────────────────────────────

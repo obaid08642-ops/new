@@ -10,8 +10,6 @@ export { RevenueInsights } from './blueprint/RevenueInsights';
 export { AiMedicalCopilot } from './blueprint/AiMedicalCopilot';
 export { SmartOutboundReferralNetwork } from './blueprint/SmartOutboundReferralNetwork';
 export { NurseVisitConsole } from './blueprint/NurseVisitConsole';
-export { NurseChecklistConsole } from './blueprint/NurseChecklistConsole';
 export { PharmacyBroadcastResponse } from './blueprint/PharmacyBroadcastResponse';
 export { InventoryExpiryMonitor } from './blueprint/InventoryExpiryMonitor';
-export { LabSampleScannerScreen } from './blueprint/LabSampleScannerScreen';
 export * from './blueprint/_shared';
