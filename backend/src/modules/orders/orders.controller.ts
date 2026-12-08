@@ -132,8 +132,9 @@ export class OrdersController {
 
   @Post(':id/delivery/update')
   @Roles(UserRole.DELIVERY, UserRole.ADMIN)
-  deliveryUpdate(@Param('id') id: string, @Body() body: DeliveryUpdateDto) {
-    return this.svc.updateDelivery(id, body.state, body.location);
+  deliveryUpdate(@Param('id') id: string, @CurrentUser() user: any, @Body() body: DeliveryUpdateDto) {
+    // B5-M7: the actor goes to the service — assignment is checked there.
+    return this.svc.updateDelivery(id, body.state, body.location, user);
   }
 
   @Post(':id/dispatch')

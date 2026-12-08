@@ -33,7 +33,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 import { SentryExceptionFilter } from './common/sentry.filter';
 import { processRole } from './common/process-role';
 import { affordableWorkers, clusterAllowedForRole, requestedClusterWorkers, restartDelayMs, shouldFork } from './common/cluster-config';
-import { listLimitMiddleware } from './common/list-limit.middleware';
+import { capListLimitValues, listLimitMiddleware, stripLineSeparatorsFromValues } from './common/list-limit.middleware';
 const cookieParser = require('cookie-parser');
 const compression = require('compression');
 import { WinstonModule } from 'nest-winston';
@@ -108,7 +108,11 @@ async function bootstrap() {
       process.env.MONGO_URL = mongod.getUri();
       logEvent('info', 'memory_mongo_started', {}, 'bootstrap');
     } catch (e) {
+      // F-A6: fail fast — booting on with MONGO_URL unset would silently run against the
+      // default/configured Mongo (or fail later, confusingly) instead of the requested
+      // in-memory instance.
       logEvent('error', 'memory_mongo_failed', { error: (e as Error)?.message }, 'bootstrap');
+      throw e;
     }
   }
 
@@ -142,6 +146,26 @@ async function bootstrap() {
   if (useFastify) {
     await (app as any).register(fastifyCookie);
     await (app as any).register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+    // F-A5: parity with the Express branch below — the Phase 5.3 NoSQL
+    // sanitisation and the P14.25 list limit used to be installed only as
+    // Express middleware, so the opt-in Fastify path ran without either.
+    // These preHandler hooks perform the same cap + sanitize on the parsed
+    // request parts (Fastify has no URL-rewriting middleware stage).
+    const fastifyInstance = (app as any).getHttpAdapter().getInstance();
+    fastifyInstance.addHook('preHandler', (request: any, _reply: any, done: () => void) => {
+      if (request.query && typeof request.query === 'object') {
+        capListLimitValues(request.query);
+        stripLineSeparatorsFromValues(request.query);
+        mongoSanitize.sanitize(request.query, { replaceWith: '_' });
+      }
+      if (request.params && typeof request.params === 'object') {
+        mongoSanitize.sanitize(request.params, { replaceWith: '_' });
+      }
+      if (request.body && typeof request.body === 'object') {
+        mongoSanitize.sanitize(request.body, { replaceWith: '_' });
+      }
+      done();
+    });
     logger.log('Fastify adapter enabled (USE_FASTIFY=true)');
   } else {
     const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '2', 10);

@@ -22,8 +22,6 @@ interface StepUpRecord {
   expires_at: number;
 }
 
-const store = new Map<string, StepUpRecord>();
-
 /**
  * C4: Step-up re-authentication for sensitive actions. A fresh passkey
  * assertion (Touch/Face ID) issues a short-lived step-up token bound to a
@@ -77,10 +75,39 @@ export class StepUpService {
     }
   }
 
-  issue(userId: string, action: string): string {
+  /**
+   * F-B2: step-up TOKEN records live in the same shared Redis store as the
+   * WebAuthn challenges above. They previously sat in a process-local Map, so a
+   * token issued by one backend instance was unverifiable on any other (and was
+   * lost on restart) — behind more than one instance, step-up broke at random.
+   * Protected so tests can substitute an in-memory store, like the challenge seam.
+   */
+  protected async setTokenRecord(hash: string, rec: StepUpRecord): Promise<void> {
+    const client = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6379');
+    try {
+      await client.set(`stepup:token:${hash}`, JSON.stringify(rec), 'EX', STEP_UP_TTL, 'NX');
+    } finally {
+      await client.disconnect();
+    }
+  }
+
+  protected async takeTokenRecord(hash: string): Promise<StepUpRecord | null> {
+    const client = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6379');
+    try {
+      // GETDEL: read + burn in one atomic step — the token stays single-use even
+      // when two instances race to verify it.
+      const raw = await (client as any).getdel(`stepup:token:${hash}`);
+      return raw ? (JSON.parse(raw) as StepUpRecord) : null;
+    } finally {
+      await client.disconnect();
+    }
+  }
+
+  async issue(userId: string, action: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const hash = createHash('sha256').update(token).digest('hex');
-    store.set(hash, {
+    // A store error propagates: never hand out a token that cannot be verified.
+    await this.setTokenRecord(hash, {
       user_id: userId,
       action_hash: createHash('sha256').update(action).digest('hex'),
       expires_at: Date.now() + STEP_UP_TTL * 1000,
@@ -132,11 +159,15 @@ export class StepUpService {
     return this.issue(userId, action);
   }
 
-  verify(userId: string, action: string, token: string): boolean {
+  async verify(userId: string, action: string, token: string): Promise<boolean> {
     const hash = createHash('sha256').update(token).digest('hex');
-    const rec = store.get(hash);
+    let rec: StepUpRecord | null;
+    try {
+      rec = await this.takeTokenRecord(hash); // single-use: taken (burned) on every attempt
+    } catch {
+      return false; // fail closed: an unreachable store verifies nothing
+    }
     if (!rec) return false;
-    store.delete(hash); // single-use
     if (rec.expires_at < Date.now()) return false;
     if (rec.user_id !== userId) return false;
     const actionHash = createHash('sha256').update(action).digest('hex');
@@ -174,7 +205,7 @@ export class StepUpGuard implements CanActivate {
     const token = req.headers['x-step-up-token'];
     if (!token) throw new ForbiddenException('step_up_required');
     const action = `${req.method}:${req.path}`;
-    if (!this.stepUp.verify(user.id || user.sub, action, String(token))) {
+    if (!(await this.stepUp.verify(user.id || user.sub, action, String(token)))) {
       throw new ForbiddenException('step_up_invalid');
     }
     return true;

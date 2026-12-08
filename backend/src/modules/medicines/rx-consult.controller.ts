@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Put, UseGuards } from '@nestjs/common';
 import { recordAudit } from '../../common/audit-record';
 import { InjectConnection } from '@nestjs/mongoose';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -6,6 +6,9 @@ import { IsObject, IsOptional, IsString } from 'class-validator';
 import { Connection } from 'mongoose';
 import { CurrentUser, JwtAuthGuard, Public, Roles } from '../../common/auth.guard';
 import { SPECIALTY_MASTER, UserRole } from '../../common/enums';
+import { publicMedicineFilter } from './public-medicine-filter';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 /** system_configs key: which specialty the "استشر طبيب" button opens for an Rx item (owner decision 10). */
@@ -43,7 +46,10 @@ export const RX_CATEGORY_KEY = {
 @ApiTags('Medicines')
 @Controller()
 export class RxConsultController {
-  constructor(@InjectConnection() private readonly conn: Connection) {}
+  constructor(
+    @InjectConnection() private readonly conn: Connection,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
+  ) {}
 
   private async config(): Promise<{ map: Record<string, string>; default: string | null }> {
     const doc: any = await this.conn.collection('system_configs').findOne({ key: RX_CONSULT_KEY });
@@ -57,8 +63,17 @@ export class RxConsultController {
   @Get('medicines/:id/consult-specialty')
   @ApiOperation({ summary: 'Specialty to consult for a prescription-only item / التخصص المناسب لاستشارة طبيب' })
   async consultSpecialty(@Param('id') id: string) {
+    // Public read: the same gate every other public medicines read applies — not-deleted,
+    // public-eligible, medically approved, and narrowed to the market's offered concepts.
+    // Without it this lookup was an existence/category oracle for non-public records
+    // (audit5 B2 F-B2-4).
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    const filter = applyCatalogueMarketScope(
+      { ...publicMedicineFilter(), $or: [{ id }, { slug: id }] },
+      marketScope,
+    );
     const med: any = await this.conn.collection('medicines').findOne(
-      { $or: [{ id }, { slug: id }] },
+      filter,
       { projection: { _id: 0, id: 1, category: 1, sub_category: 1, sub_sub_category: 1, requires_prescription: 1 } },
     );
     if (!med) throw new NotFoundException('medicine_not_found');

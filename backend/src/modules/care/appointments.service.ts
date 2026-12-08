@@ -1079,6 +1079,20 @@ export class AppointmentsService {
       await this.apptModel.deleteOne({ id: fresh.id }).catch(() => null);
       throw error;
     }
+    // F-05: a reschedule used to be the one state change that emitted nothing —
+    // the counterpart was never notified and realtime/slot-lock consumers never
+    // saw the old row close or the new one open. Mirror the lab/radiology
+    // booking.rescheduled shape (consumed by notifications.service) and the
+    // transition() appointment.* emissions for both rows.
+    this.events.emit('booking.rescheduled', {
+      entity_type: 'appointment',
+      entity_id: appt.id,
+      actor_role: user.role,
+      patient_account_id: appt.patient_id,
+      meta: { new_date: newStart },
+    });
+    this.events.emit('appointment.rescheduled', { id: appt.id, actor: user.id });
+    this.events.emit('appointment.confirmed', { id: fresh.id, actor: user.id });
     return fresh.toObject();
   }
 
@@ -1087,7 +1101,24 @@ export class AppointmentsService {
     if (!body?.doctorId || !body?.date) {
       throw new BadRequestException('doctorId and date are required');
     }
-    // Emit an event to be handled by a notification worker or admin dashboard
+    // F-06: a join used to persist NOTHING — it emitted an event with no
+    // consumer and returned success, so the patient was recorded nowhere (the
+    // admin waitlist view reads this same collection and stayed empty). The
+    // join now writes a real row in `waitlist_entries` (deduped per
+    // patient+doctor+date), and notifications.service offers the slot to
+    // waiting patients when a matching appointment is cancelled/rescheduled.
+    const col = this.connection.collection('waitlist_entries');
+    const existing = await col.findOne({ patient_id: user.id, doctor_id: body.doctorId, date: body.date, status: 'waiting' } as any);
+    if (!existing) {
+      await col.insertOne({
+        patient_id: user.id,
+        doctor_id: body.doctorId,
+        date: body.date,
+        status: 'waiting',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
+    }
     this.events.emit('appointment.waitlist.joined', {
       patient_id: user.id,
       doctor_id: body.doctorId,

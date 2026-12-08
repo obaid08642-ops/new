@@ -119,6 +119,28 @@ describe('15.7 CircuitBreakerService (per-call binding)', () => {
     expect(seen[0].some((a) => typeof a === 'function')).toBe(false);
   });
 
+  it('keeps the FIRST registered fallback when a later caller reuses the name (F-A7)', async () => {
+    const breakers = new CircuitBreakerService();
+    const options = { volumeThreshold: 1, errorThresholdPercentage: 1, resetTimeout: 10_000 };
+    const first = breakers.create(
+      'shared-fallback',
+      async () => { throw new Error('down'); },
+      options,
+      () => 'first-fallback',
+    );
+    // A second caller for the same name passes a DIFFERENT fallback: it must
+    // not replace the one every caller of this breaker observes.
+    const second = breakers.create(
+      'shared-fallback',
+      async () => { throw new Error('down'); },
+      options,
+      () => 'second-fallback',
+    );
+
+    await expect(first.fire()).resolves.toBe('first-fallback');
+    await expect(second.fire()).resolves.toBe('first-fallback');
+  });
+
   it('opens the circuit after repeated failures and serves the fallback', async () => {
     const breakers = new CircuitBreakerService();
     let attempts = 0;

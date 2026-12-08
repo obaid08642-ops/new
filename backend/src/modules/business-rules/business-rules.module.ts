@@ -302,6 +302,11 @@ export class BusinessRulesService {
 export class BusinessRulesController {
   constructor(private svc: BusinessRulesService) {}
   
+  // F-9: the surge window/multiplier was readable by ANY authenticated
+  // account (patients included) while its sibling GET config/pricing is
+  // ADMIN-only and both writes are ADMIN + FINANCE_CONFIG_EDIT. No client in
+  // the tree reads this route; it now matches the pricing sibling.
+  @Roles(UserRole.ADMIN)
   @Get('config/surge')
   getSurge() { return this.svc.getSurgeConfig(); }
 

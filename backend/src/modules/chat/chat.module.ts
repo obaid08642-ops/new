@@ -9,7 +9,7 @@ import { EMERGENCY_LINE } from './consultation-window';
 import { ChatThreadSchema, ChatMessageSchema } from './chat.schemas';
 import {
   Module, Controller, Get, Post, Patch, Delete, Param, Body, Query,
-  UseGuards, ForbiddenException, BadRequestException, NotFoundException,
+  UseGuards, ForbiddenException, BadRequestException,
 } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { JwtAuthGuard, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
@@ -31,8 +31,11 @@ export class ChatController {
 
   @Get('threads/:threadId/permissions')
   async getThreadPermissions(@CurrentUser() u: any, @Param('threadId') threadId: string) {
-    const thread = await this.svc.threads.findOne({ id: { $eq: threadId } });
-    if (!thread) throw new NotFoundException('thread_not_found');
+    // Load through the service like every sibling route: getThread asserts the caller is a
+    // participant and answers thread_not_found otherwise. Reading the thread directly here
+    // disclosed consultation state (booking/doctor/window) and returned can_chat/can_call
+    // true to any authenticated caller who knew a thread id (audit5 AD-MISC F-3).
+    const thread = await this.svc.getThread(threadId, u.id);
 
     const isFamily = await this.svc.checkIfFamily(thread.participant_ids);
     if (isFamily || thread.type !== 'booking' || thread.booking_kind !== 'consultation') {

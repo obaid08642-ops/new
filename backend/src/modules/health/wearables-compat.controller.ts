@@ -33,14 +33,25 @@ export class WearablesController {
       // Config store unavailable: stay open (current behaviour).
     }
     const dev = {
-      id: uuid(),
       user_id: uid(u),
       kind: String(body.kind).slice(0, 50),
       name: body.name ? String(body.name).slice(0, 100) : null,
       connected_at: now(),
     };
-    await this.conn.collection('wearabledevices').updateOne({ user_id: uid(u), kind: dev.kind } as any, { $set: dev }, { upsert: true });
-    return { data: dev };
+    // F-EH-13: the upsert $set used to include a FRESH uuid id on every
+    // re-register, churning the device id (anything referencing it broke).
+    // The id is now $setOnInsert — minted once, stable across re-registers —
+    // and the response returns the stored row, not the request-shaped copy.
+    await this.conn.collection('wearabledevices').updateOne(
+      { user_id: uid(u), kind: dev.kind } as any,
+      { $set: dev, $setOnInsert: { id: uuid() } },
+      { upsert: true },
+    );
+    // PACK D: explicit `any` — without it tsc infers the findOne result type
+    // from 'mongoose/node_modules/mongodb' (TS2742, not portable). The stored
+    // row shape is the device document; the annotation changes nothing at runtime.
+    const stored: any = await this.conn.collection('wearabledevices').findOne({ user_id: uid(u), kind: dev.kind } as any);
+    return { data: stored };
   }
 
   @Get('data')
@@ -56,6 +67,10 @@ export class WearablesController {
   async ingest(@CurrentUser() u: any, @Body() body: IngestDto) {
     const rows = (Array.isArray(body?.samples) ? body.samples : [body]).filter((s: any) => s?.metric && s?.value != null);
     if (!rows.length) throw new BadRequestException('samples_required');
+    // F-EH-13: samples were stored unvalidated — Number('abc') persisted
+    // NaN and an unparseable recorded_at persisted an Invalid Date, both
+    // poisoning the patient's wearable history. Such samples are dropped;
+    // the response counts only what was actually stored.
     const docs = rows.slice(0, 500).map((s: any) => ({
       id: uuid(),
       user_id: uid(u),
@@ -64,7 +79,8 @@ export class WearablesController {
       unit: s.unit ? String(s.unit).slice(0, 20) : null,
       source: s.source || 'manual',
       recorded_at: s.recorded_at ? new Date(s.recorded_at) : now(),
-    }));
+    })).filter((d: any) => Number.isFinite(d.value) && !isNaN(d.recorded_at.getTime()));
+    if (!docs.length) throw new BadRequestException('samples_required');
     await this.conn.collection('wearabledata').insertMany(docs as any);
     return { inserted: docs.length };
   }

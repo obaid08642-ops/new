@@ -61,7 +61,7 @@ const CATALOG: Record<OrderGroup, string> = {
   nursing: CATALOG_COLLECTIONS.nursing_services,
 };
 // Where the booking that fulfils an item lives (the patient's own booking is checked before it is linked).
-const BOOKINGS: Record<OrderGroup, string> = { labs: 'lab_bookings', radiology: 'radiology_bookings', nursing: 'home_care_bookings' };
+const BOOKINGS: Record<OrderGroup, string> = { labs: 'labbookings', radiology: 'radiologybookings', nursing: 'homecarebookings' };
 const GROUPS: OrderGroup[] = ['labs', 'radiology', 'nursing'];
 
 const bad = (code: string) => new BadRequestException(code);

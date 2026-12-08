@@ -1,10 +1,22 @@
 import { ForbiddenException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { StepUpService, StepUpGuard } from './step-up.guard';
+
+// F-B2: token records live in the shared Redis store in production. Tests
+// substitute an in-memory store SHARED by every TestStepUp instance in this
+// file — two instances over one backing store stand in for two backend
+// processes over one Redis (the old process-local Map failed exactly there).
+const sharedTokenStore = new Map<string, any>();
+class TestStepUp extends StepUpService {
+  protected async setTokenRecord(hash: string, rec: any) { sharedTokenStore.set(hash, rec); }
+  protected async takeTokenRecord(hash: string) { const r = sharedTokenStore.get(hash) ?? null; sharedTokenStore.delete(hash); return r; }
+}
 
 describe('C4: Step-up re-authentication', () => {
   let service: StepUpService;
   let guard: StepUpGuard;
   let reflector: any;
+  let passkeyModel: any;
 
   // Whether the account has an enrolled passkey. Step-up is a SECOND factor and
   // the guard fails CLOSED: with no enrolled factor a @StepUp() route cannot be
@@ -18,8 +30,9 @@ describe('C4: Step-up re-authentication', () => {
     // guard queries it on every canActivate. A bare `{}` is not enough: the call is
     // `findOne(...).lean().catch(...)`, and a missing method throws synchronously,
     // which .catch() cannot absorb.
-    const passkeyModel: any = { findOne: () => ({ lean: async () => enrolledFactor }) };
-    service = new StepUpService(passkeyModel);
+    passkeyModel = { findOne: () => ({ lean: async () => enrolledFactor }) };
+    sharedTokenStore.clear();
+    service = new TestStepUp(passkeyModel);
     reflector = { getAllAndOverride: jest.fn() };
     guard = new StepUpGuard(reflector, service, passkeyModel);
     enrolledFactor = { credential_id: 'cred-1' };
@@ -31,25 +44,40 @@ describe('C4: Step-up re-authentication', () => {
     getClass: () => ({}),
   });
 
-  it('issues and verifies a step-up token', () => {
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
-    expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).toBe(true);
+  it('issues and verifies a step-up token', async () => {
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(true);
   });
 
-  it('rejects a used token (single-use)', () => {
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
-    expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).toBe(true);
-    expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).toBe(false);
+  it('rejects a used token (single-use)', async () => {
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(true);
+    await expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(false);
   });
 
-  it('rejects token for different action', () => {
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
-    expect(service.verify('u1', 'POST:/api/v1/admin/payouts', token)).toBe(false);
+  it('rejects token for different action', async () => {
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(service.verify('u1', 'POST:/api/v1/admin/payouts', token)).resolves.toBe(false);
   });
 
-  it('rejects token for different user', () => {
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
-    expect(service.verify('u2', 'POST:/api/v1/admin/refunds', token)).toBe(false);
+  it('rejects token for different user', async () => {
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(service.verify('u2', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(false);
+  });
+
+  it('F-B2: a token issued by one instance verifies on another (shared store)', async () => {
+    const otherInstance = new TestStepUp(passkeyModel);
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(otherInstance.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(true);
+    // …and it is burned for both: single-use across instances too.
+    await expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(false);
+  });
+
+  it('F-B2: an expired token is rejected', async () => {
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    const hash = createHash('sha256').update(token).digest('hex');
+    sharedTokenStore.set(hash, { ...sharedTokenStore.get(hash), expires_at: Date.now() - 1 });
+    await expect(service.verify('u1', 'POST:/api/v1/admin/refunds', token)).resolves.toBe(false);
   });
 
   // canActivate became async when the guard started querying the passkey model to
@@ -67,7 +95,7 @@ describe('C4: Step-up re-authentication', () => {
 
   it('guard allows with valid token', async () => {
     reflector.getAllAndOverride.mockReturnValue(true);
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
     const result = await guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token }) as any);
     expect(result).toBe(true);
   });

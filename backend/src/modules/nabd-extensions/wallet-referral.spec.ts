@@ -4,7 +4,7 @@ import { NabdExtensionsService } from './nabd-extensions.service';
 // processWalletTransaction goes through the wallet ledger: the referral bonus credits two wallets for one reward, once each.
 describe('NabdExtensionsService wallet entries', () => {
   function svc() {
-    const wallets: any[] = []; const txs: any[] = [];
+    const wallets: any[] = []; const txs: any[] = []; const locks: any[] = [];
     const eq = (d: any, q: any) => Object.entries(q).every(([k, v]) => d[k] === v);
     const cols: Record<string, any> = {
       wallets: {
@@ -16,6 +16,15 @@ describe('NabdExtensionsService wallet entries', () => {
         findOne: async (q: any) => txs.find((t) => eq(t, q)) ?? null,
         updateOne: async (q: any, u: any) => { if (txs.find((t) => eq(t, q))) return { upsertedCount: 0 }; txs.push({ ...q, ...u.$setOnInsert }); return { upsertedCount: 1 }; },
         aggregate: (pipeline: any[]) => ({ toArray: async () => ['credit', 'debit'].map((type) => ({ _id: type, total: txs.filter((t) => t.type === type && t.walletId === pipeline[0].$match.walletId).reduce((s, t) => s + t.amount, 0) })).filter((r) => r.total > 0) }),
+      },
+      // F-B5: postWalletEntry takes a per-wallet lock through a wallet_locks row
+      // before posting; the double implements the same upsert / compare / delete
+      // semantics against an in-memory array.
+      wallet_locks: {
+        updateOne: async (q: any, u: any, o?: any) => { if (locks.find((l) => eq(l, q))) return { upsertedCount: 0 }; if (o?.upsert) { locks.push({ ...q, ...u.$setOnInsert }); return { upsertedCount: 1, upsertedId: 'lock-1' }; } return { upsertedCount: 0 }; },
+        findOne: async (q: any) => locks.find((l) => eq(l, q)) ?? null,
+        findOneAndUpdate: async (q: any, u: any) => { const l = locks.find((x) => eq(x, q)); if (l && u.$set) Object.assign(l, u.$set); return l ?? null; },
+        deleteOne: async (q: any) => { const i = locks.findIndex((l) => eq(l, q)); if (i >= 0) locks.splice(i, 1); return {}; },
       },
     };
     const s = Object.create(NabdExtensionsService.prototype) as any;

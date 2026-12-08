@@ -223,6 +223,15 @@ export class RadiologyController {
     return this.svc.catalogDeltaRequest(user, body);
   }
 
+  // A5-N2: the centre's own schedule read — the approved radiology_schedule (the value slot
+  // generation actually uses) plus the newest still-pending schedule_update delta, so the
+  // availability editor opens on the centre's real hours instead of hardcoded defaults.
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
+  @Get('catalog/my-schedule')
+  mySchedule(@CurrentUser() user: any) {
+    return this.svc.mySchedule(user);
+  }
+
   // MODULE 12: Preparation confirmed by patient
   @SelfService()
   @Post('bookings/:id/confirm-preparation')

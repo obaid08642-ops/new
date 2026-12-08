@@ -7,6 +7,19 @@ export enum ProviderType {
 }
 export const HOSPITAL_SUB_MODULES = ['doctors', 'pharmacy', 'laboratory', 'radiology', 'home_care', 'emergency'] as const;
 
+/**
+ * X-2/U-32c: legacy rows written before the ProviderType enum was enforced can carry the
+ * spelling 'lab' (the onboarding mirror's typeMap still translates it). Every creation path
+ * today validates against the enum, so no new 'lab' row can be created — but a pre-enum row
+ * must not crash the REQUIRED_DOCS readers (`undefined.filter`). Normalize at read time.
+ */
+const PROVIDER_TYPE_ALIASES: Record<string, ProviderType> = { lab: ProviderType.LABORATORY };
+export function normalizeProviderType(raw: unknown): ProviderType | undefined {
+  if (typeof raw !== 'string') return undefined;
+  if ((Object.values(ProviderType) as string[]).includes(raw)) return raw as ProviderType;
+  return PROVIDER_TYPE_ALIASES[raw];
+}
+
 export enum ProviderDocumentType {
   NATIONAL_ID = 'national_id', COMMERCIAL_REGISTRATION = 'commercial_registration',
   MEDICAL_LICENSE = 'medical_license', VAT_CERTIFICATE = 'vat_certificate',
