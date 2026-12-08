@@ -16,7 +16,7 @@ import { recordAudit } from '../../common/audit-record';
  *             completion, GPS track points, emergency escalation.
  *  FINANCE:   invoice PDF per order, wallet ledger transactions for providers.
  */
-import { Module, Injectable, Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, NotFoundException, StreamableFile, Logger, Optional } from '@nestjs/common';
+import { Module, Injectable, Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, StreamableFile, Logger, Optional } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, Schema } from 'mongoose';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
@@ -26,6 +26,8 @@ import { UserRole } from '../../common/enums';
 import { AddLeaveDto, SaveTemplateDto, SaveDxDto, BlockDto, PutCrmDto, QcDto, ChecklistDto, SignDto, TrackDto, EscalateDto, PutPricingDto, PutTariffsDto, ReplyReviewDto, PutHoursDto, EndConsultationDto, ScheduleSettingsDto, ToggleInstantDto, SaveDoctorNoteDto } from './provider-ops.dto';
 import { clampMonths, earningsByRefTypePipeline, foldRevenue, foldSlices, foldWalletTotals, movementsByTypePipeline, rangeStart, revenuePipeline, walletTotalsPipeline } from './revenue-by-month';
 import { ensureEarningUniqueIndex } from '../finance-engine/earning-key';
+import { CareModule } from '../care/care.module';
+import { AppointmentsService } from '../care/appointments.service';
 import { CommissionResolver, LedgerService } from '../finance-engine/finance-engine.module';
 import { settlementDelayDefault, DEFAULT_VAT_PERCENT } from '../../common/commission-defaults';
 import { roundSar } from '../../common/money';
@@ -71,7 +73,7 @@ export class ProviderOpsService {
   /** Built once per process, the first time an earning is credited (earning-key.ts); a database with duplicate earnings keeps its old behaviour until finance resolves them. */
   private earningIndex?: Promise<string>;
 
-  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2) {}
+  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2, @Optional() private readonly appointments?: AppointmentsService) {}
 
   /**
    * LJ-09: one place credits earnings — on the governed `service.completed`
@@ -738,31 +740,25 @@ export class ProviderOpsService {
     return { ok: true };
   }
 
+  /**
+   * B5-H2: ending a consultation is the care module's governed path, not a local write. This
+   * endpoint used to update `doctor_appointments` — a collection nothing reads or writes (see
+   * statsPeriod's own note) — with no ownership check, for every provider role: the end state
+   * landed in a void and anyone could "end" anyone's visit. It now delegates to
+   * AppointmentsService.finish (POST /appointments/:id/finish): the appointment is loaded from
+   * the canonical `appointments` store, access is asserted (the owning doctor / the patient /
+   * the facility / an admin), a finished or cancelled visit is never rewritten, the SOAP
+   * summary (notes / diagnosis / prescription lines) is persisted on the appointment, and the
+   * completion goes through the state machine + workflow engine, so the service.completed
+   * listener (LJ-09 earnings) and every downstream reader see it. The doctor's separate EMR
+   * note path (saveDoctorNote → consultationnotes) is unchanged.
+   */
   async endConsultation(user: any, body: any) {
     const appointmentId = body.appointment_id || body.id;
     if (!appointmentId) throw new BadRequestException('appointment_id required');
-    const now = new Date();
-    const r = await this.conn.collection('doctor_appointments').updateOne(
-      { id: appointmentId },
-      {
-        $set: { state: 'completed', ended_at: now, updatedAt: now },
-        $push: { state_history: { from: 'in_consultation', to: 'completed', by: user.id, at: now } } as any,
-      },
-    );
-    if (!r.matchedCount) throw new NotFoundException('appointment not found');
-    // Store consultation notes if provided
-    if (body.notes || body.diagnosis) await this.storeConsultationNote(user.id, appointmentId, body.notes, body.diagnosis, now);
-    // Store e-prescription if provided
-    const appt: any = await this.conn.collection('doctor_appointments').findOne({ id: appointmentId });
-    if (Array.isArray(body.prescription) && body.prescription.length) {
-      await this.conn.collection('prescriptions').insertOne(protectHealthDoc('prescriptions', {
-        id: `rx_${Date.now()}`, appointment_id: appointmentId, doctor_id: user.id,
-        patient_id: appt?.patient_id || body.patient_id || null,
-        items: body.prescription.map((i: any) => ({ ...i })), state: 'CREATED_BY_DOCTOR', createdAt: now,
-      }));   // 16.9: raw write, so the health fields are encrypted here
-    }
-    // LJ-09: earnings are credited by the unified service.completed listener.
-    return { ok: true, state: 'completed' };
+    if (!this.appointments) throw new InternalServerErrorException('consultation_end_unavailable');
+    const done: any = await this.appointments.finish(String(appointmentId), body, user);
+    return { ok: true, state: 'completed', ...(done?.already_completed ? { already_completed: true } : {}) };
   }
 
   /** Credit provider earnings on service completion: gross − commission − VAT(15% on commission only).
@@ -1083,14 +1079,15 @@ export class ProviderCompatController {
     return this.svc.requestSettingChange(u.id, 'schedule_settings', b || {});
   }
 
-  /** End a consultation: complete appointment + store notes/prescription */
-  @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
+  /** End a consultation: delegates to the canonical appointments finish path (B5-H2). Doctor/admin only — a consultation is the doctor's to end. */
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('consultation/end') endConsultation(@CurrentUser() u: any, @Body() b: EndConsultationDto) {
     return this.svc.endConsultation(u, b || {});
   }
 }
 
 @Module({
+  imports: [CareModule],
   controllers: [ProviderOpsController, ProviderCompatController],
   providers: [ProviderOpsService],
   exports: [ProviderOpsService],
