@@ -145,6 +145,8 @@ const diagnosticsMutationRoutes: Array<{ method: "POST" | "PATCH"; route: RegExp
   { method: "POST", route: new RegExp("^/medical/programs/complete-session$", "i") },
   { method: "PATCH", route: new RegExp("^/users/me/notification-settings$") },
   { method: "PATCH", route: new RegExp("^/users/me/profile$") },
+  // audit6 W-15: the display profile itself (PATCH /users/me — name and, for the language sync, `locale`)
+  { method: "PATCH", route: new RegExp("^/users/me$") },
 ];
 
 // The health screens add a night of sleep and add or remove the patient's own emergency contacts (backend health.controller);

@@ -36,6 +36,14 @@ describe('the flat switches (#1819) also decide delivery', () => {
     expect(await svcWith({ ...base, preferences: { doctorMessages: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.INFO, title_key: 'notif.chat_doctor.title' })).toEqual(off);
     expect(await svcWith({ ...base, preferences: { general: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.EMERGENCY })).toEqual({ push: true, email: true });
   });
+
+  it('the Offers switch stops PROMO pushes only (audit5 F-11)', async () => {
+    const off = { push: false, email: false };
+    expect(await svcWith({ ...base, preferences: { offers: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
+    expect(await svcWith({ ...base, preferences: { offers: true } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
+    expect(await svcWith({ ...base, preferences: {} }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
+    expect(await svcWith({ ...base, preferences: { offers: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.ORDER })).toEqual({ push: true, email: true });
+  });
 });
 
 describe('the bell unread count', () => {

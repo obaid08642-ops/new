@@ -64,6 +64,7 @@ export class NotificationsService {
     // Design parity (#1819): the master switch, and the medication / doctor-message switches of the flat settings.
     const prefs = settings.preferences || {};
     if (prefs.general === false) return { push: false, email: false };
+    if (n.type === NotificationType.PROMO && prefs.offers === false) return { push: false, email: false };
     if (n.type === NotificationType.MEDICATION && prefs.medications === false) return { push: false, email: false };
     if (category === 'chat' && prefs.doctorMessages === false) return { push: false, email: false };
     return { push: settings.channels?.push !== false, email: settings.channels?.email !== false };
