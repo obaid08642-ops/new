@@ -20,7 +20,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import axios from 'axios';
 import { PushService } from '../push/push.module';
-import { inMarketHours } from '../../common/market-time';
+import { inMarketHours, marketTimezone } from '../../common/market-time';
 import { Cron } from '@nestjs/schedule';
 import { ScheduledOnce } from '../../common/scheduled-once';
 
@@ -888,8 +888,8 @@ export class NotificationsService {
     const appt: any = await db.collection('appointments').findOne({ id: p.id }, { projection: { doctor_id: 1, slot_start: 1 } });
     if (!appt?.doctor_id || !appt?.slot_start) return;
     // Waitlist dates are the client's booking-day strings (yyyy-mm-dd) in the
-    // launch market's timezone, so the freed slot's day is computed the same way.
-    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(appt.slot_start));
+    // market's timezone, so the freed slot's day is computed the same way.
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: marketTimezone() }).format(new Date(appt.slot_start));
     const col = db.collection('waitlist_entries');
     const waiting: any[] = await col.find({ doctor_id: appt.doctor_id, date, status: 'waiting' }).limit(20).toArray();
     for (const entry of waiting) {
