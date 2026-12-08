@@ -244,7 +244,12 @@ export class ProviderNoShowService {
   private async clawBack(row: any, admin: any): Promise<{ amount: number; note: string | null }> {
     if (!this.ledger) return { amount: 0, note: 'ledger_unavailable' };
     const col = this.conn.collection('platformledgerentries');
-    const earning: any = await col.findOne({ type: 'provider_earning', order_id: row.appointment_id }, { projection: { _id: 0, amount: 1, provider_account_id: 1 } });
+    // B5 (BACKEND-2, no-show clawback): earning rows are keyed (type, ref_type, ref_id) —
+    // the unique index provider_earning_ref_unique and the live writer (provider-ops
+    // creditEarning, via creditCompletedService) both use ref_type 'appointment' +
+    // ref_id = the appointment id, and NO order_id. The old order_id lookup could never
+    // match, so every upheld report ended 'no_earning_credited' and nothing was taken back.
+    const earning: any = await col.findOne({ type: 'provider_earning', ref_type: 'appointment', ref_id: row.appointment_id }, { projection: { _id: 0, amount: 1, provider_account_id: 1 } });
     if (!earning || !earning.provider_account_id) return { amount: 0, note: 'no_earning_credited' };
     const ref = `no-show-clawback-${row.appointment_id}`;
     if (await this.ledger.exists('provider_debit', 'no_show', ref)) return { amount: 0, note: 'already_clawed_back' };
