@@ -39,6 +39,9 @@ export function ChangePasswordForm() {
       const response = await fetch("/api/settings/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ current_password: current, new_password: next }) });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { message?: string } | null;
+        // The BFF names a dead session session_expired (it refreshes a merely lapsed one itself);
+        // that answer is never the current password's fault.
+        if (response.status === 401 && body?.message === "session_expired") { setError(t("sessionExpired")); return; }
         setError(response.status === 401 && body?.message !== "authentication_required" ? t("currentWrong") : t("passwordChangeFailed"));
         return;
       }

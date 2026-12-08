@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 import { useScreenUi } from './screen/ScreenKit';
 
@@ -8,6 +9,7 @@ import { useScreenUi } from './screen/ScreenKit';
  * "back online" confirmation on recovery. Mount once in the root layout.
  */
 export default function OfflineBanner() {
+  const insets = useSafeAreaInsets();
   const { c, k } = useScreenUi();
   const [offline, setOffline] = useState(false);
   const [justBack, setJustBack] = useState(false);
@@ -37,7 +39,7 @@ export default function OfflineBanner() {
     <Animated.View
       style={[
         styles.banner,
-        { backgroundColor: offline ? c.status.danger.bg : c.status.success.bg, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-48, 0] }) }] },
+        { backgroundColor: offline ? c.status.danger.bg : c.status.success.bg, paddingTop: insets.top + 12, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-48, 0] }) }] },
       ]}
       pointerEvents="none"
     >
@@ -51,7 +53,8 @@ export default function OfflineBanner() {
 const styles = StyleSheet.create({
   banner: {
     position: 'absolute', top: 0, start: 0, end: 0, zIndex: 999,
-    paddingTop: 46, paddingBottom: 10, alignItems: 'center',
+    // paddingTop is set inline from useSafeAreaInsets (notch / Dynamic Island height varies by device).
+    paddingBottom: 10, alignItems: 'center',
   },
   text: { fontFamily: 'ReadexPro-700', fontSize: 12 },
 });

@@ -1132,7 +1132,8 @@
     "unavailableTitle": "Couldn't load the settings",
     "pushAsk": "Turn on notifications in this browser to get medicine and appointment reminders and order updates.",
     "pushTurnOn": "Turn on notifications",
-    "pushBlocked": "Notifications are off in this browser. Turn them on in the browser’s site settings to receive alerts."
+    "pushBlocked": "Notifications are off in this browser. Turn them on in the browser’s site settings to receive alerts.",
+    "pushFailed": "Notifications could not be turned on. Check your connection and try again."
   },
   "Articles": {
     "title": "Health articles",
@@ -1941,6 +1942,11 @@
     "doctorUnavailableBody": "We could not load this doctor right now. Try again or choose another doctor.",
     "backToDoctors": "Back to doctors",
     "bookingFailed": "Booking failed. Check the slot and the payment method.",
+    "doctorUnavailable": "This doctor is not available for booking right now. Choose another doctor or try again later.",
+    "bookingDeclined": "The provider could not accept this booking. Choose another time or doctor.",
+    "serviceUnavailable": "This service is temporarily unavailable. Please try again later.",
+    "paymentMethodNotAllowed": "This payment method cannot be used for this visit. Choose another payment method.",
+    "slotInPast": "This time has already passed. Choose a future time.",
     "fee": "Consultation fee",
     "duration": "Visit length",
     "durationValue": "{n} min",
@@ -2380,11 +2386,14 @@
     "alreadyRegistered": "This email or number is already registered. Sign in instead.",
     "rateLimited": "Too many attempts. Wait a minute and try again.",
     "incomplete": "Registration could not be completed. Your account may already exist: try signing in, or try again in a moment.",
+    "policyUnavailable": "Registration is temporarily unavailable. Please try again later.",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "errName": "Enter your name (at least 2 characters).",
     "errIdentifier": "Enter a valid email or phone number.",
     "errPassword": "The password must be at least 8 characters.",
+    "errPasswordLong": "The password is too long. Please choose a shorter one.",
+    "errPasswordCompromised": "This password has appeared in a data breach. Please choose a different one.",
     "errMismatch": "The two passwords don't match.",
     "errAgree": "Agree to the terms and privacy policy to continue.",
     "confirm": "Confirm password"
@@ -2509,6 +2518,7 @@
   "PharmacyBrowse": {
     "all": "All",
     "allTitle": "All medicines and health products",
+    "categoryDescription": "Shop {name} online — {count} products with prices and availability at {brand}.",
     "resultsFor": "Results for “{query}”",
     "searchPlaceholder": "Search by name or active ingredient…",
     "searchLabel": "Search medicines",
@@ -3534,6 +3544,7 @@
     "cartContinue": "Continue to book",
     "cartClear": "Empty the cart",
     "errPickTime": "Choose a day and a time",
+    "noTimesDay": "No appointment times are available on this day. Please choose another day.",
     "errAddress": "Enter the address for the home sample",
     "errInsurer": "Enter the insurance company",
     "errPast": "That time has passed. Choose a later time.",
@@ -3714,6 +3725,15 @@
     "insuranceSub": "From your saved profile. Coverage is an estimate until approval"
   },
   "NursingWeb": {
+    "actionsTitle": "Visit actions",
+    "cancelVisit": "Cancel the visit",
+    "cancelConfirmVisit": "Are you sure you want to cancel this visit?",
+    "keepVisit": "Keep the visit",
+    "cancelledVisit": "The visit was cancelled.",
+    "rescheduleVisit": "Reschedule the visit",
+    "rescheduleSubmitVisit": "Confirm the new time",
+    "rescheduledVisit": "The visit was moved to the new time.",
+    "cancelReasons": { "emergency": "Something urgent came up", "better": "I feel better", "nurse": "I want a different nurse", "time": "The time does not suit me", "payment": "A payment problem", "other": "Another reason" },
     "hubTitle": "Home care",
     "hubLinks": "Home care shortcuts",
     "browseServicesSub": "See the services and what each one includes",
@@ -4460,7 +4480,8 @@
       "SELF_PAY_PENDING": "Without insurance: payment due",
       "SELF_PAY_PAID": "Without insurance: paid",
       "CANCELLED": "Cancelled",
-      "unknown": "Status unavailable"
+      "unknown": "Status unavailable",
+      "APPEAL_PENDING": "Appeal under review"
     },
     "disclaimer": "Nabd+ does not contact your insurer. The facility requests the approval from your insurer in its own systems and records the decision here. You pay only your co-pay.",
     "benefitsEmpty": "No benefits to show.",
@@ -4531,7 +4552,8 @@
         "REJECTED": "Rejected",
         "SELF_PAY_PENDING": "Without insurance: payment due",
         "SELF_PAY_PAID": "Without insurance: paid",
-        "CANCELLED": "Request cancelled"
+        "CANCELLED": "Request cancelled",
+        "APPEAL_PENDING": "Appeal under review"
       },
       "lead": {
         "PENDING_PROVIDER_REVIEW": "The facility is requesting the approval from your insurer. You will see its decision here. Nothing is charged before it.",
@@ -4541,7 +4563,8 @@
         "REJECTED": "The facility recorded that your insurer rejected the request. You can continue without insurance.",
         "SELF_PAY_PENDING": "This is the amount you owe without insurance. View the secure payment options to continue.",
         "SELF_PAY_PAID": "Your payment was received. Waiting for the payment to be verified.",
-        "CANCELLED": "This request was cancelled. No action is needed."
+        "CANCELLED": "This request was cancelled. No action is needed.",
+        "APPEAL_PENDING": "Your appeal was sent. The insurer reviews it and the decision appears here."
       },
       "checking": "Waiting for the facility to record its decision. This page refreshes by itself.",
       "amounts": "Amounts",
@@ -4573,7 +4596,13 @@
       "payNow": "Go to secure payment — {amount}",
       "missingTitle": "No insurance request",
       "missingBody": "We found no insurance request for this booking. Open your requests from the insurance page.",
-      "back": "Go back"
+      "back": "Go back",
+      "appeal": "Appeal the rejection",
+      "appealReason": "Why should the insurer review this again?",
+      "appealSubmit": "Send the appeal",
+      "resubmit": "Resubmit the request",
+      "cancel": "Cancel this request",
+      "actionFailed": "Sorry, something went wrong. Please try again."
     },
     "noteCode": {
       "coverage_decided_by_provider": "The provider decides the final coverage when it reviews your request.",
@@ -4884,6 +4913,7 @@
     "passwordTooShort": "The new password must be at least 8 characters.",
     "passwordMismatch": "The two passwords don't match.",
     "currentWrong": "The current password is wrong.",
+    "sessionExpired": "Your session has expired. Sign in again to continue.",
     "passwordChangeFailed": "The password could not be changed. Try again.",
     "passwordChanged": "Password changed. Your other devices were signed out.",
     "savePassword": "Change password",

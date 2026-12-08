@@ -6,7 +6,7 @@ import { AiCard, CuratedSections, DoctorsSection, HeroCard, ServiceGrid } from "
 import { HomeQuickTiles } from "@/components-next/pharmacy/home-quick-tiles";
 import styles from "@/components-next/home/home.module.css";
 import { isLocale, locales } from "@/lib/i18n";
-import { localizedUrl, siteOrigin } from "@/lib/seo";
+import { defaultOgImage, localizedUrl, siteOrigin } from "@/lib/seo";
 import { getPublicDoctors } from "@/lib/api/doctors-server";
 import { extractDoctors } from "@/lib/api/doctors";
 import { isOutage } from "@/lib/api/outage";
@@ -44,8 +44,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         "x-default": localizedUrl("ar"),
       },
     },
-    openGraph: { type: "website", url: canonical, title, description, siteName: t("siteTitle") },
-    twitter: { card: "summary", title, description },
+    openGraph: { type: "website", url: canonical, title, description, siteName: t("siteTitle"), images: [{ url: defaultOgImage(), width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [defaultOgImage()] },
     robots: { index: true, follow: true },
   };
 }

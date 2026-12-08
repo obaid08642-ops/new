@@ -17,5 +17,5 @@ export async function GET(request: NextRequest) {
   if (!/^[a-z]{2,3}$/i.test(locale)) return NextResponse.json({ message: "invalid_locale" }, { status: 400 });
   const token = (await cookies()).get(authCookieNames.access)?.value;
   const upstream = await callPatientApi(`/search?q=${encodeURIComponent(q)}&locale=${locale}&limit=${limit}`, { cache: "no-store" }, token ?? null);
-  return forwardApiResponse(upstream);
+  return forwardApiResponse(upstream, { boundErrors: true, fallback: "search_failed" });
 }

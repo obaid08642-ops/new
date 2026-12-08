@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { callPatientApi } from "@/lib/api/upstream";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
@@ -9,6 +10,8 @@ const schema = z.object({
 const successSchema = z.object({ ok: z.literal(true), expires_in: z.number().int().positive().max(600).optional() });
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = schema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_registration_otp_request" }, { status: 400 });
   const upstream = await callPatientApi("/auth/send-otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input.data) });

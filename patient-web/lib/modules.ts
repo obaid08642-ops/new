@@ -42,7 +42,7 @@ export const MODULE_PATHS: Record<ModuleKey, readonly string[]> = {
 /** Sitemap entries (the sitemap index file names) that belong to a module. */
 export const MODULE_SITEMAPS: Partial<Record<ModuleKey, readonly string[]>> = {
   consultations: ["doctors.xml"],
-  pharmacy: ["pharmacies.xml"],
+  pharmacy: ["pharmacies.xml", "categories.xml"],
   labs_radiology: ["labs.xml", "radiology.xml"],
   nursing: ["nursing.xml"],
 };

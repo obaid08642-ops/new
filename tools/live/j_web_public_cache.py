@@ -19,7 +19,11 @@ from lib import Client, WebClient, journey, step
 
 WEB = os.environ.get('NABD_WEB_JOURNEYS_URL', 'http://127.0.0.1:3100')
 PUBLIC = ['/ar', '/ar/c', '/ar/consultations/doctors', '/ar/articles']
-ACTING = ['/ar/cart', '/ar/login', '/ar/orders', '/ar/payments', '/ar/consultations/book', '/ar/pharmacy/payment']
+# '/ar/consultations/book' is NOT an acting page: audit6 W-35/W-50 redirects the bare index (it 404s by
+# construction — its directory holds only parameterised children) to the public doctors list, so a guest
+# GET follows the redirect to a public page. Listing it here tested a 404's headers, not a booking flow;
+# the parameterised /consultations/book/[doctorId] pages are covered by the booking journeys instead.
+ACTING = ['/ar/cart', '/ar/login', '/ar/orders', '/ar/payments', '/ar/pharmacy/payment']
 
 
 def page(client, path):

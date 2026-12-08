@@ -81,9 +81,17 @@ export function urlsetResponse(entries: string[]) {
   return new NextResponse(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
 }
 
-/** A whole sitemap of locale-less paths, capped to the protocol limit (six URLs per path). */
+/**
+ * A whole sitemap of locale-less paths, capped to the protocol limit (six URLs per path).
+ * W-29: over the cap this THROWS instead of silently truncating — a partial sitemap tells crawlers the
+ * dropped pages are gone, which is worse than not publishing (sitemapRoute answers 503 and crawlers keep
+ * the URLs they know). A family that outgrows the cap must move to the paged per-locale shape
+ * (pagedSitemapResponse, as products/labs/nursing already use).
+ */
 export function localizedSitemap(entries: Entry[]) {
-  return urlsetResponse(entries.slice(0, Math.floor(MAX_SITEMAP_URLS / locales.length)).flatMap(localizedEntries));
+  const cap = Math.floor(MAX_SITEMAP_URLS / locales.length);
+  if (entries.length > cap) throw new Error(`sitemap_overflow:${entries.length}>${cap}`);
+  return urlsetResponse(entries.flatMap(localizedEntries));
 }
 
 /**

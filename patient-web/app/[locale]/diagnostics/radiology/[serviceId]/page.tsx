@@ -3,7 +3,7 @@ import { CatalogueViewBeacon } from "@/components-next/diagnostics/catalogue-vie
 import { service as serviceLd, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ serviceId
     description,
     alternates: {
       canonical,
-      languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, path)])), "x-default": localizedUrl("ar", path) },
+      languages: contentLanguageAlternates(path),
     },
     openGraph: { type: "website", url: canonical, title: name, description },
     robots: { index: true, follow: true },
