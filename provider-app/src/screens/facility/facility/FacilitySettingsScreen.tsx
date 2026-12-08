@@ -193,10 +193,10 @@ return (
  <NSecHeader title={tt('fset.3820e8ef')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'', ar:'الشروط والأحكام', en:'Terms & Conditions', action: () => onNavigate('legal_terms') },
- { icon:'', ar:'سياسة الخصوصية', en:'Privacy Policy', action: () => onNavigate('legal_privacy') },
- { icon:'', ar:'الدعم الفني', en:'Technical Support', action: () => onNavigate('support') },
- { icon:'', ar:'حول التطبيق', en:'About App', action: () => onNavigate('about_app') },
+ { icon:'document', ar:'الشروط والأحكام', en:'Terms & Conditions', action: () => onNavigate('legal_terms') },
+ { icon:'shield', ar:'سياسة الخصوصية', en:'Privacy Policy', action: () => onNavigate('legal_privacy') },
+ { icon:'help', ar:'الدعم الفني', en:'Technical Support', action: () => onNavigate('support') },
+ { icon:'info', ar:'حول التطبيق', en:'About App', action: () => onNavigate('about_app') },
  ].map((row, i) => (
  <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
  onPress={row.action} />

@@ -219,24 +219,24 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
  <View style={{ flexDirection: 'row', gap: SP.md, paddingEnd: SP.xl }}>
  {[
   { icon: 'wallet', ar: 'المحفظة\nوالإيرادات', en: 'Wallet &\nRevenue', screen: 'financial' },
-  { icon: '', ar: 'إدارة\nالكوادر', en: 'Manage\nStaff', screen: 'subaccounts' },
-  { icon:'', ar:'طلبات\nالإجازة', en:'Leave\nRequests', screen:'leave_requests' },
-  { icon:'', ar:'إدارة\nالموارد', en:'Resources', screen:'resources' },
- { icon: '', ar: 'الأقسام', en: 'Departments', screen: 'departments' },
- { icon:'', ar:'إدارة\nالأسرّة', en:'Bed\nManagement', screen:'beds' },
- { icon:'', ar:'إدارة\nالمناوبات', en:'Shift\nMgmt', screen:'shifts' },
- { icon: '', ar: 'جدول\nالعمليات', en: 'Surgery\nSchedule',screen: 'surgery_sched' },
- { icon: '', ar: 'مطالبات\nالتأمين', en: 'Insurance\nClaims',screen: 'insurance_hub' },
- { icon: '', ar: 'الحضور\nوالانصراف', en: 'Attendance', screen: 'attendance' },
- { icon: '', ar: 'التوثيق\nالمهني', en: 'Credentialing', screen: 'credentialing' },
- { icon:'', ar:'تتبع\nالمرضى', en:'Patient\nTracker', screen:'patient_tracker' },
- { icon:'', ar:'التواصل\nالداخلي', en:'Internal\nChat', screen:'internal_chat' },
- { icon:'', ar:'سجل\nالتدقيق', en:'Audit\nLogs', screen:'audit_logs' },
- { icon:'', ar:'التعاميم\nوالإعلانات', en:'Broadcasts', screen:'announcements' },
+  { icon: 'users', ar: 'إدارة\nالكوادر', en: 'Manage\nStaff', screen: 'subaccounts' },
+  { icon: 'calendar', ar:'طلبات\nالإجازة', en:'Leave\nRequests', screen:'leave_requests' },
+  { icon: 'briefcase', ar:'إدارة\nالموارد', en:'Resources', screen:'resources' },
+ { icon: 'grid', ar: 'الأقسام', en: 'Departments', screen: 'departments' },
+ { icon: 'bed', ar:'إدارة\nالأسرّة', en:'Bed\nManagement', screen:'beds' },
+ { icon: 'clock', ar:'إدارة\nالمناوبات', en:'Shift\nMgmt', screen:'shifts' },
+ { icon: 'surgery', ar: 'جدول\nالعمليات', en: 'Surgery\nSchedule',screen: 'surgery_sched' },
+ { icon: 'shield', ar: 'مطالبات\nالتأمين', en: 'Insurance\nClaims',screen: 'insurance_hub' },
+ { icon: 'user-check', ar: 'الحضور\nوالانصراف', en: 'Attendance', screen: 'attendance' },
+ { icon: 'award', ar: 'التوثيق\nالمهني', en: 'Credentialing', screen: 'credentialing' },
+ { icon: 'activity', ar:'تتبع\nالمرضى', en:'Patient\nTracker', screen:'patient_tracker' },
+ { icon: 'chat', ar:'التواصل\nالداخلي', en:'Internal\nChat', screen:'internal_chat' },
+ { icon: 'fileText', ar:'سجل\nالتدقيق', en:'Audit\nLogs', screen:'audit_logs' },
+ { icon: 'bell', ar:'التعاميم\nوالإعلانات', en:'Broadcasts', screen:'announcements' },
  ].map(qa => (
  <TouchableOpacity key={qa.screen} onPress={() => onNavigate(qa.screen)}
  style={[s.quickAction, { backgroundColor: theme.card, borderColor: theme.border }]}>
- <Text style={{ fontSize: 28, marginBottom: SP.xs }}>{qa.icon}</Text>
+ <View style={{ marginBottom: SP.xs }}><I name={qa.icon} size={28} color={theme.primary} /></View>
  <Text style={{ fontSize: FS.xs, color: theme.text, fontWeight: FW.med,
  textAlign: 'center', lineHeight: 16 }}>
  {AR ? qa.ar : qa.en}
