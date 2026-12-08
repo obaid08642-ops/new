@@ -323,6 +323,11 @@ describe("sending the cart as a request", () => {
     expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery", prescriptionId: TXN }, located)).toMatchObject({ prescription_id: TXN, prescription_attachments: [TXN], payment_mode: "cash" });
   });
 
+  it("audit5 F-05: family_member_id rides the body only when the order is for a family member", () => {
+    expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery", familyMemberId: "member-7" }, located)).toMatchObject({ family_member_id: "member-7" });
+    expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery" }, located)).not.toHaveProperty("family_member_id");
+  });
+
   it("decision 39: the picked prescription's medicines go first, with the cart's lines and prescription_id", () => {
     const body = buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery", prescriptionId: TXN, rxNames: ["Metformin"] }, located);
     expect(body).toMatchObject({ prescription_id: TXN, items: [{ raw_name: "Metformin", qty: 1, intake_source: "prescription" }, { raw_name: "Paracetamol 500", intake_source: "cart" }, { raw_name: "Vitamin C" }] });
