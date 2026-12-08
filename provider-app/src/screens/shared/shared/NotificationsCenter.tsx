@@ -30,6 +30,7 @@ import { st } from './MedicalDrugIndexScreen';
 import { NOTIF_TYPES } from './ChatSystem';
 
 export function NotificationsCenter({ onBack }: { onBack: () => void }) {
+ const insets = useSafeAreaInsets();
  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
  const [filter, setFilter] = useState<'all' | 'unread'>('all');
  const [notifs, setNotifs] = useState<any[]>([]);
@@ -62,7 +63,7 @@ export function NotificationsCenter({ onBack }: { onBack: () => void }) {
 
  return (
  <View style={{ flex: 1, backgroundColor: theme.bg }}>
- <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+ <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
  <TouchableOpacity onPress={onBack}><I name="back" size={20} color={theme.primary} /></TouchableOpacity>
  <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>{tt('rrdu.5e885201')}</Text>
  {unreadCount > 0 && (

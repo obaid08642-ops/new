@@ -120,47 +120,6 @@ export function ChronicDiseaseProgramScreen({ onBack }: { onBack: () => void }) 
   );
 }
 
-// 4. MEDICATION REFILLS SCREEN
-export function MedicationRefillsScreen({ onBack }: { onBack: () => void }) {
-  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    client.get('/provider/pharmacy/refills')
-      .then((r: any) => setOrders(r.data || []))
-      .catch(() => setOrders([]))
-      .finally(() => setLoading(false));
-  }, []);
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NHeader title={tt('rse.0e223e21')} onBack={onBack} />
-      <NScroll pad>
-        {loading && <ActivityIndicator color={theme.primary} style={{ marginTop: SP.xl }} />}
-        {!loading && orders.length === 0 && (
-          <NCard style={{ padding: SP.lg, alignItems: 'center' }}>
-            <Text style={{ color: theme.textSub, textAlign: 'center' }}>
-              {tt('rse.6397c62f')}
-            </Text>
-          </NCard>
-        )}
-        {orders.map((o: any) => (
-          <NCard key={o.id} style={{ marginBottom: SP.sm }}>
-            <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
-              {(o.items || []).map((i: any) => i.name_ar || i.name_en).join(' + ') || (tt('rse.5feb6262'))}
-            </Text>
-            <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: 4, textAlign: AR ? 'right' : 'left' }}>
-              {(tt('rse.9d05f6ef')) + (o.state || '') + ' · ' + String(o.createdAt || '').slice(0, 10)}
-            </Text>
-            <NBadge label={o.state === 'COMPLETED' ? (tt('rse.a78b4dfb')) : (tt('rse.68d91177'))} variant={o.state === 'COMPLETED' ? 'success' : 'warning'} size="xs" />
-          </NCard>
-        ))}
-      </NScroll>
-    </View>
-  );
-}
-
-// 5. DRUG PRICE COMPARISON SCREEN
-
 // 6. ADD PRODUCT SCREEN
 export function AddProductScreen({ onBack }: { onBack: () => void }) {
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
@@ -200,79 +159,6 @@ export function AddProductScreen({ onBack }: { onBack: () => void }) {
           <NBtn label={tt('rse.58fbef76')} onPress={handleAdd} loading={adding} disabled={adding} style={{ marginTop: SP.md }} />
         </NCard>
       </NScroll>
-    </View>
-  );
-}
-
-// 7. EXPIRY TRACKING SCREEN
-export function ExpiryTrackingScreen({ onBack }: { onBack: () => void }) {
-  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
-  const [loading, setLoading] = useState(true);
-  const [loadErr, setLoadErr] = useState(false);
-  const [items, setItems] = useState<any[]>([]);
-
-  const load = useCallback(async () => {
-    setLoading(true); setLoadErr(false);
-    try {
-      const res = await client.get('/pharmacy/inventory/expiry');
-      setItems(Array.isArray(res.data?.expiringSoon) ? res.data.expiringSoon : []);
-    } catch {
-      setLoadErr(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  const daysLeft = (d: any) => Math.ceil((new Date(d).getTime() - Date.now()) / 86400000);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NHeader title={tt('rse.a6e45e74')} onBack={onBack} />
-      {loading ? (
-        <View style={{ alignItems: 'center', paddingVertical: SP.huge }}>
-          <ActivityIndicator size="large" color={theme.primary} />
-        </View>
-      ) : loadErr ? (
-        <NEmpty
-          icon="alert"
-          title={tt('rse.af3afde6')}
-          sub={tt('rse.baeab35e')}
-          actionLabel={tt('rse.cf333076')}
-          onAction={load}
-        />
-      ) : items.length === 0 ? (
-        <NEmpty
-          icon="check-circle"
-          title={tt('rse.67f82aa1')}
-          sub={tt('rse.3aa03dc8')}
-        />
-      ) : (
-        <NScroll pad>
-          {items.map((it: any, i: number) => {
-            const days = daysLeft(it.expiry_date);
-            const urgent = days <= 30;
-            return (
-              <NCard key={it.id || it._id || `exp_${i}`} style={{ marginBottom: SP.sm, borderStartWidth: 4, borderStartColor: urgent ? theme.danger : theme.warn }}>
-                <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? (it.name_ar || it.name_en || it.sku) : (it.name_en || it.name_ar || it.sku)}
-                </Text>
-                <Text style={{ fontSize: FS.xs, color: urgent ? theme.danger : theme.warn, marginTop: 4, textAlign: AR ? 'right' : 'left' }}>
-                  {days <= 0
-                    ? (tt('rse.9ced077e'))
-                    : (tt('tpaj.3eb96528', { p1: String(days), p2: String(it.stock ?? 0) }))}
-                </Text>
-                {!!it.expiry_date && (
-                  <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: 2, textAlign: AR ? 'right' : 'left' }}>
-                    {tt('rse.15844d53')}{new Date(it.expiry_date).toLocaleDateString(AR ? 'ar-SA-u-ca-gregory' : 'en-GB')}
-                  </Text>
-                )}
-              </NCard>
-            );
-          })}
-        </NScroll>
-      )}
     </View>
   );
 }

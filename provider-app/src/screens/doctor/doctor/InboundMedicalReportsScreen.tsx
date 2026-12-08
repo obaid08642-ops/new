@@ -28,7 +28,7 @@ export function InboundMedicalReportsScreen({ onBack }: { onBack: () => void }) 
           testName: row.test_name || row.service_name || row.title || '—',
           status: row.status || row.state || 'PUBLISHED',
           date: row.published_at || row.completed_at || row.updatedAt || row.createdAt || '',
-          pdfUrl: row.pdf_url || row.report_pdf_url || row.file_url,
+          pdfUrl: row.report_url || row.pdf_url || row.report_pdf_url || row.file_url,
           dicomViewerUrl: row.dicom_viewer_url || row.dicomViewerUrl,
         })));
         setLoadError(null);

@@ -65,6 +65,9 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
   const [onlineActive, setOnlineActive] = useState(false);
   const [homeActive, setHomeActive] = useState(false);
   const [pricingLoaded, setPricingLoaded] = useState(false);
+  // The pricing change still waiting for admin review (from GET /provider/settings/pricing's
+  // `pending`), shown under the form so a submitted change never looks lost (DOC-06).
+  const [pendingPricing, setPendingPricing] = useState<any>(null);
 
   // Real facility permissions: a linked provider keeps only the permissions granted by the facility.
   const grantedPerms: string[] = Array.isArray((user as any)?.permissions) ? (user as any).permissions : [];
@@ -74,6 +77,7 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
     let active = true;
     client.get('/provider/settings/pricing').then((res) => {
       if (!active) return;
+      if (res.data?.pending?.value) setPendingPricing(res.data.pending.value);
       const pr = res.data?.pricing;
       if (pr) {
         setClinicPrice(pr.price_clinic != null ? String(pr.price_clinic) : '');
@@ -108,8 +112,11 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
         show(tt('dset.e47eb388'), 'error');
         return;
       }
-      await client.post('/provider/settings/delta', { newData: pricing });
-      await client.put('/provider/settings/pricing', { pricing });   // a failure here is shown, not swallowed
+      // ONE submission path (DOC-06): PUT /provider/settings/pricing already creates the single
+      // pending settings delta via requestSettingChange. The extra POST /provider/settings/delta
+      // used to create a SECOND pending delta for the same save — removed.
+      const res: any = await client.put('/provider/settings/pricing', { pricing });   // a failure here is shown, not swallowed
+      if (res?.data?.pending_review) setPendingPricing(pricing);
       show(tt('dset.9e3ffa91'), 'info');
     } catch (err: any) {
       const m = err?.response?.data?.message;
@@ -228,11 +235,21 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
           </View>
           
           {!isPricingLocked && <NBtn label={tt('dset.8800c1d3')} onPress={requestDeltaUpdate} style={{ marginTop: SP.md }} />}
+          {pendingPricing && (
+            <Text style={{ fontSize: FS.xs, color: theme.info, marginTop: SP.sm, textAlign: AR ? 'right' : 'left' }}>
+              {tt('docSettings.pendingPricing', {
+                clinic: pendingPricing.price_clinic ?? '—',
+                online: pendingPricing.price_online ?? '—',
+                home: pendingPricing.price_home ?? '—',
+              })}
+            </Text>
+          )}
         </NCard>
 
         {/* ── Profile & Configuration ───────────────────────────────── */}
         <NSecHeader title={tt('dset.14d67ef8')} />
         <NSettingsRow icon="user" label={tt('dset.36e97817')} onPress={() => onNavigate('profile_edit')} />
+        <NSettingsRow icon="chat" label={tt('support.open')} onPress={() => onNavigate('support')} />
         <NSettingsRow icon="mapPin" label={tt('dset.acf5b93e')} onPress={() => onNavigate('location_config')} />
         <NSettingsRow icon="calendar" label={tt('dset.5a364b81')} onPress={() => onNavigate('doctor_leaves')} />
         <NSettingsRow icon="document" label={tt('dset.0bdcea89')} onPress={() => onNavigate('rx_templates')} />
@@ -242,7 +259,7 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
         <NSettingsRow icon="shield" label={tt('dset.a0fc16e1')} onPress={() => onNavigate('insurance_config')} />
        <NSettingsRow icon="shield" label={tt('dset.679ae00d')} onPress={() => onNavigate('insurance_requests')} />
         <NSettingsRow icon="shield" label={t('disputes.title')} onPress={() => onNavigate('provider_disputes')} />
-        <GlobalSystemSettings />
+        <GlobalSystemSettings hideAppearance />
         
         <NBtn label={tt('dset.b2a19694')} onPress={onLogout} variant="outline" style={{ borderColor: theme.danger, marginTop: SP.lg }} labelStyle={{ color: theme.danger }} />
       </ScrollView>

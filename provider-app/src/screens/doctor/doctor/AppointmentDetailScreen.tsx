@@ -59,6 +59,7 @@ export function AppointmentDetailScreen({ apt, onBack, onNavigate }:
  const { show } = useToast();
  const AR = lang === 'ar';
  const [acting, setActing] = useState(false);
+ const [showNoShow, setShowNoShow] = useState(false);
  const [showCancel, setShowCancel] = useState(false);
  const [cancelReason, setCancelReason] = useState('');
  const [showResched, setShowResched] = useState(false);
@@ -80,6 +81,27 @@ export function AppointmentDetailScreen({ apt, onBack, onNavigate }:
      setActing(false);
    }
  }
+
+ // A2-5/U-34: the doctor marks a patient who never showed. The doctor-scoped endpoint is
+ // POST /calls/provider/no-show (LiveKitService.markNoShow: caller's own appointments only,
+ // terminal states rejected, 10-minute grace after the slot start). NOT to be confused with
+ // POST /care/appointments/:id/provider-no-show, which is the PATIENT reporting the DOCTOR.
+ async function markNoShow() {
+   if (!apptId) { show(tt('docappt.21a4967a'), 'error'); return; }
+   setActing(true);
+   try {
+     await client.post('/calls/provider/no-show', { appointment_id: apptId });
+     show(tt('apptNoShow.marked'), 'success');
+     setShowNoShow(false);
+     onBack();
+   } catch (err: any) {
+     const code = err?.response?.data?.message || err?.response?.data?.error || '';
+     show(code === 'no_show_too_early' ? (tt('apptNoShow.tooEarly')) : (err?.response?.data?.message || (tt('docappt.2a0efda3'))), 'error');
+   } finally {
+     setActing(false);
+   }
+ }
+ const noShowEligible = !['completed', 'cancelled', 'canceled', 'no_show', 'visited', 'done', 'finished'].includes(String(apt?.status || '').toLowerCase());
 
  function submitReschedule() {
    if (!newDate || !newTime) { show(tt('docappt.f08b2b2f'), 'error'); return; }
@@ -134,6 +156,19 @@ export function AppointmentDetailScreen({ apt, onBack, onNavigate }:
  <View style={{ flex: 1 }}><NBtn label={tt('docappt.210b779f')} variant="danger" onPress={() => setShowCancel((v) => !v)} /></View>
  <View style={{ flex: 1 }}><NBtn label={tt('docappt.ba85bd7b')} variant="outline" onPress={() => setShowResched((v) => !v)} /></View>
  </View>
+ {noShowEligible && apptId ? (
+ <View style={{ marginTop: SP.md }}>
+ <NBtn label={tt('apptNoShow.button')} variant="outline" loading={acting} onPress={() => setShowNoShow(true)} />
+ </View>
+ ) : null}
+ <NConfirm
+ visible={showNoShow}
+ title={tt('apptNoShow.button')}
+ msg={tt('apptNoShow.confirm')}
+ onOk={markNoShow}
+ onCancel={() => setShowNoShow(false)}
+ okLabel={tt('apptNoShow.button')}
+ />
  {showCancel && (
  <NCard style={{ marginTop: SP.md }}>
  <NInput placeholder={tt('docappt.4f420cb4')} value={cancelReason} onChange={setCancelReason} />

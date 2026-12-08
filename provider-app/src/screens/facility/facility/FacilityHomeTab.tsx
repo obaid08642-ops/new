@@ -218,7 +218,7 @@ export function FacilityHomeTab({ onNavigate, wards, onTriggerAlarm, branches, s
  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SP.xl }}>
  <View style={{ flexDirection: 'row', gap: SP.md, paddingEnd: SP.xl }}>
  {[
-  { icon: '◈', ar: 'المحفظة\nوالإيرادات', en: 'Wallet &\nRevenue', screen: 'financial' },
+  { icon: 'wallet', ar: 'المحفظة\nوالإيرادات', en: 'Wallet &\nRevenue', screen: 'financial' },
   { icon: '', ar: 'إدارة\nالكوادر', en: 'Manage\nStaff', screen: 'subaccounts' },
   { icon:'', ar:'طلبات\nالإجازة', en:'Leave\nRequests', screen:'leave_requests' },
   { icon:'', ar:'إدارة\nالموارد', en:'Resources', screen:'resources' },

@@ -4,6 +4,7 @@ import { useTheme, useLang, useToast, useAuth } from '../../context';
 import { LabSlotCapacityCard } from './LabSlotCapacityCard';
 import { Validate } from '../../security/Security';
 import { NHeader, NCard, NBtn, NInput, NBadge, NScroll, NEmpty } from '../../components/ui';
+import { RatingStars } from '../../components/icons';
 import { SP, FS, FW, R } from '../../constants';
 import client from '../../api/client';
 import { ProviderApi } from '../../api/provider';
@@ -61,7 +62,7 @@ export function ReviewsAndRatingsScreen({ onBack }: { onBack: () => void }) {
               <Text style={{ fontSize: FS.xs, color: theme.textSub }}>{rev.date}</Text>
             </View>
 
-            <Text style={{ color: theme.warn, marginVertical: 4 }}>{'★'.repeat(Math.max(0, Math.min(5, Number(rev.rating) || 0)))}</Text>
+            <View style={{ marginVertical: 4 }}><RatingStars rating={Math.max(0, Math.min(5, Number(rev.rating) || 0))} size={14} /></View>
             <Text style={{ fontSize: FS.sm, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{rev.comment}</Text>
 
             {rev.reply ? (
@@ -330,12 +331,25 @@ export function NotificationsCenterScreen({ onBack }: { onBack: () => void }) {
     client.post(`/provider/notifications/${encodeURIComponent(id)}/read`, {}).catch(() => load());
   };
 
+  // A5-C8: mark-all-read — the endpoint existed and the (unmounted) shared NotificationsCenter
+  // had the action, but this mounted screen offered only per-item reads.
+  const markAllRead = () => {
+    setNotifs(prev => prev.map(n => ({ ...n, unread: false })));
+    setUnreadCount(0);
+    client.post('/provider/notifications/read-all', {}).catch(() => load());
+  };
+
   useEffect(() => { load(); }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NHeader title={tt('realScreens.notificationsCenterTitle', { p1: unreadCount ? ` (${unreadCount})` : '' })} onBack={onBack} />
       <NScroll pad>
+        {!loading && unreadCount > 0 && (
+          <TouchableOpacity onPress={markAllRead} style={{ alignSelf: AR ? 'flex-start' : 'flex-end', marginBottom: SP.md }}>
+            <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.primary }}>{tt('notifications.markAllRead')}</Text>
+          </TouchableOpacity>
+        )}
         {loading && <Text style={{ textAlign: 'center', color: theme.textSub, marginVertical: SP.xl }}>{tt('rs.9f789a2a')}</Text>}
         {!loading && loadFailed && notifs.length === 0 && (
           <NEmpty title={t('audit2.notifications.loadFailed')} actionLabel={t('audit2.retry')} onAction={load} icon="bell" />

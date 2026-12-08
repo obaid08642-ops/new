@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useLang } from '../../context';
 import { NEmpty, NBtn } from '../../components/ui';
 import { SP } from '../../constants';
@@ -9,6 +10,7 @@ import { SP } from '../../constants';
  * which told an approved provider the wrong thing and offered no retry. The session is kept; the screen retries by itself.
  */
 export function OfflineScreen({ onRetry, onLogout, autoRetryMs = 15000 }: { onRetry: () => void; onLogout: () => void; autoRetryMs?: number }) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { lang, t: tt } = useLang();
   const AR = lang === 'ar';
@@ -25,7 +27,7 @@ export function OfflineScreen({ onRetry, onLogout, autoRetryMs = 15000 }: { onRe
         actionLabel={tt('offline.96cbdad3')}
         onAction={onRetry}
       />
-      <View style={{ padding: SP.xl }}>
+      <View style={{ padding: SP.xl, paddingBottom: SP.xl + insets.bottom }}>
         <NBtn label={tt('offline.7f6db502')} variant="outline" onPress={onLogout} />
       </View>
     </View>
