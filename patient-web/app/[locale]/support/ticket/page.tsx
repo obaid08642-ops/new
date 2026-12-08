@@ -59,7 +59,7 @@ export default async function Page({ params }: Props) {
           {list.map((item) => (
             <li key={item.id}>
               <RowCard
-                href={`/${locale}/support/chat`}
+                href={`/${locale}/support/ticket/${encodeURIComponent(item.id)}`}
                 icon="headset"
                 tone="ink"
                 title={item.title}

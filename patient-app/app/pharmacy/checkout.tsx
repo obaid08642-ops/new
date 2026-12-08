@@ -17,6 +17,7 @@ import { mapPrescriptionToPharmacyDraftLines } from '../../src/utils/pharmacy-pr
 import { checkoutErrorKey, checkoutLines } from '../../src/utils/pharmacyCheckout';
 import { createPharmacyOrderSender } from '../../src/utils/pharmacyOrderSend';
 import { resolveEffectiveAddress, type SelectedAddress } from '../../src/utils/selectedAddress';
+import { parseMembers, type OrderingMember } from '../../src/utils/orderingContext';
 
 /**
  * Send the request to the pharmacies — the CheckoutV2 / BookingConfirm boards' review-and-confirm step (header, summary
@@ -48,6 +49,14 @@ export default function PharmacyCheckoutScreen() {
   const rxId = (Array.isArray(params.prescriptionId) ? params.prescriptionId[0] : params.prescriptionId) || undefined;
 
   const [fulfillment, setFulfillment] = useState<Fulfillment>('delivery');
+  // audit5 F-05: who the order is FOR — the diagnostics ordering picker (GET /family/members); '' is the patient themself
+  const [members, setMembers] = useState<OrderingMember[]>([]);
+  const [memberId, setMemberId] = useState('');
+  useEffect(() => {
+    let live = true;
+    apiFetch<unknown>('/family/members').then((res) => { if (live) setMembers(parseMembers(res)); }).catch(() => { if (live) setMembers([]); });
+    return () => { live = false; };
+  }, []);
   const [payMode, setPayMode] = useState<PayMode>('cash');
   const [policy, setPolicy] = useState<PolicyState>({ status: 'idle' });
   const [policyTry, setPolicyTry] = useState(0);
@@ -142,7 +151,7 @@ export default function PharmacyCheckoutScreen() {
     setProblemKey(null);
     setNeedsLocation(false);
     try {
-      const draft = buildPatientPharmacyDraft(lines.all, address, rxId, { fulfillment, payment_mode: rxId ? payMode : 'cash', ...(rxId ? { prescription_id: rxId } : {}) });
+      const draft = buildPatientPharmacyDraft(lines.all, address, rxId, { fulfillment, payment_mode: rxId ? payMode : 'cash', ...(rxId ? { prescription_id: rxId } : {}), ...(memberId ? { family_member_id: memberId } : {}) });
       const orderId = await sender.current.send(draft as Record<string, unknown>, { editable: true });
       // the staged lines became a real order: the local list has done its job
       void clearCart();
@@ -257,6 +266,10 @@ export default function PharmacyCheckoutScreen() {
           />
           {fulfillment === 'pickup' ? <Text style={{ ...scale(t, 'meta', 'regular'), lineHeight: 20, color: c.text.secondary, ...flow }}>{k('pharmacy.checkout.pickupNote')}</Text> : null}
         </View>
+
+        {members.length > 0 ? (
+          <Segmented theme={theme} label={k('ordering.ctx.lblWho')} value={memberId} onChange={setMemberId} options={[{ value: '', label: k('ordering.ctx.valMe') }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
+        ) : null}
 
         <View style={{ gap: 8 }}>
           <Text accessibilityRole="header" style={{ ...scale(t, 'bodyStrong'), color: c.text.primary, ...flow }}>{k('pharmacy.offers.coverage.label')}</Text>
