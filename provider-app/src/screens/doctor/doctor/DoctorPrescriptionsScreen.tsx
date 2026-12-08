@@ -52,6 +52,7 @@ export function DoctorPrescriptionsScreen({ onBack }: { onBack: () => void }) {
       {rows && !failed && rows.length === 0 && <NEmpty icon="" title={t('doctorRx.empty')} />}
       {(rows ?? []).map((r) => {
         const line = itemLine(r);
+        const canArchive = r.state === 'CREATED_BY_DOCTOR';
         return (
           <NCard key={r.id} style={{ marginBottom: SP.md }}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -64,7 +65,7 @@ export function DoctorPrescriptionsScreen({ onBack }: { onBack: () => void }) {
             <Text style={{ color: theme.textSub, fontSize: FS.xs, textAlign: align, marginTop: SP.xs }}>
               {t('doctorRx.items', { count: line.count })}{r.diagnosis ? ` · ${r.diagnosis}` : ''}
             </Text>
-            {r.state === 'CREATED_BY_DOCTOR' && (
+            {canArchive && (
               <NBtn label={t('doctorRx.archive')} variant="outline" size="sm" full={false}
                 loading={busyId === r.id} style={{ marginTop: SP.sm, paddingHorizontal: SP.lg }}
                 onPress={() => void archive(r.id)} />

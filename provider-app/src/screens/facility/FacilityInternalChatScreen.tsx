@@ -162,9 +162,12 @@ export function FacilityInternalChatScreen({ onBack }: { onBack: () => void }) {
               const on = picked.includes(member.id);
               return (
                 <TouchableOpacity key={member.id} onPress={() => setPicked(prev => (on ? prev.filter(x => x !== member.id) : [...prev, member.id]))}>
-                  <Text style={{ fontSize: FS.sm, color: on ? theme.primary : theme.text, fontWeight: on ? FW.bold : FW.reg, textAlign: AR ? 'right' : 'left' }}>
-                    {on ? '✓ ' : ''}{member.name}
-                  </Text>
+                  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.xs }}>
+                    {on ? <I name="check" size={FS.sm} color={theme.primary} /> : null}
+                    <Text style={{ fontSize: FS.sm, color: on ? theme.primary : theme.text, fontWeight: on ? FW.bold : FW.reg, textAlign: AR ? 'right' : 'left' }}>
+                      {member.name}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               );
             })}
