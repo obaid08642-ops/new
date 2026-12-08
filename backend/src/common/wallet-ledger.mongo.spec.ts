@@ -1,7 +1,7 @@
 /** R11 P1: the wallet ledger writes integer halalas next to the doubles on a real MongoDB (upsert, repeat, debit). */
 import mongoose, { Connection } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { postWalletEntry } from './wallet-ledger';
+import { postWalletEntry, WalletInsufficientError } from './wallet-ledger';
 
 jest.setTimeout(120_000);
 
@@ -22,5 +22,22 @@ describe('postWalletEntry halala shadows (real MongoDB)', () => {
     expect([w.balance, w.balance_halalas]).toEqual([25.05, 2505]);
     const rows: any[] = await conn.collection('wallet_transactions').find({ walletId: w.id }).sort({ createdAt: 1 }).toArray();
     expect(rows.map((r) => [r.amount, r.amount_halalas])).toEqual([[40.1, 4010], [15.05, 1505]]);
+  });
+
+  it('F-B5: two concurrent debits of 80 against a balance of 100 — exactly one lands, the other is refused, no negative rows', async () => {
+    const base = { ownerId: 'race-1', ownerType: 'patient', description: 'x' };
+    await postWalletEntry(conn as never, { ...base, amount: 100, type: 'credit', referenceType: 'topup', referenceId: 'seed' }, { createWalletIfMissing: true });
+    const debit = (ref: string) => postWalletEntry(conn as never, { ...base, amount: 80, type: 'debit', referenceType: 'booking', referenceId: ref });
+    const results = await Promise.allSettled([debit('race-a'), debit('race-b')]);
+    const ok = results.filter((r) => r.status === 'fulfilled');
+    const refused = results.filter((r) => r.status === 'rejected');
+    expect(ok).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect((refused[0] as PromiseRejectedResult).reason).toBeInstanceOf(WalletInsufficientError);
+    const w: any = await conn.collection('wallets').findOne({ ownerId: 'race-1' });
+    expect(w.balance).toBe(20);
+    const rows: any[] = await conn.collection('wallet_transactions').find({ walletId: w.id }).toArray();
+    expect(rows.filter((r) => r.type === 'debit')).toHaveLength(1);
+    expect(rows.every((r) => r.amount > 0)).toBe(true);
   });
 });

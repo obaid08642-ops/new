@@ -136,10 +136,15 @@ export class DeferredLinksService {
       ? await this.articlePublic(link.entity_id)
       : await this.projectionPublished(link.entity_type, link.entity_id);
     if (!stillPublic) throw new GoneException('link_unpublished');
-    await this.links().updateOne(
+    // F-EH-5: the guarded update's result used to be ignored — two concurrent
+    // resolves could both pass the read check above, and the loser's update
+    // matched 0 rows yet still returned success, so the single-use promise
+    // was not enforced under concurrency. The update IS the claim.
+    const claim = await this.links().updateOne(
       { id: link.id, consumed_at: null },
       { $set: { consumed_at: new Date() }, $inc: { use_count: 1 } },
     );
+    if (!claim.modifiedCount) throw new GoneException('link_used');
     const { _id, ...out } = link;
     return { ...out, consumed_at: new Date() };
   }

@@ -1,6 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
+import { sanitizeExportCell } from '../admin/enterprise/report-export.helpers';
+
+/**
+ * F-EH-7: an export never loads more than this many rows into memory.
+ * Exports are admin extracts, not data migrations; a caller needing a full
+ * table dump goes through the scheduled-reports pipeline instead.
+ */
+export const EXPORT_ROW_CAP = 50_000;
 
 @Injectable()
 export class ExportService {
@@ -10,8 +18,12 @@ export class ExportService {
     const model = this.connection.model(modelName);
     if (!model) throw new NotFoundException(`Model ${modelName} not found`);
 
-    const data = await model.find().lean();
-    
+    // F-EH-7: the read used to load the ENTIRE collection (users/orders/
+    // transactions grow unbounded). It is now capped (EXPORT_ROW_CAP) and
+    // projected to exactly the exported fields.
+    const projection = Object.fromEntries(fields.map((f) => [f, 1]));
+    const data = await model.find({}, projection).limit(EXPORT_ROW_CAP).lean();
+
     // Header row with UTF-8 BOM for Arabic character Excel compatibility
     let csv = '\uFEFF' + fields.join(',') + '\n';
 
@@ -22,9 +34,14 @@ export class ExportService {
         if (val === undefined || val === null) return '';
         if (val instanceof Date) return val.toISOString();
         if (typeof val === 'object') val = JSON.stringify(val);
-        
+
+        // F-EH-7: formula-injection hardening — the same shared sanitizer
+        // the admin report builders adopted in #2907. A user-controlled
+        // string starting with =, +, -, @, tab or CR would otherwise execute
+        // as a formula when the CSV is opened in a spreadsheet.
+        val = sanitizeExportCell(String(val));
         // Escape quotes
-        val = String(val).replace(/"/g, '""');
+        val = val.replace(/"/g, '""');
         // Wrap in quotes if comma or newline is present
         if (val.includes(',') || val.includes('\n') || val.includes('"')) {
           val = `"${val}"`;

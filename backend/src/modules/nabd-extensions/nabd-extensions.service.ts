@@ -82,6 +82,20 @@ export class NabdExtensionsService {
     });
   }
 
+  /**
+   * Platform-tail F-5: PATCH notifications/:id/read (and the 'all' form)
+   * delegated to NotificationsService, which enforces ownership atomically.
+   * The UniversalActivity entry stays — as the audit trail of the mark, not
+   * as a substitute for it (which is all it was before this fix).
+   */
+  async markNotificationRead(user: any, id: string) {
+    const result = id === 'all'
+      ? await this.notificationsService.markAllRead(user)
+      : await this.notificationsService.markRead(id, user);
+    await this.logActivity(id === 'all' ? 'notifications.read_all' : 'notifications.read', user.id, undefined, { notificationId: id });
+    return result;
+  }
+
   @OnEvent('appointment.created')
   async onAppointmentCreated(payload: any) {
     this.logger.log(`Event Listener: appointment.created triggered`);

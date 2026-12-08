@@ -50,7 +50,13 @@ export class EventReliabilityService {
     private bus: EventEmitter2,
   ) {}
 
-  /** All service.* events log delivery confirmation. */
+  /**
+   * All service.* events are OBSERVED by the reliability logger.
+   * F-EH-8: the row used to claim status 'delivered' merely because this
+   * logger received the event — the log recorded the logger's own receipt,
+   * not any real listener's. The status is now 'observed', which is all the
+   * logger can honestly attest.
+   */
   @OnEvent('service.*')
   async onAnyServiceEvent(payload: any, ...args: any[]) {
     try {
@@ -58,7 +64,7 @@ export class EventReliabilityService {
         event_id: payload?.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         type: payload?.type || 'service.unknown',
         listener: 'reliability_logger',
-        status: 'delivered',
+        status: 'observed',
       });
     } catch { /* swallow */ }
   }
@@ -122,6 +128,16 @@ export class EventReliabilityService {
     const pending = await this.dlq.find({ status: 'pending' }).limit(200);
     let retried = 0, deadlined = 0;
     for (const d of pending) {
+      // F-EH-8: emitAsync resolves successfully even when NO listener is
+      // registered for the type, so rows used to be marked 'retried' that
+      // nothing consumed (e.g. refund.execution_failed has no consumer) and
+      // the failure vanished from the pending list. A type with no listener
+      // stays pending with last_error 'no_listener' instead.
+      if (this.bus.listenerCount(d.type) === 0) {
+        d.last_error = 'no_listener';
+        await d.save();
+        continue;
+      }
       try {
         await this.bus.emitAsync(d.type, d.payload);
         d.attempts = (d.attempts || 0) + 1;
@@ -142,6 +158,9 @@ export class EventReliabilityService {
   async replayOne(eventId: string) {
     const evt: any = await this.events.findOne({ id: eventId }, { _id: 0, __v: 0 }).lean();
     if (!evt) return { ok: false, error: 'event_not_found' };
+    // F-EH-8: same no-listener honesty as retryFailed — a replay that nothing
+    // consumed is not a successful replay.
+    if (this.bus.listenerCount(evt.type) === 0) return { ok: false, error: 'no_listener' };
     try {
       await this.bus.emitAsync(evt.type, evt);
       return { ok: true, replayed: evt.type };

@@ -1,6 +1,7 @@
 import { AutoEntitySeoPipelineService } from './auto-entity-seo-pipeline.service';
 import { SeoService } from '../seo-search/seo.service';
 import { McpService } from '../mcp/mcp.service';
+import { expectedPublication } from './catalog-publication.service';
 
 describe('Fully Automatic Entity / Content / SEO / AEO / GEO Pipeline (20 Test Scenarios)', () => {
   let pipeline: AutoEntitySeoPipelineService;
@@ -129,6 +130,7 @@ describe('Fully Automatic Entity / Content / SEO / AEO / GEO Pipeline (20 Test S
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
+      indexing_eligibility: true,
       license_verified: true,
     };
     mockCollections.provider_profiles.push(doctor);
@@ -361,6 +363,7 @@ describe('Fully Automatic Entity / Content / SEO / AEO / GEO Pipeline (20 Test S
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
+      indexing_eligibility: true,
     };
     mockCollections.provider_profiles = [doctor];
 
@@ -561,5 +564,78 @@ describe('F18 no fabricated JSON-LD', () => {
     const out = svc().buildStructuredData('doctor', doc, 'https://x');
     expect(JSON.stringify(out)).not.toContain('General Medicine');
     expect(JSON.stringify(out)).not.toContain('Riyadh');
+  });
+});
+
+describe('Governance alignment: pipeline eligibility == governed expectedPublication', () => {
+  // The pipeline must never publish/index an entity the governed path
+  // (approval-workflow -> CatalogPublicationService) keeps dark. Both paths
+  // upsert public_catalog_projections, so their rules must agree exactly.
+  const svc = () => new AutoEntitySeoPipelineService({} as any, {} as any, {} as any);
+
+  const GOVERNED: Record<string, any> = {
+    doctor: 'provider', pharmacy: 'provider', nursing: 'provider',
+    hospital: 'facility', clinic: 'facility', lab: 'facility', radiology: 'facility',
+    service: 'home_care_service', lab_test: 'lab_service', radiology_service: 'radiology_service',
+    medicine: 'medicine',
+  };
+  const OPERATIONAL: Record<string, any> = {
+    doctor: { status: 'active' }, pharmacy: { status: 'active' }, nursing: { status: 'active' },
+    hospital: { is_active: true }, clinic: { is_active: true }, lab: { is_active: true }, radiology: { is_active: true },
+    service: { active: true }, lab_test: { active: true }, radiology_service: { active: true },
+    medicine: {},
+  };
+
+  it('agrees with expectedPublication across the governance matrix for every pipeline type', () => {
+    const variants: Array<[string, any]> = [
+      ['fully governed', { public_eligibility: true, medical_review_status: 'approved', indexing_eligibility: true }],
+      ['pending review (was published under opt-out)', { public_eligibility: true, medical_review_status: 'pending', indexing_eligibility: true }],
+      ['no review status at all', { public_eligibility: true, indexing_eligibility: true }],
+      ['eligibility flag absent (was published under opt-out)', { medical_review_status: 'approved', indexing_eligibility: true }],
+      ['eligibility explicitly false', { public_eligibility: false, medical_review_status: 'approved', indexing_eligibility: true }],
+      ['rejected', { public_eligibility: true, medical_review_status: 'rejected', indexing_eligibility: true }],
+      ['suspended review', { public_eligibility: true, medical_review_status: 'suspended', indexing_eligibility: true }],
+      ['governed but not indexable', { public_eligibility: true, medical_review_status: 'approved' }],
+      ['governed, indexing explicitly false', { public_eligibility: true, medical_review_status: 'approved', indexing_eligibility: false }],
+    ];
+    for (const [type, governedType] of Object.entries(GOVERNED)) {
+      for (const [name, fields] of variants) {
+        const doc = { ...OPERATIONAL[type], ...fields };
+        expect({ type, name, got: svc().isEligible(type as any, doc) })
+          .toEqual({ type, name, got: expectedPublication(governedType, doc) });
+      }
+    }
+  });
+
+  it('an unreviewed (pending) medicine is projected unpublished + unindexable', async () => {
+    const conn: any = {
+      collection: (name: string) => ({
+        // PACK D: the mock MUST be filter-aware. The previous version returned
+        // the doc for every query, so ensureCanonicalSlug's collision loop
+        // (while (true), breaks only when findOne returns null) spun forever:
+        // the existing-slug check { slug: 'x', id: { $ne: 'med-x' } } must
+        // return null for this very doc ($ne excludes it), or the slug is
+        // never returned and the test hangs. This is a test-mock fix only;
+        // the S3 delegation and the production code are unchanged.
+        findOne: async (filter: any) => {
+          if (name !== 'medicines') return null;
+          const doc = { id: 'med-x', name_en: 'X', slug: 'x', active: true, public_eligibility: true, medical_review_status: 'pending' };
+          if (!filter) return doc;
+          if (filter.$or) return filter.$or.some((c: any) => c.id === doc.id || c._id === doc.id) ? doc : null;
+          if (filter.slug && filter.slug !== doc.slug) return null;
+          if (filter.id && typeof filter.id === 'object' && filter.id.$ne === doc.id) return null;
+          if (filter.id && filter.id !== doc.id) return null;
+          return doc;
+        },
+        find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [] }) }), limit: () => ({ toArray: async () => [] }), toArray: async () => [] }),
+        updateOne: async () => ({ modifiedCount: 1 }),
+      }),
+    };
+    const pipe = new AutoEntitySeoPipelineService(conn, { del: async () => 1 } as any, { emit: async () => true } as any);
+    const res: any = await pipe.processEntity({ entityType: 'medicine', entityId: 'med-x' });
+    expect(res.published).toBe(false);
+    expect(res.indexable).toBe(false);
+    expect(res.metadata.robots).toBe('noindex,nofollow');
+    expect(res.sitemap.included).toBe(false);
   });
 });

@@ -505,7 +505,7 @@ export class ProviderProductionService {
         state: { $in: ['REPORT_DRAFT', 'UNDER_REVIEW', 'REPORT_READY', 'REPORT_PUBLISHED'] },
       })
       .sort({ updatedAt: -1 }).limit(50)
-      .project({ _id: 0, id: 1, state: 1, patient_name: 1, scan_name_ar: 1, scan_name_en: 1, report_pdf_url: 1, published_at: 1, createdAt: 1 })
+      .project({ _id: 0, id: 1, state: 1, patient_id: 1, patient_name: 1, scan_name_ar: 1, scan_name_en: 1, report_pdf_url: 1, published_at: 1, createdAt: 1 })
       .toArray();
 
     // Lab bookings with uploaded reports referred by me.
@@ -520,6 +520,7 @@ export class ProviderProductionService {
         id: `lab-${b.id}-${lastReport.id || 'r'}`,
         kind: 'LAB' as const,
         booking_id: b.id,
+        patient_id: b.patient_id || null,
         patient_name: b.patient_name || '',
         test_name: (b.items || []).map((i: any) => i.service_name_ar || i.service_name_en || i.name_en || i.name || '').filter(Boolean).join(', ') || (b.test_name || ''),
         status: b.state === 'REPORTED' ? 'REPORTED' : 'RESULT_UPLOADED',
@@ -534,6 +535,7 @@ export class ProviderProductionService {
       id: `rad-${b.id}`,
       kind: 'RADIOLOGY' as const,
       booking_id: b.id,
+      patient_id: b.patient_id || null,
       patient_name: b.patient_name || '',
       test_name: b.scan_name_ar || b.scan_name_en || '',
       status: b.state,

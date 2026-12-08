@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, Optional, UnauthorizedException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, Optional, UnauthorizedException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AdminSessionService } from '../modules/auth/admin-session.service';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
@@ -251,9 +251,17 @@ export class JwtAuthGuard implements CanActivate {
     // accounts may access only their own onboarding/contract steps; every other
     // provider operation fails closed until the provider account is approved.
     if (payload?.scope === 'provider') {
-      const account: any = await this.connection.collection('provider_accounts').findOne(
-        { id: payload.id }, { projection: { status: 1 } },
-      );
+      // F-A9: this lookup used to be the one unwrapped DB call in the guard — a
+      // DB hiccup surfaced as an unhandled 500. Degrade to a typed 503 instead
+      // (never fail open: the approval gate below depends on this row).
+      let account: any;
+      try {
+        account = await this.connection.collection('provider_accounts').findOne(
+          { id: payload.id }, { projection: { status: 1 } },
+        );
+      } catch {
+        throw new ServiceUnavailableException('provider_account_lookup_failed');
+      }
       if (!account) throw new UnauthorizedException('provider_account_not_found');
       const path = String((req as any).path || (req as any).originalUrl || (req as any).url || '').split('?')[0];
       // B2: a restricted account (lapsed licence) keeps its login to finish existing work and upload the renewed licence; new bookings/orders/offers are refused by assertProviderLicenceCurrent.
@@ -302,16 +310,18 @@ export class JwtAuthGuard implements CanActivate {
     // Ownership Isolation check
     const ownershipOptions = this.reflector.getAllAndOverride<OwnershipOptions>(CHECK_OWNERSHIP_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (ownershipOptions && payload.role !== UserRole.SUPER_ADMIN && payload.role !== UserRole.ADMIN) {
-      const resourceId = req.params[ownershipOptions.paramName || 'id'] || 
-                         req.query[ownershipOptions.paramName || 'id'] || 
-                         req.body[ownershipOptions.paramName || 'id'];
+      const resourceId = req.params[ownershipOptions.paramName || 'id'] ||
+                         req.query[ownershipOptions.paramName || 'id'] ||
+                         req.body?.[ownershipOptions.paramName || 'id'];
       
       if (resourceId) {
         const modelName = ownershipOptions.model;
         const model = this.connection.model(modelName);
         if (model) {
-          // Attempt string match or ObjectId match
-          const query = { id: resourceId };
+          // Attempt string match or ObjectId match ($eq-wrapped: resourceId
+          // arrives from params/query/body and must never be read as a
+          // query-operator object).
+          const query = { id: { $eq: resourceId } };
           const resource = (await model.findOne(query).lean()) as any;
           if (!resource) {
             throw new NotFoundException(`Resource ${modelName} not found`);

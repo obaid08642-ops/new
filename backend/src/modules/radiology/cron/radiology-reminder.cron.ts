@@ -11,7 +11,14 @@ export class RadiologyReminderCron {
   private readonly logger = new Logger(RadiologyReminderCron.name);
 
   constructor(
-    @InjectModel('RadiologyCenterBooking') private bkgModel: Model<any>,
+    // B5-M12: this injected the CENTRE store ('RadiologyCenterBooking') and then queried it
+    // for `state` / `scheduled_at` / `.populate('service_id')` — fields that exist only on the
+    // OPS store. The centre schema has `status` (centre vocabulary) and no schedule field at
+    // all, so every query matched the empty set and prep reminders never fired. The live
+    // booking flow writes to the ops store ('RadiologyBooking': state + scheduled_at, items
+    // embedded — there is no service_id to populate), so that is the store scanned here. The
+    // centre store cannot participate: it carries no date to remind about.
+    @InjectModel('RadiologyBooking') private bkgModel: Model<any>,
     private events: EventEmitter2,
   ) {}
 
@@ -23,11 +30,11 @@ export class RadiologyReminderCron {
 
     let upcoming: any[];
     try {
-    // Find upcoming CONFIRMED bookings in the next 24 hours
+    // Find upcoming CONFIRMED bookings in the next 24 hours (ops store: state + scheduled_at)
     upcoming = await this.bkgModel.find({
       state: 'CONFIRMED',
       scheduled_at: { $gt: now, $lt: new Date(now.getTime() + 25 * 60 * 60 * 1000) }
-    }).populate('service_id');
+    });
     } catch (err: any) {
       if (isDbOutageError(err)) {
         this.logger.warn('radiology reminders skipped (db unavailable)');

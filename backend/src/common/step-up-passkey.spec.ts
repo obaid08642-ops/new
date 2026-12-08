@@ -10,8 +10,12 @@ jest.mock('@simplewebauthn/server', () => ({
 
 class TestStepUp extends StepUpService {
   store = new Map<string, string>();
+  tokenStore = new Map<string, any>();
   protected async setChallenge(k: string, c: string) { this.store.set(k, c); }
   protected async takeChallenge(k: string) { const v = this.store.get(k) ?? null; this.store.delete(k); return v; }
+  // F-B2: token records moved to the shared store; same in-memory seam.
+  protected async setTokenRecord(h: string, r: any) { this.tokenStore.set(h, r); }
+  protected async takeTokenRecord(h: string) { const r = this.tokenStore.get(h) ?? null; this.tokenStore.delete(h); return r; }
 }
 
 describe('webauthn-config + step-up on the admin origin', () => {
@@ -46,7 +50,7 @@ describe('webauthn-config + step-up on the admin origin', () => {
     expect(args.expectedRPID).toBe('nabd.plus');
     expect(args.expectedOrigin).toContain('https://admin.nabd.plus');
     expect(args.expectedChallenge).toBe(options.challenge);
-    expect(svc.verify('u1', 'POST:/x', token)).toBe(true);
+    expect(await svc.verify('u1', 'POST:/x', token)).toBe(true);
   });
 
   it('a failed verification is rejected (reason logged, not leaked)', async () => {

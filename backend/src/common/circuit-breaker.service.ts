@@ -23,6 +23,11 @@ export interface BreakerOptions {
  * work function is stripped here). A fallback that needs the error MUST read it
  * as its last parameter; reading it as the first silently receives the caller's
  * first argument instead (e.g. a payment body) and mistypes every failure.
+ *
+ * One fallback per breaker name: the FIRST caller to register one owns it for
+ * the process lifetime (F-A7). Callers reusing a name must pass the same
+ * fallback (or none); a differing later fallback is ignored and logged, so no
+ * caller can change the failure behaviour other callers of the name observe.
  */
 export interface BreakerHandle<T> {
   fire(...args: any[]): Promise<T>;
@@ -56,6 +61,8 @@ async function dispatch(fn: unknown, ...args: any[]): Promise<unknown> {
 export class CircuitBreakerService {
   private readonly logger = new Logger(CircuitBreakerService.name);
   private readonly breakers = new Map<string, CircuitBreaker<any[], any>>();
+  /** Names whose breaker already has its (single, first-registered) fallback — F-A7. */
+  private readonly fallbackOwners = new Set<string>();
 
   /**
    * Create (or reuse) the breaker named `name` and return a handle bound to `fn`.
@@ -105,7 +112,19 @@ export class CircuitBreakerService {
     let breaker = this.breakers.get(name);
     if (breaker) {
       this.applyOptions(breaker, name, options);
-      if (wrappedFallback) breaker.fallback(wrappedFallback);
+      // F-A7: the fallback is part of the breaker's identity, fixed by the FIRST
+      // caller that registered one. Re-registering on reuse let the latest caller
+      // silently replace the fallback every other caller of this breaker gets —
+      // the same shared-mutable-slot hijack Q81 removed for the work function.
+      // A later differing fallback is ignored (and logged), never swapped in.
+      if (wrappedFallback && !this.fallbackOwners.has(name)) {
+        breaker.fallback(wrappedFallback);
+        this.fallbackOwners.add(name);
+      } else if (wrappedFallback) {
+        this.logger.warn(
+          `⚡ Circuit [${name}] — ignoring a second fallback registration; the first caller's fallback stays in force`,
+        );
+      }
       return breaker;
     }
 
@@ -120,6 +139,7 @@ export class CircuitBreakerService {
 
     if (wrappedFallback) {
       breaker.fallback(wrappedFallback);
+      this.fallbackOwners.add(name);
     }
     breaker.on('open', () =>
       this.logger.warn(`⚡ Circuit OPEN [${name}] — serving from fallback`),
