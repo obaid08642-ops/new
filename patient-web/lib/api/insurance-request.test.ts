@@ -14,6 +14,11 @@ describe("insurance request response guard", () => {
   it("reads the approval number the insurance engine stores as insurer_approval_code", () => {
     expect(parseInsuranceRequest({ id, state: "COPAY_PENDING", insurer_approval_code: "ENG-9" })).toMatchObject({ approvalCode: "ENG-9" });
   });
+  it("F-01: parses the appeal state and the action gates (resubmission count, filed appeal)", () => {
+    expect(parseInsuranceRequest({ id, state: "APPEAL_PENDING" })).toMatchObject({ id, state: "APPEAL_PENDING" });
+    expect(parseInsuranceRequest({ id, state: "REJECTED", resubmission_count: 2, appeal: { reason: "filed" } })).toMatchObject({ resubmissionCount: 2, appealFiled: true });
+    expect(parseInsuranceRequest({ id, state: "REJECTED", resubmission_count: "x", appeal: null })).toMatchObject({ resubmissionCount: undefined, appealFiled: undefined });
+  });
   it("rejects an unknown state or an invalid request identifier", () => {
     expect(parseInsuranceRequest({ id, state: "PAID" })).toBeNull();
     expect(parseInsuranceRequest({ id: "not-a-request", state: "APPROVED_FULL" })).toBeNull();

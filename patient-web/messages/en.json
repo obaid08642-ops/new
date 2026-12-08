@@ -3714,6 +3714,15 @@
     "insuranceSub": "From your saved profile. Coverage is an estimate until approval"
   },
   "NursingWeb": {
+    "actionsTitle": "Visit actions",
+    "cancelVisit": "Cancel the visit",
+    "cancelConfirmVisit": "Are you sure you want to cancel this visit?",
+    "keepVisit": "Keep the visit",
+    "cancelledVisit": "The visit was cancelled.",
+    "rescheduleVisit": "Reschedule the visit",
+    "rescheduleSubmitVisit": "Confirm the new time",
+    "rescheduledVisit": "The visit was moved to the new time.",
+    "cancelReasons": { "emergency": "Something urgent came up", "better": "I feel better", "nurse": "I want a different nurse", "time": "The time does not suit me", "payment": "A payment problem", "other": "Another reason" },
     "hubTitle": "Home care",
     "hubLinks": "Home care shortcuts",
     "browseServicesSub": "See the services and what each one includes",
@@ -4460,7 +4469,8 @@
       "SELF_PAY_PENDING": "Without insurance: payment due",
       "SELF_PAY_PAID": "Without insurance: paid",
       "CANCELLED": "Cancelled",
-      "unknown": "Status unavailable"
+      "unknown": "Status unavailable",
+      "APPEAL_PENDING": "Appeal under review"
     },
     "disclaimer": "Nabd+ does not contact your insurer. The facility requests the approval from your insurer in its own systems and records the decision here. You pay only your co-pay.",
     "benefitsEmpty": "No benefits to show.",
@@ -4531,7 +4541,8 @@
         "REJECTED": "Rejected",
         "SELF_PAY_PENDING": "Without insurance: payment due",
         "SELF_PAY_PAID": "Without insurance: paid",
-        "CANCELLED": "Request cancelled"
+        "CANCELLED": "Request cancelled",
+        "APPEAL_PENDING": "Appeal under review"
       },
       "lead": {
         "PENDING_PROVIDER_REVIEW": "The facility is requesting the approval from your insurer. You will see its decision here. Nothing is charged before it.",
@@ -4541,7 +4552,8 @@
         "REJECTED": "The facility recorded that your insurer rejected the request. You can continue without insurance.",
         "SELF_PAY_PENDING": "This is the amount you owe without insurance. View the secure payment options to continue.",
         "SELF_PAY_PAID": "Your payment was received. Waiting for the payment to be verified.",
-        "CANCELLED": "This request was cancelled. No action is needed."
+        "CANCELLED": "This request was cancelled. No action is needed.",
+        "APPEAL_PENDING": "Your appeal was sent. The insurer reviews it and the decision appears here."
       },
       "checking": "Waiting for the facility to record its decision. This page refreshes by itself.",
       "amounts": "Amounts",
@@ -4573,7 +4585,13 @@
       "payNow": "Go to secure payment — {amount}",
       "missingTitle": "No insurance request",
       "missingBody": "We found no insurance request for this booking. Open your requests from the insurance page.",
-      "back": "Go back"
+      "back": "Go back",
+      "appeal": "Appeal the rejection",
+      "appealReason": "Why should the insurer review this again?",
+      "appealSubmit": "Send the appeal",
+      "resubmit": "Resubmit the request",
+      "cancel": "Cancel this request",
+      "actionFailed": "Sorry, something went wrong. Please try again."
     },
     "noteCode": {
       "coverage_decided_by_provider": "The provider decides the final coverage when it reviews your request.",

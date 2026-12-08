@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Radio, Segmented } from "@/components-next/ui-generated/components/Controls";
 import { THEME_STORAGE_KEY, isTheme, saveThemeChoice, type Theme } from "@/app/theme";
 import { localeLabels, locales, type Locale } from "@/lib/i18n";
+import { syncProfileLocale } from "@/lib/i18n/sync-locale";
 import { FlushCard, Group } from "./settings-kit";
 import styles from "./settings.module.css";
 
@@ -71,7 +72,7 @@ export function AppearanceLanguage({ locale }: { locale: Locale }) {
                 meta={ENGLISH_NAME[code]}
                 selected={code === locale}
                 divider={index < locales.length - 1}
-                onChange={() => { if (code !== locale) router.push(`/${code}/settings/language`); }}
+                onChange={() => { if (code !== locale) { syncProfileLocale(code); router.push(`/${code}/settings/language`); } }}
               />
             ))}
           </div>

@@ -150,13 +150,13 @@ export function parseNetworks(payload: unknown, locale = "ar"): NetworkRow[] {
 
 export type RequestTone = "good" | "wait" | "bad" | "plain";
 
-export const REQUEST_STATES = ["PENDING_PROVIDER_REVIEW", "APPROVED_FULL", "COPAY_PENDING", "COPAY_PAID", "REJECTED", "SELF_PAY_PENDING", "SELF_PAY_PAID", "CANCELLED"] as const;
+export const REQUEST_STATES = ["PENDING_PROVIDER_REVIEW", "APPROVED_FULL", "COPAY_PENDING", "COPAY_PAID", "REJECTED", "SELF_PAY_PENDING", "SELF_PAY_PAID", "CANCELLED", "APPEAL_PENDING"] as const;
 export type RequestState = (typeof REQUEST_STATES)[number];
 export const isRequestState = (value: string): value is RequestState => (REQUEST_STATES as readonly string[]).includes(value);
 
 export function requestTone(state: string): RequestTone {
   if (state === "APPROVED_FULL" || state === "COPAY_PAID" || state === "SELF_PAY_PAID") return "good";
-  if (state === "PENDING_PROVIDER_REVIEW" || state === "COPAY_PENDING" || state === "SELF_PAY_PENDING") return "wait";
+  if (state === "PENDING_PROVIDER_REVIEW" || state === "COPAY_PENDING" || state === "SELF_PAY_PENDING" || state === "APPEAL_PENDING") return "wait";
   if (state === "REJECTED" || state === "CANCELLED") return "bad";
   return "plain";
 }

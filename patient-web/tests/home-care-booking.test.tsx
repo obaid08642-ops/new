@@ -46,6 +46,15 @@ describe("the booking request", () => {
     expect(JSON.parse(init.body)).toEqual({ provider_id: "nurse-1", service_id: "svc-wound", scheduled_at: "2026-10-20T09:00:00.000Z", address_id: "addr-1", notes: "ring twice", payment_method: "card", refund_policy_accepted: true });
   });
 
+  it("audit5 F-05: sends family_member_id only when the visit is for a family member", async () => {
+    const send = vi.fn().mockResolvedValue(json({ id: "b-3" }, 201));
+    await createHomeCareBookingAttempt(send as unknown as typeof fetch, () => "key-0000000000000003")({ ...input, memberId: "member-7" });
+    expect(JSON.parse(send.mock.calls[0][1].body).family_member_id).toBe("member-7");
+    const send2 = vi.fn().mockResolvedValue(json({ id: "b-4" }, 201));
+    await createHomeCareBookingAttempt(send2 as unknown as typeof fetch, () => "key-0000000000000004")(input);
+    expect(JSON.parse(send2.mock.calls[0][1].body)).not.toHaveProperty("family_member_id");
+  });
+
   it("sends the current position instead of a saved address when the patient chose it", async () => {
     const send = vi.fn().mockResolvedValue(json({ id: "b-2" }, 201));
     await createHomeCareBookingAttempt(send as unknown as typeof fetch, () => "key-0000000000000002")({ ...input, addressId: "", location: { lat: 24.7, lng: 46.6 } });
