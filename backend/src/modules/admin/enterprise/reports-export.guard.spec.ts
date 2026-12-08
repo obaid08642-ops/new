@@ -10,7 +10,15 @@ import { Permission } from '../../../common/permissions';
  * controller's ANALYTICS_READ permission check.
  */
 describe('ReportsExportGuard (S4-3)', () => {
-  const stepUp = new StepUpService({} as any);
+  // F-B2 moved StepUpService token records into Redis; like common/step-up.spec.ts,
+  // this spec substitutes the protected store seam with an in-memory Map so the
+  // REAL issue/verify logic runs without a Redis server.
+  const tokenStore = new Map<string, any>();
+  class TestStepUp extends StepUpService {
+    protected async setTokenRecord(hash: string, rec: any) { tokenStore.set(hash, rec); }
+    protected async takeTokenRecord(hash: string) { const r = tokenStore.get(hash) ?? null; tokenStore.delete(hash); return r; }
+  }
+  const stepUp = new TestStepUp({} as any);
 
   function makeGuard(opts: { userRecord?: any; passkey?: any }) {
     const auditInserts: any[] = [];
@@ -65,7 +73,7 @@ describe('ReportsExportGuard (S4-3)', () => {
 
   it('accepts a valid step-up token bound to method:path', async () => {
     const { guard } = makeGuard({ userRecord: withExport, passkey: { user_id: 'admin-1' } });
-    const token = stepUp.issue('admin-1', 'GET:/admin/reports/revenue');
+    const token = await stepUp.issue('admin-1', 'GET:/admin/reports/revenue');
     await expect(guard.canActivate(ctxFor({ query: { format: 'csv' }, user: adminUser, headers: { 'x-step-up-token': token }, method: 'GET', path: '/admin/reports/revenue' })))
       .resolves.toBe(true);
   });
