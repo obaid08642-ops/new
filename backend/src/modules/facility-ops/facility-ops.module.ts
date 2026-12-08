@@ -1,7 +1,7 @@
 import { Module, Injectable, Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
 import { CreateShiftDto, CreateAnnouncementDto, CreateResourceDto, UpdateResourceDto, CreateWardDto, AdmitDto, CheckInDto, BookSurgeryDto, DischargeDto, UpdateShiftDto} from './facility-ops.dto';
 import { InjectModel, InjectConnection, MongooseModule } from '@nestjs/mongoose';
-import { Model, Connection } from 'mongoose';
+import { Model, Connection, Types } from 'mongoose';
 import { JwtAuthGuard, CurrentUser, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { v4 as uuid } from 'uuid';
@@ -71,6 +71,11 @@ export class BedsService {
   }
 
   async createWard(facilityId: string, name: string, totalBeds: number) {
+    // F-EH-11: service-side twin of the DTO bounds (@Min(0) @Max(500)) — the
+    // per-bed loop below must never run an unbounded or negative count.
+    if (!Number.isInteger(totalBeds) || totalBeds < 0 || totalBeds > 500) {
+      throw new BadRequestException('invalid_total_beds');
+    }
     const ward = await this.wardModel.create({
       id: uuid(),
       facility_id: facilityId,
@@ -110,19 +115,33 @@ export class BedsService {
     );
     if (!taken.modifiedCount) throw new BadRequestException('bed_not_available');
 
-    const admission = await this.admissionModel.create({
-      id: uuid(),
-      patient_id: patientId,
-      facility_id: facilityId,
-      bed_id: bedId,
-      admitted_at: new Date(),
-      status: 'active',
-    });
+    // F-EH-12: the claim is atomic but the sequence after it was not — if
+    // the admission create (or the counter decrement) failed, the bed stayed
+    // 'occupied' with no admission and the ward counter never moved: a
+    // bricked bed. Compensate in reverse on any failure after the claim.
+    let admission: any;
+    try {
+      admission = await this.admissionModel.create({
+        id: uuid(),
+        patient_id: patientId,
+        facility_id: facilityId,
+        bed_id: bedId,
+        admitted_at: new Date(),
+        status: 'active',
+      });
 
-    await this.wardModel.updateOne(
-      { id: bed.ward_id },
-      { $inc: { available_beds: -1 } }
-    );
+      await this.wardModel.updateOne(
+        { id: bed.ward_id },
+        { $inc: { available_beds: -1 } }
+      );
+    } catch (e) {
+      if (admission?.id) await this.admissionModel.deleteOne({ id: admission.id }).catch(() => null);
+      await this.bedModel.updateOne(
+        { id: { $eq: bedId }, status: 'occupied', occupied_by_patient_id: { $eq: patientId } },
+        { $set: { status: 'available', occupied_by_patient_id: null } }
+      ).catch(() => null);
+      throw e;
+    }
 
     return admission;
   }
@@ -155,15 +174,21 @@ export class BedsService {
       }
     );
 
-    await this.bedModel.updateOne(
+    // F-EH-12: the ward counter used to be incremented unconditionally —
+    // if the bed release matched nothing (bed already available / occupant
+    // already cleared), available_beds drifted up permanently. The counter
+    // moves only when the release actually changed the bed.
+    const released = await this.bedModel.updateOne(
       { id: admission.bed_id },
       { $set: { status: 'available', occupied_by_patient_id: null } }
     );
 
-    await this.wardModel.updateOne(
-      { id: bed.ward_id },
-      { $inc: { available_beds: 1 } }
-    );
+    if (released.modifiedCount) {
+      await this.wardModel.updateOne(
+        { id: bed.ward_id },
+        { $inc: { available_beds: 1 } }
+      );
+    }
 
     return { ok: true };
   }
@@ -228,6 +253,20 @@ export class ShiftsService {
     const allowed = ['user_id', 'department_id', 'start_time', 'end_time', 'day_of_week', 'status'];
     const patch = Object.fromEntries(Object.entries(body || {}).filter(([key, value]) => allowed.includes(key) && value !== undefined));
     if (!Object.keys(patch).length) throw new BadRequestException('no_mutable_shift_fields');
+    // F-EH-6: updateShift used to re-open every validation createShift
+    // enforces — a shift could be reassigned to any arbitrary user_id
+    // (non-member, another facility's staff) and given malformed times/days
+    // the attendance screens cannot parse. Supplied fields now pass the
+    // same checks as at creation.
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (patch.start_time !== undefined && !hhmm.test(String(patch.start_time))) throw new BadRequestException('time_must_be_HH:MM');
+    if (patch.end_time !== undefined && !hhmm.test(String(patch.end_time))) throw new BadRequestException('time_must_be_HH:MM');
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    if (patch.day_of_week !== undefined && !DAYS.includes(String(patch.day_of_week))) throw new BadRequestException('invalid_day_of_week');
+    if (patch.user_id !== undefined && String(patch.user_id) !== String(shift.user_id)
+      && !(await this.isFacilityMember(facilityId, String(patch.user_id)))) {
+      throw new BadRequestException('not_a_facility_member');
+    }
     await this.shiftModel.updateOne({ id: { $eq: shiftId }, facility_id: { $eq: facilityId } }, { $set: patch });
     return this.shiftModel.findOne({ id: { $eq: shiftId }, facility_id: { $eq: facilityId } }).lean();
   }
@@ -334,16 +373,51 @@ export class SurgeriesService {
 
   async bookSurgery(facilityId: string, body: { patient_id: string; primary_surgeon_id: string; assistants?: string[]; ot_room_number: string; scheduled_at: Date; duration_mins: number }) {
     const start = new Date(body.scheduled_at);
+    // F-EH-11: duration was never validated — a negative or zero duration
+    // inverts the overlap math below, and an invalid scheduled_at silently
+    // disables the conflict check (NaN comparisons). The DTO now bounds
+    // duration_mins (@Min(1) @Max(1440)); the service re-checks so a non-DTO
+    // caller cannot bypass it.
+    if (isNaN(start.getTime())) throw new BadRequestException('invalid_scheduled_at');
+    if (!Number.isFinite(body.duration_mins) || body.duration_mins < 1 || body.duration_mins > 1440) {
+      throw new BadRequestException('invalid_duration_mins');
+    }
     const end = new Date(start.getTime() + body.duration_mins * 60 * 1000);
 
-    const conflicting = await this.surgeryModel.findOne({
+    // F-EH-11: the patient and the surgeon must be real users (admitPatient
+    // verifies its patient the same way).
+    const users = this.surgeryModel.db.collection('users');
+    const patient = await users.findOne({ id: { $eq: String(body.patient_id || '') } }, { projection: { _id: 1 } });
+    if (!patient) throw new NotFoundException('patient_not_found');
+    const surgeonId = String(body.primary_surgeon_id || '');
+    let surgeon = await users.findOne({ id: { $eq: surgeonId } }, { projection: { _id: 1 } });
+    if (!surgeon && Types.ObjectId.isValid(surgeonId)) {
+      // A facility surgeon is normally named by the HospitalStaff record the
+      // facility created for them: POST /hospital/staff returns that record
+      // and the staff list + surgery screen carry its _id, not the login
+      // user's id. The record is backed by a real user (its user_id) — which
+      // is what F-EH-11 requires to exist — so resolve through it.
+      const staff = await this.surgeryModel.db.collection('hospitalstaffs')
+        .findOne({ _id: new Types.ObjectId(surgeonId) }, { projection: { _id: 1, user_id: 1 } });
+      if (staff?.user_id) {
+        surgeon = await users.findOne({ _id: staff.user_id }, { projection: { _id: 1 } });
+      }
+    }
+    if (!surgeon) throw new NotFoundException('surgeon_not_found');
+
+    // F-EH-11: the conflict check used to test ONE findOne() candidate — if
+    // that booking did not overlap, the surgery was accepted without checking
+    // any other booking for the room, so double-bookings passed whenever ≥2
+    // bookings existed. Every candidate starting before the new end is now
+    // tested.
+    const candidates = await this.surgeryModel.find({
       facility_id: { $eq: facilityId },
       ot_room_number: { $eq: body.ot_room_number },
       status: { $ne: 'cancelled' },
       scheduled_at: { $lt: end },
     });
 
-    if (conflicting) {
+    for (const conflicting of candidates) {
       const conflictEnd = new Date(conflicting.scheduled_at.getTime() + conflicting.duration_mins * 60 * 1000);
       if (conflictEnd > start) {
         throw new BadRequestException('ot_room_already_booked_at_this_time');
@@ -512,8 +586,39 @@ export class FacilityCommsController {
       createdAt: new Date(),
     };
     await this.conn.db.collection('facility_announcements').insertOne(doc as any);
+    // FAC-13: an announcement nobody receives is a write-only feature — the only reader of
+    // facility_announcements was this same screen. Fan the announcement out to every staff
+    // member's provider_notifications (the collection every provider notifications screen
+    // reads), addressed by their account user id, excluding the sender. Row shape mirrors
+    // the ProviderNotification schema (type 'admin_message' = a message from the account's
+    // own administration). A fan-out failure must not fail the announcement itself.
+    let notified = 0;
+    try {
+      const staff = await this.conn.db.collection('provider_accounts')
+        .find({ facility_id: this.fid(u) } as any).project({ id: 1, user_id: 1 }).toArray();
+      const recipients = [...new Set(staff.map((a: any) => a.user_id || a.id).filter((x: any) => x && x !== u.id))];
+      if (recipients.length) {
+        const now = new Date();
+        await this.conn.db.collection('provider_notifications').insertMany(recipients.map((rid: string) => ({
+          id: uuid(),
+          provider_account_id: rid,
+          type: 'admin_message',
+          title_ar: 'إعلان من المنشأة',
+          title_en: 'Facility announcement',
+          body_ar: text,
+          body_en: text,
+          icon: 'megaphone',
+          related_id: doc.id,
+          related_type: 'announcement',
+          read: false,
+          createdAt: now,
+          updatedAt: now,
+        })) as any);
+        notified = recipients.length;
+      }
+    } catch { /* the announcement is stored; delivery is best-effort */ }
     const { _id, ...rest } = doc as any;
-    return rest;
+    return { ...rest, notified };
   }
 
   @Get('resources')

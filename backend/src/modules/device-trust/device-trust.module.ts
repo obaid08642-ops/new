@@ -11,7 +11,7 @@
  *   PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON  — Google Cloud service account
  *   APNS_KEY_ID / APNS_TEAM_ID / APNS_AUTH_KEY / APNS_BUNDLE_ID — Apple App Attest
  */
-import { Module, Injectable, Controller, Post, Get, Body, UseGuards, Logger, BadRequestException } from '@nestjs/common';
+import { Module, Injectable, Controller, Post, Get, Body, UseGuards, Logger, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import * as crypto from 'crypto';
@@ -33,7 +33,10 @@ export class DeviceTrustService {
   async challenge(userId: string, platform: 'android' | 'ios') {
     const nonce = crypto.randomBytes(24).toString('base64url');
     const c = this.client();
-    if (c) await c.set(`attest:${platform}:${nonce}`, userId || 'guest', 'EX', 600);
+    // F-EH-4: never hand out a nonce that was not stored — it could never be
+    // verified, and its absence must be loud, not silent.
+    if (!c) throw new ServiceUnavailableException('challenge_unavailable');
+    await c.set(`attest:${platform}:${nonce}`, userId || 'guest', 'EX', 600);
     return { nonce, platform, ttl_seconds: 600 };
   }
 
@@ -43,12 +46,21 @@ export class DeviceTrustService {
       throw new BadRequestException('platform, token, nonce are required');
     }
 
-    // Consume the challenge
+    // Consume the challenge — fail closed when the shared store is unavailable:
+    // without it the nonce can neither be bound to its owner nor burned after use.
     const c = this.client();
-    if (c) {
-      const owner = await c.get(`attest:${body.platform}:${body.nonce}`);
-      if (!owner) throw new BadRequestException('challenge_expired_or_invalid');
-      await c.del(`attest:${body.platform}:${body.nonce}`);
+    if (!c) throw new ServiceUnavailableException('challenge_unavailable');
+    const key = `attest:${body.platform}:${body.nonce}`;
+    const owner = await c.get(key);
+    if (!owner) throw new BadRequestException('challenge_expired_or_invalid');
+    // Single-use: burn the nonce whatever happens next.
+    await c.del(key);
+    // F-EH-4: the nonce is bound to whoever requested it. A 'guest'-owned nonce is
+    // the designed pre-login flow (challenge-guest is @Public) — the trust stamp
+    // below is written for the CALLER's userId, so consuming one grants nobody
+    // else's trust. Another user's nonce must never be consumable.
+    if (owner !== userId && owner !== 'guest') {
+      throw new BadRequestException('challenge_owner_mismatch');
     }
 
     let verdict: { trusted: boolean; reason: string; signals?: any };
@@ -113,8 +125,9 @@ export class DeviceTrustService {
     if (!configured) {
       return { trusted: false, reason: 'app_attest_not_configured', signals: { placeholder: true } };
     }
-    // App Attest assertion validation (CBOR + Apple cert chain) activates with keys.
-    return { trusted: false, reason: 'app_attest_pending_keys' };
+    // App Attest assertion validation (CBOR + Apple cert chain) is NOT implemented;
+    // say so honestly instead of implying only keys are missing.
+    return { trusted: false, reason: 'app_attest_not_implemented' };
   }
 
   /** Is this user's device currently trusted? (used by sensitive endpoints) */
@@ -151,11 +164,11 @@ export class DeviceTrustController {
   @Get('status')
   @UseGuards(JwtAuthGuard)
   async status(@CurrentUser() u: any) {
-    const [android, ios] = await Promise.all([
-      this.svc.isTrusted(u?.id, 'android'),
-      this.svc.isTrusted(u?.id, 'ios'),
-    ]);
-    return { user_id: u?.id, android_trusted: android, ios_trusted: ios };
+    const android = await this.svc.isTrusted(u?.id, 'android');
+    // iOS trust can never be stamped until App Attest assertion validation is
+    // implemented (verifyAppAttest never returns trusted today) — report false
+    // rather than reading a flag nothing can ever set.
+    return { user_id: u?.id, android_trusted: android, ios_trusted: false };
   }
 }
 

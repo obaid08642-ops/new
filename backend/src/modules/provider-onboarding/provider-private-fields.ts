@@ -19,6 +19,7 @@ export const PROVIDER_PUBLIC_PROJECTION: Record<string, 0> = {
   _id: 0,
   __v: 0,
   license_documents: 0,
+  license_documents_typed: 0,
   ...Object.fromEntries(PROVIDER_PRIVATE_FIELDS.map((f) => [f, 0])),
 };
 

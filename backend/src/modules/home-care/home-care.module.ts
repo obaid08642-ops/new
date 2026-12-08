@@ -5,6 +5,7 @@ import { NursingController, HomeCareContractController } from './home-care.contr
 import { HomeCareTrackingController } from './controllers/home-care-tracking.controller';
 import { HomeCareSvc } from './home-care.service';
 import { HomeCareBookingSchema, NursingVisitReportSchema, MedicalSupplyRequestSchema, NurseProviderSchema, HomeCarePackageSchema, HomeCareServiceSchema, CarePlanSchema } from '../../schemas/home-care.schema';
+import { MedicalSupplyRequestSchema as BookingSupplyRequestSchema } from './schemas/medical-supply-request.schema';
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 import { CarePlanRepository } from "./repositories/careplan.repository";
 import { HomeCareCompatController, NursingOpsController, ChatAliasController } from './home-care-compat.module';
@@ -36,6 +37,11 @@ import { MarketsModule } from '../markets/markets.module';
       { name: 'NursingVisitReport', schema: NursingVisitReportSchema },
       { name: 'CarePlan', schema: CarePlanSchema },
       { name: 'MedicalSupplyRequest', schema: MedicalSupplyRequestSchema },
+      // The tracking controller's booking-based supplies request has its OWN shape
+      // (booking_id + requested_items + priority, local schema). It was injected under
+      // the 'MedicalSupplyRequest' token above — the central visit-report shape, whose
+      // required visit_report_id made every submit-supplies-request fail validation (500).
+      { name: 'BookingSupplyRequest', schema: BookingSupplyRequestSchema },
       { name: 'ProviderProfile', schema: ProviderProfileSchema },
     ]),
   ],

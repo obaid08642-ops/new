@@ -23,10 +23,11 @@ export class NabdExtensionsController {
   @SelfService()
   @Patch('notifications/:id/read')
   async markNotificationRead(@Param('id') id: string, @CurrentUser() user: any) {
-    if (id === 'all') {
-      return this.svc.logActivity('notifications.read_all', user.id);
-    }
-    return this.svc.logActivity('notifications.read', user.id, undefined, { notificationId: id });
+    // Platform-tail F-5: this route used to ONLY write a UniversalActivity
+    // log — the notification was never marked read, so the unread state the
+    // caller asked to change never changed. The service now performs the
+    // real mark (and keeps the activity log as the audit trail).
+    return this.svc.markNotificationRead(user, id);
   }
 
   // B5-H5-adjacent (BACKEND-2 referral duplicate): POST /referral/code and /referral/claim

@@ -22,7 +22,7 @@ import { NOT_PROMOTABLE_FILTER } from './promotion-rules';
 import { checkReviewedIngredients } from './ingredients';
 import { InteractionHit, pairInteractions } from '../ai/interaction-rules';
 import { publicMedicineFilter } from './public-medicine-filter';
-import { localizeMedicineStructured, DbLang, missingPublicMedicineTranslations, PUBLIC_CATALOG_LOCALES } from './med-i18n';
+import { localizeMedicineStructured, DbLang, PUBLIC_CATALOG_LOCALES } from './med-i18n';
 import { normalizeRankingSort, popularPage, ProductRankingService } from '../product-ranking/product-ranking.service';
 import { ManualBoostsService } from '../product-ranking/manual-boosts.service';
 import { escapeRegex } from '../../common/slug.util';
@@ -1460,78 +1460,13 @@ export class MedicinesService {
     return m;
   }
 
-  async approve(id: string, by: string) {
-    const existing: any = await this.model.findOne({ id, is_deleted: { $ne: true } });
-    if (!existing) throw new NotFoundException();
-    const translationGaps = missingPublicMedicineTranslations(existing.toObject ? existing.toObject() : existing);
-    if (translationGaps.length) {
-      throw new BadRequestException(`public_translation_incomplete:${translationGaps.join(',')}`);
-    }
-    const reviewedAt = new Date();
-    const m = await this.model.findOneAndUpdate(
-      { id },
-      {
-        $set: {
-          verified: true,
-          approved_by: by,
-          approved_at: reviewedAt,
-          public_eligibility: true,
-          indexing_eligibility: false,
-          medical_review_status: 'approved',
-          last_reviewed: reviewedAt,
-          provenance: 'admin_medicine_review',
-        },
-      },
-      { new: true, projection: { _id: 0, __v: 0 } },
-    );
-    if (!m) throw new NotFoundException();
-    this.events.emit(EVENTS.MEDICINE_APPROVED, { medicine_id: id, by });
-    await this.refreshPublicProjection(m, by, 'medicine_approved');
-    await this.invalidateCache();
-    return m;
-  }
-
-  async reject(id: string, by: string, reason: string) {
-    const reviewedAt = new Date();
-    const m = await this.model.findOneAndUpdate(
-      { id },
-      {
-        $set: {
-          rejected_reason: reason,
-          verified: false,
-          public_eligibility: false,
-          indexing_eligibility: false,
-          medical_review_status: 'rejected',
-          last_reviewed: reviewedAt,
-          provenance: 'admin_medicine_review',
-        },
-      },
-      { new: true, projection: { _id: 0, __v: 0 } },
-    );
-    if (!m) throw new NotFoundException();
-    this.events.emit(EVENTS.MEDICINE_REJECTED, { medicine_id: id, by, reason });
-    await this.refreshPublicProjection(m, by, 'medicine_rejected');
-    await this.invalidateCache();
-    return m;
-  }
-
-  async update(id: string, data: Partial<Medicine>) {
-    // If the image is being REPLACED, remove the old object from S3/R2
-    if (data.image) {
-      const old: any = await this.model.findOne({ id });
-      if (old?.image && old.image !== data.image) {
-        this.events.emit('storage.delete_by_url', { url: old.image });
-      }
-    }
-    const m = await this.model.findOneAndUpdate({ id }, { $set: data }, { new: true, projection: { _id: 0, __v: 0 } });
-    await this.invalidateCache();
-    return m;
-  }
-
-  async pendingReview() {
-    return this.model.find({ verified: false, source: { $ne: 'master' } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200);
-  }
-
+  // F-B2-3: the legacy review methods approve()/reject()/update()/pendingReview()
+  // are DELETED. Their routes have been Gone stubs since the change-requests
+  // contract replaced them, an import-graph sweep found no caller anywhere,
+  // and update() applied an unwhitelisted $set of the raw caller body to the
+  // medicine row — a latent write hole if any route ever re-bound it.
+  // Medicine review now lives exclusively in the change-requests flow
+  // (approveChangeRequest / adminApproveCatalog / bulk approve).
   // ============ ADMIN CATALOG CRUD ============
   async createCatalog(data: any, byUserId: string) {
     const m = await this.model.create({
@@ -2198,9 +2133,14 @@ export class MedicinesService {
       filter.$or = [{ name_ar: rx }, { name_en: rx }, { active_ingredient: rx }, { barcode: rx }, { manufacturer: rx }, { brand: rx }];
     }
     if (opts.includeDeleted) {
-      // aggregate() is not hooked by the AuditPlugin, so deleted docs are visible here.
+      // The AuditPlugin hooks aggregate(): a pipeline that never mentions
+      // is_deleted is narrowed to live docs. This branch deliberately wants
+      // every doc, so the second stage pins that intent explicitly (the
+      // tautology also keeps legacy rows that predate the is_deleted field,
+      // which $ne:true matches).
       const [res] = await this.model.model.aggregate([
         { $match: filter },
+        { $match: { $or: [{ is_deleted: true }, { is_deleted: { $ne: true } }] } },
         { $sort: { updatedAt: -1 } },
         { $facet: { data: [{ $skip: (page - 1) * limit }, { $limit: limit }], total: [{ $count: 'n' }] } },
       ]);
@@ -2254,7 +2194,10 @@ export class MedicinesService {
     // explicitly pins is_deleted — so pin it to the state we're transitioning FROM.
     const med: any = await this.model.findOne({ id: medicineId, is_deleted: !deleted }, { _id: 0, __v: 0 }).lean();
     if (!med) throw new NotFoundException(deleted ? 'الصنف غير موجود' : 'الصنف غير موجود أو ليس محذوفاً');
-    // updateOne is not hooked by the plugin, but pin is_deleted for the same reason.
+    // updateOne IS hooked by the plugin under the same rule as the reads; the
+    // pin below names the state being transitioned FROM, which stays
+    // compatible: deleting pins is_deleted:false (the hook's added $ne:true
+    // still matches), restoring pins is_deleted:true (the hook defers to it).
     await this.model.updateOne({ id: medicineId, is_deleted: !deleted }, { $set: { is_deleted: deleted, deleted_at: deleted ? new Date() : null, updated_by: adminId, updatedAt: new Date() } });
     this.audit(deleted ? 'medicine.admin_soft_delete' : 'medicine.admin_restore', medicineId, adminId, 'admin', {});
     await this.invalidateCache();

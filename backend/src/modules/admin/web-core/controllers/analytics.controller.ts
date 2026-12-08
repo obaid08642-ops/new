@@ -40,15 +40,19 @@ export class AnalyticsController {
     const cells = new Map<string, any>();
 
     // Real home-visit appointment demand (last 30 days)
+    // ADMIN F-7: the catch used to be empty — a failed read returned
+    // { source: 'live', data: [] }, an outage dressed as a genuinely empty
+    // map. A failed read now reports degraded: true (the CRM pattern).
+    let degraded = false;
     try {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const appts = await this.appointmentModel
         .find({ createdAt: { $gte: since }, 'visit_location.lat': { $exists: true } }, { visit_location: 1 })
         .lean();
       for (const a of appts as any[]) this.addPoint(cells, a.visit_location?.lat, a.visit_location?.lng, 'home_care');
-    } catch {}
+    } catch { degraded = true; }
 
     const data = [...cells.values()].sort((a, b) => b.intensity - a.intensity).slice(0, 200);
-    return { data, source: 'live', generated_at: new Date().toISOString() };
+    return { data, source: 'live', generated_at: new Date().toISOString(), ...(degraded ? { degraded: true } : {}) };
   }
 }

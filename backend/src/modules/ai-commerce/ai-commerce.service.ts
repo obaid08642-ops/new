@@ -249,7 +249,9 @@ export class AiCommerceService {
         const med = medFor(item.id);
         if (!med) throw new NotFoundException(`Medicine '${item.id}' not found`);
 
-        const qty = Math.max(1, Number(item.quantity) || 1);
+        // F-3b: clamp both ways — the DTO caps quantity at 100, and the service
+        // enforces the same bound for any caller that bypasses DTO validation.
+        const qty = Math.min(100, Math.max(1, Number(item.quantity) || 1));
         // The record's own price; never an invented default.
         const unitPrice = Number(med.price);
         if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new UnprocessableEntityException(`price_unavailable: medicine '${item.id}'`);

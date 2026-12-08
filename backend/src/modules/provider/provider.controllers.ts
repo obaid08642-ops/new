@@ -439,7 +439,7 @@ export class ProviderRequestsController {
       tracking_id: trackingId(TRACK_PREFIX.medical_report),
       patient_id: String(patientId),
       patient_name: request.patient?.name || request.patient_name || null,
-      report_type: ['discharge_summary', 'surgery_report', 'consultation_note', 'second_opinion', 'clinic_note', 'other'].includes(body?.type) ? body.type : 'clinic_note',
+      report_type: ['discharge_summary', 'surgery_report', 'consultation_note', 'second_opinion', 'clinic_note', 'work_study_report', 'travel_report', 'follow_up_report', 'other'].includes(body?.type) ? body.type : 'clinic_note',
       title_ar: body.title_ar || 'تقرير طبي',
       title_en: body.title_en || 'Medical Report',
       summary: body.findings?.trim() || body.summary?.trim(),

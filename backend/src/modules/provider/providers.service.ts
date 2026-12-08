@@ -386,6 +386,9 @@ export class ProvidersService {
         inserted.push({ id: doc.id, type, name_ar });
       }
     }
+    // S4-6: the endpoint previously discarded both lists and answered `undefined`;
+    // the caller must be able to see what was fabricated and what was skipped.
+    return { inserted, skipped };
   }
 
   async updateProviderConfig(providerId: string, payload: any) {

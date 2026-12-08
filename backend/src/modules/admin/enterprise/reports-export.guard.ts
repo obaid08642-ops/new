@@ -47,7 +47,7 @@ export class ReportsExportGuard implements CanActivate {
       const token = req.headers?.['x-step-up-token'];
       if (!token) throw new ForbiddenException('step_up_required');
       const action = `${req.method}:${req.path}`;
-      if (!this.stepUp.verify(uid, action, String(token))) {
+      if (!(await this.stepUp.verify(uid, action, String(token)))) {
         throw new ForbiddenException('step_up_invalid');
       }
     }

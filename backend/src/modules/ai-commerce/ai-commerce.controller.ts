@@ -4,6 +4,7 @@ import { Controller, Get, Post, Query, Body, HttpCode } from '@nestjs/common';
 import { AiCommerceService, ProductFeedQuery, ServiceFeedQuery } from './ai-commerce.service';
 import { CreateCheckoutSessionDto } from './ai-commerce.dto';
 import { Public } from '../../common/auth.guard';
+import { Throttle } from '@nestjs/throttler';
 
 @Controller('public')
 @UseInterceptors(StripInternalReviewFieldsInterceptor)
@@ -22,6 +23,8 @@ export class AiCommerceController {
     return this.aiCommerceService.getServiceFeed(query);
   }
 
+  // F-3b: public write — throttle like the other public write surfaces (10/min).
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Public()
   @Post('ai-commerce/checkout-session')
   @HttpCode(201)

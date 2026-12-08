@@ -16,7 +16,7 @@ import { UsersModule } from '../users/users.module';
 import { UsersService } from '../users/users.service';
 import { ProductRankingEventService } from '../product-ranking/product-ranking-event.service';
 import { CatalogueRankingService } from '../catalogue-ranking/catalogue-ranking.service';
-import { AddContractItemDto, UpdateContractItemDto, AddDto, UpdDto, ClrDto, CheckoutDto } from './cart.dto';
+import { AddContractItemDto, UpdateContractItemDto, UpdDto, ClrDto, CheckoutDto } from './cart.dto';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
 import { effectiveRequiresPrescription } from '../markets/catalogue/catalogue-rx';
 import { currentMarketContext } from '../markets/market-context';
@@ -257,7 +257,14 @@ export class CartController {
   updateContractItem(@Param('lineId') id: string, @Body() b: UpdateContractItemDto, @CurrentUser() u: any) { return this.svc.updateLine(u, id, { qty: b?.quantity }); }
   @Delete('items/:lineId') @RequireIdempotency()
   removeContractItem(@Param('lineId') id: string, @CurrentUser() u: any) { return this.svc.removeLine(u, id); }
-  @Post('lines') add(@Body() b: AddDto, @CurrentUser() u: any) { return this.svc.addLine(u, b); }
+  // F-6: POST /cart/lines is RETIRED. It fed svc.addLine the raw client body,
+  // so a caller set its own price/name and — worse — meta.requires_prescription
+  // on a pharmacy line, while the contract path (POST /cart/items →
+  // addContractItem) resolves identity, price and the Rx flag server-side.
+  // No in-repo client called the legacy route (patient-web's BFF allowlist
+  // already refuses /cart/lines). addLine stays as the internal sink for the
+  // contract path only; PATCH/DELETE /cart/lines/:lineId stay because
+  // updateLine whitelists qty/payment fields and never touches price.
   @Patch('lines/:lineId') upd(@Param('lineId') id: string, @Body() b: UpdDto, @CurrentUser() u: any) { return this.svc.updateLine(u, id, b); }
   @Delete('lines/:lineId') rm(@Param('lineId') id: string, @CurrentUser() u: any) { return this.svc.removeLine(u, id); }
   @Post('clear') clr(@Body() b: ClrDto, @CurrentUser() u: any) { return this.svc.clear(u, b?.kind); }

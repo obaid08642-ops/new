@@ -16,13 +16,22 @@ const freePort = () => new Promise<number>((resolve) => {
 });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-(hasRedis ? describe : describe.skip)('Socket.IO across processes (Redis adapter)', () => {
+// F-A10: locally (no redis-server binary) the suite skips, as before. In CI it
+// must NOT skip silently — a green run there used to mean "never executed".
+// So in CI the suite is registered unconditionally and beforeAll fails loudly
+// when the binary is missing.
+const inCi = !!process.env.CI;
+const registerSuite: typeof describe = hasRedis || inCi ? describe : describe.skip;
+registerSuite('Socket.IO across processes (Redis adapter)', () => {
   jest.setTimeout(30_000);
   let redis: ChildProcess;
   let url = '';
   const open: Array<() => Promise<void> | void> = [];
 
   beforeAll(async () => {
+    if (!hasRedis) {
+      throw new Error('redis-server binary is required to run the P14.13 cross-process Socket.IO suite in CI — provision redis-server in the CI image instead of skipping this suite');
+    }
     const port = await freePort();
     redis = spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' });
     url = `redis://127.0.0.1:${port}`;

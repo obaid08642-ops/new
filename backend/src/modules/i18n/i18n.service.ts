@@ -476,6 +476,12 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'notif.referral_converted.body': { ar: 'صديقك أكمل أول حجز — أضفنا نقاط المكافأة لحسابك', en: 'Your friend completed their first booking — reward points added', ur: 'انعام مل گیا' },
   'notif.referral_welcome.title': { ar: 'مكافأة الترحيب +50 نقطة', en: 'Welcome bonus +50 pts', ur: 'خوش آمدید انعام' },
   'notif.referral_welcome.body': { ar: 'شكراً لانضمامك عبر دعوة صديق — نقاطك في محفظة الولاء', en: 'Thanks for joining via a friend invite — points are in your loyalty wallet', ur: 'انعام کی رقم' },
+  'notif.doctor_referral.issued.title': { ar: 'إحالة جديدة من طبيبك', en: 'New referral from your doctor', ur: 'آپ کے ڈاکٹر کی جانب سے نیا ریفرل' },
+  'notif.doctor_referral.issued.body': { ar: 'أصدر طبيبك إحالة/روشتة جديدة — راجع التفاصيل في ملفك الطبي', en: 'Your doctor issued a new referral/prescription — see the details in your medical record', ur: 'آپ کے ڈاکٹر نے نیا ریفرل/نسخہ جاری کیا ہے — تفصیلات اپنے میڈیکل ریکارڈ میں دیکھیں' },
+  'notif.doctor_referral.results.title': { ar: 'وصلت نتائج فحوصات الإحالة', en: 'Referral test results are in', ur: 'ریفرل ٹیسٹ کے نتائج موصول ہو گئے' },
+  'notif.doctor_referral.results.body': { ar: 'تم ربط نتائج التحاليل/الأشعة بملف الإحالة — راجعها في تطبيق الطبيب', en: 'Lab/imaging results were linked to the referral file', ur: 'لیب/امیجنگ نتائج ریفرل فائل سے منسلک کر دیے گئے ہیں' },
+  'notif.waitlist.slot_available.title': { ar: 'تفرّغ موعد عند طبيبك', en: 'A slot opened with your doctor', ur: 'آپ کے ڈاکٹر کے پاس وقت خالی ہو گیا' },
+  'notif.waitlist.slot_available.body': { ar: 'أصبح متاحاً موعد في {date} — احجز قبل أن يُشغل', en: 'An appointment slot opened on {date} — book before it fills', ur: '{date} کو اپائنٹمنٹ کا وقت خالی ہے — بھرنے سے پہلے بک کریں' },
 
   // ============ EPIC4/S20: POINTS / LOYALTY NOTIFICATIONS ============
   'notif.tier_upgraded.title': { ar: 'ترقية المستوى!', en: 'Tier upgraded!', ur: 'درجہ بڑھ گیا!' },

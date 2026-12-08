@@ -4,6 +4,7 @@ import { CustomServiceRequest, CustomServiceKind, CustomServiceStatus } from '..
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CustomServiceRequestRepository } from "./repositories/customservicerequest.repository";
 import { isProviderRole } from '../../common/enums';
+import { CUSTOM_SERVICE_PRIORITIES } from './custom-services.dto';
 
 @Injectable()
 export class CustomServicesService {
@@ -26,7 +27,10 @@ export class CustomServicesService {
       doctor_name: body.doctor_name,
       prescription_image: body.prescription_image,
       attachments: body.attachments || [],
-      priority: body.priority || 'medium',
+      // F-7: priority was stored verbatim (any string). The DTO validates it
+      // against CUSTOM_SERVICE_PRIORITIES; keep the same guard here so a
+      // non-DTO caller cannot store an arbitrary priority either.
+      priority: CUSTOM_SERVICE_PRIORITIES.includes(body.priority) ? body.priority : 'medium',
       status_history: [{ from: '', to: CustomServiceStatus.PENDING, by_user_id: user.id, by_role: user.role || 'patient', at: new Date() }],
     });
     // Emit event → admin notification + provider broadcast (real wiring would push notifications)

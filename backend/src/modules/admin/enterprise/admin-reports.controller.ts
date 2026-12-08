@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Query, Res, UseGuards, BadRequestException, Logger } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { Response } from 'express';
@@ -50,6 +50,21 @@ const DAY = { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } };
 @RequirePermissions(Permission.ANALYTICS_READ)
 export class AdminReportsController {
   constructor(@InjectConnection() private conn: Connection) {}
+
+  private readonly logger = new Logger(AdminReportsController.name);
+
+  /**
+   * ADMIN F-7: every aggregation in this controller used to end in
+   * .catch(() => []) — a database outage returned { rows: [] },
+   * indistinguishable from a genuinely empty period (the exact failure mode
+   * the CRM sections eliminated with degraded flags, FP-A-34). A failed read
+   * now marks its response degraded: the JSON body carries degraded: true
+   * and exports carry the x-report-degraded header, so the console can show
+   * a degraded banner instead of false zeros.
+   */
+  private flagDegraded(res: Response | undefined, degraded: boolean) {
+    if (degraded && res) res.setHeader('x-report-degraded', '1');
+  }
 
   private window(q: ReportsQueryDto): any {
     const match: any = {};
@@ -157,6 +172,7 @@ export class AdminReportsController {
       { kind: 'radiology', col: 'radiologybookings', state: '$state' },
       { kind: 'nursing', col: 'homecarebookings', state: '$state' },
     ];
+    let degraded = false;
     const win = applyReportsMarketScope(this.window(q), resolveReportsMarketScope());
     const out: any[] = [];
     for (const k of kinds) {
@@ -166,11 +182,12 @@ export class AdminReportsController {
         { $group: { _id: groupBy, count: { $sum: 1 } } },
         { $project: { bucket: '$_id', count: 1, _id: 0 } },
         { $sort: { bucket: 1 } },
-      ]).toArray().catch(() => []);
+      ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
       for (const r of rows) out.push({ kind: k.kind, ...r });
     }
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'bookings', out, format) || await this.maybeXlsx(res, 'bookings', out, format)) return;
-    return { group_by: q.group_by || 'day', rows: out };
+    return { group_by: q.group_by || 'day', rows: out , ...(degraded ? { degraded: true } : {}) };
   }
 
   @Get('providers')
@@ -200,6 +217,7 @@ export class AdminReportsController {
   /** Finance — commissions and VAT from provider_earning ledger rows (A1: the wallet store is dead). */
   @Get('finance')
   async finance(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     // M-05: the market FILTER dimension only — the ledger figures themselves are untouched (E-3 stays in R11-3 / B-02).
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
       { $match: applyReportsMarketScope({ type: 'provider_earning', ...this.window(q) }, resolveReportsMarketScope()) },
@@ -207,27 +225,31 @@ export class AdminReportsController {
         commission: { $sum: { $ifNull: ['$commission', 0] } }, vat: { $sum: { $ifNull: ['$vat', 0] } }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id', gross: 1, commission: 1, vat: 1, count: 1, _id: 0 } },
       { $sort: { bucket: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'finance', rows, format) || await this.maybeXlsx(res, 'finance', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** P6.x-10: insurance — decisions by state + copay collected. */
   @Get('insurance')
   async insurance(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('insuranceservicerequests').aggregate([
       { $match: this.window(q) },
       { $group: { _id: this.groupKey(q.group_by, '$state'), count: { $sum: 1 }, copay: { $sum: { $ifNull: ['$copay_amount', 0] } } } },
       { $project: { bucket: '$_id', count: 1, copay: 1, _id: 0 } },
       { $sort: { bucket: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'insurance', rows, format) || await this.maybeXlsx(res, 'insurance', rows, format)) return;
-    return { group_by: q.group_by || 'state', rows };
+    return { group_by: q.group_by || 'state', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** P6.x-10: labs turnaround — avg hours from creation to report upload, by day. */
   @Get('labs-turnaround')
   async labsTurnaround(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('labbookings').aggregate([
       // Lab bookings carry `state` (RESULT_UPLOADED → REPORTED); turnaround ends at the first result
       // entry in state_history (updatedAt moves on later edits).
@@ -237,42 +259,48 @@ export class AdminReportsController {
       { $group: { _id: DAY, count: { $sum: 1 }, avg_hours: { $avg: { $divide: [{ $subtract: ['$_doneAt', '$createdAt'] }, 3600000] } } } },
       { $project: { bucket: '$_id', count: 1, avg_hours: { $round: ['$avg_hours', 1] }, _id: 0 } },
       { $sort: { bucket: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'labs-turnaround', rows, format) || await this.maybeXlsx(res, 'labs-turnaround', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: payments — every transaction by gateway and status (server-side window). */
   @Get('payments')
   async payments(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('transactions').aggregate([
       { $match: applyReportsMarketScope(this.window(q), resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, gateway: { $ifNull: ['$gateway', 'unknown'] }, status: { $ifNull: ['$status', 'unknown'] } },
         total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', gateway: '$_id.gateway', status: '$_id.status', total: 1, count: 1, _id: 0 } },
       { $sort: { bucket: 1, gateway: 1, status: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'payments', rows, format) || await this.maybeXlsx(res, 'payments', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: refunds — ledger refund rows by method (A2: the only refund store). */
   @Get('refunds')
   async refunds(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
       { $match: applyReportsMarketScope({ type: 'refund', ...this.window(q) }, resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, method: { $ifNull: ['$meta.method', 'unknown'] } },
         total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', method: '$_id.method', total: 1, count: 1, _id: 0 } },
       { $sort: { bucket: 1, method: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'refunds', rows, format) || await this.maybeXlsx(res, 'refunds', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: payouts — withdrawals by state plus cleared payout ledger totals. */
   @Get('payouts')
   async payouts(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const [withdrawals, cleared]: any[] = await Promise.all([
       this.conn.collection('providerwithdrawals').aggregate([
         { $match: this.window(q) },
@@ -280,22 +308,24 @@ export class AdminReportsController {
           total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $project: { bucket: '$_id.day', state: '$_id.state', total: 1, count: 1, _id: 0 } },
         { $sort: { bucket: 1, state: 1 } },
-      ]).toArray().catch(() => []),
+      ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; }),
       this.conn.collection('platformledgerentries').aggregate([
         { $match: { type: 'payout', state: 'cleared', ...this.window(q) } },
         { $group: { _id: DAY, total: { $sum: '$amount' }, count: { $sum: 1 } } },
         { $project: { bucket: '$_id', total: 1, count: 1, _id: 0 } },
-      ]).toArray().catch(() => []),
+      ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; }),
     ]);
     const rows = [...withdrawals.map((w: any) => ({ ...w, source: 'withdrawals' })),
       ...cleared.map((c: any) => ({ ...c, state: 'cleared', source: 'ledger' }))];
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'payouts', rows, format) || await this.maybeXlsx(res, 'payouts', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: loyalty — earned vs redeemed points, discount SAR value, top earners. */
   @Get('loyalty')
   async loyalty(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const scope = resolveReportsMarketScope();
     const [flow, top]: any[] = await Promise.all([
       this.conn.collection('loyalty_transactions').aggregate([
@@ -304,57 +334,64 @@ export class AdminReportsController {
           points: { $sum: '$points_delta' }, discount_sar: { $sum: { $ifNull: ['$discount_sar', 0] } }, count: { $sum: 1 } } },
         { $project: { bucket: '$_id.day', kind: '$_id.kind', points: 1, discount_sar: 1, count: 1, _id: 0 } },
         { $sort: { bucket: 1, kind: 1 } },
-      ]).toArray().catch(() => []),
+      ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; }),
       this.conn.collection('loyalty_transactions').aggregate([
         { $match: applyReportsMarketScope({ points_delta: { $gt: 0 }, ...this.window(q) }, scope) },
         { $group: { _id: '$user_id', earned: { $sum: '$points_delta' } } },
         { $sort: { earned: -1 } },
         { $limit: 50 },
         { $project: { user_id: '$_id', earned: 1, _id: 0 } },
-      ]).toArray().catch(() => []),
+      ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; }),
     ]);
     const rows = [...flow, ...top.map((t: any) => ({ bucket: 'top-earners', ...t }))];
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'loyalty', rows, format) || await this.maybeXlsx(res, 'loyalty', rows, format)) return;
-    return { group_by: 'day', rows, top_earners: top };
+    return { group_by: 'day', rows, top_earners: top , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: disputes — tickets by category and status. */
   @Get('disputes')
   async disputes(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('supportrequests').aggregate([
       { $match: this.window(q) },
       { $group: { _id: { day: DAY, category: { $ifNull: ['$category', 'unknown'] }, status: { $ifNull: ['$status', 'unknown'] } },
         count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', category: '$_id.category', status: '$_id.status', count: 1, _id: 0 } },
       { $sort: { bucket: 1, category: 1, status: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'disputes', rows, format) || await this.maybeXlsx(res, 'disputes', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1: admin actions — the audit log by action. */
   @Get('audit')
   async audit(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('admin_actions_log').aggregate([
       { $match: this.window(q) },
       { $group: { _id: { day: DAY, action: { $ifNull: ['$action', 'unknown'] } }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', action: '$_id.action', count: 1, _id: 0 } },
       { $sort: { bucket: 1, action: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'audit', rows, format) || await this.maybeXlsx(res, 'audit', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 
   /** B1 fix: finance reads the ledger (RefundExecutor), not the dead wallet store. */
   @Get('ledger')
   async ledger(@Query() q: ReportsQueryDto, @Query('format') format?: string, @Res({ passthrough: true }) res?: Response) {
+    let degraded = false;
     const rows: any[] = await this.conn.collection('platformledgerentries').aggregate([
       { $match: applyReportsMarketScope(this.window(q), resolveReportsMarketScope()) },
       { $group: { _id: { day: DAY, type: '$type' }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
       { $project: { bucket: '$_id.day', type: '$_id.type', total: 1, count: 1, _id: 0 } },
       { $sort: { bucket: 1, type: 1 } },
-    ]).toArray().catch(() => []);
+    ]).toArray().catch((e: any) => { degraded = true; this.logger.warn(`admin report read failed, serving degraded empty result: ${e?.message || e}`); return []; });
+    this.flagDegraded(res, degraded);
     if (this.maybeCsv(res, 'ledger', rows, format) || await this.maybeXlsx(res, 'ledger', rows, format)) return;
-    return { group_by: 'day', rows };
+    return { group_by: 'day', rows , ...(degraded ? { degraded: true } : {}) };
   }
 }

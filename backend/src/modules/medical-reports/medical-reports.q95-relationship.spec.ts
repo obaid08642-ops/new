@@ -52,7 +52,7 @@ const body = { patient_id: 'p1', title_ar: 't', critical: true };
 
 describe('Q95 care relationship on POST /medical-reports', () => {
   it('a doctor with no relation to the patient is refused 403 and nothing is stored', async () => {
-    const { svc, seen } = build({ appointments: [], lab_bookings: [], radiology_bookings: [] });
+    const { svc, seen } = build({ appointments: [], labbookings: [], radiologybookings: [] });
     await expect(svc.create(doctor, { ...body })).rejects.toBeInstanceOf(ForbiddenException);
     expect(seen.created).toBeNull();
   });
@@ -79,30 +79,30 @@ describe('Q95 care relationship on POST /medical-reports', () => {
 
   it('a lab report on the lab\'s own booking passes; on another lab\'s booking it is 403', async () => {
     const lab = { id: 'lab-user', role: 'lab' };
-    const own = build({ lab_bookings: [{ id: 'lb1', patient_id: 'p1', lab_id: 'prof-1' }] });
+    const own = build({ labbookings: [{ id: 'lb1', patient_id: 'p1', lab_id: 'prof-1' }] });
     await own.svc.create(lab, { ...body, lab_booking_id: 'lb1' });
     expect(own.seen.created.lab_booking_id).toBe('lb1');
-    const other = build({ lab_bookings: [{ id: 'lb2', patient_id: 'p1', lab_id: 'other-lab' }] });
+    const other = build({ labbookings: [{ id: 'lb2', patient_id: 'p1', lab_id: 'other-lab' }] });
     await expect(other.svc.create(lab, { ...body, lab_booking_id: 'lb2' })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('a cancelled lab booking alone does NOT establish a relationship via the fallback (LOW fix)', async () => {
     const lab = { id: 'lab-user', role: 'lab' };
-    const { svc, seen } = build({ lab_bookings: [{ id: 'lb3', patient_id: 'p1', lab_id: 'prof-1', state: 'CANCELLED' }] });
+    const { svc, seen } = build({ labbookings: [{ id: 'lb3', patient_id: 'p1', lab_id: 'prof-1', state: 'CANCELLED' }] });
     await expect(svc.create(lab, { ...body })).rejects.toBeInstanceOf(ForbiddenException);
     expect(seen.created).toBeNull();
   });
 
   it('a cancelled radiology booking alone does NOT establish a relationship via the fallback (LOW fix)', async () => {
     const rad = { id: 'rad-user', role: 'radiology' };
-    const { svc, seen } = build({ radiology_bookings: [{ id: 'rb1', patient_id: 'p1', radiology_id: 'prof-1', state: 'CANCELLED' }] });
+    const { svc, seen } = build({ radiologybookings: [{ id: 'rb1', patient_id: 'p1', radiology_id: 'prof-1', state: 'CANCELLED' }] });
     await expect(svc.create(rad, { ...body })).rejects.toBeInstanceOf(ForbiddenException);
     expect(seen.created).toBeNull();
   });
 
   it('a live (non-cancelled) lab booking still establishes a relationship via the fallback', async () => {
     const lab = { id: 'lab-user', role: 'lab' };
-    const { svc, seen } = build({ lab_bookings: [{ id: 'lb4', patient_id: 'p1', lab_id: 'prof-1', state: 'REPORTED' }] });
+    const { svc, seen } = build({ labbookings: [{ id: 'lb4', patient_id: 'p1', lab_id: 'prof-1', state: 'REPORTED' }] });
     await svc.create(lab, { ...body });
     expect(seen.created.patient_id).toBe('p1');
   });

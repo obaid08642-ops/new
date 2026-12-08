@@ -50,6 +50,7 @@ import { AdminCommandCenterV2Controller } from './enterprise/command-center-v2.c
 import { AdminGovernanceControlsController, PublicContentController } from './enterprise/admin-governance-controls.controller';
 import { AdminImpersonationController } from './enterprise/admin-impersonation.controller';
 import { AdminAuditService } from './enterprise/audit.service';
+import { AdminAuditChainVerifier } from './enterprise/audit-chain.verifier';
 // P5.3: merged from AdminGovernanceModule (governance/ → admin/)
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 import { SystemConfig, SystemConfigSchema } from '../../schemas/system-config.schema';
@@ -185,6 +186,10 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
     AdminCommandCenterService,
     // P5.3: merged from AdminEnterpriseModule
     AdminAuditService,
+    // The nightly audit-chain verifier was left behind in the orphaned
+    // AdminEnterpriseModule (imported nowhere) when P5.3 merged the rest —
+    // its @Cron never fired. Registered here it runs in the worker role.
+    AdminAuditChainVerifier,
     OrdersConsoleService,
     FinanceSuiteService,
     AnalyticsSuiteService,

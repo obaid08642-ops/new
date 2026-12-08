@@ -876,12 +876,20 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file — a booking whose
+    // provider_account_id is unset is not silently claimable by any lab (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     // R7-3: only a listed technician of this lab (or the caller themselves) may be assigned.
     const techId = String(body.technician_id || user.id);
     if (techId !== String(user.id)) {
       const team = await this.listTechnicians(user).catch(() => []);
       if (!team.some((t: any) => String(t.id) === techId)) throw new ForbiddenException('technician_not_on_team');
+    }
+    // CAT F2: assignTechnician had no booking-state guard, so a technician
+    // could be (re)assigned onto a REPORTED/CANCELLED booking — reassign()
+    // already refuses closed bookings for the same reason.
+    if (![LabBookingState.CONFIRMED, LabBookingState.IN_TRANSIT, LabBookingState.NEW_REQUEST].includes(b.state)) {
+      throw new BadRequestException(`cannot_assign_in_${b.state}`);
     }
     b.technician_id = techId;
     if (body.notes) b.notes = body.notes;
@@ -895,7 +903,8 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     // A file reaches a result only through /storage (type check, scan, quarantine); raw base64 or a link would skip all of it.
     if (body?.base64 || body?.url) throw new BadRequestException('raw_report_file_not_allowed');
     const storageObjectId = String(body?.report_storage_object_id || '').trim();
@@ -1255,7 +1264,8 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException('Booking not found');
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     if ([LabBookingState.CANCELLED, LabBookingState.REPORTED].includes(b.state)) {
       throw new BadRequestException('booking_already_closed');
     }

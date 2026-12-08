@@ -62,7 +62,9 @@ describe('radiology preparation reminders notify the patient', () => {
     const events = new EventEmitter2();
     const emitted: any[] = [];
     events.onAny((name: any, payload: any) => emitted.push([name, payload]));
-    const cron: any = new RadiologyReminderCron({ find: () => ({ populate: async () => [at(24), at(12), at(2), at(5)] }) } as any, events);
+    // B5-M12: the cron reads the OPS store and no longer chains .populate('service_id')
+    // (the ops store embeds its items) — the model double resolves find() straight to the rows.
+    const cron: any = new RadiologyReminderCron({ find: async () => [at(24), at(12), at(2), at(5)] } as any, events);
     await cron.handlePreparationReminders();
     expect(emitted.map(([n, p]) => `${n}:${p.hours}`)).toEqual(['radiology.prep_reminder:24', 'radiology.prep_reminder:12', 'radiology.prep_reminder:2']);
     const svc = notifications();

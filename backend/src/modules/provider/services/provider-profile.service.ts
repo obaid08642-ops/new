@@ -7,7 +7,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { v4 as uuidv4 } from 'uuid';
 import { assertNursingDelta } from '../../../common/nursing-price';
 import { ProviderAccount, ProviderProfile, ProviderDocument, ProviderBankAccount, ProviderAuditLog, DocumentReviewStatus, BankReviewStatus, SAUDI_BANKS } from '../schemas';
-import { ProviderAccountStatus, ProviderDocumentType, PROVIDER_STATUS_TRANSITIONS, REQUIRED_DOCS_BY_PROVIDER_TYPE, HOSPITAL_SUB_MODULES, ProviderType } from '../provider.enums';
+import { ProviderAccountStatus, ProviderDocumentType, PROVIDER_STATUS_TRANSITIONS, REQUIRED_DOCS_BY_PROVIDER_TYPE, HOSPITAL_SUB_MODULES, ProviderType, normalizeProviderType } from '../provider.enums';
 import { StorageService } from '../../storage/storage.module';
 import { ProviderAccountRepository } from "./repositories/provideraccount.repository";
 import { ProviderAccountProfileRepository } from "./repositories/provideraccountprofile.repository";
@@ -15,6 +15,7 @@ import { ProviderDocumentRepository } from "./repositories/providerdocument.repo
 import { ProviderBankAccountRepository } from "./repositories/providerbankaccount.repository";
 import { ProviderAuditLogRepository } from "./repositories/providerauditlog.repository";
 import { DEFAULT_PHONE_DIAL } from '../../../common/market-defaults';
+import { normalizeEducation, normalizeProcedures, assertFollowUp } from '../../provider-onboarding/doctor-profile-fields';
 
 function validateIban(iban: string) {
   if (!iban) return false;
@@ -57,6 +58,19 @@ export class ProviderProfileService {
     patch = rest;
     const set: any = {};
     for (const k of allowed) if (patch[k] !== undefined) set[k] = patch[k];
+    // D-2: doctor-only profile fields (education, procedures, follow-up pricing). Onboarding
+    // step 3 stores them, but this PATCH never accepted them, so they stayed empty for every
+    // doctor who registered in the app. Normalized with the onboarding validators and carried
+    // through the same governed 'profile' delta as every other non-credential field.
+    if (patch.education !== undefined || patch.procedures !== undefined || patch.follow_up_price !== undefined || patch.follow_up_window_days !== undefined) {
+      const prof: any = await this.profiles.findOne({ account_id: user.id });
+      if (!prof || prof.provider_type !== ProviderType.DOCTOR) throw new BadRequestException('doctor_profile_fields_require_a_doctor');
+      if (patch.education !== undefined) set.education = normalizeEducation(patch.education);
+      if (patch.procedures !== undefined) set.procedures = normalizeProcedures(patch.procedures);
+      assertFollowUp(patch.follow_up_price, patch.follow_up_window_days);
+      if (patch.follow_up_price !== undefined) set.follow_up_price = patch.follow_up_price;
+      if (patch.follow_up_window_days !== undefined) set.follow_up_window_days = patch.follow_up_window_days;
+    }
     if (set.enabled_modules) {
       const p = await this.profiles.findOne({ account_id: user.id });
       if (p && p.provider_type !== ProviderType.HOSPITAL && p.provider_type !== ProviderType.CLINIC) throw new BadRequestException('enabled_modules only allowed for hospitals/clinics');
@@ -194,7 +208,8 @@ export class ProviderProfileService {
     const a = await this.accounts.findOne({ id: user.id });
     // P2.4: missing account is a 404 (never a 500 from dereferencing null).
     if (!a) throw new NotFoundException('provider_account_not_found');
-    const required = REQUIRED_DOCS_BY_PROVIDER_TYPE[a.provider_type];
+    // U-32c: a legacy 'lab'-spelled account resolves to the laboratory doc set, never a crash.
+    const required = REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(a.provider_type) as ProviderType] ?? [];
     const presentTypes = new Set(docs.map((d) => d.doc_type));
     const missing = required.filter((r) => !presentTypes.has(r));
     return { documents: docs, required, missing };
@@ -236,7 +251,7 @@ export class ProviderProfileService {
     if (!profile?.display_name_ar) throw new BadRequestException('display_name_ar required');
     if (!(profile.phones || []).length) throw new BadRequestException('at least one phone is required');
     if (!profile.address?.city) throw new BadRequestException('address.city required');
-    const required = REQUIRED_DOCS_BY_PROVIDER_TYPE[a.provider_type];
+    const required = REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(a.provider_type) as ProviderType] ?? [];
     const docs = await this.docs.find({ account_id: user.id });
     const present = new Set(docs.map((d) => d.doc_type));
     const missing = required.filter((r) => !present.has(r));
