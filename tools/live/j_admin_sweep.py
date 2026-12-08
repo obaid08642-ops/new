@@ -16,7 +16,7 @@ PAGE_QUERY = {
     '/api/admin/admin/search': '?q=ab',
 }
 # Pages the gate admin (operations role) is not meant to open: they belong to the designated owner (modules.manage). The sweep loads them as the owner.
-OWNER_ONLY = {'/api/admin/admin/governance/emergency-maintenance', '/api/admin/kill-switches'}
+OWNER_ONLY = {'/api/admin/admin/governance/emergency-maintenance', '/api/admin/kill-switches', '/api/admin/admin/sub-admins'}
 # A call that is refused on purpose until an action has been taken: the page shows that state. The sweep proves the refusal is the intended one.
 EXPECTED_REFUSAL = {
     '/support-session/context': (403, 'impersonation_session_required'),

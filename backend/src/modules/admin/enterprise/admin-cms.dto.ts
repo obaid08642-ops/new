@@ -95,3 +95,9 @@ export class UnpublishDto {
   @IsString()
   reason?: string;
 }
+
+export class DeleteArticleDto {
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
