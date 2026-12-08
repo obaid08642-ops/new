@@ -23,7 +23,7 @@ const REVIEWED: Record<string, Record<string, number>> = {
   'modules/family/family.service.ts': { prescriptions: 1, appointments: 1 },         // prescriptions revealed; appointments projection has no health field
   'modules/health/health.service.ts': { medicalreports: 1, prescriptions: 1 },       // reports list has no health field; prescriptions revealed
   'modules/medical-orders/medical-orders.service.ts': { appointments: 2, prescriptions: 1 }, // M2 order: ownership + existence checks and the doctor's recent visits; projections carry id, status, patient id and dates only
-  'modules/instant-consultation/instant-consultation.service.ts': { appointments: 1 }, // M8: inserts the visit row (no health field; no notes, no records)
+  'modules/instant-consultation/instant-consultation.service.ts': { appointments: 2 }, // M8 accept + U-38 expiry fallback: both insert the visit row (same shape; no health field; no notes, no records)
   'modules/mcp/agent-tools.service.ts': { appointments: 1 },                         // state check
   'modules/medical-reports/medical-reports.service.ts': { appointments: 2 },         // create: the linked visit must be the report's patient's, and Q95 one existence read for an appointment between this provider and this patient (both projection _id only, no health fields returned)
   'modules/medical-reports/medical-reports.controller.ts': { appointments: 1, prescriptions: 1 }, // timeline projections

@@ -3584,6 +3584,8 @@
   "ordering.res.errSpecialty": "আগে বিশেষজ্ঞতা বেছে নিন।",
   "ordering.res.errMode": "ভিডিও বা অডিও বেছে নিন।",
   "ordering.res.errAccepted": "ডাক্তার ইতিমধ্যে গ্রহণ করেছেন, তাই বাতিল করা যাবে না।",
+  "ordering.res.earliestAt": "সবচেয়ে কাছের উপলব্ধ সময়: {when}",
+  "ordering.res.errFallbackGone": "সেই সময়টি আর পাওয়া যাচ্ছে না। আবার চেষ্টা করুন।",
   "ordering.res.errGone": "এই অনুরোধটি পাওয়া যায়নি।",
   "ordering.res.errNotReady": "ফলাফল এখনো প্রস্তুত নয়।",
   "ordering.res.errGeneric": "অনুরোধ সম্পূর্ণ করা যায়নি। আবার চেষ্টা করুন।",

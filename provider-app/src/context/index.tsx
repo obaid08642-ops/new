@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import * as LocalAuth from 'expo-local-authentication';
 import { getTheme, type ThemeMode, type Theme, API_BASE } from '../constants';
+import { I } from '../components/icons';
 import { isRtlLang, langFromCode, translate, type Lang, type TKey } from '../i18n';
 import { Vault, Tokens, SessionMgr, RateLimiter, Audit, SK, Validate, Biometric, buildHeaders, DeviceId } from '../security/Security';
 import { mapAccountStatus } from '../utils/accountStatus';
@@ -123,13 +124,14 @@ interface ToastCtxType { show: (msg: string, type?: ToastType, dur?: number) => 
 const ToastCtx = createContext<ToastCtxType | null>(null);
 
 function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone: () => void }) {
+ const { theme } = useTheme();
  const y = useRef(new Animated.Value(-100)).current;
  const op = useRef(new Animated.Value(0)).current;
  const cfg: Record<ToastType,{bg:string;icon:string}> = {
- success:{ bg:'#1B5E20', icon:'' },
- error: { bg:'#B71C1C', icon:'' },
- warning:{ bg:'#E65100', icon:'' },
- info: { bg:'#0D47A1', icon:'' },
+ success:{ bg:'#1B5E20', icon:'check-circle' },
+ error: { bg:'#B71C1C', icon:'alert-circle' },
+ warning:{ bg:'#E65100', icon:'alert' },
+ info: { bg:'#0D47A1', icon:'info' },
  };
  const { bg, icon } = cfg[type];
 
@@ -149,7 +151,7 @@ function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone
 
  return (
  <Animated.View style={[tStyles.toast, { backgroundColor:bg, transform:[{translateY:y}], opacity:op }]}>
- <Text style={{ fontSize:20 }}>{icon}</Text>
+ <I name={icon} size={20} color={theme.textInv} />
  <Text style={tStyles.toastTxt} numberOfLines={2}>{msg}</Text>
  </Animated.View>
  );

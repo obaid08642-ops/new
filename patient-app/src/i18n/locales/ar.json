@@ -3584,6 +3584,8 @@
   "ordering.res.errSpecialty": "اختر التخصص أولاً.",
   "ordering.res.errMode": "اختر فيديو أو صوت.",
   "ordering.res.errAccepted": "قبل طبيب الطلب بالفعل، لا يمكن إلغاؤه.",
+  "ordering.res.earliestAt": "أقرب موعد متاح: {when}",
+  "ordering.res.errFallbackGone": "هذا الموعد لم يعد متاحاً. حاول مرة أخرى.",
   "ordering.res.errGone": "لم نجد هذا الطلب.",
   "ordering.res.errNotReady": "النتائج غير جاهزة بعد.",
   "ordering.res.errGeneric": "تعذّر إكمال الطلب. حاول مرة أخرى.",

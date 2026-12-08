@@ -62,13 +62,13 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  const [loading, setLoading] = useState(false);
 
  const ROLE_LABELS: Record<string, { ar: string; en: string; icon: string; color: string }> = {
- doctor: { ar: 'طبيب', en: 'Doctor', icon: '', color: tokens.success },
- insurance: { ar: 'منسق تأمين', en: 'Ins. Coord.', icon: '', color: tokens.info },
- reception: { ar:'استقبال', en:'Reception', icon:'', color:tokens.warning },
- nurse: { ar: 'ممرض/ممرضة', en: 'Nurse', icon: '', color: tokens.pink },
- lab: { ar: 'محلل مختبر', en: 'Lab Tech', icon: '', color: tokens.purple },
- pharmacist: { ar: 'صيدلي', en: 'Pharmacist', icon: '', color: tokens.info },
- radiologist: { ar: 'أخصائي أشعة', en: 'Radiologist', icon: '', color: tokens.warning },
+ doctor: { ar: 'طبيب', en: 'Doctor', icon: 'doctor', color: tokens.success },
+ insurance: { ar: 'منسق تأمين', en: 'Ins. Coord.', icon: 'shield', color: tokens.info },
+ reception: { ar:'استقبال', en:'Reception', icon: 'bell', color:tokens.warning },
+ nurse: { ar: 'ممرض/ممرضة', en: 'Nurse', icon: 'nursing', color: tokens.pink },
+ lab: { ar: 'محلل مختبر', en: 'Lab Tech', icon: 'lab', color: tokens.purple },
+ pharmacist: { ar: 'صيدلي', en: 'Pharmacist', icon: 'pharmacy', color: tokens.info },
+ radiologist: { ar: 'أخصائي أشعة', en: 'Radiologist', icon: 'radiology', color: tokens.warning },
  };
 
  const fetchStaff = async () => {
@@ -252,7 +252,7 @@ export function SubAccountsScreen({ onBack, onNavigate }: {
  {Object.entries(ROLE_LABELS).map(([role, info]) => (
  <TouchableOpacity key={role} onPress={() => onNavigate('add_subaccount', role)}
  style={[s.roleAddBtn, { backgroundColor: `${info.color}15`, borderColor: info.color }]}>
- <Text style={{ fontSize: 20 }}>{info.icon}</Text>
+ <I name={info.icon} size={20} color={info.color} />
  <Text style={{ fontSize: FS.xs, color: info.color, fontWeight: FW.semi }}>
  + {AR ? info.ar : info.en}
  </Text>
