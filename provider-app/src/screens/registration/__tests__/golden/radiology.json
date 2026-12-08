@@ -28,6 +28,16 @@
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.pdf"
+            }
           ]
         }
       ]
@@ -128,6 +138,16 @@
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.pdf"
+            }
           ],
           "logo": "https://cdn.test/logo.jpg",
           "languages": [

@@ -291,7 +291,7 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{req.patient}</Text>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: typeDot }} /><Text style={{ fontSize: FS.xs, color: theme.textSub, fontWeight: FW.bold }}>{typeLabel}</Text></View>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><I name={paymentIcon} size={12} color={theme.textSub} /><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{paymentLabel}</Text></View>
- <Text style={{ fontSize: FS.xs, color: theme.primary, marginTop: 2 }}>⏰ {req.time}</Text>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><I name="clock" size={12} color={theme.primary} /><Text style={{ fontSize: FS.xs, color: theme.primary }}>{req.time}</Text></View>
  </View>
  </View>
 

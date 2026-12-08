@@ -109,18 +109,6 @@ export function FacilitySettingsScreen({ onLogout, onNavigate }: { onLogout: () 
  }
  };
 
- 
-  const [deltaPending, setDeltaPending] = useState(false);
-  const saveSettings = async (newData: any = {}) => {
-    try {
-      setDeltaPending(true);
-      await client.post('/provider/settings/delta', { newData });
-      show(tt('fset.44bd2050'), 'success');
-    } catch (e) {
-      show(tt('fset.117075fa'), 'error');
-      setDeltaPending(false);
-    }
-  };
 return (
  <View style={{ flex: 1, backgroundColor: theme.bg }}>
  <View style={[s.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
@@ -191,26 +179,31 @@ return (
  <NCard style={{ marginBottom: SP.xl }}>
  {[
  { icon:'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('security') },
- { icon:'shield', ar:'التحقق الثنائي 2FA', en:'Two-Factor Auth', action: () => onNavigate('security') },
- { icon:'scan', ar:'الأجهزة المرتبطة', en:'Linked Devices', action: () => onNavigate('security') },
  { icon:'document', ar:'سجل العمليات', en:'Audit Log', action: () => onNavigate('audit_logs') },
  ].map((row, i) => (
  <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
  onPress={row.action} />
  ))}
+ {/* FAC-06: the Two-Factor Auth and Linked Devices rows were removed — the facility security
+     surface (SecurityManagementScreen) manages the password only; there is no facility 2FA or
+     device list behind them, so the rows promised features that do not exist (same disease as
+     the lab/nursing 2fa/devices routes, A5-C9). */}
  </NCard>
 
  <NSecHeader title={tt('fset.3820e8ef')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'', ar:'الشروط والأحكام', en:'Terms & Conditions' },
- { icon:'', ar:'سياسة الخصوصية', en:'Privacy Policy' },
- { icon:'', ar:'الدعم الفني', en:'Technical Support' },
- { icon:'', ar:'حول التطبيق', en:'About App' },
+ { icon:'', ar:'الشروط والأحكام', en:'Terms & Conditions', action: () => onNavigate('legal_terms') },
+ { icon:'', ar:'سياسة الخصوصية', en:'Privacy Policy', action: () => onNavigate('legal_privacy') },
+ { icon:'', ar:'الدعم الفني', en:'Technical Support', action: () => onNavigate('support') },
+ { icon:'', ar:'حول التطبيق', en:'About App', action: () => onNavigate('about_app') },
  ].map((row, i) => (
  <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
- onPress={() => onNavigate('support')} />
+ onPress={row.action} />
  ))}
+ {/* FAC-06: these four rows used to ALL open 'support'. Terms/Privacy now open the real
+     policy texts (LegalPolicyScreen), About opens the app version screen; only Technical
+     Support goes to support. */}
  </NCard>
 
  <NCard style={{ marginBottom: SP.md }}><MyContractRow /></NCard>

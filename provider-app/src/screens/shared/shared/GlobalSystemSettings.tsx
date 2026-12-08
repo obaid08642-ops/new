@@ -28,7 +28,7 @@ import { SK, Vault } from '../../../security/Security';
 import { tokens, withAlpha } from '../../../theme/tokens';
 import { MyContractRow } from '../../../components/MyContract';
 
-export function GlobalSystemSettings() {
+export function GlobalSystemSettings({ hideAppearance }: { hideAppearance?: boolean } = {}) {
   const { theme, toggle: toggleTheme, mode } = useTheme();
   const { lang, toggle: toggleLang, t: tt } = useLang();
   const { show } = useToast();
@@ -49,8 +49,12 @@ export function GlobalSystemSettings() {
   return (
     <NCard style={{ marginBottom: SP.xl, gap: SP.md }}>
       <NSecHeader title={tt('rrdk.575a939f')} />
-      
-      {/* Theme Toggle */}
+
+      {/* Theme + language toggles. DoctorSettingsTab renders its own Appearance & Language card,
+          so it passes hideAppearance to avoid showing the same two toggles twice on one screen
+          (DOC-11). The other dashboards mount this component WITHOUT the prop: for lab, nursing
+          and pharmacy these rows are their ONLY theme/language controls, so they stay. */}
+      {!hideAppearance && (<>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
           <Text style={{ fontSize: 20 }}>{mode ==='dark'?'':''}</Text>
@@ -71,6 +75,7 @@ export function GlobalSystemSettings() {
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />
+      </>)}
 
       {/* Face ID Toggle */}
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>

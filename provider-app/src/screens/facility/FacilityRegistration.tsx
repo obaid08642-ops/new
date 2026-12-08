@@ -48,6 +48,10 @@ interface FacilityRegData {
   managerName: string; managerPhone: string; managerEmail: string; password: string; confirmPass: string;
   languages: string[];
   crNumber: string; mohLicense: string; licenseExpiry: string; crDocUri: string; mohDocUri: string; facilityLogoUri: string; facilityImagesUris: string[];
+  // F-1: bank account — every other provider type declares these and collects
+  // them in a dedicated step; the facility wizard never did, so finishApplication
+  // sent iban: undefined and no bank row was created at submit (payouts blocked).
+  iban: string; accountHolderName: string;
   region: string; city: string; district: string; fullAddress: string;
   location: {lat: number; lng: number};
   // Sub-accounts
@@ -63,7 +67,7 @@ const INIT: FacilityRegData = {
   
   facilityNameAr: '', facilityNameEn: '', facilityType: '',
   managerName: '', managerPhone: '', managerEmail: '', password: '', confirmPass: '',
-  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [],
+  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [], iban: '', accountHolderName: '',
   region: '', city: '', district: '', fullAddress: '', location: {lat: 0, lng: 0}, subProviders: [], cashOnly: false, acceptedInsurance: [], hasInsuranceCoordinator: false, signatureData: '', signerName: '', signerRole: '', termsAgreed: false, loading: false
 };
 
@@ -242,8 +246,12 @@ function Step2Legal({ data, update, submitRef }: StepProps<FacilityRegData>) {
 
   const handleNext = () => {
     const expiryErr = licenseExpiryError(data.licenseExpiry, AR, tt);
-    setErrs(expiryErr ? { expiry: expiryErr } : {});
-    return !expiryErr;
+    const e: Record<string, string> = {};
+    if (expiryErr) e.expiry = expiryErr;
+    // F-1: same IBAN gate the other wizards apply in their bank step.
+    if (!Validate.iban(data.iban)) e.iban = tt('common.invalidIban');
+    setErrs(e);
+    return Object.keys(e).length === 0;
   };
   useStepSaver(submitRef, handleNext);
 
@@ -251,6 +259,8 @@ return (
     <View>
       <NInput label={tt('facreg.7e54a94b')} value={data.crNumber} onChange={v=>update({crNumber:v})} kbType="numeric" required />
       <NInput label={tt('facreg.796857a4')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
+      <NInput label={tt('common.iban')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} error={errs.iban} />
+      <NInput label={tt('review.9706b164')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
       <LicenseExpiryField value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
       
       <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR?'right':'left' }}>{tt('facreg.821ad572')}</Text>
@@ -338,8 +348,16 @@ function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityR
         license_number: data.crNumber || data.mohLicense,
         cr_number: data.crNumber || undefined,
         moh_license_number: data.mohLicense || undefined,
+        // F-1: the facility's step2 call carries the bank account like the other types' step2 calls do.
+        iban: data.iban || undefined,
+        bank_account_name: data.accountHolderName || undefined,
         license_expiry_date: data.licenseExpiry,
         license_documents: docs,
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: [
+          crUrl ? { doc_type: 'commercial_registration', storage_id: crUrl } : null,
+          mohUrl ? { doc_type: 'facility_license', storage_id: mohUrl } : null,
+        ].filter(Boolean),
         clinic_images: images,
         logo: logoUrl || undefined,
         languages: data.languages,
@@ -846,7 +864,11 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
         return {
           name: sp.nameAr,
           email: sp.email?.toLowerCase(),
-          specialty: sp.specialty || sp.license,
+          // F-2 (audit4): the licence the modal collects belongs in its own field —
+          // it was folded into `specialty` whenever no specialty was typed, corrupting
+          // both values, and never stored as a licence at all.
+          specialty: sp.specialty || undefined,
+          license_number: sp.license || undefined,
           modes: m,
           price_clinic: Number(sp.priceClinic) || 0,
           price_online: Number(sp.priceOnline) || 0,
@@ -863,6 +885,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const labRoster = labSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Lab',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           tests: sp.enabledTests || [],
           prices: sp.testPrices || {},
           home_service: !!sp.homeEnabled,
@@ -876,6 +899,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const radRoster = radSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Radiology',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           scans: sp.enabledScans || [],
           prices: sp.scanPrices || {},
           home_service: !!sp.homeEnabled,
@@ -889,6 +913,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const nursingRoster = nurseSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Nursing',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           services: sp.enabledNursing || [],
           prices: sp.nursingPrices || {},
           home_service: !!sp.homeEnabled,
@@ -902,6 +927,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const pharmacyRoster = pharmSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Pharmacy',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           delivery: !!sp.pharmDelivery,
           insurance: !!sp.acceptsInsurance,
           working_hours: wh,

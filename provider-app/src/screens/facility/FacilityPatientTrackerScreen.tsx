@@ -58,7 +58,7 @@ export function FacilityPatientTrackerScreen({ onBack, onNavigate }: { onBack: (
                 )}
                 <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                   {inpatient && (
-                    <TouchableOpacity onPress={() => onNavigate?.('discharge_summary', patient)}>
+                    <TouchableOpacity onPress={() => onNavigate?.('discharge_summary', { id: patient.admission_id, patient_name: patient.name, admitted_at: patient.admitted_at, status: 'active' })}>
                       <Text style={{ fontSize: FS.xs, color: theme.textSub }}>{t('tracker.discharge')}</Text>
                     </TouchableOpacity>
                   )}
