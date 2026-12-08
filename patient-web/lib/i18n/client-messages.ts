@@ -56,7 +56,10 @@ export const ROUTE_GROUP_NAMESPACES: Record<string, readonly string[]> = {
   appointments: ["ConsultClient", "TelehealthConsent"],
   articles: ["Articles", "PharmacyBrowse"],
   c: ["PharmacyBrowse", "PublicProduct"],
-  cart: ["CartScreen", "LegalLinks", "PharmacyAddress", "PharmacyCheckout", "PharmacyFlow", "RefundPolicy"],
+  // PACK A: family-order-for reads OrderContext in the pharmacy checkout screen;
+  // the namespace already exists in all 6 locale files (6 keys each) — it was
+  // only missing from this registry, so the cart pages shipped without its strings.
+  cart: ["CartScreen", "LegalLinks", "OrderContext", "PharmacyAddress", "PharmacyCheckout", "PharmacyFlow", "RefundPolicy"],
   chat: ["ChatDetail"],
   consultations: ["BookConsultation", "InstantConsult", "Doctors", "LegalLinks", "RefundPolicy", "ShareReport", "SpecialtyNames", "TelehealthConsent"],
   diagnostics: ["DiagWeb", "OrderingFlow", "RefundPolicy"],
@@ -72,7 +75,9 @@ export const ROUTE_GROUP_NAMESPACES: Record<string, readonly string[]> = {
   maternity: ["LogForms", "MaternityWeb"],
   "mental-health": ["LogForms"],
   notifications: ["Notifications"],
-  nursing: ["NursingWeb", "OrderingFlow", "OrderTracking", "DiagWeb", "RefundPolicy"],
+  // PACK A: nursing-cancel-reschedule's visit actions read Appointments, and the
+  // home-care booking form reads OrderContext (same member-picker work as cart).
+  nursing: ["Appointments", "NursingWeb", "OrderContext", "OrderingFlow", "OrderTracking", "DiagWeb", "RefundPolicy"],
   nutrition: ["LogForms", "NutritionWeb"],
   offers: ["OffersWeb"],
   medicines: ["MySuggestions", "PharmacyBrowse"],

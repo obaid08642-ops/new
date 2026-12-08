@@ -4,6 +4,10 @@ describe('patient pharmacy draft', () => {
   it('maps cart identity and quantity while stripping price, payment, coupon, and points inputs', () => {
     expect(buildPatientPharmacyDraft([{ id: 'sku-1', name: 'Medicine', qty: 2, price: 99, payment_method: 'card', coupon_code: 'SAVE', loyalty_points: 200 }], { lat: 24.7, lng: 46.6 })).toEqual({ items: [{ raw_name: 'Medicine', qty: 2, sku: 'sku-1', intake_source: 'cart' }], delivery_address: { label: 'المنزل', street: '', city: '', lat: 24.7, lng: 46.6 }, prescription_attachments: [], fulfillment: 'delivery', payment_mode: 'cash', payment_method: 'cash' });
   });
+  it('carries family_member_id only when the order is for a family member (audit5 F-05)', () => {
+    expect(buildPatientPharmacyDraft([{ id: 'sku-1', name: 'Medicine', qty: 1 }], { lat: 24.7, lng: 46.6 }, undefined, { family_member_id: 'member-7' })).toEqual(expect.objectContaining({ family_member_id: 'member-7' }));
+    expect(buildPatientPharmacyDraft([{ id: 'sku-1', name: 'Medicine', qty: 1 }], { lat: 24.7, lng: 46.6 })).not.toHaveProperty('family_member_id');
+  });
   it('carries explicit pickup fulfillment and insurance payment mode end to end', () => {
     expect(buildPatientPharmacyDraft([{ id: 'sku-1', name: 'Medicine', qty: 1 }], { lat: 24.7, lng: 46.6 }, undefined, { fulfillment: 'pickup', payment_mode: 'insurance' })).toEqual(expect.objectContaining({ fulfillment: 'pickup', payment_mode: 'insurance', payment_method: 'insurance' }));
   });

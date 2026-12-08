@@ -60,7 +60,7 @@ export type BroadcastRequest =
    * with it; no price, policy number or identity number is sent here. A prescription medicine is ordered with the saved prescription that covers it.
    * `rxNames`: the medicines of the prescription the patient picked in rx-order (decision 39), sent before the cart's lines.
    */
-  | { kind: "cart"; lines: BroadcastCartLine[]; paymentMode: "cash" | "insurance"; fulfillment: "delivery" | "pickup"; prescriptionId?: string; rxNames?: string[] };
+  | { kind: "cart"; lines: BroadcastCartLine[]; paymentMode: "cash" | "insurance"; fulfillment: "delivery" | "pickup"; prescriptionId?: string; rxNames?: string[]; /** audit5 F-05 (owner decision 1): the family member this order is FOR; unset = the patient themself. */ familyMemberId?: string };
 
 const MAX_LINE_QTY = 99;
 
@@ -83,6 +83,7 @@ export function buildBroadcastBody(request: BroadcastRequest, address: DeliveryA
         })),
       ],
       ...(request.prescriptionId ? { prescription_id: request.prescriptionId, prescription_attachments: [request.prescriptionId] } : {}),
+      ...(request.familyMemberId ? { family_member_id: request.familyMemberId } : {}),
     };
   }
   if (request.kind === "manual") {

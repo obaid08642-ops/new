@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Globe, ChevronDown, Check } from "lucide-react";
 import { localeLabels, locales, type Locale } from "@/lib/i18n";
 import { pathInLocale } from "@/lib/locale-path";
+import { syncProfileLocale } from "@/lib/i18n/sync-locale";
 import styles from "./locale-selector.module.css";
 
 export function LocaleSelector({ current, label, compactOnPhone = false }: { current: Locale; label: string; compactOnPhone?: boolean }) {
@@ -57,6 +58,9 @@ export function LocaleSelector({ current, label, compactOnPhone = false }: { cur
               role="menuitem"
               onClick={(event) => {
                 setIsOpen(false);
+                // audit6 W-15: the choice also reaches the server profile (fire-and-forget), so
+                // notifications and e-mails follow the language the patient reads in.
+                if (!isActive) syncProfileLocale(locale);
                 // The query string and hash only exist in the browser: keep them (?q= on /search) by navigating
                 // there ourselves; without them the plain link is enough.
                 const suffix = `${window.location.search}${window.location.hash}`;

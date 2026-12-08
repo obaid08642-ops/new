@@ -72,6 +72,28 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
     } catch { setMessage(t("request.acceptRetry")); } finally { setLoading(false); }
   }
 
+  // audit5 F-01: the request's own next steps, mirroring the server's guards exactly — appeal only
+  // from REJECTED with no appeal on file, resubmit from REJECTED/CANCELLED under the cap of 3,
+  // cancel from any state the server accepts (it refuses COPAY_PAID; a cancelled request has
+  // nothing left to cancel).
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState("");
+  const canAppeal = request.state === "REJECTED" && !request.appealFiled;
+  const canResubmit = (request.state === "REJECTED" || request.state === "CANCELLED") && (request.resubmissionCount ?? 0) < 3;
+  const canCancel = request.state !== "COPAY_PAID" && request.state !== "CANCELLED";
+
+  async function runAction(path: string, body?: Record<string, unknown>) {
+    if (loading) return;
+    setLoading(true); setMessage(null);
+    try {
+      const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: JSON.stringify(body ?? {}) });
+      if (!response.ok) { setMessage(t("request.actionFailed")); return; }
+      setAppealOpen(false);
+      setAppealReason("");
+      router.refresh();
+    } catch { setMessage(t("request.actionFailed")); } finally { setLoading(false); }
+  }
+
   async function begin(method: Method) {
     if (loading || !mode || !capabilities?.methods.some((item) => item.id === method)) return;
     setLoading(true); setMessage(null);
@@ -149,7 +171,26 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
         <>
           <Notice warn>{request.rejectionReason ? t("request.reason", { reason: request.rejectionReason }) : t("request.noReason")}</Notice>
           <Button label={t("request.acceptSelfPay")} size="lg" fullWidth loading={loading} onClick={() => void acceptSelfPay()} />
+          {canAppeal && !appealOpen ? <Button label={t("request.appeal")} variant="outline" fullWidth loading={loading} onClick={() => setAppealOpen(true)} /> : null}
+          {canAppeal && appealOpen ? (
+            <form onSubmit={(event) => { event.preventDefault(); if (appealReason.trim()) void runAction(`/api/insurance/requests/${request.id}/appeal`, { reason: appealReason.trim() }); }}>
+              <label className={forms.field}>
+                <span className={forms.label}>{t("request.appealReason")}</span>
+                <textarea className={forms.control} value={appealReason} onChange={(e) => setAppealReason(e.target.value)} rows={3} maxLength={2000} />
+              </label>
+              <Button type="submit" label={t("request.appealSubmit")} size="lg" fullWidth loading={loading} disabled={!appealReason.trim()} />
+            </form>
+          ) : null}
+          {canResubmit ? <Button label={t("request.resubmit")} variant="outline" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/resubmit`)} /> : null}
         </>
+      ) : null}
+
+      {state === "CANCELLED" && canResubmit ? (
+        <Button label={t("request.resubmit")} variant="outline" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/resubmit`)} />
+      ) : null}
+
+      {canCancel ? (
+        <Button label={t("request.cancel")} variant="ghost" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/cancel`)} />
       ) : null}
 
       {payMode && !capabilities ? (

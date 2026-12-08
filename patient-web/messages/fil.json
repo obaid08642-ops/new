@@ -3714,6 +3714,15 @@
     "insuranceSub": "Mula sa naka-save mong profile. Tinatayang coverage hanggang maaprubahan"
   },
   "NursingWeb": {
+    "actionsTitle": "Mga aksyon sa pagbisita",
+    "cancelVisit": "Kanselahin ang pagbisita",
+    "cancelConfirmVisit": "Sigurado ka bang gusto mong kanselahin ang pagbisitang ito?",
+    "keepVisit": "Panatilihin ang pagbisita",
+    "cancelledVisit": "Nakansela ang pagbisita.",
+    "rescheduleVisit": "Baguhin ang oras ng pagbisita",
+    "rescheduleSubmitVisit": "Kumpirmahin ang bagong oras",
+    "rescheduledVisit": "Nailipat ang pagbisita sa bagong oras.",
+    "cancelReasons": { "emergency": "May biglaang pangyayari", "better": "Bumuti na ang pakiramdam ko", "nurse": "Gusto kong magpalit ng nars", "time": "Hindi akma sa akin ang oras", "payment": "May problema sa bayad", "other": "Ibang dahilan" },
     "hubTitle": "Pangangalaga sa bahay",
     "hubLinks": "Mga shortcut ng pangangalaga sa bahay",
     "browseServicesSub": "Tingnan ang mga serbisyo at ang laman ng bawat isa",
@@ -4460,7 +4469,8 @@
       "SELF_PAY_PENDING": "Walang insurance: may babayaran",
       "SELF_PAY_PAID": "Walang insurance: bayad na",
       "CANCELLED": "Nakansela",
-      "unknown": "Hindi available ang status"
+      "unknown": "Hindi available ang status",
+      "APPEAL_PENDING": "Sinusuri ang apela"
     },
     "disclaimer": "Hindi nakikipag-ugnayan ang Nabd+ sa iyong insurer. Ang pasilidad ang humihingi ng pag-apruba sa iyong insurer sa sarili nitong mga sistema at itinatala ang desisyon dito. Ang co-pay mo lang ang babayaran mo.",
     "benefitsEmpty": "Walang benepisyong maipapakita.",
@@ -4531,7 +4541,8 @@
         "REJECTED": "Tinanggihan",
         "SELF_PAY_PENDING": "Walang insurance: may babayaran",
         "SELF_PAY_PAID": "Walang insurance: bayad na",
-        "CANCELLED": "Nakansela ang kahilingan"
+        "CANCELLED": "Nakansela ang kahilingan",
+        "APPEAL_PENDING": "Sinusuri ang apela"
       },
       "lead": {
         "PENDING_PROVIDER_REVIEW": "Humihingi ang pasilidad ng pag-apruba sa iyong insurer. Makikita mo ang desisyon nito rito. Walang sisingilin bago iyon.",
@@ -4541,7 +4552,8 @@
         "REJECTED": "Itinala ng pasilidad na tinanggihan ng iyong insurer ang kahilingan. Maaari kang magpatuloy nang walang insurance.",
         "SELF_PAY_PENDING": "Ito ang halagang babayaran mo nang walang insurance. Tingnan ang mga ligtas na paraan ng pagbabayad para magpatuloy.",
         "SELF_PAY_PAID": "Natanggap na ang bayad mo. Hinihintay ang pag-verify ng bayad.",
-        "CANCELLED": "Nakansela ang kahilingang ito. Walang kailangang gawin."
+        "CANCELLED": "Nakansela ang kahilingang ito. Walang kailangang gawin.",
+        "APPEAL_PENDING": "Naipadala na ang iyong apela. Sinusuri ito ng insurer at dito lalabas ang desisyon."
       },
       "checking": "Hinihintay na itala ng pasilidad ang desisyon nito. Kusang nagre-refresh ang pahinang ito.",
       "amounts": "Mga halaga",
@@ -4573,7 +4585,13 @@
       "payNow": "Pumunta sa ligtas na bayad — {amount}",
       "missingTitle": "Walang hiling sa insurance",
       "missingBody": "Walang nakitang hiling sa insurance para sa booking na ito. Buksan ang mga hiling mo sa pahina ng insurance.",
-      "back": "Bumalik"
+      "back": "Bumalik",
+      "appeal": "Iapela ang pagtanggi",
+      "appealReason": "Bakit dapat suriin itong muli ng insurer?",
+      "appealSubmit": "Ipadala ang apela",
+      "resubmit": "Isumiteng muli ang kahilingan",
+      "cancel": "Kanselahin ang kahilingang ito",
+      "actionFailed": "Paumanhin, may nangyaring mali. Pakisubukang muli."
     },
     "noteCode": {
       "coverage_decided_by_provider": "Ang provider ang magpapasya sa huling coverage kapag sinuri nito ang iyong request.",

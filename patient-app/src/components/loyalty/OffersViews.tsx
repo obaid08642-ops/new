@@ -6,6 +6,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Card, EmptyState } from '../../../../packages/ui-native/src';
 import { ConsultList, ConsultScreen, Gate, Section, ShareGlyph, goBack, useConsultFormat } from '../consult/ConsultKit';
 import { Panel, Pill, Row, rowsOf, useRemote } from '../health/HealthKit';
+import { Glyph } from '../pharmacy/PharmacyKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { apiFetch } from '../../utils/api';
 import { pickLocalized } from '../../utils/localize';
@@ -70,7 +71,7 @@ export function OffersListView() {
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
                 <Price value={o.price} />
                 <Price value={o.old} strike />
-                {typeof o.rating === 'number' ? <Text style={{ ...scale(t, 'meta', 'medium'), color: c.text.secondary }}>{`★ ${num(o.rating, { maximumFractionDigits: 1 })}`}</Text> : null}
+                {typeof o.rating === 'number' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Glyph name="star" size={13} color={c.icon.ratingStar} /><Text style={{ ...scale(t, 'meta', 'medium'), color: c.text.secondary }}>{num(o.rating, { maximumFractionDigits: 1 })}</Text></View> : null}
               </View>
               {o.sponsored ? <Text style={{ ...scale(t, 'tag', 'regular'), color: c.text.tertiary, ...flow }}>{k('offers.sponsored')}</Text> : null}
             </View>
@@ -191,7 +192,7 @@ export function OfferDetailView() {
                       tone="blue"
                       title={p.name ?? ''}
                       subtitle={[p.specialty, p.city].filter(Boolean).join(' — ') || undefined}
-                      caption={typeof p.rating_avg === 'number' && p.rating_avg > 0 ? `★ ${num(p.rating_avg, { maximumFractionDigits: 1 })} (${num(p.rating_count ?? 0)})` : undefined}
+                      caption={typeof p.rating_avg === 'number' && p.rating_avg > 0 ? `${num(p.rating_avg, { maximumFractionDigits: 1 })} (${num(p.rating_count ?? 0)})` : undefined}
                       onPress={p.id ? () => router.push({ pathname: '/consultations/book/[id]', params: { id: p.id } } as unknown as Href) : undefined}
                       last={i === providers.length - 1}
                     />

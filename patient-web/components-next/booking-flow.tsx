@@ -124,13 +124,17 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
     const minutes = Math.round((Date.parse(chosen.end) - Date.parse(chosen.start)) / 60_000);
     return Number.isInteger(minutes) && minutes >= 10 && minutes <= 120 ? minutes : null;
   })();
-  const allowedMethods = visitType === "clinic" ? (["cash", "card", "insurance"] as const) : (["card", "insurance"] as const);
+  // A4-1: server payment policy allows insurance for clinic and home visits
+  // only — online (video) consultations are card-only and the server refuses
+  // insurance for them (payment_method_insurance_not_allowed_for_online_consultation).
+  const allowedMethods = visitType === "clinic" ? (["cash", "card", "insurance"] as const) : visitType === "video" ? (["card"] as const) : (["card", "insurance"] as const);
 
   function pickVisitType(v: VisitType) {
     setVisitType(v);
     // Server policy (mirrors mobile): cash is clinic-only. Never offer a
     // combination the backend rejects with payment_method_not_allowed.
     if (v !== "clinic" && paymentMethod === "cash") setPaymentMethod("card");
+    if (v === "video" && paymentMethod === "insurance") setPaymentMethod("card");
     carriedRef.current = undefined;
     setSelectedSlot(null);
   }

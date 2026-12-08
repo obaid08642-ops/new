@@ -86,7 +86,7 @@ export default async function OfferDetailPage({ params }: Props) {
       id: o.id,
       name: text(o, ["name", "name_ar"]) ?? "",
       line: [text(o, ["specialty", "specialty_ar"]), text(o, ["city", "city_ar"])].filter(Boolean).join(" — "),
-      rating: typeof o.rating_avg === "number" && o.rating_avg > 0 ? `★ ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(o.rating_avg)}${typeof o.rating_count === "number" ? ` (${new Intl.NumberFormat(locale).format(o.rating_count)})` : ""}` : undefined,
+      rating: typeof o.rating_avg === "number" && o.rating_avg > 0 ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(o.rating_avg)}${typeof o.rating_count === "number" ? ` (${new Intl.NumberFormat(locale).format(o.rating_count)})` : ""}` : undefined,
     }];
   });
   const caret = <Icon name={getDirection(locale) === "rtl" ? "caret-left" : "caret-right"} size={18} />;

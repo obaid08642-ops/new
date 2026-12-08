@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 
-import { Button, Radio } from '../../../packages/ui-native/src';
+import { Button, Radio, Segmented } from '../../../packages/ui-native/src';
 import { ConsultScreen, Gate, InfoRow, ResultHero, Section, Sheet, useConsultFormat, type GateStatus } from '../../src/components/consult/ConsultKit';
 import { DayStrip, DoctorHead, SlotGrid, slotsEmptyKey, useDays } from '../../src/components/consult/ConsultBooking';
 import { AmountLine, Block, PlaceRow } from '../../src/components/diagnostics/DiagKit';
@@ -19,6 +19,7 @@ import { isOffline } from '../../src/utils/isOffline';
 import { logError } from '../../src/utils/logger';
 import { paymentIntentHeaders } from '../../src/utils/payment-idempotency';
 import { formatAddressLine, resolveEffectiveAddress } from '../../src/utils/selectedAddress';
+import { parseMembers, type OrderingMember } from '../../src/utils/orderingContext';
 import { riyadhWall } from '../../src/utils/riyadh';
 import {
   choiceFields,
@@ -63,6 +64,14 @@ export default function NursingMegaProfile() {
   // Journey 6: a booking created whose payment did not start. The next tap retries the payment for THIS booking
   // (never a second booking), and the patient is never sent to tracking while it is unpaid.
   const [unpaidBookingId, setUnpaidBookingId] = useState<string | null>(null);
+  // audit5 F-05: who the visit is FOR — the diagnostics ordering picker (GET /family/members); '' is the patient themself
+  const [members, setMembers] = useState<OrderingMember[]>([]);
+  const [memberId, setMemberId] = useState('');
+  useEffect(() => {
+    let live = true;
+    apiFetch<unknown>('/family/members').then((res) => { if (live) setMembers(parseMembers(res)); }).catch(() => { if (live) setMembers([]); });
+    return () => { live = false; };
+  }, []);
   const [dayIndex, setDayIndex] = useState(0);
   // #642: the times are the nurse's own free slots for the chosen day; the id is the slot's ISO start.
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -243,6 +252,8 @@ export default function NursingMegaProfile() {
         service_id: serviceId || undefined,
         service_name_ar: nurse?.service_name_ar || undefined,
         scheduled_at: scheduled.toISOString(),
+        // audit5 F-05: the family member the visit is for, when one is picked (the booker stays the patient)
+        ...(memberId ? { family_member_id: memberId } : {}),
         // the choice exactly as the service offers it (recurrence / hours / shift / period / sessions); the server prices it
         ...choiceFields(options, choice),
         // with coordinates: the nurse navigates to it and the arrival geofence checks against it
@@ -351,6 +362,10 @@ export default function NursingMegaProfile() {
             ) : null}
             {review ? <Text style={{ ...scale(t, 'small', 'regular'), lineHeight: 22, color: c.text.secondary, ...textFlow }}>{`${str(review.user)}: “${str(review.text)}”`}</Text> : null}
           </Block>
+        ) : null}
+
+        {members.length > 0 ? (
+          <Segmented theme={theme} label={k('ordering.ctx.lblWho')} value={memberId} onChange={setMemberId} options={[{ value: '', label: k('ordering.ctx.valMe') }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
         ) : null}
 
         <Section title={k('nur.book.when')}>
