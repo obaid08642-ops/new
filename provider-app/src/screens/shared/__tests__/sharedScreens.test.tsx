@@ -99,8 +99,11 @@ describe('RevenueInsights is one screen with a role header (M4)', () => {
 
 describe('buildProfilePatch sends only what changed (M8)', () => {
   const base = {
-    nameAr: 'د', nameEn: 'Dr', descAr: '', descEn: '', website: '', exp: '5', specialty: 'Cardiology', degree: 'MD', licence: 'LIC-0', clinicImages: ['a'],
+    nameAr: 'د', nameEn: 'Dr', descAr: '', descEn: '', website: '', exp: '5', specialty: 'Cardiology', degree: 'MD', licence: 'LIC-0',
     avatarId: '', pin: { lat: 1, lng: 2 }, radius: '10', fee: '0', active: false, social: '',
+    education: [] as Array<{ university: string; graduation_year: string; fellowship_board: string }>,
+    procedures: [] as Array<{ name_ar: string; name_en: string; price: string }>,
+    followUpPrice: '', followUpWindow: '',
   };
 
   it('is empty when nothing changed', () => {

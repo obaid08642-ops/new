@@ -116,9 +116,10 @@ async function sendPharmacy(data: PharmacyRegData, uploads: Uploader): Promise<v
   });
 
   const docs: string[] = [];
-  if (data.crUri) docs.push(await uploads.file(data.crUri, 'cr'));
-  if (data.mohUri) docs.push(await uploads.file(data.mohUri, 'moh'));
-  if (data.sfdaUri) docs.push(await uploads.file(data.sfdaUri, 'sfda'));
+  const docsTyped: Array<{ doc_type: string; storage_id: string }> = [];
+  if (data.crUri) { const u = await uploads.file(data.crUri, 'cr'); docs.push(u); docsTyped.push({ doc_type: 'commercial_registration', storage_id: u }); }
+  if (data.mohUri) { const u = await uploads.file(data.mohUri, 'moh'); docs.push(u); docsTyped.push({ doc_type: 'facility_license', storage_id: u }); }
+  if (data.sfdaUri) { const u = await uploads.file(data.sfdaUri, 'sfda'); docs.push(u); docsTyped.push({ doc_type: 'other', storage_id: u }); }
 
   // The pharmacy logo goes to its OWN field: it is the brand mark, not a gallery photo.
   let logo: string | undefined;
@@ -139,6 +140,7 @@ async function sendPharmacy(data: PharmacyRegData, uploads: Uploader): Promise<v
       license_expiry_date: data.licenseExpiry,
       tax_number: data.taxNumber,
       license_documents: docs,
+      license_documents_typed: docsTyped,
       logo,
       languages: data.languages,
     });
@@ -352,6 +354,12 @@ function PStep2Legal({ data, update, submitRef, uploads }: StepProps<PharmacyReg
       await ProviderApi.step2({
         license_number: data.crNumber,
         license_documents: [crUrl, mohUrl, sfdaUrl],
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: [
+          crUrl ? { doc_type: 'commercial_registration', storage_id: crUrl } : null,
+          mohUrl ? { doc_type: 'facility_license', storage_id: mohUrl } : null,
+          sfdaUrl ? { doc_type: 'other', storage_id: sfdaUrl } : null,
+        ].filter(Boolean),
       });
       return true;
     } catch (e: any) {

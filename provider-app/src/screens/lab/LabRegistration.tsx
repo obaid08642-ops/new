@@ -107,8 +107,9 @@ const WORK_DAYS = [
 async function sendDiagnostics(data: DiagnosticsRegData, uploads: Uploader): Promise<void> {
   const isRadiology = data.centerType === 'radiology';
   const docs: string[] = [];
-  if (data.crUri) docs.push(await uploads.file(data.crUri, 'cr'));
-  if (data.mohUri) docs.push(await uploads.file(data.mohUri, 'moh'));
+  const docsTyped: Array<{ doc_type: string; storage_id: string }> = [];
+  if (data.crUri) { const u = await uploads.file(data.crUri, 'cr'); docs.push(u); docsTyped.push({ doc_type: 'commercial_registration', storage_id: u }); }
+  if (data.mohUri) { const u = await uploads.file(data.mohUri, 'moh'); docs.push(u); docsTyped.push({ doc_type: 'facility_license', storage_id: u }); }
 
   // Logo goes to its OWN field: it is the brand mark, not a gallery photo.
   let logo: string | undefined;
@@ -176,6 +177,7 @@ async function sendDiagnostics(data: DiagnosticsRegData, uploads: Uploader): Pro
     license_expiry_date: data.licenseExpiry,
     tax_number: data.taxNumber,
     license_documents: docs,
+    license_documents_typed: docsTyped,
     logo,
     languages: data.languages,
   });
@@ -343,7 +345,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         label={tt('labreg.8938d20f')}
         placeholder={tt('labreg.5ca2a0e6')}
         value={data.nameAr} onChange={v => update({ nameAr: v })}
-        icon="⊥" required error={errs.name} caps="words"
+        icon="testTube" required error={errs.name} caps="words"
         returnKey="next" onSubmit={() => nameEnRef.current?.focus()}
       />
       <NInput
@@ -496,6 +498,11 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
       await ProviderApi.step2({
         license_number: data.crNumber,
         license_documents: [crUrl, mohUrl],
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: [
+          crUrl ? { doc_type: 'commercial_registration', storage_id: crUrl } : null,
+          mohUrl ? { doc_type: 'facility_license', storage_id: mohUrl } : null,
+        ].filter(Boolean),
       });
       return true;
     } catch (e: any) {

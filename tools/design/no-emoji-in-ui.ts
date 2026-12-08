@@ -53,12 +53,34 @@ const SKIP_DIRS = new Set([
  * iOS and Android render as emoji. Regional indicators are included so a flag
  * pair is caught; the variation selector and ZWJ are included because they are
  * the glue inside a real emoji.
+ *
+ * Audit5 extension (2026-12-07): the Miscellaneous Technical block
+ * (U+2300–U+23FF — ⏰ U+23F0, ⏱ U+23F1, ⌛, ⌚…) sat outside the ranges, and
+ * five geometric glyphs screens used as stat-card icons (⊥ U+22A5, ◔ U+2594,
+ * ◈ U+25C8, ◎ U+25CE, ◷ U+25F7) were invisible to the rule. Both are covered
+ * now; the glyphs were replaced with vector icons in the same pass. The wider
+ * U+2200–U+22FF / U+2500–U+25FF blocks stay OUT on purpose: they carry
+ * typography this rule must not flag (− U+2212 in prices, ≤, ∞, ▼/◀ carets,
+ * ● map dots). ★ U+2605 stays in ALLOWED only until the brand-pack slice that
+ * replaces the last ★ (provider RealScreens, patient OffersViews /
+ * doctorSummary, web offers / doctor-summary) has landed — removing it from
+ * ALLOWED before then would fail this gate on the not-yet-landed slice; the
+ * one-line removal is recorded in TRACKING.md (audit5 design round).
  */
 const EMOJI =
-  /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{3030}\u{303D}]/u;
+  /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{3030}\u{303D}\u{2300}-\u{23FF}\u{22A5}\u{2594}\u{25C8}\u{25CE}\u{25F7}]/u;
 
 /** Typographic, not pictorial — fine in UI text. */
-const ALLOWED = new Set(['©', '®', '™', '№', '°', '·', '—', '–', '…', '×', '→', '←', '↑', '↓', '↔', '✓', '☑', '★', '☆']);
+const ALLOWED = new Set(['©', '®', '™', '№', '°', '·', '—', '–', '…', '×', '→', '←', '↑', '↓', '↔', '☑', '★', '☆']);
+
+/**
+ * The internal admin console only: ✓ and ⏸ survive there as ornaments on
+ * Arabic text labels whose words carry the full meaning ("✓ اعتماد",
+ * "⏸ إيقاف / تعليق", "يعمل ✓") — audit5 §2.4 classified them as acceptable
+ * typography for an internal tool. In the three client apps a ✓ is an icon
+ * substitute and fails like any other glyph.
+ */
+const ADMIN_ALLOWED = new Set([...ALLOWED, '✓', '⏸']);
 
 interface Finding {
   file: string;
@@ -104,11 +126,12 @@ for (const target of TARGETS) {
     const test = isTestFile(file);
     if (!test) uiFiles += 1;
     const bucket = test ? inTests : findings;
+    const allowedHere = target === 'admin' ? ADMIN_ALLOWED : ALLOWED;
     readFileSync(file, 'utf8')
       .split('\n')
       .forEach((text, index) => {
         for (const char of stripComments(text)) {
-          if (!EMOJI.test(char) || ALLOWED.has(char)) continue;
+          if (!EMOJI.test(char) || allowedHere.has(char)) continue;
           bucket.push({ file: relative(ROOT, file), line: index + 1, text: text.trim(), emoji: char });
           if (!test) perApp[target] += 1;
           break;

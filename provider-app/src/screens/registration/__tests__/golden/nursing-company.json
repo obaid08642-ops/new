@@ -29,6 +29,16 @@
             "https://cdn.test/cr.pdf",
             "https://cdn.test/moh.jpg"
           ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.pdf"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            }
+          ],
           "cr_number": "1010303030",
           "moh_license_number": "MOH-N-5",
           "gender": "female",
@@ -103,6 +113,20 @@
             "https://cdn.test/cr.pdf",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/scfhs.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.pdf"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            }
           ],
           "profile_photo": "https://cdn.test/photo.jpg"
         }
