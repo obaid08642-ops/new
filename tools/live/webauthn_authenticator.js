@@ -12,8 +12,9 @@
  * a P-256 key pair that performs exactly the cryptographic operations a
  * Touch ID / Face ID authenticator performs (the same byte formats as the
  * backend's own test double, backend/src/modules/auth/passkey.fake-authenticator.ts),
- * enrolled through the product's own enrolment endpoints by
- * tools/live/enroll_passkeys.js and used by tools/live/webauthn_assert.js.
+ * provisioned into the gate database by tools/live/seed_passkey_db.js
+ * (which writes the credential row finishEnrollment would write, from this
+ * module's keypair) and used by tools/live/webauthn_assert.js.
  *
  * The private key NEVER enters the repo: it lives in a per-run key file
  * (default /tmp/nabd-live-passkeys.json, mode 0600, path override

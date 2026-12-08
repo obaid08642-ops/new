@@ -92,22 +92,29 @@ ensure_backend() {
 ensure_backend || { echo "backend NOT RUNNING at setup — stopping the gate"; annotate_setup_fail backend "backend did not answer /api/v1/health/liveness at setup (restart attempted, see /tmp/gate-backend.log)"; exit 1; }
 setup_step admin-seed node "$ROOT/tools/live/seed_admin.js" || { echo "admin seed FAILED — stopping the gate at setup"; exit 1; }
 # Passkeys for the gate admins (audit5 S1 made @StepUp() fail closed for accounts with none, and an
-# enrolled admin's login itself requires the passkey): enrol the gate's software authenticator through
-# the product's own enrolment endpoints, so the journeys complete real passkey login + step-up
-# ceremonies (tools/live/lib.py). The RP id/origin must match the backend's — start-backend.sh exports
-# the same defaults for the stack it starts, and the step shells here do not inherit them.
+# enrolled admin's login itself requires the passkey): seed the gate's software-authenticator
+# credential straight into the database (seed_passkey_db.js — the row finishEnrollment would write,
+# from the key file's own keypair), so the journeys complete real passkey login + step-up
+# ceremonies (tools/live/lib.py) against the REAL verification path. v6 replaced the enrolment
+# ceremony (enroll_passkeys.js, kept in the tree) as the provisioning route: in CI the ceremony
+# enrolled successfully yet the credential it left behind failed login verification on every
+# shard, for a runtime-data reason only the backend job log names — the DB seed writes the row
+# from the backend's own insert literals, so the stored credential is the key file's credential
+# by construction (see seed_passkey_db.js's header). The RP id/origin must match the backend's —
+# start-backend.sh exports the same defaults for the stack it starts, and the step shells here
+# do not inherit them.
 export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
 export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
 export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
 # 7C-C3 (v4: moved above the setup seeds — these exports used to sit after the
-# legal seeds, so enroll_passkeys.js never saw them from the shell and ran on
-# its own defaults): the backend network gate is active, so every admin call
+# legal seeds, so the setup scripts never saw them from the shell and ran on
+# their own defaults): the backend network gate is active, so every admin call
 # must present the same shared secret the backend was started with (see
 # start-backend.sh), and the same enrolled device id the Python harness sends.
 export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
 export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
 export NABD_ADMIN_DEVICE="${NABD_ADMIN_DEVICE:-live-gate-owner-macbook-01}"
-setup_step enrolment node "$ROOT/tools/live/enroll_passkeys.js" || { echo "passkey enrolment FAILED — stopping the gate at setup: without an enrolled passkey every @StepUp() journey would 403, and the enrolment error above names the leg that failed"; exit 1; }
+setup_step passkey-seed node "$ROOT/tools/live/seed_passkey_db.js" || { echo "passkey DB seed FAILED — stopping the gate at setup: without a seeded passkey credential every @StepUp() journey would 403 and every admin login would demand a passkey the harness does not hold; the seed error above names the leg that failed"; exit 1; }
 # The site's policy pages need their published texts before any journey opens them. The texts are
 # published straight into the database first (seed_legal_db.js — test data, test database only):
 # the API path (seed_legal.py) publishes through a @StepUp() PUT, so it cannot be the thing that

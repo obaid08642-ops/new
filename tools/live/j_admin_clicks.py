@@ -35,7 +35,7 @@ def main():
     import j_admin
     from lib import mail_code, enroll_device_flow, browser_passkey_authenticator
 
-    journey('admin clicks: login through the browser (passkey enrolled at gate setup)')
+    journey('admin clicks: login through the browser (passkey seeded at gate setup)')
     try:
         pw = sync_playwright().start()
         # CHROMIUM: a preinstalled browser (e.g. /opt/pw-browsers/chromium) when the bundled one is absent.
@@ -58,9 +58,9 @@ def main():
     if len(_dev) >= 16:
         ctx.add_cookies([{'name': 'admin_device', 'value': _dev, 'domain': '127.0.0.1', 'path': '/'}])
     page = ctx.new_page()
-    # The gate admin's login is a passkey ceremony now (enroll_passkeys.js enrolled one at gate
-    # setup): give this browser the same credential as a virtual authenticator before the form is
-    # driven, so the page's passkey step completes like a real admin's Touch ID would.
+    # The gate admin's login is a passkey ceremony now (seed_passkey_db.js seeded the credential
+    # at gate setup): give this browser the same credential as a virtual authenticator before the
+    # form is driven, so the page's passkey step completes like a real admin's Touch ID would.
     if not browser_passkey_authenticator(ctx, page, EMAIL):
         browser.close()
         pw.stop()

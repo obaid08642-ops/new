@@ -104,11 +104,11 @@ def login(email=EMAIL, password=PASSWORD):
     t0 = time.time()
     r = w.post('/api/admin/auth/login', {'identifier': email, 'password': password})
     if r.status == 202 and r.get('requires_passkey'):
-        # The gate setup enrolled a passkey for this account (enroll_passkeys.js), and an enrolled
-        # admin's login has no OTP fallback: the only way in is the passkey ceremony — the same one
-        # the login page performs with a hardware authenticator, answered here by the gate's
-        # software authenticator.
-        step('credentials -> 202 requires_passkey (passkey enrolled at gate setup)', True, '')
+        # The gate setup seeded a passkey credential for this account (seed_passkey_db.js), and an
+        # enrolled admin's login has no OTP fallback: the only way in is the passkey ceremony — the
+        # same one the login page performs with a hardware authenticator, answered here by the
+        # gate's software authenticator.
+        step('credentials -> 202 requires_passkey (passkey seeded at gate setup)', True, '')
         assertion = webauthn_assertion(email, (r.get('passkey_options') or {}).get('challenge'))
         step('software authenticator answered the login challenge', bool(assertion),
              'no enrolled passkey in the gate key file')

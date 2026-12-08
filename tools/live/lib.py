@@ -8,9 +8,9 @@ import json, os, re, time, uuid, urllib.request, urllib.error, urllib.parse
 
 BASE = os.environ.get('NABD_API', 'http://127.0.0.1:8002/api/v1')
 MAIL = os.environ.get('NABD_MAIL', '/tmp/nabd-mail.jsonl')
-# Passkeys for the gate admins. run_gate.sh enrols a software authenticator for admin@nabd.test +
-# owner@nabd.test through the product's own enrolment endpoints (tools/live/enroll_passkeys.js) right after
-# seed_admin.js, and keeps the private key in this per-run file — never in the repo. An enrolled account
+# Passkeys for the gate admins. run_gate.sh seeds a software-authenticator credential for
+# admin@nabd.test + owner@nabd.test straight into the database (tools/live/seed_passkey_db.js) right
+# after seed_admin.js, and keeps the private key in this per-run file — never in the repo. An enrolled account
 # meets two ceremonies the password-only seed never had: passkey login (auth.service.ts gives an admin
 # WITH a passkey no OTP fallback) and step-up (@StepUp() routes; audit5 S1 refuses an account with no
 # passkey outright). The helpers below complete both, the way the real admin client does.
@@ -269,7 +269,7 @@ def mail_to(to, since, timeout=10):
 
 def passkey_entry(email):
     """The enrolled software-authenticator record for a gate account (key file written by
-    enroll_passkeys.js), or None when this run has none for the account."""
+    seed_passkey_db.js), or None when this run has none for the account."""
     try:
         with open(PASSKEY_FILE, encoding='utf8') as f:
             return (json.load(f).get('accounts') or {}).get((email or '').lower())
@@ -332,7 +332,7 @@ def browser_passkey_authenticator(ctx, page, email):
     entry = passkey_entry(email)
     if not entry:
         step('browser passkey: enrolled credential present for the virtual authenticator', False,
-             f'no passkey for {email} in {PASSKEY_FILE} (enroll_passkeys.js runs at gate setup)')
+             f'no passkey for {email} in {PASSKEY_FILE} (seed_passkey_db.js runs at gate setup)')
         return False
     try:
         with open(PASSKEY_FILE, encoding='utf8') as f:
