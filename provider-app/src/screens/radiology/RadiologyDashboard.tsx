@@ -12,7 +12,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { NBtn, NCard, NInput, NStatCard, NAvatar, NBadge, NHeader, NScroll, NSecHeader, NBottomNav, NSheet, NPriceInput, NEmpty } from '../../components/ui';
 import { IBg, I } from '../../components/icons';
 import { SP, R, FS, FW, C } from '../../constants';
-import { ProviderWalletScreen, WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, ProviderProfileEditor, CertificatesConfigScreen } from '../shared/SharedScreens';
+import { ProviderWalletScreen, WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, ProviderProfileEditor, CertificatesConfigScreen, SupportCenter } from '../shared/SharedScreens';
 import { InsuranceRequestsScreen } from '../shared/InsuranceRequestsScreen';
 import { StoredFileScan } from '../../components/StoredFileScan';
 import { MyServicesScreen } from '../shared/MyServicesScreen';
@@ -94,6 +94,7 @@ export function RadiologyDashboardNavigator({ onLogout }: { onLogout: () => void
       <Stack.Screen name="withdrawal_workflow">{({ navigation }: any) => <WithdrawalWorkflow onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="medical_jobs">{({ navigation }: any) => <MedicalJobsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="drug_index">{({ navigation }: any) => <MedicalDrugIndexScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+      <Stack.Screen name="support">{({ navigation }: any) => <SupportCenter onBack={() => navigation.goBack()} />}</Stack.Screen>
     </Stack.Navigator>
   );
 }
@@ -189,10 +190,10 @@ function RadiologyHome({ onNav }: { onNav: (s: string, p?: any) => void }) {
     <NScroll refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={tokens.mintDeep} />}>
       <NHeader title={tt('raddash.c91b6ae4')} right={<TouchableOpacity onPress={() => onNav('wallet')} style={{ padding: SP.sm }}><I name="wallet" size={24} color={theme.primary} /></TouchableOpacity>} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.xl }}>
-        <NStatCard icon="◎" label={tt('raddash.2b732962')} value={String(stats.todayCount)} color={tokens.mintDeep} style={{ width: '47%' }} />
-        <NStatCard icon="◔" label={tt('raddash.8422efb8')} value={String(stats.inScanCount)} color={tokens.warning} style={{ width: '47%' }} />
+        <NStatCard icon="scan" label={tt('raddash.2b732962')} value={String(stats.todayCount)} color={tokens.mintDeep} style={{ width: '47%' }} />
+        <NStatCard icon="hourglass" label={tt('raddash.8422efb8')} value={String(stats.inScanCount)} color={tokens.warning} style={{ width: '47%' }} />
         <NStatCard icon="check" label={tt('raddash.a78b4dfb')} value={String(stats.completedCount)} color={tokens.success} style={{ width: '47%' }} />
-        <NStatCard icon="◈" label={tt('raddash.625c26e2')} value={String(stats.revenue)} unit={tt('raddash.a629499b')} color={tokens.mintDeep} style={{ width: '47%' }} />
+        <NStatCard icon="money" label={tt('raddash.625c26e2')} value={String(stats.revenue)} unit={tt('raddash.a629499b')} color={tokens.mintDeep} style={{ width: '47%' }} />
       </View>
       <NSecHeader title={tt('raddash.42d2477b')} />
       <RadiologyInboxList orders={orders.slice(0, 6)} loading={loading} emptyTitle={tt('raddash.29e6d31b')} onOpen={(o) => onNav('order_detail', o)} />
@@ -611,6 +612,27 @@ function AvailabilityScheduleTab() {
   const [eveningTo, setEveningTo] = useState('22:00');
   const [emergencyAvailable, setEmergencyAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [hasPending, setHasPending] = useState(false);
+
+  // A5-N2: open on the centre's REAL schedule — the approved radiology_schedule the slot
+  // engine uses (GET /radiology/catalog/my-schedule), or the still-pending update if one is
+  // waiting for review. The hardcoded Sun–Thu defaults remain only as the first-run state
+  // for a centre that has never saved a schedule.
+  useEffect(() => {
+    client.get('/radiology/catalog/my-schedule')
+      .then((res: any) => {
+        const s = res?.data?.pending || res?.data?.schedule;
+        if (res?.data?.pending) setHasPending(true);
+        if (!s) return;
+        if (Array.isArray(s.working_days) && s.working_days.length === 7) setWorkingDays(s.working_days.map((d: any) => d === true));
+        if (s.morning_shift?.from) setMorningFrom(String(s.morning_shift.from));
+        if (s.morning_shift?.to) setMorningTo(String(s.morning_shift.to));
+        if (s.evening_shift?.from) setEveningFrom(String(s.evening_shift.from));
+        if (s.evening_shift?.to) setEveningTo(String(s.evening_shift.to));
+        setEmergencyAvailable(s.emergency_available === true);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const handleSave = async () => {
     setSaving(true);
@@ -621,6 +643,9 @@ function AvailabilityScheduleTab() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: SP.lg, paddingBottom: 120 }}>
       <NHeader title={tt('raddash.30c7d077')} />
+      {hasPending && (
+        <Text style={{ fontSize: FS.xs, color: theme.warn, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>{tt('radSchedule.pendingNote')}</Text>
+      )}
       <NSecHeader title={tt('raddash.71237ac3')} />
       <NCard style={{ marginBottom: SP.lg }}>
         {DAYS_AR.map((day, i) => <TouchableOpacity key={i} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SP.md, borderBottomWidth: i < 6 ? 1 : 0, borderColor: theme.border }} onPress={() => setWorkingDays(prev => { const n = [...prev]; n[i] = !n[i]; return n; })}><Text style={{ fontSize: FS.sm, color: theme.text }}>{AR ? day : DAYS_EN[i]}</Text><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: workingDays[i] ? tokens.mintDeep : theme.surface2, borderWidth: 2, borderColor: workingDays[i] ? tokens.mintDeep : theme.border, alignItems: 'center', justifyContent: 'center' }}>{workingDays[i] && <I name="check" size={12} color={C.white} />}</View></TouchableOpacity>)}
@@ -666,6 +691,9 @@ function RadiologySettingsScreen({ onLogout, onNav }: { onLogout: () => void; on
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.md }}>{tt('raddash.61bcd49d')}</Text>
         <NBtn label={tt('raddash.0e14b12f')} variant="outline" onPress={() => onNav && onNav('drug_index')} />
         <NBtn label={tt('raddash.ebb9f1de')} variant="outline" onPress={() => onNav && onNav('medical_jobs')} style={{ marginTop: SP.sm }} />
+      </NCard>
+      <NCard style={{ marginBottom: SP.md }}>
+        <NBtn label={tt('support.open')} variant="outline" onPress={() => onNav && onNav('support')} />
       </NCard>
       <NCard style={{ marginBottom: SP.md }}><MyContractRow /></NCard>
       <NCard style={{ marginTop: SP.xl }}><NBtn label={tt('raddash.b2a19694')} onPress={onLogout} style={{ backgroundColor: tokens.error, borderColor: tokens.error }} /></NCard>

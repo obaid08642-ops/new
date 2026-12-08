@@ -35,7 +35,7 @@ export function MedicalJobsDetail({ ctx }: any) {
       return (
         <View style={{ flex: 1, backgroundColor: theme.bg }}>
           {/* Modern Header without double padding */}
-          <View style={{ backgroundColor: selectedJob.type === 'offer' ? theme.primary : theme.success, padding: SP.lg, paddingBottom: SP.xl, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, shadowColor: tokens.text, shadowOffset: {width:0, height:6}, shadowOpacity: 0.15, shadowRadius: 10, elevation: 5 }}>
+          <View style={{ backgroundColor: selectedJob.type === 'offer' ? theme.primary : theme.success, padding: SP.lg, paddingTop: Math.max(insets.top, SP.lg), paddingBottom: SP.xl, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, shadowColor: tokens.text, shadowOffset: {width:0, height:6}, shadowOpacity: 0.15, shadowRadius: 10, elevation: 5 }}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <TouchableOpacity onPress={() => setSelectedJob(null)} style={{ padding: SP.sm, backgroundColor: withAlpha(tokens.primaryFg, 0.25), borderRadius: R.full }}>
                 <I name={AR ? 'chevronRight' : 'chevronLeft'} size={24} color={C.white} />
@@ -90,7 +90,7 @@ export function MedicalJobsDetail({ ctx }: any) {
             </View>
           </ScrollView>
 
-          <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: SP.xl, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border, shadowColor: tokens.text, shadowOffset:{width:0,height:-4}, shadowOpacity:0.05, elevation: 10 }}>
+          <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: SP.xl, paddingBottom: Math.max(insets.bottom, SP.xl), backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border, shadowColor: tokens.text, shadowOffset:{width:0,height:-4}, shadowOpacity:0.05, elevation: 10 }}>
             <TouchableOpacity onPress={() => setApplyVisible(true)} style={{ backgroundColor: selectedJob.contact === 'whatsapp' ? tokens.success : theme.primary, padding: SP.lg, borderRadius: R.full, alignItems: 'center', flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'center', gap: SP.md }}>
               <I name={selectedJob.contact === 'whatsapp' ? "phone" : "send"} size={24} color={C.white} />
               <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: C.white }}>

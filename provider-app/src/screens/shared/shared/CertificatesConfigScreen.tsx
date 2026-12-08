@@ -35,6 +35,7 @@ import { scanStateOfUpload } from '../../../utils/scanStatus';
 export function CertificatesConfigScreen({ onBack }: { onBack: () => void }) {
   const uploadsOn = useUploadsEnabled();
  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
+ const { user } = useAuth();
 
  const DOC_LABELS: Record<string, { ar: string; en: string }> = {
  national_id: { ar: 'الهوية الوطنية', en: 'National ID' },
@@ -47,8 +48,14 @@ export function CertificatesConfigScreen({ onBack }: { onBack: () => void }) {
  facility_license: { ar: 'ترخيص المنشأة (وزارة الصحة)', en: 'Facility License (MOH)' },
  professional_cv: { ar: 'السيرة الذاتية المهنية', en: 'Professional CV' },
  profile_photo: { ar: 'الصورة الشخصية', en: 'Profile Photo' },
+ // A2-4/U-33: the three optional doctor certificates from the backend enum — they had no
+ // label and no upload entry point here, so they could only ever arrive as 'other'.
+ academic_certificate: { ar: 'الشهادة الأكاديمية', en: 'Academic Certificate' },
+ board_certificate: { ar: 'شهادة البورد', en: 'Board Certificate' },
+ malpractice_insurance: { ar: 'تأمين الأخطاء الطبية', en: 'Malpractice Insurance' },
  other: { ar: 'مستند آخر', en: 'Other Document' },
  };
+ const OPTIONAL_DOCTOR_CERTS = ['academic_certificate', 'board_certificate', 'malpractice_insurance'];
  const docLabel = (t: string) => { const l = DOC_LABELS[t]; return l ? (AR ? l.ar : l.en) : t; };
 
  const [docs, setDocs] = useState<any[]>([]);
@@ -197,6 +204,35 @@ export function CertificatesConfigScreen({ onBack }: { onBack: () => void }) {
  onPress={() => pickAndUpload(t)}
  />
 ) : <UploadsUnavailable />}
+ </View>
+ </NCard>
+ ))}
+ </>
+ )}
+
+ {/* A2-4/U-33: optional doctor certificates can be uploaded proactively (they are never in
+     the required `missing` list). Shown to doctors only; types already on file are skipped —
+     re-uploads of an existing type ride the rejected/needs-replacement button above. */}
+ {(user as any)?.providerType === 'doctor' && OPTIONAL_DOCTOR_CERTS.some(t => !docs.some((d: any) => d.doc_type === t)) && (
+ <>
+ <NSecHeader title={tt('certs.optionalTitle')} />
+ {OPTIONAL_DOCTOR_CERTS.filter(t => !docs.some((d: any) => d.doc_type === t)).map((t: string) => (
+ <NCard key={t} style={{ marginBottom: SP.sm }}>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, flex: 1, textAlign: AR ? 'right' : 'left' }}>{docLabel(t)}</Text>
+ <NBadge label={tt('certs.optionalBadge')} variant="default" size="xs" />
+ </View>
+ <View style={{ marginTop: SP.sm }}>
+ {uploadsOn ? (
+ <NBtn
+ label={uploading && pendingDocType === t ? (tt('cert.0ae826e9')) : (tt('cert.37988192'))}
+ size="sm"
+ variant="outline"
+ loading={uploading && pendingDocType === t}
+ disabled={uploading}
+ onPress={() => pickAndUpload(t)}
+ />
+ ) : <UploadsUnavailable />}
  </View>
  </NCard>
  ))}

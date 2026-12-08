@@ -80,6 +80,53 @@ export function PatientFileScreen({ patient, onBack }:
  { k:'allergies',ar:'الحساسية', en:'Allergies' },
  ];
 
+ // Tab data (DOC-03): each tab loads its real source the first time it is opened.
+ // Visits  ← GET /care/appointments (this doctor's appointments, filtered to this patient)
+ // Rx      ← GET /prescriptions/doctor/mine?patient_id= (server-side patient filter)
+ // Labs    ← GET /provider/reports/inbound (rows now carry patient_id; filtered to this patient)
+ // Allergies has no provider-readable medical-profile endpoint (the backend refuses it without an
+ // approved consent contract), so the tab renders the allergy list the queue/booking row itself
+ // carries — the same real data the overview shows — never an invented profile.
+ const [visits, setVisits] = useState<any[] | null>(null);
+ const [rxList, setRxList] = useState<any[] | null>(null);
+ const [labReports, setLabReports] = useState<any[] | null>(null);
+
+ useEffect(() => {
+   if (!patientId) return;
+   if (activeSection === 'visits' && visits === null) {
+     client.get('/care/appointments')
+       .then((res: any) => {
+         const rows = Array.isArray(res?.data) ? res.data : (res?.data?.items || []);
+         setVisits(rows.filter((a: any) => String(a?.patient_id || '') === patientId)
+           .sort((a: any, b: any) => new Date(b?.slot_start || b?.createdAt || 0).getTime() - new Date(a?.slot_start || a?.createdAt || 0).getTime()));
+       })
+       .catch(() => setVisits([]));
+   }
+   if (activeSection === 'rx' && rxList === null) {
+     client.get(`/prescriptions/doctor/mine?patient_id=${encodeURIComponent(patientId)}`)
+       .then((res: any) => setRxList(Array.isArray(res?.data) ? res.data : (res?.data?.items || [])))
+       .catch(() => setRxList([]));
+   }
+   if (activeSection === 'labs' && labReports === null) {
+     client.get('/provider/reports/inbound')
+       .then((res: any) => {
+         const rows = Array.isArray(res?.data) ? res.data : [];
+         setLabReports(rows.filter((r: any) => String(r?.patient_id || '') === patientId));
+       })
+       .catch(() => setLabReports([]));
+   }
+ }, [activeSection, patientId, visits, rxList, labReports]);
+
+ const rxSummary = (r: any) => {
+   const items: any[] = Array.isArray(r?.items) ? r.items : (Array.isArray(r?.erx) ? r.erx : []);
+   const names = items.map((i: any) => i?.name_en || i?.name_ar || i?.medicine_name || i?.name || '').filter(Boolean);
+   return { count: items.length, names: names.slice(0, 3).join(' · ') };
+ };
+
+ const allergyList: string[] = []
+   .concat(patient?.patient_allergies ?? patient?.allergies ?? [])
+   .map((a: any) => String(a || '').trim()).filter(Boolean);
+
  async function persistCrm(patch: any) {
    if (!patientId) return;
    try {
@@ -353,11 +400,96 @@ export function PatientFileScreen({ patient, onBack }:
  )}
 
  {activeSection === 'visits' && (
- <NCard>
- <Text style={{ color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>
- {t('pa3.patientFile.2')}
+ <View style={{ gap: SP.md }}>
+ {visits === null ? (
+ <ActivityIndicator color={theme.primary} style={{ marginTop: SP.xl }} />
+ ) : visits.length === 0 ? (
+ <NEmpty icon="calendar" title={tt('patientFile.noVisits')} />
+ ) : visits.map((a: any) => (
+ <NCard key={String(a.id)} style={{ padding: SP.lg }}>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
+ {a.slot_start ? new Date(a.slot_start).toLocaleString(AR ? 'ar-SA-u-ca-gregory' : 'en-GB') : '—'}
+ </Text>
+ <NBadge label={String(a.status || '')} variant="primary" size="xs" />
+ </View>
+ {(a.visit_type || a.mode || a.type) ? (
+ <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
+ {String(a.visit_type || a.mode || a.type)}
+ </Text>
+ ) : null}
+ </NCard>
+ ))}
+ </View>
+ )}
+
+ {activeSection === 'rx' && (
+ <View style={{ gap: SP.md }}>
+ {rxList === null ? (
+ <ActivityIndicator color={theme.primary} style={{ marginTop: SP.xl }} />
+ ) : rxList.length === 0 ? (
+ <NEmpty icon="document" title={tt('patientFile.noRx')} />
+ ) : rxList.map((r: any) => {
+ const line = rxSummary(r);
+ return (
+ <NCard key={String(r.id)} style={{ padding: SP.lg }}>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text, flex: 1, textAlign: AR ? 'right' : 'left' }}>
+ {line.names || tt('patientFile.noRx')}
+ </Text>
+ {r.status ? <NBadge label={String(r.status)} variant="primary" size="xs" /> : null}
+ </View>
+ <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
+ {[line.count ? `${line.count} ×` : '', r.diagnosis || '', r.createdAt ? new Date(r.createdAt).toLocaleDateString(AR ? 'ar-SA-u-ca-gregory' : 'en-GB') : ''].filter(Boolean).join(' · ')}
  </Text>
  </NCard>
+ );
+ })}
+ </View>
+ )}
+
+ {activeSection === 'labs' && (
+ <View style={{ gap: SP.md }}>
+ {labReports === null ? (
+ <ActivityIndicator color={theme.primary} style={{ marginTop: SP.xl }} />
+ ) : labReports.length === 0 ? (
+ <NEmpty icon="document" title={tt('patientFile.noLabs')} />
+ ) : labReports.map((r: any) => (
+ <NCard key={String(r.id)} style={{ padding: SP.lg }}>
+ <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text, flex: 1, textAlign: AR ? 'right' : 'left' }}>
+ {r.test_name || '—'}
+ </Text>
+ <NBadge label={r.kind === 'RADIOLOGY' ? tt('patientFile.kindRadiology') : tt('patientFile.kindLab')} variant="primary" size="xs" />
+ </View>
+ <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.xs }}>
+ {[r.status || '', (r.published_at || r.created_at) ? new Date(r.published_at || r.created_at).toLocaleDateString(AR ? 'ar-SA-u-ca-gregory' : 'en-GB') : ''].filter(Boolean).join(' · ')}
+ </Text>
+ {r.report_url ? (
+ <TouchableOpacity onPress={() => { Linking.openURL(String(r.report_url)).catch(() => {}); }} style={{ marginTop: SP.sm }}>
+ <Text style={{ fontSize: FS.sm, color: theme.primary, fontWeight: FW.semi, textAlign: AR ? 'right' : 'left' }}>{tt('patientFile.viewReport')}</Text>
+ </TouchableOpacity>
+ ) : null}
+ </NCard>
+ ))}
+ </View>
+ )}
+
+ {activeSection === 'allergies' && (
+ <View style={{ gap: SP.md }}>
+ {allergyList.length === 0 ? (
+ <NEmpty icon="shield" title={tt('patientFile.noAllergies')} sub={tt('patientFile.allergiesNote')} />
+ ) : (
+ <>
+ <NCard style={{ padding: SP.lg, gap: SP.sm }}>
+ {allergyList.map((a, i) => (
+ <Text key={i} style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text, textAlign: AR ? 'right' : 'left' }}>• {a}</Text>
+ ))}
+ </NCard>
+ <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{tt('patientFile.allergiesNote')}</Text>
+ </>
+ )}
+ </View>
  )}
  </NScroll>
  </View>

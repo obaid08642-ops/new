@@ -53,6 +53,7 @@ import { PatientFileScreen } from './PatientFileScreen';
 // SCHEDULE TAB
 // ══════════════════════════════════════════════════════════════════════════════
 export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: any) => void }) {
+ const insets = useSafeAreaInsets();
  const { theme } = useTheme();
  const { lang, t: tt } = useLang();
  const AR = lang === 'ar';
@@ -100,7 +101,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
 
  return (
  <View style={{ flex: 1, backgroundColor: theme.bg }}>
- <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+ <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
  <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>
  {tt('docsched.cb42afbf')}
  </Text>

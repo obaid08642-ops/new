@@ -50,6 +50,26 @@ function claimGroup(state: string): 'pending' | 'approved' | 'rejected' {
   }
 }
 
+/** One queue row as the hub renders it.
+ *  FAC-16: the claim payload carries NO diagnosis code anywhere (the InsuranceServiceRequest
+ *  schema has no diagnosis/icd field and createRequest writes none), so the old hardcoded
+ *  `diagCode: '—'` presented a fabricated field as data. The row shows the real service type
+ *  the payload does carry instead. */
+function mapClaim(r: any) {
+  const amount = Number(r.price) || 0;
+  const insurerShare = typeof r.insurer_share === 'number' ? r.insurer_share : null;
+  return {
+    id: r.id, patient: r.patient_name || '—',
+    company: r.company_name || '—', plan: r.plan || '—',
+    amount,
+    // what the patient pays; the list shows amount - deductible, the insurer's share
+    deductible: insurerShare !== null ? Math.max(0, amount - insurerShare) : (Number(r.copay_amount) || 0),
+    status: claimGroup(r.state),
+    date: String(r.createdAt || '').slice(0, 10),
+    serviceType: r.service_type || r.booking_kind || '—',
+  };
+}
+
 export function InsuranceClaimsHubScreen({ onBack }: { onBack: () => void }) {
  const { theme } = useTheme();
  const { lang, t: tt } = useLang();
@@ -62,21 +82,49 @@ export function InsuranceClaimsHubScreen({ onBack }: { onBack: () => void }) {
  useEffect(() => {
    // scope=all: open AND decided claims (the default queue only lists the open ones, so Approved/Rejected were always empty).
    client.get('/insurance/requests/provider/queue', { params: { scope: 'all' } })
-     .then((res: any) => setClaims((Array.isArray(res.data) ? res.data : []).map((r: any) => {
-       const amount = Number(r.price) || 0;
-       const insurerShare = typeof r.insurer_share === 'number' ? r.insurer_share : null;
-       return {
-         id: r.id, patient: r.patient_name || '—',
-         company: r.company_name || '—', plan: r.plan || '—',
-         amount,
-         // what the patient pays; the list shows amount - deductible, the insurer's share
-         deductible: insurerShare !== null ? Math.max(0, amount - insurerShare) : (Number(r.copay_amount) || 0),
-         status: claimGroup(r.state),
-         date: String(r.createdAt || '').slice(0, 10), diagCode: '—',
-       };
-     })))
+     .then((res: any) => setClaims((Array.isArray(res.data) ? res.data : []).map(mapClaim)))
      .catch(() => setClaims([]));
  }, []);
+
+ // FAC-03: the decide endpoint existed but no facility screen called it — the hub was view-only.
+ // Same contract the shared InsuranceRequestsScreen uses: POST /insurance/requests/:id/decide with
+ // DecideDto { decision, approval_ref (required to approve), copay_percent 1-99 (partial), reason (reject) }.
+ const [decApprovalRef, setDecApprovalRef] = useState('');
+ const [decCopayPct, setDecCopayPct] = useState('');
+ const [decReason, setDecReason] = useState('');
+ const [deciding, setDeciding] = useState(false);
+ const toggleClaim = (id: string) => {
+   setDecApprovalRef(''); setDecCopayPct(''); setDecReason('');
+   setExpandedClaim(expandedClaim === id ? null : id);
+ };
+ const decide = async (claim: any, mode: 'approve_full' | 'approve_partial' | 'reject') => {
+   const body: any = { decision: mode };
+   if (mode === 'approve_full' || mode === 'approve_partial') {
+     if (!decApprovalRef.trim()) { show(tt('ins.38103dfd'), 'error'); return; }
+     body.approval_ref = decApprovalRef.trim();
+   }
+   if (mode === 'approve_partial') {
+     const pct = Number(decCopayPct);
+     if (!pct || pct <= 0 || pct >= 100) { show(tt('ins.a1a03089'), 'error'); return; }
+     body.copay_percent = pct;
+   }
+   if (mode === 'reject') {
+     if (!decReason.trim()) { show(tt('ins.ae5f1efa'), 'error'); return; }
+     body.reason = decReason.trim();
+   }
+   setDeciding(true);
+   try {
+     const res: any = await client.post(`/insurance/requests/${claim.id}/decide`, body);
+     const updated = res?.data ?? res;
+     if (updated && updated.id) setClaims(prev => prev.map(c => c.id === claim.id ? mapClaim({ ...updated, patient_name: updated.patient_name ?? claim.patient, company_name: updated.company_name ?? claim.company, plan: updated.plan ?? claim.plan }) : c));
+     setExpandedClaim(null);
+     show(tt('ins.168a8019'), 'success');
+   } catch (e: any) {
+     show(e?.response?.data?.message || e?.message || (tt('ins.d69aa40c')), 'error');
+   } finally {
+     setDeciding(false);
+   }
+ };
 
  const filtered = statusFilter === 'all' ? CLAIMS : CLAIMS.filter(c => c.status === statusFilter);
  const totalAmt = CLAIMS.filter(c=>c.status==='approved').reduce((a,c)=>a+c.amount-c.deductible,0);
@@ -124,7 +172,7 @@ export function InsuranceClaimsHubScreen({ onBack }: { onBack: () => void }) {
  />
  </View>
  <View style={{ flexDirection: AR?'row-reverse':'row', justifyContent:'space-between' }}>
- <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{claim.company} · {claim.plan} · {claim.diagCode}</Text>
+ <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{claim.company} · {claim.plan} · {claim.serviceType}</Text>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.primary }}>
  {(claim.amount - claim.deductible).toLocaleString()} {tt('sxc.a629499b')}
  </Text>
@@ -137,13 +185,26 @@ export function InsuranceClaimsHubScreen({ onBack }: { onBack: () => void }) {
  {claim.status === 'pending' && (
  <View style={{ flexDirection: AR?'row-reverse':'row', gap: SP.sm, marginTop: SP.md }}>
  <NBtn label={expandedClaim === claim.id ? (tt('sxc.e13c7dff')) : (tt('sxc.add2742d'))} size="xs" full={false}
- style={{ paddingHorizontal: SP.lg }} onPress={() => setExpandedClaim(expandedClaim === claim.id ? null : claim.id)} />
+ style={{ paddingHorizontal: SP.lg }} onPress={() => toggleClaim(claim.id)} />
  </View>
  )}
  {expandedClaim === claim.id && (
  <View style={{ marginTop: SP.sm, paddingTop: SP.sm, borderTopWidth: 1, borderTopColor: theme.border }}>
  <Text style={{ fontSize: FS.xs, color: theme.textSub }}>{tt('sxc.98a9ddda')} {claim.patient} · {tt('sxc.bf442746')} {claim.company} · {tt('sxc.2a543760')} {claim.plan}</Text>
  <Text style={{ fontSize: FS.xs, color: theme.textSub }}>{tt('sxc.c2530727')} {(claim.amount - claim.deductible).toLocaleString()} {tt('sxc.a629499b')}</Text>
+ {claim.status === 'pending' && (
+ <View style={{ gap: SP.sm, marginTop: SP.md }}>
+ <NSecHeader title={tt('ins.e0ee2f8a')} />
+ <NInput label={tt('ins.7d21576e')} value={decApprovalRef} onChange={setDecApprovalRef} />
+ <NInput label={tt('ins.e616803a')} value={decCopayPct} onChange={setDecCopayPct} kbType="numeric" />
+ <NInput label={tt('ins.67a1e9c4')} value={decReason} onChange={setDecReason} />
+ <View style={{ flexDirection: AR?'row-reverse':'row', gap: SP.sm }}>
+ <NBtn label={tt('ins.decide.full')} size="sm" full={false} loading={deciding} style={{ paddingHorizontal: SP.lg }} onPress={() => void decide(claim, 'approve_full')} />
+ <NBtn label={tt('ins.decide.partial')} size="sm" full={false} variant="outline" disabled={deciding} style={{ paddingHorizontal: SP.lg }} onPress={() => void decide(claim, 'approve_partial')} />
+ <NBtn label={tt('common.reject')} size="sm" full={false} variant="danger" disabled={deciding} style={{ paddingHorizontal: SP.lg }} onPress={() => void decide(claim, 'reject')} />
+ </View>
+ </View>
+ )}
  </View>
  )}
  </NCard>

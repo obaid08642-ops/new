@@ -43,12 +43,20 @@ export class ProviderFacilityController {
   @Get('audit-logs')
   async auditLogs(@CurrentUser() user: any, @Query('limit') limit = '100') {
     const fid = await facilityIdOf(this.conn, uid(user));
-    const rows = await this.conn.collection('facility_audit_logs')
-      .find({ facility_id: fid } as any).sort({ createdAt: -1 })
+    const ids = await this.staffIds(fid);
+    // FAC-04: the audit trail is written to `auditlogs` (AuditService.write / recordAudit) — nothing
+    // ever wrote the `facility_audit_logs` collection this endpoint used to read, so the facility's
+    // Audit Log screen was permanently empty. Facility scope = rows acted by the facility's own
+    // staff, plus rows whose target is the facility itself or one of its staff accounts (e.g. an
+    // admin suspending a sub-account). Audit rows carry user_id / resource_id / details.
+    const scope = [...new Set([fid, ...ids])];
+    const rows = await this.conn.collection('auditlogs')
+      .find({ $or: [{ user_id: { $in: scope } }, { resource_id: { $in: scope } }] } as any)
+      .sort({ createdAt: -1 })
       .limit(Math.min(+limit || 100, 300)).toArray();
     return rows.map((r: any) => ({
-      id: String(r._id), actor: r.actor_id, action: r.action, target: r.target,
-      meta: r.meta || {}, created_at: r.createdAt,
+      id: String(r.id || r._id), actor: r.user_id, action: r.action, target: r.resource_id,
+      meta: r.details || {}, created_at: r.createdAt,
     }));
   }
 

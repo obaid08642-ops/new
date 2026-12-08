@@ -8,7 +8,7 @@
           "password": "Passw0rd!x",
           "full_name": "Huda Salem",
           "email": "nurse@example.com",
-          "type": "home_care"
+          "type": "nursing"
         }
       ]
     },
@@ -17,7 +17,7 @@
       "args": [
         "nurse@example.com",
         "Passw0rd!x",
-        "home_care"
+        "nursing"
       ]
     },
     {
@@ -28,6 +28,16 @@
           "license_documents": [
             "https://cdn.test/scfhs.jpg",
             "https://cdn.test/photo.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            },
+            {
+              "doc_type": "profile_photo",
+              "storage_id": "https://cdn.test/photo.jpg"
+            }
           ],
           "national_id": "1090000000",
           "scfhs_license_number": "4455667",
@@ -127,6 +137,20 @@
             "https://cdn.test/cr.pdf",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/scfhs.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.pdf"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            }
           ],
           "profile_photo": "https://cdn.test/photo.jpg"
         }
@@ -251,31 +275,15 @@
       "args": [
         "file:///cache/cr.pdf",
         "application/pdf",
-        "cr_document"
+        "cr.pdf"
       ]
     },
     {
       "fn": "uploadFile",
       "args": [
         "file:///cache/moh.jpg",
-        "application/pdf",
-        "moh_license"
-      ]
-    },
-    {
-      "fn": "uploadFile",
-      "args": [
-        "file:///cache/scfhs.jpg",
-        "application/pdf",
-        "scfhs_license"
-      ]
-    },
-    {
-      "fn": "uploadFile",
-      "args": [
-        "file:///cache/photo.jpg",
         "image/jpeg",
-        "nursing_logo_photo"
+        "moh.jpg"
       ]
     }
   ]

@@ -35,6 +35,7 @@ import { scanStateOfRequestError, scanOfStored } from '../../../utils/scanRegist
 import { scanStateOfUpload } from '../../../utils/scanStatus';
 
 export function ChatSystem({ onBack }: { onBack: () => void }) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const [activeChat, setActiveChat] = useState<any | null>(null);
   const [search, setSearch] = useState('');
@@ -70,7 +71,7 @@ export function ChatSystem({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+      <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
         <TouchableOpacity onPress={onBack}><I name="back" size={20} color={theme.primary} /></TouchableOpacity>
         <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>{tt('sxi.dd40908a')}</Text>
       </View>
@@ -119,6 +120,7 @@ export function ChatSystem({ onBack }: { onBack: () => void }) {
 }
 
 function ChatRoom({ conv, onBack }: { conv: any; onBack: () => void }) {
+  const insets = useSafeAreaInsets();
   const uploadsOn = useUploadsEnabled();
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
   const [msg, setMsg] = useState('');
@@ -235,7 +237,7 @@ function ChatRoom({ conv, onBack }: { conv: any; onBack: () => void }) {
  <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }}
  behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
  {/* Header */}
- <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, flexDirection: AR ? 'row-reverse' : 'row' }]}>
+ <View style={[st.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, flexDirection: AR ? 'row-reverse' : 'row', paddingTop: Math.max(insets.top, 16) }]}>
  <TouchableOpacity onPress={onBack} style={{ padding: SP.xs }}><I name="back" size={20} color={theme.primary} /></TouchableOpacity>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, flex: 1 }}>
  <NAvatar name={conv?.name ?? '—'} size={40} />
@@ -282,7 +284,7 @@ function ChatRoom({ conv, onBack }: { conv: any; onBack: () => void }) {
  </ScrollView>
 
  {/* Input bar */}
- <View style={[st.inputBar, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+ <View style={[st.inputBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, 28) }]}>
  {uploadsOn ? (
 <TouchableOpacity onPress={() => setShowAttach(true)} style={{ padding: SP.sm }}>
  <I name="plus" size={22} color={theme.primary} />

@@ -50,7 +50,7 @@ import { PharmacyReturnDetail } from './PharmacyReturnDetail';
 import { buildHeaders, Biometric, SK, Vault } from '../../security/Security';
 import { analysisItems } from '../../utils/procurementAnalysis';
 import client from '../../api/client';
-import { WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, ProviderHomeStats, GlobalSystemSettings } from '../shared/SharedScreens';
+import { WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, ProviderHomeStats, GlobalSystemSettings, SupportCenter } from '../shared/SharedScreens';
 import {
  PromotionsDashboard, CreateCampaignScreen, 
  SubscriptionsAdsScreen, AffiliatePortal, ReputationHub,
@@ -65,10 +65,9 @@ import {
   ReviewsAndRatingsScreen, WorkingHoursEditorScreen, SecurityManagementScreen, 
   NotificationsCenterScreen, TechnicalSupportTicketsScreen 
 } from '../shared/RealScreens';
-import { 
-  PharmacyQRMenuScreen, ChronicDiseaseProgramScreen, 
-  MedicationRefillsScreen, AddProductScreen, 
-  ExpiryTrackingScreen, ShortageReportScreen 
+import {
+  PharmacyQRMenuScreen, ChronicDiseaseProgramScreen,
+  AddProductScreen, ShortageReportScreen
 } from '../shared/RealScreensExtended';
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -158,7 +157,7 @@ export function PharmacyDashboardNavigator({ onLogout }: { onLogout:()=>void }) 
      <Stack.Screen name="web_config">{({ navigation }: any) => <ProviderProfileEditor role="other" initialSection="public" onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="subscriptions_ads">{({ navigation }: any) => <SubscriptionsAdsScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="affiliate">{({ navigation }: any) => <AffiliatePortal onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="reputation">{({ navigation }: any) => <ReputationHub onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="reputation">{({ navigation }: any) => <ReviewsAndRatingsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="crm">{({ navigation }: any) => <CrmHub onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="revenue_insights">{({ navigation }: any) => <RevenueInsights onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="pharmacy_broadcast">{({ navigation, route }: any) => <PharmacyBroadcastResponse broadcast={route.params?.param} onBack={() => navigation.goBack()} />}</Stack.Screen>
@@ -172,9 +171,10 @@ export function PharmacyDashboardNavigator({ onLogout }: { onLogout:()=>void }) 
     <Stack.Screen name="insurance_decisions">{({ navigation }: any) => <PharmacyInsuranceQueueScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
     <Stack.Screen name="insurance_decision_order">{({ navigation, route }: any) => <PharmacyInsuranceDecisionForAllocation allocationId={String(route.params?.param?.allocation_id || '')} onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="product_catalog">{({ navigation }: any) => <ActiveInventoryScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
+     <Stack.Screen name="add_product">{({ navigation }: any) => <AddProductScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="working_hours">{({ navigation }: any) => <WorkingHoursEditorScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="notifications">{({ navigation }: any) => <NotificationsCenterScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="support">{({ navigation }: any) => <TechnicalSupportTicketsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="support">{({ navigation }: any) => <SupportCenter onBack={() => navigation.goBack()} />}</Stack.Screen>
    </Stack.Navigator>
  );
 }

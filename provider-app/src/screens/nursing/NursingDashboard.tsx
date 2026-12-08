@@ -41,10 +41,10 @@ import {
  SubscriptionsAdsScreen, AffiliatePortal, ReputationHub,
  LiveOrderAlarmModal, CrmHub, RevenueInsights,
  
- NurseVisitConsole, NurseChecklistConsole
+ NurseVisitConsole
 } from '../shared/BlueprintScreens';
-import { MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, WithdrawalWorkflow, ProviderHomeStats, GlobalSystemSettings } from '../shared/SharedScreens';
-import { NotificationsCenterScreen, SecurityManagementScreen } from '../shared/RealScreens';
+import { MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, WithdrawalWorkflow, ProviderHomeStats, GlobalSystemSettings, SupportCenter } from '../shared/SharedScreens';
+import { NotificationsCenterScreen, SecurityManagementScreen, ReviewsAndRatingsScreen } from '../shared/RealScreens';
 import { MyServicesScreen } from '../shared/MyServicesScreen';
 import { bookingChoiceLine } from './bookingChoice';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -199,11 +199,11 @@ export function NursingDashboardNavigator({ onLogout }: { onLogout:()=>void }) {
       <Stack.Screen name="web_config">{({ navigation }: any) => <ProviderProfileEditor role="nursing" initialSection="public" onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="subscriptions_ads">{({ navigation }: any) => <SubscriptionsAdsScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
       <Stack.Screen name="affiliate">{({ navigation }: any) => <AffiliatePortal onBack={() => navigation.goBack()} />}</Stack.Screen>
-      <Stack.Screen name="reputation">{({ navigation }: any) => <ReputationHub onBack={() => navigation.goBack()} />}</Stack.Screen>
+      <Stack.Screen name="reputation">{({ navigation }: any) => <ReviewsAndRatingsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+      <Stack.Screen name="support">{({ navigation }: any) => <SupportCenter onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="crm">{({ navigation }: any) => <CrmHub onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
       <Stack.Screen name="revenue_insights">{({ navigation }: any) => <RevenueInsights onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="nurse_visit">{({ navigation }: any) => <NurseVisitConsole onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
-      <Stack.Screen name="nurse_checklist">{({ navigation }: any) => <NurseChecklistConsole onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="profile_edit">{({ navigation }: any) => <ProviderProfileEditor role="nursing" onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="medical_jobs">{({ navigation }: any) => <MedicalJobsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="drug_index">{({ navigation }: any) => <MedicalDrugIndexScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
@@ -219,8 +219,6 @@ export function NursingDashboardNavigator({ onLogout }: { onLogout:()=>void }) {
 
       <Stack.Screen name="notifications">{({ navigation }: any) => <NotificationsCenterScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
       <Stack.Screen name="password">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
-      <Stack.Screen name="2fa">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
-      <Stack.Screen name="devices">{({ navigation }: any) => <SecurityManagementScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
     </Stack.Navigator>
   );
 }
@@ -273,10 +271,10 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
 
  {/* Stats */}
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:SP.md,marginBottom:SP.xl}}>
- <NStatCard icon="!" label={tt('nurdash.7c466262')} value={String(pending)} color={tokens.warning} style={{width:'47%'}} />
- <NStatCard icon="◔" label={tt('nurdash.cd9e7601')} value={String(active)} color={tokens.info} style={{width:'47%'}} />
+ <NStatCard icon="alert" label={tt('nurdash.7c466262')} value={String(pending)} color={tokens.warning} style={{width:'47%'}} />
+ <NStatCard icon="hourglass" label={tt('nurdash.cd9e7601')} value={String(active)} color={tokens.info} style={{width:'47%'}} />
  <NStatCard icon="" label={tt('nurdash.4c43edff')} value={String(completed)} color={tokens.success} style={{width:'47%'}} />
- <NStatCard icon="◈" label={tt('nurdash.625c26e2')} value={String(totalRev)} unit={tt('nurdash.a629499b')} color={tokens.pink} style={{width:'47%'}} />
+ <NStatCard icon="money" label={tt('nurdash.625c26e2')} value={String(totalRev)} unit={tt('nurdash.a629499b')} color={tokens.pink} style={{width:'47%'}} />
  </View>
 
  {/* Quick Actions */}
@@ -370,6 +368,7 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
 // ══════════════════════════════════════════════════════════════════
 
 function NursingOrdersTab({ onNavigate }: any) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const [tab, setTab] = useState<'pending'|'active'>('pending');
   const [jobs, setJobs] = useState<any[]>([]);
@@ -390,7 +389,7 @@ function NursingOrdersTab({ onNavigate }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={[{ padding: 16, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center' }, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+      <View style={[{ padding: 16, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center' }, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
         <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>{tt('nurdash.68fdab11')}</Text>
       </View>
 
@@ -714,8 +713,8 @@ function MedicalSupplies({ onBack }:{ onBack:()=>void }) {
 
  <View style={{flexDirection:'row',gap:SP.md,marginBottom:SP.xl}}>
  <NStatCard icon="" label={tt('nurdash.40efd0af')} value={String(supplies.filter(s=>s.status==='delivered').length)} color={tokens.success} style={{flex:1}} />
- <NStatCard icon="◔" label={tt('nurdash.f2a13c93')} value={String(supplies.filter(s=>s.status==='ordered').length)} color={tokens.warning} style={{flex:1}} />
- <NStatCard icon="!" label={tt('nurdash.94139241')} value={String(supplies.filter(s=>s.status==='pending').length)} color={tokens.error} style={{flex:1}} />
+ <NStatCard icon="hourglass" label={tt('nurdash.f2a13c93')} value={String(supplies.filter(s=>s.status==='ordered').length)} color={tokens.warning} style={{flex:1}} />
+ <NStatCard icon="alert" label={tt('nurdash.94139241')} value={String(supplies.filter(s=>s.status==='pending').length)} color={tokens.error} style={{flex:1}} />
  </View>
 
  <NSecHeader title={tt('nurdash.7ce47c94')} />
@@ -821,11 +820,11 @@ return (
  { icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNav('web_config') },
  { icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNav('subscriptions_ads') },
  { icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNav('reputation') },
+ { icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNav('support') },
  ...((caps && caps.crm === false) ? [] : [
  { icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNav('crm') },
  ]),
  { icon:'scan', ar:'وحدة تتبع زيارات التمريض (GPS)', en:'Nurse Visit Tracker (GPS)', action:()=>onNav('nurse_visit') },
- { icon:'document', ar:'قائمة مهام العلامات الحيوية والرعاية', en:'Clinical Vitals Checklist', action:()=>onNav('nurse_checklist') },
  ].map((row, i) => (
  <NSettingsRow key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
  ))}
@@ -841,8 +840,6 @@ return (
  <NCard style={{marginBottom:SP.xl}}>
  {[
  { icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNav('password') },
- { icon: 'shield', ar:'التحقق الثنائي', en:'2FA', action: () => onNav('2fa') },
- { icon: 'scan', ar:'الأجهزة', en:'Devices', action: () => onNav('devices') }
  ].map((r,i)=>(
  <NSettingsRow key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
  ))}
@@ -941,7 +938,10 @@ function NursingCoverageSettings({ onBack }:{ onBack:()=>void }) {
 
  <NBtn label={tt('nurdash.b9c1f9fd')} disabled={!gpsChecked} onPress={async () => {
     try {
-      await client.post('/provider/settings/delta', { newData: { radius } });
+      // A5-N1: the nursing delta validator (assertNursingDelta) accepts coverage_radius_km and
+      // home_visit_radius_km — a bare `radius` key is refused as delta_unknown_fields, so the save
+      // always failed. Send the radius under both accepted names (GPS verify reads coverage_radius_km).
+      await client.post('/provider/settings/delta', { newData: { coverage_radius_km: radius, home_visit_radius_km: radius } });
       show(tt('nurdash.44bd2050'), 'success');
       onBack();
     } catch(e) {
