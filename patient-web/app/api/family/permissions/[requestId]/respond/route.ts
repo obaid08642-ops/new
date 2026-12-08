@@ -4,11 +4,14 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ requestId: string }> };
 const schema = z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().max(1000).optional().default(""), permissions: z.array(z.string().min(1).max(64)).max(32).optional() });
 
 export async function PUT(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { requestId } = await context.params;
   if (!requestId || requestId.length > 128) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const parsed = schema.safeParse(await request.json().catch(() => null));

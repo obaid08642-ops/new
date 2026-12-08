@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ButtonLink } from "@/components-next/pharmacy/button-link";
+import { Button } from "@/components-next/ui-generated/components/Button";
 import { StatusChip } from "@/components-next/ui-generated/components/Controls";
 import { FIcon } from "@/components-next/ui-generated/components/FIcon";
 import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
@@ -64,6 +65,8 @@ export function DiagnosticsInsuranceApprovalClient({ orderId, labName, visitType
   const [cashOptIn, setCashOptIn] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The poll callback reads the LATEST status from this ref: capturing `order` in the interval closure froze the terminal check on the object the effect happened to run with (audit6 W-21).
+  const statusRef = useRef<string | null>(null);
   const money = (value: number) => formatPrice(locale, value).text;
 
   const load = useCallback(async () => {
@@ -76,14 +79,17 @@ export function DiagnosticsInsuranceApprovalClient({ orderId, labName, visitType
     } catch { setError(ERROR.connection); }
   }, [orderId, locale]);
 
+  useEffect(() => { statusRef.current = order?.status ?? null; }, [order?.status]);
+
   useEffect(() => {
     load();
     timer.current = setInterval(async () => {
-      if (order && TERMINAL.has(order.status)) { if (timer.current) clearInterval(timer.current); return; }
+      const status = statusRef.current;
+      if (status && TERMINAL.has(status)) { if (timer.current) clearInterval(timer.current); return; }
       await load();
     }, 3000);
     return () => { if (timer.current) clearInterval(timer.current); };
-  }, [load, order?.status]);
+  }, [load]);
 
   async function toggleCash(item: Item, next: boolean) {
     setSaving(item.id);
@@ -102,8 +108,15 @@ export function DiagnosticsInsuranceApprovalClient({ orderId, labName, visitType
     finally { setSaving(null); }
   }
 
-  if (!order && !error) return <p className={styles.flowNote} role="status">{t("approvalSent")}</p>;
-  if (error && !order) return <p className={consult.error} role="alert">{t(error)}</p>;
+  if (!order && !error) return <p className={styles.flowNote} role="status">{t("loading")}</p>;
+  if (error && !order) return (
+    <>
+      <p className={consult.error} role="alert">{t(error)}</p>
+      <div className={consult.actions}>
+        <Button label={t("retry")} variant="outline" onClick={() => void load()} />
+      </div>
+    </>
+  );
   if (!order) return null;
 
   const resolved = TERMINAL.has(order.status);

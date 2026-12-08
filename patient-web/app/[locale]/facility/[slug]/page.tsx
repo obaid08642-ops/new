@@ -2,7 +2,7 @@ import { JsonLd } from "@/components-next/json-ld";
 import { hospital, medicalClinic, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = (locale === "ar" ? fac.name_ar || fac.name_en : fac.name_en || fac.name_ar) ?? "";
   const canonical = localizedUrl(locale as Locale, `/facility/${encodeURIComponent(slug)}`);
   const desc = t("meta.facility.description", { name, city: fac.city || t("meta.facility.country") });
-  return { title: t("meta.facility.title", { name }), description: desc, alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/facility/${encodeURIComponent(slug)}`)])), "x-default": localizedUrl("ar", `/facility/${encodeURIComponent(slug)}`) } }, openGraph: { title: name, description: desc, url: canonical, type: "website" }, robots: { index: true, follow: true } };
+  return { title: t("meta.facility.title", { name }), description: desc, alternates: { canonical, languages: contentLanguageAlternates(`/facility/${encodeURIComponent(slug)}`) }, openGraph: { title: name, description: desc, url: canonical, type: "website" }, robots: { index: true, follow: true } };
 }
 
 export default async function FacilityCanonicalPage({ params }: Props) {
@@ -91,14 +91,14 @@ export default async function FacilityCanonicalPage({ params }: Props) {
   const actions = [
     ...(fac.phone ? [{ href: `tel:${fac.phone}`, label: t("facility.call"), external: true }] : []),
     ...(point ? [{ href: directionsHref(point), label: t("facility.directions"), external: true }] : []),
-    { href: `/${locale}/consultations`, label: t("facility.book") },
+    { href: `/${locale}/consultations/doctors`, label: t("facility.book") },
   ];
 
   return (
-    <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations`}>
-      {/* // i18n-ok: structured data is kept exactly as published (SEO); the breadcrumb points at /consultations, /consultations/clinics has no list page (needs-review issue 793) */}
+    <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations/doctors`}>
+      {/* // i18n-ok: structured data is kept exactly as published (SEO); links point straight at /consultations/doctors — /consultations itself is only a redirect and /consultations/clinics has no list page (needs-review issue 793, audit6 W-44) */}
       <DirectAnswer sentences={directAnswer} />
-      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations" }, { name, locale: locale as Locale, path: `/facility/${slug}` }])]} />
+      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }])]} />
 
       {fac.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- the facility's own logo, any host; alt is its name

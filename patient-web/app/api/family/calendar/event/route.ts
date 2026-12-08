@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -14,6 +15,8 @@ const schema = z.object({
 
 /** Adds an event to the family calendar: POST /family/calendar/event (the same body as the app). */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "invalid_calendar_event" }, { status: 400 });
   const store = await cookies();

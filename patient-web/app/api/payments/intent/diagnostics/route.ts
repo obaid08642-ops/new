@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 // R63: the diagnostics checkout (components-next/diagnostics-checkout-form.tsx) posts here for card payment;
 // the route did not exist, so every lab/radiology card payment on the website ended in "payment failed".
@@ -13,6 +14,8 @@ const bodySchema = z.object({
 }).strict();
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const key = request.headers.get("idempotency-key")?.trim() || "";
   if (key.length < 16 || key.length > 128) return NextResponse.json({ message: "idempotency_key_required" }, { status: 400 });
   const input = bodySchema.safeParse(await request.json().catch(() => null));

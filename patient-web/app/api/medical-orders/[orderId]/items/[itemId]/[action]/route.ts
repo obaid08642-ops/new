@@ -2,7 +2,9 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
+import { isLocale } from "@/lib/i18n";
 import { prefillTarget } from "@/lib/ordering/prefill";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /**
  * M6 Ord20/21: the Order button (action "order": the backend returns the prefill and the patient goes on to the group's
@@ -17,6 +19,8 @@ function safeNext(value: FormDataEntryValue | null, request: Request): URL | nul
 }
 
 export async function POST(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { orderId, itemId, action } = await context.params;
   const form = await request.formData().catch(() => null);
   const back = safeNext(form?.get("next") ?? null, request);
@@ -31,6 +35,15 @@ export async function POST(request: Request, context: Context) {
     token,
   );
   if (!upstream.ok) {
+    // W-23: an expired session (401) goes to the login page and back, not to the generic error bounce.
+    if (upstream.status === 401) {
+      const segment = back.pathname.split("/")[1] ?? "";
+      if (isLocale(segment)) {
+        const login = new URL(`/${segment}/login`, request.url);
+        login.searchParams.set("next", back.pathname);
+        return NextResponse.redirect(login, 303);
+      }
+    }
     const failed = new URL(back.pathname, request.url);
     failed.searchParams.set("error", "1");
     return NextResponse.redirect(failed, 303);

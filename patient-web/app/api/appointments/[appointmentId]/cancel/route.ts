@@ -5,12 +5,15 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { cancelRefund } from "@/lib/consult/cancel-refund";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ appointmentId: string }> };
 const idSchema = z.string().uuid();
 const bodySchema = z.object({ reason: z.string().trim().max(500).optional() });
 
 export async function POST(request: Request, context: Context) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { appointmentId } = await context.params;
   if (!idSchema.safeParse(appointmentId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const key = request.headers.get("idempotency-key")?.trim() || "";

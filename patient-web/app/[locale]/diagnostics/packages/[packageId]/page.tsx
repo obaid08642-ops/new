@@ -1,7 +1,7 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ packageId
     description: t("subtitle"),
     alternates: {
       canonical,
-      languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, canonical.replace(`/${locale}`, ""))])), "x-default": localizedUrl("ar", canonical.replace(`/${locale}`, "")) },
+      languages: contentLanguageAlternates(canonical.replace(`/${locale}`, "")),
     },
     openGraph: { type: "website", url: canonical },
     robots: { index: true, follow: true },

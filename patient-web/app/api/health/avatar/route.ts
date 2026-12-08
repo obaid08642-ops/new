@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   data_url: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(8_000_000),
@@ -15,6 +16,8 @@ const schema = z.object({
  * with PATCH /users/me/profile {avatar_url}. The browser sends the image as a data URL, as the support upload does.
  */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "invalid_upload_payload" }, { status: 400 });
   const store = await cookies();

@@ -8,6 +8,8 @@ import { labRow, scanRow, type CatalogRow, type RowContext } from "./catalog-row
 export type CatalogLoad = {
   /** false when the endpoint did not answer (the caller shows its error state) */
   ok: boolean;
+  /** the upstream status when the read failed (W-23: so a BFF caller can pass it on instead of inventing a 502) */
+  status?: number;
   /** every service of the page as the server sent it (before the place / payment filters) */
   labs: LabService[];
   scans: RadiologyService[];
@@ -36,7 +38,7 @@ export type CatalogRequest = {
 /** "Result the same day": the result is ready within this many hours (the card says "Result within 24 hours"). */
 export const SAME_DAY_HOURS = 24;
 
-const none = (page: number): CatalogLoad => ({ ok: false, labs: [], scans: [], page, hasMore: false, total: null });
+const none = (page: number, status?: number): CatalogLoad => ({ ok: false, status, labs: [], scans: [], page, hasMore: false, total: null });
 
 /** One page of the hub's full list as the server sends it: it pages, sorts, searches and (for scans) filters by category. */
 export async function loadCatalogPage(request: CatalogRequest): Promise<CatalogLoad> {
@@ -46,7 +48,7 @@ export async function loadCatalogPage(request: CatalogRequest): Promise<CatalogL
     request.kind === "lab"
       ? await getPublicLabServices({ ...base, homeOnly: request.homeVisit, highestRated: request.sort === "highest_rated" || request.highestRated, lowestPrice: request.sort === "lowest_price" || request.lowestPrice }).catch(() => null)
       : await getPublicRadiologyServices({ ...base, category: request.category, modality: request.modality, bodyPart: request.bodyPart, homeOnly: request.homeVisit ? "true" : undefined, highestRated: request.sort === "highest_rated" || request.highestRated ? "true" : undefined, lowestPrice: request.sort === "lowest_price" || request.lowestPrice ? "true" : undefined }).catch(() => null);
-  if (!response || !response.ok) return none(request.page);
+  if (!response || !response.ok) return none(request.page, response?.status);
   const info = parseCatalogPage(await response.json().catch(() => null));
   const hasMore = hasMorePages({ ...info, page: info.page ?? request.page }, limit);
   return request.kind === "lab"

@@ -2,7 +2,7 @@ import { JsonLd } from "@/components-next/json-ld";
 import { physician, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -68,10 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/doctor/${encodeURIComponent(slug)}`)])),
-        "x-default": localizedUrl("ar", `/doctor/${encodeURIComponent(slug)}`),
-      },
+      languages: contentLanguageAlternates(`/doctor/${encodeURIComponent(slug)}`),
     },
     openGraph: { title: name, description: desc, url: canonical, type: "profile" },
     robots: city ? { index: false, follow: true } : { index: true, follow: true },

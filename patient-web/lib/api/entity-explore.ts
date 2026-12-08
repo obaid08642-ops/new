@@ -6,6 +6,7 @@ export type ExploreDoctor = {
   name_en?: string | null;
   specialty?: string | null;
   city?: string | null;
+  district?: string | null;
 };
 
 export type ExploreFacility = {
