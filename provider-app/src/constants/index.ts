@@ -77,12 +77,12 @@ export const SH_LG = Platform.select({ ios:{shadowColor:'#000',shadowOffset:{wid
 
 // ─── Provider Types ───────────────────────────────────────────────────────────
 export const PROVIDER_TYPES = [
- { key:'doctor', icon:'', color:'#1F7A5C', light:'#DDF4EC', arName:'طبيب مستقل', enName:'Independent Doctor', arDesc:'استشارات أونلاين، عيادة، زيارات منزلية', enDesc:'Online consults, clinic, home visits' },
- { key:'facility', icon:'', color:'#1F5FA8', light:'#E3E9FF', arName:'منشأة طبية', enName:'Medical Facility', arDesc:'مستشفى، مستوصف، مركز طبي', enDesc:'Hospital, clinic, medical center' },
- { key:'pharmacy', icon:'', color:'#8A5A00', light:'#FFF4D6', arName:'صيدلية', enName:'Pharmacy', arDesc:'صرف أدوية، توصيل، وصفات طبية', enDesc:'Medications, delivery, prescriptions' },
- { key:'lab', icon:'', color:'#7A5AF0', light:'#EDEBFD', arName:'معمل تحاليل', enName:'Laboratory', arDesc:'تحاليل طبية، نتائج، سحب عينات', enDesc:'Lab tests, results, home collection' },
- { key:'radiology', icon:'', color:'#1F7A5C', light:'#FFE3E5', arName:'مركز أشعة', enName:'Radiology Center', arDesc:'أشعة سينية، رنين، مقطعية', enDesc:'X-Ray, MRI, CT Scan, Ultrasound' },
- { key:'nursing', icon:'', color:'#F4B8E4', light:'#FFE3E5', arName:'تمريض منزلي', enName:'Home Nursing', arDesc:'رعاية منزلية، تمريض، إجراءات طبية', enDesc:'Home care, nursing, procedures' },
+ { key:'doctor', icon:'doctor', color:'#1F7A5C', light:'#DDF4EC', arName:'طبيب مستقل', enName:'Independent Doctor', arDesc:'استشارات أونلاين، عيادة، زيارات منزلية', enDesc:'Online consults, clinic, home visits' },
+ { key:'facility', icon:'facility', color:'#1F5FA8', light:'#E3E9FF', arName:'منشأة طبية', enName:'Medical Facility', arDesc:'مستشفى، مستوصف، مركز طبي', enDesc:'Hospital, clinic, medical center' },
+ { key:'pharmacy', icon:'pharmacy', color:'#8A5A00', light:'#FFF4D6', arName:'صيدلية', enName:'Pharmacy', arDesc:'صرف أدوية، توصيل، وصفات طبية', enDesc:'Medications, delivery, prescriptions' },
+ { key:'lab', icon:'lab', color:'#7A5AF0', light:'#EDEBFD', arName:'معمل تحاليل', enName:'Laboratory', arDesc:'تحاليل طبية، نتائج، سحب عينات', enDesc:'Lab tests, results, home collection' },
+ { key:'radiology', icon:'radiology', color:'#1F7A5C', light:'#FFE3E5', arName:'مركز أشعة', enName:'Radiology Center', arDesc:'أشعة سينية، رنين، مقطعية', enDesc:'X-Ray, MRI, CT Scan, Ultrasound' },
+ { key:'nursing', icon:'nursing', color:'#F4B8E4', light:'#FFE3E5', arName:'تمريض منزلي', enName:'Home Nursing', arDesc:'رعاية منزلية، تمريض، إجراءات طبية', enDesc:'Home care, nursing, procedures' },
 ] as const;
 export type ProviderKey = typeof PROVIDER_TYPES[number]['key'];
 
@@ -133,18 +133,18 @@ export const RAD_SCANS = [
 
 // ─── Pharmacy Categories ──────────────────────────────────────────────────────
 export const PHARMA_CATS = [
- { id:'rx', ar:'أدوية بوصفة Rx', en:'Prescription Medications', icon:'' },
- { id:'otc', ar:'أدوية بدون وصفة OTC', en:'OTC Medications', icon:'' },
- { id:'vitamins', ar:'فيتامينات ومكملات', en:'Vitamins & Supplements', icon:'' },
- { id:'skin', ar:'العناية بالبشرة', en:'Skincare', icon:'' },
- { id:'hair', ar:'العناية بالشعر', en:'Haircare', icon:'' },
- { id:'baby', ar:'رعاية الأطفال والأم', en:'Baby & Mother Care', icon:'' },
- { id:'devices', ar:'أجهزة ومستلزمات طبية', en:'Medical Devices', icon:'' },
- { id:'dental', ar:'العناية بالأسنان', en:'Dental Care', icon:'' },
- { id:'eye', ar:'العناية بالعيون', en:'Eye Care', icon:'' },
+ { id:'rx', ar:'أدوية بوصفة Rx', en:'Prescription Medications', icon:'prescription' },
+ { id:'otc', ar:'أدوية بدون وصفة OTC', en:'OTC Medications', icon:'pill' },
+ { id:'vitamins', ar:'فيتامينات ومكملات', en:'Vitamins & Supplements', icon:'plus' },
+ { id:'skin', ar:'العناية بالبشرة', en:'Skincare', icon:'sun' },
+ { id:'hair', ar:'العناية بالشعر', en:'Haircare', icon:'heart' },
+ { id:'baby', ar:'رعاية الأطفال والأم', en:'Baby & Mother Care', icon:'baby' },
+ { id:'devices', ar:'أجهزة ومستلزمات طبية', en:'Medical Devices', icon:'stethoscope' },
+ { id:'dental', ar:'العناية بالأسنان', en:'Dental Care', icon:'tooth' },
+ { id:'eye', ar:'العناية بالعيون', en:'Eye Care', icon:'eye' },
  { id:'ortho', ar:'دعامات ومستلزمات عظام', en:'Orthopedic Supplies', icon:'bone' },
- { id:'daily', ar:'مستلزمات يومية وصحية', en:'Daily Health Essentials', icon:'' },
- { id:'makeup', ar:'مكياج وتجميل', en:'Makeup & Beauty', icon:'' },
+ { id:'daily', ar:'مستلزمات يومية وصحية', en:'Daily Health Essentials', icon:'check' },
+ { id:'makeup', ar:'مكياج وتجميل', en:'Makeup & Beauty', icon:'star' },
 ] as const;
 
 // ─── Saudi Cities ─────────────────────────────────────────────────────────────

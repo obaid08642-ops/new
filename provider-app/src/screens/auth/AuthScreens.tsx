@@ -799,10 +799,10 @@ export function PendingScreen({
  }, []);
 
  const steps = [
- { icon: '', ar: 'تم إرسال ملفك بنجاح', en: 'File submitted successfully', done: true },
- { icon: '', ar: 'تحت المراجعة التدقيقية', en: 'Under detailed review', active: true },
- { icon: '', ar: 'قد يتواصل معك فريقنا للتأكيد', en: 'Our team may contact you', done: false },
- { icon: '', ar: 'تفعيل الحساب والبدء في العمل', en: 'Account activation & go live', done: false },
+ { icon: 'check', ar: 'تم إرسال ملفك بنجاح', en: 'File submitted successfully', done: true },
+ { icon: 'search', ar: 'تحت المراجعة التدقيقية', en: 'Under detailed review', active: true },
+ { icon: 'phone', ar: 'قد يتواصل معك فريقنا للتأكيد', en: 'Our team may contact you', done: false },
+ { icon: 'verified', ar: 'تفعيل الحساب والبدء في العمل', en: 'Account activation & go live', done: false },
  ];
 
  return (
@@ -840,7 +840,7 @@ export function PendingScreen({
  backgroundColor: st.active ? theme.warnBg : st.done ? theme.successBg : theme.surface2,
  borderWidth: st.active ? 2 : 0, borderColor: theme.warn,
  }]}>
- <Text style={{ fontSize: 18 }}>{st.icon}</Text>
+ <I name={st.icon} size={18} color={st.active ? theme.warn : st.done ? theme.success : theme.textSub} />
  </View>
  <Text style={{
  flex: 1, fontSize: FS.md, textAlign: AR ? 'right' : 'left',
@@ -860,14 +860,14 @@ export function PendingScreen({
  {tt('auth.8d619d13')}
  </Text>
  {[
- { icon:'', ar:'البريد الإلكتروني', en:'Email' },
- { icon: '', ar: 'إشعار التطبيق Push', en: 'Push Notification' },
+ { icon:'email', ar:'البريد الإلكتروني', en:'Email' },
+ { icon: 'bell', ar: 'إشعار التطبيق Push', en: 'Push Notification' },
  ].map((ch, i) => (
  <View key={i} style={{
  flexDirection: AR ? 'row-reverse' : 'row',
  alignItems: 'center', gap: SP.md, paddingVertical: SP.xs,
  }}>
- <Text style={{ fontSize: 20 }}>{ch.icon}</Text>
+ <I name={ch.icon} size={20} color={theme.primary} />
  <Text style={{ fontSize: FS.md, color: theme.text }}>{AR ? ch.ar : ch.en}</Text>
  </View>
  ))}

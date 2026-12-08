@@ -25,8 +25,8 @@ import { I } from '../../components/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 const PHARMACY_TYPES = [
-  { id:'community', icon:'', ar:'صيدلية مجتمعية', en:'Community Pharmacy' },
-  { id:'hospital', icon:'', ar:'صيدلية مستشفى', en:'Hospital Pharmacy' },
+  { id:'community', icon:'pharmacy', ar:'صيدلية مجتمعية', en:'Community Pharmacy' },
+  { id:'hospital', icon:'facility', ar:'صيدلية مستشفى', en:'Hospital Pharmacy' },
 ] as const;
 
 const WORK_DAYS = [
@@ -286,7 +286,7 @@ function PStep1Basic({ data, update, submitRef }: StepProps<PharmacyRegData>) {
           const sel = data.type === pt.id;
           return (
             <TouchableOpacity key={pt.id} onPress={() => update({ type:pt.id })} style={[s.typeRow, { backgroundColor: sel ? theme.primaryLight : theme.surface2, borderColor: sel ? theme.primary : theme.border, flexDirection: AR?'row-reverse':'row' }]}>
-              <Text style={{ fontSize:22 }}>{pt.icon}</Text>
+              <I name={pt.icon} size={22} color={sel ? theme.primary : theme.textSub} />
               <Text style={{ flex:1, fontSize:FS.md, color:sel?theme.primary:theme.text, fontWeight:sel?FW.bold:FW.reg, textAlign:AR?'right':'left' }}>{AR?pt.ar:pt.en}</Text>
             </TouchableOpacity>
           );
@@ -625,7 +625,7 @@ function PStep5Catalog({ data, update, submitRef }: StepProps<PharmacyRegData>) 
           const active = data.enabledCategories.includes(cat.id);
           return (
             <TouchableOpacity key={cat.id} onPress={() => toggleCat(cat.id)} style={[s.catCard, { backgroundColor: active ? theme.primaryLight : theme.surface2, borderColor: active ? theme.primary : theme.border, width: (W - SP.xl*2 - SP.md*2) / 3 - 1 }]}>
-              <Text style={{ fontSize:22, marginBottom:SP.xs }}>{cat.icon}</Text>
+              <View style={{ marginBottom:SP.xs }}><I name={cat.icon} size={22} color={active ? theme.primary : theme.textSub} /></View>
               <Text style={{ fontSize:FS.xs, color:active?theme.primary:theme.text, fontWeight:active?FW.bold:FW.reg, textAlign:'center', lineHeight:16 }}>{AR?cat.ar:cat.en}</Text>
             </TouchableOpacity>
           );

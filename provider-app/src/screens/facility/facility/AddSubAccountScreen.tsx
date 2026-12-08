@@ -61,13 +61,13 @@ export function AddSubAccountScreen({ onBack, preRole }: { onBack: () => void; p
  const [createdCreds, setCreatedCreds] = useState<any | null>(null);
 
  const ROLES = [
- { id:'doctor', ar:'طبيب', en:'Doctor', icon:'', needsSpec:true, needsScfhs:true, login:true },
- { id:'insurance', ar:'منسق تأمين', en:'Insurance Coordinator',icon:'',needsSpec:false,needsScfhs:false, login:false},
- { id:'reception', ar:'استقبال', en:'Receptionist', icon:'', needsSpec:false, needsScfhs:false },
- { id:'nurse', ar:'ممرض/ممرضة', en:'Nurse', icon:'', needsSpec:false, needsScfhs:true, login:true },
- { id:'lab', ar:'محلل مختبر', en:'Lab Technician',icon:'', needsSpec:false, needsScfhs:true, login:true },
- { id:'pharmacist', ar:'صيدلي', en:'Pharmacist', icon:'', needsSpec:false, needsScfhs:true, login:true },
- { id:'radiologist', ar:'أخصائي أشعة', en:'Radiologist', icon:'', needsSpec:false, needsScfhs:true, login:true },
+ { id:'doctor', ar:'طبيب', en:'Doctor', icon:'doctor', needsSpec:true, needsScfhs:true, login:true },
+ { id:'insurance', ar:'منسق تأمين', en:'Insurance Coordinator',icon:'shield',needsSpec:false,needsScfhs:false, login:false},
+ { id:'reception', ar:'استقبال', en:'Receptionist', icon:'bell', needsSpec:false, needsScfhs:false },
+ { id:'nurse', ar:'ممرض/ممرضة', en:'Nurse', icon:'nursing', needsSpec:false, needsScfhs:true, login:true },
+ { id:'lab', ar:'محلل مختبر', en:'Lab Technician',icon:'lab', needsSpec:false, needsScfhs:true, login:true },
+ { id:'pharmacist', ar:'صيدلي', en:'Pharmacist', icon:'pharmacy', needsSpec:false, needsScfhs:true, login:true },
+ { id:'radiologist', ar:'أخصائي أشعة', en:'Radiologist', icon:'radiology', needsSpec:false, needsScfhs:true, login:true },
  ];
 
  const selectedRole = ROLES.find(r => r.id === role)!;
@@ -180,7 +180,7 @@ export function AddSubAccountScreen({ onBack, preRole }: { onBack: () => void; p
  backgroundColor: role === r.id ? theme.primaryLight : theme.surface2,
  borderColor: role === r.id ? theme.primary : theme.border,
  }]}>
- <Text style={{ fontSize: 20 }}>{r.icon}</Text>
+ <I name={r.icon} size={20} color={role === r.id ? theme.primary : theme.textSub} />
  <Text style={{ fontSize: FS.sm, color: role === r.id ? theme.primary : theme.text,
  fontWeight: role === r.id ? FW.bold : FW.reg }}>
  {AR ? r.ar : r.en}
