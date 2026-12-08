@@ -3574,6 +3574,8 @@
   "ordering.res.errSpecialty": "Choose a specialty first.",
   "ordering.res.errMode": "Choose video or audio.",
   "ordering.res.errAccepted": "A doctor already accepted, so it cannot be cancelled.",
+  "ordering.res.earliestAt": "Earliest available: {when}",
+  "ordering.res.errFallbackGone": "That appointment is no longer available. Try again.",
   "ordering.res.errGone": "We could not find this request.",
   "ordering.res.errNotReady": "The results are not ready yet.",
   "ordering.res.errGeneric": "Could not complete the request. Try again.",

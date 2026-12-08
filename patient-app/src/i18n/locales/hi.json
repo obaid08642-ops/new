@@ -3574,6 +3574,8 @@
   "ordering.res.errSpecialty": "पहले विशेषज्ञता चुनें।",
   "ordering.res.errMode": "वीडियो या ऑडियो चुनें।",
   "ordering.res.errAccepted": "डॉक्टर पहले ही स्वीकार कर चुका है, इसलिए रद्द नहीं हो सकता।",
+  "ordering.res.earliestAt": "निकटतम उपलब्ध समय: {when}",
+  "ordering.res.errFallbackGone": "वह समय अब उपलब्ध नहीं है। फिर से कोशिश करें।",
   "ordering.res.errGone": "यह अनुरोध नहीं मिला।",
   "ordering.res.errNotReady": "परिणाम अभी तैयार नहीं हैं।",
   "ordering.res.errGeneric": "अनुरोध पूरा नहीं हो सका। फिर कोशिश करें।",

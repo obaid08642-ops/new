@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { noteRefundPolicyChangedError, policyHashField } from "@/lib/refund-policy";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
 import { useEffect, useRef, useState } from "react";
-import { cancelInstant, InstantApiError, readInstant, startInstant } from "@/lib/consult/instant-client";
+import { cancelInstant, chooseFallback, InstantApiError, readInstant, startInstant } from "@/lib/consult/instant-client";
 import { clockText, instantErrorKey, instantOpen, type Instant, type InstantMode } from "@/lib/consult/instant";
 import styles from "./ordering.module.css";
 
@@ -116,6 +116,9 @@ export function InstantConsultClient({ locale, specialties, bookingId, attachedC
           <p className={styles.sub}>{t("expiredBody")}</p>
           {fallback?.options.includes("earliest_slot") ? (
             fallback.earliestSlot ? <p className={styles.note}>{t("earliest", { when: when(locale, fallback.earliestSlot.startsAt) })}</p> : <p className={styles.note}>{t("earliestNone")}</p>
+          ) : null}
+          {fallback?.options.includes("earliest_slot") && fallback.earliestSlot ? (
+            <button type="button" className={`${styles.linkBtn} ${styles.cta}`} disabled={busy} onClick={() => run(() => chooseFallback(req.id, "earliest_slot"))}>{t("bookEarliest")}</button>
           ) : null}
           {fallback?.options.includes("refund") && req.paymentStatus === "not_charged" ? <p className={styles.note}>{t("notCharged")}</p> : null}
           <Link href={`/${locale}/consultations/doctors`} className={styles.linkBtn}>{t("browseDoctors")}</Link>

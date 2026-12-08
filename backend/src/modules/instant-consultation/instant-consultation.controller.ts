@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { CurrentUser, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
-import { InstantAvailabilityDto, InstantRequestDto } from './instant-consultation.dto';
+import { InstantAvailabilityDto, InstantFallbackDto, InstantRequestDto } from './instant-consultation.dto';
 import { InstantConsultationService } from './instant-consultation.service';
 
 // Doctor side: turn instant consultations on or off, see and answer the open requests of the specialty.
@@ -27,4 +27,5 @@ export class PatientInstantConsultationController {
   @Post() create(@CurrentUser() u: any, @Body() body: InstantRequestDto) { return this.svc.create(u, body); }
   @Get(':id') get(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.get(u, id); }
   @Post(':id/cancel') @HttpCode(200) cancel(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.cancel(u, id); }
+  @Post(':id/fallback') @HttpCode(200) fallback(@CurrentUser() u: any, @Param('id') id: string, @Body() body: InstantFallbackDto) { return this.svc.chooseFallback(u, id, body.choice); }
 }
