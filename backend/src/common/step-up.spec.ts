@@ -115,7 +115,7 @@ describe('C4: Step-up re-authentication', () => {
     // legitimately exist for an account with no credential to assert against.
     enrolledFactor = null;
     reflector.getAllAndOverride.mockReturnValue(true);
-    const token = service.issue('u1', 'POST:/api/v1/admin/refunds');
+    const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
     await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token }) as any)).rejects.toThrow('step_up_enrolment_required');
   });
 
