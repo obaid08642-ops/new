@@ -19,6 +19,15 @@ describe('parseInstant', () => {
     expect(parseInstant({ id: 'i1', status: 'weird' })).toBeNull();
     expect(parseInstant({ status: 'broadcasting' })).toBeNull();
   });
+  it('parses the fallback earliest-slot object and a recorded choice (U-38)', () => {
+    const r = parseInstant({ id: 'i1', status: 'expired', fallback: { options: ['earliest_slot', 'refund'], earliest_slot: { doctor_id: 'd9', starts_at: '2026-10-22T12:30:00.000Z' }, choice: 'refund' } });
+    expect(r?.fallback?.earliestSlot).toEqual({ doctorId: 'd9', startsAt: '2026-10-22T12:30:00.000Z' });
+    expect(r?.fallback?.choice).toBe('refund');
+    // A malformed slot object degrades to null, never a half-parsed offer.
+    const bad = parseInstant({ id: 'i1', status: 'expired', fallback: { options: ['earliest_slot'], earliest_slot: { doctor_id: 'd9' } } });
+    expect(bad?.fallback?.earliestSlot).toBeNull();
+    expect(bad?.fallback?.choice).toBeNull();
+  });
 });
 
 describe('secondsLeft / clock', () => {
@@ -39,6 +48,8 @@ describe('discussErrorKey', () => {
     expect(discussErrorKey(new Error('instant_no_online_doctors'))).toBe('ordering.res.errNoDoctors');
     expect(discussErrorKey(new Error('{"message":"instant_request_open"}'))).toBe('ordering.res.errOpen');
     expect(discussErrorKey(new Error('results_not_ready'))).toBe('ordering.res.errNotReady');
+    expect(discussErrorKey(new Error('instant_fallback_unavailable'))).toBe('ordering.res.errFallbackGone');
+    expect(discussErrorKey(new Error('instant_fallback_already_chosen'))).toBe('ordering.res.errAccepted');
     expect(discussErrorKey(new Error('boom'))).toBe('ordering.res.errGeneric');
   });
 });

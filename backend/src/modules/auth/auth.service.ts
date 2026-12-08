@@ -517,9 +517,14 @@ export class AuthService {
   }
 
   /**
-   * Patient-web OTP request bridge. It deliberately returns the same bounded
-   * DTO for an unknown identifier to prevent account enumeration. The OTP and
-   * its bcrypt hash are written only when an active account actually exists.
+   * Patient-web OTP request bridge. For an unknown or disabled identifier it
+   * deliberately returns the same bounded opaque DTO to prevent account
+   * enumeration, and no OTP is written. When a code was actually delivered,
+   * the response names the channel that really carried it (the first
+   * delivered channel, mirroring sendOtp) — the opaque 'email' claim must
+   * never send a push-only user hunting through an inbox that got nothing
+   * (audit5 BACKEND-1 AUTH-CARE F-12). The OTP and its bcrypt hash are
+   * written only when an active account actually exists.
    */
   async requestPatientOtp(identifier: string, ip?: string) {
     AuthService.assertString(identifier, 'identifier');
@@ -560,7 +565,10 @@ export class AuthService {
     if (!delivered.length) {
       throw new ServiceUnavailableException({ message: 'otp_no_channel', code: 'otp_no_channel' });
     }
-    return this.opaqueOtpResponse(normalized);
+    // A real delivery happened: report the channel that actually carried the
+    // code instead of the opaque shape (kept above for unknown/disabled
+    // identifiers only).
+    return { otp_sent: true, channel: delivered[0], expires_in: this.PATIENT_OTP_TTL_SECONDS } as const;
   }
 
   /** Verifies a patient-web OTP and creates a short-lived one-time exchange token. */

@@ -29,6 +29,9 @@ describe("helpers", () => {
   it("maps stable codes", () => {
     expect(instantErrorKey("instant_no_online_doctors")).toBe("errNoDoctors");
     expect(instantErrorKey("instant_request_open")).toBe("errOpen");
+    expect(instantErrorKey("instant_fallback_unavailable")).toBe("errFallbackGone");
+    expect(instantErrorKey("instant_fallback_already_chosen")).toBe("errAccepted");
+    expect(instantErrorKey("instant_fallback_not_offered")).toBe("errGeneric");
     expect(instantErrorKey("zzz")).toBe("errGeneric");
   });
   it("formats the clock", () => {

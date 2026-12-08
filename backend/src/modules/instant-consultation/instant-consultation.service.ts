@@ -2,11 +2,12 @@ import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { moneyShadows } from '../../common/halala-shadow';
 import { resolveWriteCurrency } from '../../common/minor-shadow';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { Connection } from 'mongoose';
 import { recordAudit } from '../../common/audit-record';
+import { SlotService } from '../care/slot.service';
 import { InstantRequestDto } from './instant-consultation.dto';
 
 // M8 — instant consultation (docs/product/ORDERING_MODEL_2026-10-16.md phase M8). A patient broadcasts a request for a
@@ -30,7 +31,12 @@ interface InstantRequest {
   declined_by: string[];
   accepted_by?: string;
   appointment_id?: string;
+  fallback_choice?: FallbackChoice;
+  fallback_chosen_at?: Date;
 }
+export type FallbackChoice = 'earliest_slot' | 'refund';
+/** One doctor's earliest bookable slot, in the wire shape both clients already parse. */
+export interface EarliestSlot { doctor_id: string; starts_at: string }
 interface ProfileRow { id: string; specialty?: string; status?: string; price_video?: number; price_audio?: number }
 
 const MODES: Mode[] = ['video', 'audio'];
@@ -39,7 +45,13 @@ const bad = (code: string) => new BadRequestException(code);
 
 @Injectable()
 export class InstantConsultationService implements OnModuleInit {
-  constructor(@InjectConnection() private readonly conn: Connection) {}
+  constructor(
+    @InjectConnection() private readonly conn: Connection,
+    // The booking path's slot engine (care/slot.service): the fallback's earliest slot is computed from the
+    // same source a normal booking lists, never re-derived here. Optional so unit doubles without the care
+    // module keep constructing the service (the fallback then honestly reports no slot).
+    @Optional() private readonly slots?: SlotService,
+  ) {}
 
   /**
    * One open broadcast per patient is enforced by the database: a partial unique index on patient_id while the status is
@@ -73,6 +85,47 @@ export class InstantConsultationService implements OnModuleInit {
 
   private async profileOf(doctorId: string): Promise<ProfileRow | null> {
     return this.profiles().findOne({ id: doctorId }) as unknown as Promise<ProfileRow | null>;
+  }
+
+  /**
+   * The earliest bookable slot of one doctor for a remote (video/audio) consultation, from SlotService —
+   * the same engine the booking path lists slots with (approved weekly schedule, leave and booked-slot
+   * rules included). Instant modes are both remote, so both ride the 'video' schedule. Fourteen days is
+   * the horizon SlotService.nextAvailable uses for its own card preview.
+   */
+  private async firstSlotStart(doctor: Record<string, unknown>): Promise<string | null> {
+    if (!this.slots) return null;
+    for (let i = 0; i < 14; i++) {
+      const dateStr = new Date(Date.now() + i * 24 * 3600_000).toISOString().substring(0, 10);
+      const r = await this.slots.slotsForDate(doctor as never, dateStr, 'video');
+      const slot = r.slots.find((s) => s.available);
+      if (slot) return slot.start;
+    }
+    return null;
+  }
+
+  /** Every active doctor of the specialty with their earliest slot, soonest first (the fallback offer). */
+  private async earliestSlots(specialty: string): Promise<EarliestSlot[]> {
+    if (!this.slots) return [];
+    const doctors = await this.profiles().find({ specialty, status: 'active' }).toArray() as unknown as Array<Record<string, unknown> & { id: string }>;
+    const out: EarliestSlot[] = [];
+    for (const d of doctors) {
+      const start = await this.firstSlotStart(d);
+      if (start) out.push({ doctor_id: d.id, starts_at: start });
+    }
+    out.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    return out;
+  }
+
+  /** The fallback block of an expired request's view: real slots, computed at read time. */
+  private async fallbackView(doc: InstantRequest) {
+    const slots = await this.earliestSlots(doc.specialty);
+    return {
+      options: ['earliest_slot', 'refund'],
+      earliest_slot: slots[0] ?? null,
+      alternatives: slots.slice(1, 4),
+      ...(doc.fallback_choice ? { choice: doc.fallback_choice } : {}),
+    };
   }
 
   // ---------- doctor availability ----------
@@ -120,8 +173,10 @@ export class InstantConsultationService implements OnModuleInit {
     }, { projection: { id: 1 } }).toArray() as unknown as Array<{ id: string }>;
     const notified = candidates.map((c) => c.id);
     if (notified.length === 0) {
-      // Nothing is created. The patient is offered the earliest slot (none is computed here yet) or other doctors.
-      throw new ConflictException({ message: 'instant_no_online_doctors', earliest_slot: null, alternatives: [] });
+      // Nothing is created. The patient is offered the earliest slot of the specialty (computed from the
+      // booking path's slot engine) or other doctors of the specialty with theirs.
+      const slots = await this.earliestSlots(specialty);
+      throw new ConflictException({ message: 'instant_no_online_doctors', earliest_slot: slots[0] ?? null, alternatives: slots.slice(1, 4) });
     }
 
     const expiresAt = new Date(now.getTime() + (await this.timeoutSeconds()) * 1000);
@@ -151,7 +206,7 @@ export class InstantConsultationService implements OnModuleInit {
     return doc;
   }
 
-  private view(doc: InstantRequest) {
+  private async view(doc: InstantRequest) {
     const left = Math.max(0, Math.ceil((new Date(doc.expires_at).getTime() - Date.now()) / 1000));
     return {
       id: doc.id,
@@ -163,7 +218,7 @@ export class InstantConsultationService implements OnModuleInit {
       payment_status: 'not_charged',
       ...(doc.accepted_by ? { accepted_by: doc.accepted_by } : {}),
       ...(doc.appointment_id ? { appointment_id: doc.appointment_id } : {}),
-      ...(doc.status === 'expired' ? { fallback: { options: ['earliest_slot', 'refund'], earliest_slot: null } } : {}),
+      ...(doc.status === 'expired' ? { fallback: await this.fallbackView(doc) } : {}),
     };
   }
 
@@ -184,6 +239,70 @@ export class InstantConsultationService implements OnModuleInit {
     return this.view(doc);
   }
 
+  /**
+   * The patient answers an expired request's fallback offer. 'earliest_slot' books the earliest slot the
+   * booking engine still offers for the specialty (recomputed at choice time, so a slot taken since the
+   * offer was shown is never booked) as a scheduled appointment with that doctor, claimed atomically off
+   * the expired request exactly like a doctor's accept. 'refund' only records the choice: an instant
+   * request is never charged before an accept (payment_status stays 'not_charged'), so there is nothing
+   * to refund — the choice closes the offer, it does not move money.
+   */
+  async chooseFallback(user: { id: string }, id: string, choice: FallbackChoice) {
+    const doc = await this.current(id);
+    if (doc.patient_id !== user.id) throw new NotFoundException('instant_request_not_found');
+    if (doc.status === 'accepted') throw new ConflictException('instant_already_accepted');
+    if (doc.status !== 'expired') throw new ConflictException('instant_fallback_not_offered');
+    if (doc.fallback_choice) throw new ConflictException('instant_fallback_already_chosen');
+    const now = new Date();
+
+    if (choice === 'refund') {
+      const claim = await this.requests().updateOne(
+        { id, status: 'expired', fallback_choice: { $exists: false } },
+        { $set: { fallback_choice: 'refund', fallback_chosen_at: now } },
+      );
+      if (claim.matchedCount === 0) throw new ConflictException('instant_fallback_already_chosen');
+      await recordAudit(this.conn, { action: 'instant_consultation.fallback_refund', user_id: user.id, role: 'patient', resource_kind: 'instant_consultation', resource_id: id, details: { payment_status: 'not_charged' } });
+      return this.view({ ...doc, fallback_choice: 'refund' });
+    }
+    if (choice !== 'earliest_slot') throw bad('instant_fallback_choice_invalid');
+
+    const slot = (await this.earliestSlots(doc.specialty))[0];
+    if (!slot) throw new ConflictException('instant_fallback_unavailable');
+    const profile = await this.profileOf(slot.doctor_id);
+    const appointmentId = randomUUID();
+    const claim = await this.requests().updateOne(
+      { id, status: 'expired', fallback_choice: { $exists: false } },
+      { $set: { status: 'accepted', accepted_by: slot.doctor_id, appointment_id: appointmentId, accepted_at: now, fallback_choice: 'earliest_slot', fallback_chosen_at: now } },
+    );
+    if (claim.matchedCount === 0) throw new ConflictException('instant_fallback_already_chosen');
+
+    const price = doc.mode === 'video' ? profile?.price_video : profile?.price_audio;
+    const slotStart = new Date(slot.starts_at);
+    await this.conn.collection('appointments').insertOne({
+      id: appointmentId,
+      patient_id: doc.patient_id,
+      family_member_id: doc.family_member_id,
+      ...(doc.refund_policy_acceptance ? { refund_policy_acceptance: doc.refund_policy_acceptance } : {}),
+      doctor_user_id: slot.doctor_id,
+      provider_id: slot.doctor_id,
+      service_type: 'consultation',
+      mode: doc.mode,
+      specialty: doc.specialty,
+      instant: true,
+      instant_request_id: doc.id,
+      status: 'scheduled',
+      payment_status: 'not_charged',
+      price: typeof price === 'number' ? price : 0,
+      ...moneyShadows({ price: typeof price === 'number' ? price : 0 }, ['price'], resolveWriteCurrency()),   // same raw-insert shadow rule as a doctor's accept
+      slot_start: slotStart,
+      slot_end: new Date(slotStart.getTime() + 30 * 60_000),
+      createdAt: now,
+      updatedAt: now,
+    });
+    await recordAudit(this.conn, { action: 'instant_consultation.fallback_booked', user_id: user.id, role: 'patient', resource_kind: 'instant_consultation', resource_id: id, details: { appointment_id: appointmentId, doctor_id: slot.doctor_id, slot_start: slot.starts_at } });
+    return this.view({ ...doc, status: 'accepted', accepted_by: slot.doctor_id, appointment_id: appointmentId, fallback_choice: 'earliest_slot' });
+  }
+
   // ---------- doctor ----------
 
   /** Open requests of the doctor's specialty that the doctor was told about, while the doctor is online. */
@@ -195,7 +314,7 @@ export class InstantConsultationService implements OnModuleInit {
       specialty: profile.specialty, status: 'broadcasting', expires_at: { $gt: new Date() },
       notified_doctor_ids: user.id, declined_by: { $ne: user.id },
     }).sort({ created_at: 1 }).toArray() as unknown as InstantRequest[];
-    return rows.map((r) => this.view(r));
+    return Promise.all(rows.map((r) => this.view(r)));
   }
 
   private async assertCanAct(user: { id: string }, doc: InstantRequest) {

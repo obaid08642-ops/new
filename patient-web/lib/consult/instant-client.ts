@@ -33,3 +33,5 @@ export async function startInstant(body: { specialty: string; mode: "video" | "a
 }
 export const readInstant = (id: string, signal?: AbortSignal) => instant(`/api/consultations/instant/${encodeURIComponent(id)}`, { signal });
 export const cancelInstant = (id: string) => instant(`/api/consultations/instant/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" });
+/** Answer an expired request's fallback offer: book the offered earliest slot, or choose the refund path. */
+export const chooseFallback = (id: string, choice: "earliest_slot" | "refund") => instant(`/api/consultations/instant/${encodeURIComponent(id)}/fallback`, { method: "POST", body: JSON.stringify({ choice }) });

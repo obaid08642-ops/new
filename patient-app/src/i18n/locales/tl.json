@@ -3584,6 +3584,8 @@
   "ordering.res.errSpecialty": "Pumili muna ng espesyalidad.",
   "ordering.res.errMode": "Pumili ng video o audio.",
   "ordering.res.errAccepted": "Tinanggap na ng doktor kaya hindi na ito makakansela.",
+  "ordering.res.earliestAt": "Pinakamalapit na available: {when}",
+  "ordering.res.errFallbackGone": "Hindi na available ang oras na iyon. Subukan ulit.",
   "ordering.res.errGone": "Hindi namin mahanap ang kahilingang ito.",
   "ordering.res.errNotReady": "Hindi pa handa ang mga resulta.",
   "ordering.res.errGeneric": "Hindi makumpleto ang kahilingan. Subukan muli.",

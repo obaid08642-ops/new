@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches } from 'class-validator';
 
 // Shape checks only. Specialty and mode rules are answered by InstantConsultationService with the stable codes
 // (instant_specialty_required, instant_mode_invalid).
@@ -31,4 +31,10 @@ export class InstantRequestDto {
 export class InstantAvailabilityDto {
   @IsBoolean()
   available: boolean;
+}
+
+/** The patient's answer to an expired request's fallback offer (the options the expired view advertises). */
+export class InstantFallbackDto {
+  @IsIn(['earliest_slot', 'refund'])
+  choice: 'earliest_slot' | 'refund';
 }
