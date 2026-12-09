@@ -418,6 +418,10 @@ export function resolveMedicinePublicDto(raw: Record<string, any>, productLocale
   }
 
   const name = text('name', LONG_TEXT_TR_KEYS.name);
+  // Owner decision 2026-10-16 (public-medicine.ts): the date of the last medical review is public — a trust
+  // signal on the product page. The review status itself stays internal, and an unparseable value sends nothing.
+  const reviewedAt = raw?.last_reviewed ? new Date(raw.last_reviewed as string) : null;
+  const lastReviewed = reviewedAt && !Number.isNaN(reviewedAt.getTime()) ? reviewedAt.toISOString() : null;
   return {
     id: raw?.id,
     sku: raw?.sku ?? null,
@@ -455,6 +459,7 @@ export function resolveMedicinePublicDto(raw: Record<string, any>, productLocale
     online_exclusive: raw?.online_exclusive === true,
     // Published items are shown on the site; only indexable ones go to search engines (the page says noindex otherwise).
     indexable: raw?.indexing_eligibility === true,
+    last_reviewed: lastReviewed,
     available_online: raw?.available_online !== false,
     availability_status: raw?.availability_status || 'none',
     available: raw?.availability_status === 'none' || !raw?.availability_status,

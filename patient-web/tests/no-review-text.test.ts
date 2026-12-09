@@ -22,8 +22,12 @@ const DENY: Record<string, string[]> = {
 // it passes the platform's medical review; methodology: publication eligibility and an
 // approved medical review) — not content "needing review". Their ar/hi/bn values are
 // the natural translations of "medical review", which is why they match the deny list.
-// The guard still scans every other key.
-const ALLOW_KEYS = new Set<string>(["PublicLanding.dataSources.item1Body", "PublicLanding.methodology.s1Body"]);
+// PublicProduct.lastReviewed states a COMPLETED, dated medical review — the record's
+// last_reviewed, rendered only when a parseable date exists (owner decision 2026-10-16
+// designating last_reviewed a public trust signal) — not content "needing review".
+// Its ar/hi/bn values are the natural translations of "medical review", which is why
+// they match the deny list. The guard still scans every other key.
+const ALLOW_KEYS = new Set<string>(["PublicLanding.dataSources.item1Body", "PublicLanding.methodology.s1Body", "PublicProduct.lastReviewed"]);
 
 const FIELDS = /needs_clinical_review|medical_review_status|reviewed_by/;
 // API types, DTO/schema/zod files and request-building code may name the fields.
