@@ -1,3 +1,4 @@
+import { Binary } from 'bson';
 import { PasskeyService } from './passkey.service';
 import { createFakeAuthenticator, storedCredential } from './passkey.fake-authenticator';
 
@@ -67,6 +68,23 @@ describe('PasskeyService.finishLogin (real assertions)', () => {
     expect(ownerId).toBe(USER_ID);
     // The counter must be persisted so the next assertion is not treated as a clone.
     expect(store[0].counter).toBe(auth.counter);
+  });
+
+  it('accepts an assertion when the stored key reads back as a BSON Binary (the real .lean() shape)', async () => {
+    // Against a real Mongo, finishLogin's .lean() read returns public_key as a
+    // BSON Binary, not a Buffer — and new Uint8Array(binary) is empty, which
+    // handed the verifier zero key bytes and rejected every real login
+    // (passkey_verification_failed, reason "No data") while every Buffer-shaped
+    // mock in this suite passed. The stored bytes must reach the verifier.
+    const auth = createFakeAuthenticator();
+    const cred: any = storedCredential(auth, USER_ID);
+    cred.counter = 0;
+    cred.public_key = new Binary(cred.public_key);
+    const { service } = makeService([cred]);
+    await service['setChallenge'](`webauthn_login:${USER_ID}`, 'Y2hhbGxlbmdl', 300);
+
+    const assertion = auth.assertion({ challenge: 'Y2hhbGxlbmdl', origin: ORIGIN, rpId: RP_ID, userHandle: USER_ID });
+    await expect(service.finishLogin(assertion)).resolves.toBe(USER_ID);
   });
 
   it('rejects an assertion replayed against a consumed challenge', async () => {

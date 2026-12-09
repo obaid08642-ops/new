@@ -70,6 +70,13 @@ export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
 # Owner decision 29: admin roles are restrictive, so an admin holds only the permissions of their roles. The designated
 # owner is the seeded super_admin (tools/live/seed_admin.js, LIVE_OWNER_EMAIL); the gate admin holds a custom role.
 export ADMIN_PASSKEY_EMAIL="${ADMIN_PASSKEY_EMAIL:-${LIVE_OWNER_EMAIL:-owner@nabd.test}}"
+# WebAuthn RP for the live stack: the gate's admin panel is served from http://127.0.0.1:3001 and a
+# browser refuses a passkey ceremony whose RP id is not the page's host, so the test stack registers
+# its passkeys for the local host. Production sets WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN for admin.nabd.plus
+# itself; run_gate.sh and the tools/live passkey scripts read the same variables with the same
+# defaults — keep them in sync (the ADMIN_GATE_TOKEN pattern above).
+export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-localhost}"
+export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://localhost:3001}"
 # Video calls (decision 4, 2026-10-14): the local LiveKit dev server of tools/live/start-livekit.sh (dev key/secret),
 # unless the caller already points the backend at another LiveKit.
 export LIVEKIT_URL="${LIVEKIT_URL:-http://127.0.0.1:${LIVEKIT_PORT:-7880}}"
