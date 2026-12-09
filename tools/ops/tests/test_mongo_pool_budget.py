@@ -49,6 +49,30 @@ class PoolBudget(unittest.TestCase):
             _, _, rows, _ = mpb.analyse(compose, conf)
             self.assertEqual(dict((r[0], r[1]) for r in rows)[names[0]], mpb.UNKNOWN_CLIENT_POOL)
 
+    def test_cluster_workers_split_the_api_pool_without_changing_the_total(self):
+        # mongo-options.ts divides the configured pool across CLUSTER_EFFECTIVE_WORKERS processes, so
+        # enabling cluster mode must not move the worst case — before the division, 4 workers on the
+        # committed compose would have asked for 4 x the API pool alone (236 of the 300 limit
+        # before the worker, FastAPI and tools shares are counted).
+        compose, conf = load()
+        _, base_total, _, base_problems = mpb.analyse(compose, conf)
+        self.assertEqual(base_problems, [])
+        compose["services"]["backend"]["environment"]["CLUSTER_WORKERS"] = "4"
+        limit, total, rows, problems = mpb.analyse(compose, conf)
+        self.assertEqual(problems, [])
+        self.assertEqual(total, base_total)
+        self.assertLessEqual(total, limit)
+        backend_row = [r for r in rows if r[0] == "backend"][0]
+        self.assertEqual(backend_row[3], 4)
+
+    def test_cluster_workers_override_argument(self):
+        compose, conf = load()
+        _, base_total, _, _ = mpb.analyse(compose, conf)
+        _, total, rows, problems = mpb.analyse(compose, conf, cluster_workers=4)
+        self.assertEqual(problems, [])
+        self.assertEqual(total, base_total)
+        self.assertEqual([r for r in rows if r[0] == "backend"][0][3], 4)
+
     def test_memory_ceiling(self):
         compose, conf = load()
         small = copy.deepcopy(compose)
