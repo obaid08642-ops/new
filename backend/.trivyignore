@@ -20,6 +20,13 @@
 #
 # Re-baseline each of these the day its upgrade merges, and delete the lines.
 # Reviewed 2026-10-12.
+#
+# Added 2026-12-09 (advisory-drift slice):
+#   mongodb     6.22.0 -> 7.8.0  (SRV-validation advisory below; fixed ONLY in
+#       driver 7.8.0 — the 6.x line ends at 6.22.0, which IS applied in the
+#       lockfile and clears the timeout advisory GHSA-77w5-j825-v4qm. Driver
+#       7.x requires the mongoose 9 MAJOR upgrade — held decision, same class
+#       as nodemailer above.)
 
 # nodemailer — needs 10.x
 CVE-2026-90776
@@ -28,6 +35,10 @@ GHSA-8vvx-rff5-p5rq
 GHSA-g57g-f23g-4646
 GHSA-v53p-9fqp-m79j
 GHSA-prgh-xp8r-p3m5
+
+# mongodb — SRV fix needs driver 7.8.0 (mongoose 9 major, held)
+CVE-2026-126837
+GHSA-qmhq-mh7j-xr7c
 
 # fastify — no 5.x fix published
 CVE-2026-76169
