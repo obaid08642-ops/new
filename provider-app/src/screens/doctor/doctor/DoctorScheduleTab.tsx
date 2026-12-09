@@ -106,11 +106,11 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  {tt('docsched.cb42afbf')}
  </Text>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm }}>
- <TouchableOpacity onPress={() => onNavigate('medical_order_visits')} accessibilityRole="button" accessibilityLabel={tt('docsched.57fe2513')}
+ <TouchableOpacity testID="schedule-medical-orders" onPress={() => onNavigate('medical_order_visits')} accessibilityRole="button" accessibilityLabel={tt('docsched.57fe2513')}
  style={[styles.iconBtn, { backgroundColor: theme.surface2 }]}>
  <I name="document" size={20} color={theme.text} />
  </TouchableOpacity>
- <TouchableOpacity onPress={() => onNavigate('virtual_waiting_room')}
+ <TouchableOpacity testID="schedule-waiting-room" onPress={() => onNavigate('virtual_waiting_room')}
  style={[styles.iconBtn, { backgroundColor: theme.surface2 }]}>
  <I name="user-x" size={20} color={theme.text} />
  </TouchableOpacity>
@@ -120,7 +120,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  {/* View toggles */}
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, paddingHorizontal: SP.lg, paddingTop: SP.lg, paddingBottom: SP.xs, alignItems: 'center' }}>
  {(['day','week','list'] as const).map(v => (
- <TouchableOpacity key={v} onPress={() => setView(v)}
+ <TouchableOpacity key={v} testID={`schedule-view-${v}`} onPress={() => setView(v)}
  style={[styles.viewChip, {
  backgroundColor: view === v ? theme.primary : theme.surface2,
  borderColor: view === v ? theme.primary : theme.border,
@@ -138,7 +138,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
   <ScrollView horizontal showsHorizontalScrollIndicator={false}
   contentContainerStyle={{ paddingHorizontal: SP.lg, gap: SP.sm, alignItems: 'center' }}>
   {filters.map(f => (
-  <TouchableOpacity key={f.k} onPress={() => setFilter(f.k as any)}
+  <TouchableOpacity key={f.k} testID={`schedule-filter-${f.k}`} onPress={() => setFilter(f.k as any)}
   style={[styles.filterChip, {
   backgroundColor: filter === f.k ? theme.primary : theme.surface2,
   borderColor: filter === f.k ? theme.primary : theme.border,
@@ -158,7 +158,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  contentContainerStyle={{ padding: SP.lg, paddingBottom: 100 }}
  ListEmptyComponent={<NEmpty title={loadError ? (tt('docsched.367329b0')) : (tt('docsched.878c36a1'))} sub={loadError || (tt('docsched.f432a808'))} icon="calendar" />}
  renderItem={({ item }) => (
- <TouchableOpacity onPress={() => onNavigate('appointment_detail', item)}>
+ <TouchableOpacity testID={`schedule-appt-${item.id}`} onPress={() => onNavigate('appointment_detail', item)}>
  <NCard style={{ marginBottom: SP.md }}>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md }}>
  <View style={[styles.timeTag, { backgroundColor: theme.primaryLight }]}>

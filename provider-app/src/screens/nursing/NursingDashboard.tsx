@@ -799,15 +799,15 @@ return (
       )}
 <NSecHeader title={tt('nurdash.59a58272')} />
  <NCard style={{marginBottom:SP.xl}}>
- <NSettingsRow icon="user" label={tt('nurdash.98b10900')} onPress={()=>onNav('profile_edit')} />
- <NSettingsRow icon="stethoscope" label={tt('nurdash.bc5efe82')} onPress={()=>onNav('nursing_services')} />
- <NSettingsRow icon="scan" label={tt('nurdash.fd221036')} onPress={()=>onNav('nursing_coverage')} />
- <NSettingsRow icon="calendar" label={tt('nurdash.82f7fda8')} onPress={()=>onNav('working_hours')} />
- <NSettingsRow icon="shield" label={tt('nurdash.2eb56936')} onPress={()=>onNav('insurance_config')} />
-<NSettingsRow icon="shield" label={tt('nurdash.679ae00d')} onPress={()=>onNav('insurance_requests')} />
-<NSettingsRow icon="document" label={tt('nurdash.7a80399f')} onPress={()=>onNav(ORDERING_ENTRY)} />
- <NSettingsRow icon="document" label={tt('nurdash.52c41d52')} onPress={()=>onNav('certificates_config')} />
- <NSettingsRow icon="camera" label={tt('nurdash.07de3762')} onPress={()=>onNav('media_config')} />
+ <NSettingsRow testID="settings-profile-edit" icon="user" label={tt('nurdash.98b10900')} onPress={()=>onNav('profile_edit')} />
+ <NSettingsRow testID="settings-nursing-services" icon="stethoscope" label={tt('nurdash.bc5efe82')} onPress={()=>onNav('nursing_services')} />
+ <NSettingsRow testID="settings-nursing-coverage" icon="scan" label={tt('nurdash.fd221036')} onPress={()=>onNav('nursing_coverage')} />
+ <NSettingsRow testID="settings-working-hours" icon="calendar" label={tt('nurdash.82f7fda8')} onPress={()=>onNav('working_hours')} />
+ <NSettingsRow testID="settings-insurance-config" icon="shield" label={tt('nurdash.2eb56936')} onPress={()=>onNav('insurance_config')} />
+<NSettingsRow testID="settings-insurance-requests" icon="shield" label={tt('nurdash.679ae00d')} onPress={()=>onNav('insurance_requests')} />
+<NSettingsRow testID="settings-ordering" icon="document" label={tt('nurdash.7a80399f')} onPress={()=>onNav(ORDERING_ENTRY)} />
+ <NSettingsRow testID="settings-certificates-config" icon="document" label={tt('nurdash.52c41d52')} onPress={()=>onNav('certificates_config')} />
+ <NSettingsRow testID="settings-media-config" icon="camera" label={tt('nurdash.07de3762')} onPress={()=>onNav('media_config')} />
  </NCard>
 
  {/* Marketing & Reputation */}
@@ -815,36 +815,36 @@ return (
  <NCard style={{ marginBottom:SP.xl }}>
  {[
  ...((caps && caps.promotions === false) ? [] : [
- { icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNav('promotions') },
+ { tid: 'settings-promotions', icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNav('promotions') },
  ]),
- { icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNav('web_config') },
- { icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNav('subscriptions_ads') },
- { icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNav('reputation') },
- { icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNav('support') },
+ { tid: 'settings-web-config', icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNav('web_config') },
+ { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNav('subscriptions_ads') },
+ { tid: 'settings-reputation', icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNav('reputation') },
+ { tid: 'settings-support', icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNav('support') },
  ...((caps && caps.crm === false) ? [] : [
- { icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNav('crm') },
+ { tid: 'settings-crm', icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNav('crm') },
  ]),
- { icon:'scan', ar:'وحدة تتبع زيارات التمريض (GPS)', en:'Nurse Visit Tracker (GPS)', action:()=>onNav('nurse_visit') },
+ { tid: 'settings-nurse-visit', icon:'scan', ar:'وحدة تتبع زيارات التمريض (GPS)', en:'Nurse Visit Tracker (GPS)', action:()=>onNav('nurse_visit') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
  ))}
  </NCard>
  <GlobalSystemSettings />
  <NSecHeader title={tt('nurdash.a668a3ad')} />
  <NCard style={{marginBottom:SP.xl}}>
- <NSettingsRow icon="bell" label={tt('nurdash.5e885201')} onPress={()=>onNav('notifications')} />
- <NSettingsRow icon="briefcase" label={tt('nurdash.ebb9f1de')} onPress={() => onNav('medical_jobs')} />
- <NSettingsRow icon="bookOpen" label={tt('nurdash.0e14b12f')} onPress={() => onNav('drug_index')} />
+ <NSettingsRow testID="settings-notifications" icon="bell" label={tt('nurdash.5e885201')} onPress={()=>onNav('notifications')} />
+ <NSettingsRow testID="settings-medical-jobs" icon="briefcase" label={tt('nurdash.ebb9f1de')} onPress={() => onNav('medical_jobs')} />
+ <NSettingsRow testID="settings-drug-index" icon="bookOpen" label={tt('nurdash.0e14b12f')} onPress={() => onNav('drug_index')} />
  </NCard>
  <NSecHeader title={tt('nurdash.b42c5798')} />
  <NCard style={{marginBottom:SP.xl}}>
  {[
- { icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNav('password') },
+ { tid: 'settings-password', icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNav('password') },
  ].map((r,i)=>(
- <NSettingsRow key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
+ <NSettingsRow testID={r.tid} key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
  ))}
  </NCard>
- <NCard><NSettingsRow icon="lock" label={tt('nurdash.d56d4be0')} onPress={()=>setShowLO(true)} danger /></NCard>
+ <NCard><NSettingsRow testID="settings-logout" icon="lock" label={tt('nurdash.d56d4be0')} onPress={()=>setShowLO(true)} danger /></NCard>
  </ScrollView>
  <NConfirm visible={showLO} title={tt('nurdash.d6c04a80')} msg={tt('nurdash.2c77c9c9')}
  onOk={()=>{setShowLO(false);onLogout();}} onCancel={()=>setShowLO(false)} okLabel={tt('nurdash.d6c04a80')} />
@@ -1087,15 +1087,15 @@ function NursingScheduleScreen({ onBack }: { onBack: () => void }) {
         <NCard style={{ gap: SP.md }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between' }}>
             <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('nurdash.e6b287f3')}</Text>
-            <Switch value={shifts.morning} onValueChange={v => setShifts({ ...shifts, morning: v })} />
+            <Switch testID="settings-shift-morning" value={shifts.morning} onValueChange={v => setShifts({ ...shifts, morning: v })} />
           </View>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between' }}>
             <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('nurdash.07bd0cb8')}</Text>
-            <Switch value={shifts.evening} onValueChange={v => setShifts({ ...shifts, evening: v })} />
+            <Switch testID="settings-shift-evening" value={shifts.evening} onValueChange={v => setShifts({ ...shifts, evening: v })} />
           </View>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between' }}>
             <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('nurdash.6782fc12')}</Text>
-            <Switch value={shifts.night} onValueChange={v => setShifts({ ...shifts, night: v })} />
+            <Switch testID="settings-shift-night" value={shifts.night} onValueChange={v => setShifts({ ...shifts, night: v })} />
           </View>
         </NCard>
 
@@ -1107,7 +1107,7 @@ function NursingScheduleScreen({ onBack }: { onBack: () => void }) {
               <Text style={{ color: theme.text, fontSize: FS.md, fontWeight: FW.bold }}>{tt('nurdash.aa246d76')}</Text>
               <Text style={{ color: theme.textSub, fontSize: FS.xs }}>{tt('nurdash.f08eb3d6')}</Text>
             </View>
-            <Switch value={emergencyReady} onValueChange={setEmergencyReady} />
+            <Switch testID="settings-emergency-ready" value={emergencyReady} onValueChange={setEmergencyReady} />
           </View>
         </NCard>
 

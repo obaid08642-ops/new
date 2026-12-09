@@ -154,7 +154,7 @@ export default function ServiceHome() {
               ) : rows.length > 0 ? (
                 <Section title={needle ? undefined : k('ordering.home.secPopular')}>
                   <View style={{ gap: 12 }} testID="service-home-list">
-                    {rows.map((item) => <CatalogueCard key={item.id} item={item} kind={cartKind} art={catalogArt(cartKind, item)} place={place} payer={payer} idPrefix="ordering-item" />)}
+                    {rows.map((item, i) => <CatalogueCard key={item.id} item={item} kind={cartKind} art={catalogArt(cartKind, item)} place={place} payer={payer} testID={`ordering-item-${i}`} />)}
                     {catalog.loadingMore ? <Skeleton lines={2} theme={theme} /> : null}
                     {catalog.hasMore && !catalog.loadingMore ? <Button theme={theme} size="lg" fullWidth variant="outline" label={k('diag.hub.showMore')} onPress={catalog.loadMore} testID="service-home-more" /> : null}
                   </View>

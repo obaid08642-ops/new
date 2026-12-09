@@ -1,6 +1,6 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -50,7 +50,7 @@ describe('Diagnostics hub (owner review G4)', () => {
 
   it('has the single orders-and-results button and no results / compare shortcuts', async () => {
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-test-t-0')).toBeTruthy(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByTestId('diag-test-0')).toBeTruthy(), { timeout: 15000 });
     expect(screen.getAllByLabelText(k('diag.hub.myOrders'))).toHaveLength(1);
     expect(screen.queryByText(k('diag.hub.results'))).toBeNull();
     expect(screen.queryByText(k('diag.hub.compare'))).toBeNull();
@@ -60,18 +60,19 @@ describe('Diagnostics hub (owner review G4)', () => {
 
   it('asks the SERVER for the next page as the end of the scroll is reached (no Show more button, no full download)', async () => {
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-test-t-0')).toBeTruthy(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByTestId('diag-test-0')).toBeTruthy(), { timeout: 15000 });
     const pagePaths = () => mockApi.mock.calls.map(([path]) => String(path)).filter((path) => path.startsWith('/labs/services?page='));
     expect(screen.queryByText(k('diag.hub.showMore'))).toBeNull();
-    expect(screen.queryByTestId(`diag-test-t-${DIAG_PAGE_SIZE}`)).toBeNull();
+    expect(screen.queryByTestId(`diag-test-${DIAG_PAGE_SIZE}`)).toBeNull();
     expect(pagePaths()).toContain('/labs/services?page=1&limit=20');
     expect(pagePaths().some((path) => path.includes('page=2'))).toBe(false);
     await fireEvent.scroll(screen.getByTestId('diag-scroll'), END);
-    await waitFor(() => expect(screen.getByTestId(`diag-test-t-${DIAG_PAGE_SIZE}`)).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId(`diag-test-${DIAG_PAGE_SIZE}`)).toBeTruthy());
     expect(pagePaths()).toContain('/labs/services?page=2&limit=20');
-    expect(screen.queryByTestId('diag-test-t-40')).toBeNull();
+    expect(screen.queryByTestId('diag-test-40')).toBeNull();
     await fireEvent.scroll(screen.getByTestId('diag-scroll'), END);
-    await waitFor(() => expect(screen.getByTestId('diag-test-t-43')).toBeTruthy());
+    // the last card (index 44) is t-43, the tail of the popularity order
+    await waitFor(() => expect(within(screen.getByTestId('diag-test-44')).getByText('Test number 43')).toBeTruthy());
     expect(pagePaths()).toContain('/labs/services?page=3&limit=20');
     // the last page was the end: scrolling again asks nothing more
     await fireEvent.scroll(screen.getByTestId('diag-scroll'), END);
@@ -83,26 +84,29 @@ describe('Diagnostics hub (owner review G4)', () => {
       serveCatalog(path, { labs: [{ id: 'rated', name_en: 'Test rated', price: 20, rating: 4.5, rating_count: 12 }, { id: 'plain', name_en: 'Test plain', price: 30, rating: null, rating_count: 0 }] }),
     );
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-test-rated')).toBeTruthy(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByTestId('diag-test-0')).toBeTruthy(), { timeout: 15000 });
     expect(screen.getAllByText(k('diag.ratingLine', { n: '4.5', count: '12' })).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(/^Rating /)).toHaveLength(screen.getAllByText(k('diag.ratingLine', { n: '4.5', count: '12' })).length);
   });
 
   it('shows the most requested strip first (the backend popularity) and the all-tests list after it', async () => {
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-popular-t-44')).toBeTruthy(), { timeout: 15000 });
+    // card ids are index-based (G-D1): the most requested test heads the strip
+    await waitFor(() => expect(within(screen.getByTestId('diag-popular-0')).getByText('Test number 44')).toBeTruthy(), { timeout: 15000 });
     expect(screen.getByText(k('diag.hub.popular'))).toBeTruthy();
     expect(screen.getByText(k('diag.hub.allTests'))).toBeTruthy();
   });
 
   it('every card has Add to cart and Order now; Add goes to the lab cart, Order now skips the cart for the lab choice with that one item', async () => {
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-test-t-3')).toBeTruthy(), { timeout: 15000 });
-    await fireEvent.press(screen.getByTestId('diag-test-t-3-add'));
+    // card ids are index-based (G-D1) and the list is in the backend's popularity order:
+    // t-44 (popularity 90) heads it, so t-3 is the card at index 4 and t-4 the one at index 5
+    await waitFor(() => expect(screen.getByTestId('diag-test-4')).toBeTruthy(), { timeout: 15000 });
+    await fireEvent.press(screen.getByTestId('diag-test-4-add'));
     expect(mockAdd).toHaveBeenCalledWith({ id: 't-3', name: 'Test number 3', price: 13, kind: 'lab' });
     expect(mockPush).not.toHaveBeenCalled();
     mockAdd.mockClear();
-    await fireEvent.press(screen.getByTestId('diag-test-t-4-order'));
+    await fireEvent.press(screen.getByTestId('diag-test-5-order'));
     expect(mockAdd).not.toHaveBeenCalled(); // the cart is not touched
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/diagnostics/lab-comparison', params: { kind: 'lab', id: 't-4', name: 'Test number 4', single: '1', mode: 'home', payer: 'cash' } });
   });
