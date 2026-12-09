@@ -27,6 +27,18 @@ export async function GET() {
     { path: "/nursing/catalog", changefreq: "daily", priority: "0.7" },
     { path: "/consultations/specialties", changefreq: "weekly", priority: "0.7" },
     { path: "/diagnostics/packages", changefreq: "weekly", priority: "0.7" },
+    { path: "/medicines/compare", changefreq: "monthly", priority: "0.5" },
+    // Trust & legal pages (Phase 4 / G-7): public, indexable entry points that were in no sitemap.
+    { path: "/about", changefreq: "monthly", priority: "0.5" },
+    { path: "/contact", changefreq: "monthly", priority: "0.5" },
+    { path: "/data-sources", changefreq: "monthly", priority: "0.5" },
+    { path: "/methodology", changefreq: "monthly", priority: "0.5" },
+    { path: "/editorial-policy", changefreq: "monthly", priority: "0.5" },
+    { path: "/provider-info", changefreq: "monthly", priority: "0.5" },
+    { path: "/terms", changefreq: "monthly", priority: "0.5" },
+    { path: "/privacy", changefreq: "monthly", priority: "0.5" },
+    { path: "/refund-policy", changefreq: "monthly", priority: "0.5" },
+    { path: "/telehealth-consent", changefreq: "monthly", priority: "0.5" },
     // Only public, indexable pages: the signed-in hubs (/health, /family, /maternity, /nutrition,
     // /mental-health) answer noindex and /health, /family are disallowed in robots.ts.
     // The public feature pages; one leaves the sitemap when the module of its signed-in screen is switched off
