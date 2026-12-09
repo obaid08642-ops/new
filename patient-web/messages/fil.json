@@ -20,6 +20,11 @@
     "footerSupport": "Suporta",
     "footerArticles": "Mga Artikulo",
     "footerMap": "Mapa",
+    "footerAbout": "Tungkol sa amin",
+    "footerContact": "Makipag-ugnayan",
+    "footerDataSources": "Mga pinagmulan ng data",
+    "footerMethodology": "Pamamaraan",
+    "footerEditorial": "Patakarang editoryal",
     "skipToContent": "Lumaktaw sa nilalaman",
     "siteNotice": "Ginagawa pa ang platform — bersyong pansubok ito, at hindi pa available ang mga serbisyo para sa totoong order",
     "backToTop": "Bumalik sa itaas",
@@ -2358,7 +2363,28 @@
     "telehealthConsent": {
       "title": "Pahintulot sa Telehealth na Konsultasyon",
       "description": "Ang sinasang-ayunan mo bago ang iyong unang online na konsultasyon sa Nabd Plus."
-    }
+    },
+      "about": {
+        "title": "Tungkol sa Nabd Plus",
+        "description": "Ano ang Nabd Plus, sino ang nagbibigay ng mga serbisyo nito, at sino ang nagpapatakbo ng platform."
+      },
+      "contact": {
+        "title": "Makipag-ugnayan sa Amin",
+        "description": "Paano makarating sa suporta ng Nabd Plus, magpadala ng reklamo, o gumawa ng kahilingan sa privacy."
+      },
+      "data-sources": {
+        "title": "Mga Pinagmulan ng Data",
+        "description": "Saan nagmumula ang data sa Nabd Plus: mga gamot, insurer, provider at nilalamang pangkalusugan."
+      },
+      "methodology": {
+        "title": "Pamamaraan sa Data at Presyo",
+        "description": "Paano bineberipika ng Nabd Plus ang data bago ito ilathala, paano itinatakda ang mga bayarin at presyo, at paano nangyayari ang mga update."
+      },
+      "editorial-policy": {
+        "title": "Patakarang Editoryal at Pagwawasto",
+        "description": "Sino ang sumusulat ng nilalamang pangkalusugan sa Nabd Plus, paano ito sinusuri, at paano itinawasto ang mga pagkakamali."
+      }
+
   },
   "NursingVisits": {
     "eyebrow": "Pangangalaga sa Bahay",
@@ -4451,7 +4477,77 @@
       "emptyBody": "Sasabihin namin sa iyo kapag may nurse nang nag-aalok ng {service}. Humiling ng abiso.",
       "relatedTitle": "Iba pang home nursing sa {city}",
       "allServices": "Lahat ng serbisyo ng home nursing sa {city}"
-    }
+    },
+      "trust": {
+        "moreTitle": "Higit pa tungkol sa Nabd Plus"
+      },
+      "about": {
+        "title": "Tungkol sa Nabd Plus",
+        "intro": "Ang Nabd Plus ay isang Saudi na platform para sa pangangalagang pangkalusugan. Nakakahanap ang mga pasyente ng mga doktor at nakakapag-book ng mga konsultasyon — sa klinika, sa video, o bilang pagbisita sa bahay — nagpapadala ng mga kahilingan sa gamot na sinasagot ng mga botika ng mga alok, at nakakapag-book ng mga lab test, radiology at home nursing.",
+        "s1Title": "Isang tagapamagitan na platform, hindi tagapagbigay ng serbisyong medikal",
+        "s1Body": "Ang Nabd Plus ay isang elektronikong tagapamagitan. Hindi ito mismo nagbibigay ng anumang serbisyong medikal o parmasyutiko, at wala sa mga kawani nito ang nagbibigay ng pangangalagang pangkalusugan sa mga gumagamit. Ang provider na pipiliin mo ang tanging responsable sa serbisyong medikal o parmasyutiko na matatanggap mo.",
+        "s2Title": "Sino ang nagbibigay ng mga serbisyo",
+        "s2Body": "Ang mga serbisyo ay ibinibigay ng mga tagapagbigay ng pangangalagang pangkalusugan na lisensyado sa Saudi Arabia: mga botika, mga doktor na nagsasanay sa pamamagitan ng mga lisensyadong pasilidad, mga ospital at klinika, mga laboratoryo at sentro ng radiology, at mga lisensyadong tagapagbigay ng home nursing. Bineberipika ng platform ang mga lisensya ng mga provider kapag nagrehistro sila at pana-panahon pagkatapos nito.",
+        "s3Title": "Sino ang nagpapatakbo ng Nabd Plus",
+        "s3Body": "Ang Nabd Plus ay pinapatakbo ng Nabd Medical Platform, ang operator na pinangalanan sa mga tuntunin ng paggamit at patakaran sa privacy ng platform. Ang komersyal na rehistro, numero ng buwis at pambansang address nito ay ayon sa nakarehistro sa mga karampatang awtoridad ng Saudi.",
+        "s4Title": "Hindi para sa mga emergency",
+        "s4Body": "Ang Nabd Plus ay hindi para sa mga emergency. Sa isang emergency, tumawag agad sa 997."
+      },
+      "contact": {
+        "title": "Makipag-ugnayan sa amin",
+        "intro": "Maaari mo kaming maabot sa pamamagitan mismo ng platform: ang mga tanong sa suporta, mga reklamo at mga kahilingan sa privacy ay bawat isa ay may sariling ruta sa ibaba.",
+        "s1Title": "Suporta at tulong",
+        "s1Body": "Para sa tulong sa isang account, booking o order, gamitin ang seksyon ng suporta sa website o sa app.",
+        "supportAction": "Buksan ang seksyon ng suporta",
+        "helpAction": "Sentro ng tulong",
+        "s2Title": "Mga reklamo",
+        "s2Body": "Ang mga reklamo ay tinatanggap sa pamamagitan ng platform at sinasagot sa loob ng limang araw ng trabaho.",
+        "s3Title": "Mga kahilingan sa privacy",
+        "s3Body": "Ang mga kahilingan tungkol sa iyong personal na data — pag-access, pagwawasto o pagbura — ay ginagawa mula sa Mga Setting ← Privacy at data, at sinasagot sa loob ng 30 araw.",
+        "privacyAction": "Mga setting ng privacy at data",
+        "s4Title": "Mga emergency",
+        "s4Body": "Ang Nabd Plus ay hindi para sa mga emergency. Sa isang emergency, tumawag agad sa 997."
+      },
+      "dataSources": {
+        "title": "Mga pinagmulan ng data",
+        "intro": "Bawat uri ng data na ipinapakita sa Nabd Plus ay may pinangalanang pinagmulan. Kung ang isang pinagmulan ay hindi nagsasaad ng isang halaga, hindi namin ito iniimbento: nananatiling walang laman ang field.",
+        "itemsTitle": "Saan nagmumula ang bawat uri ng data",
+        "item1Name": "Mga gamot",
+        "item1Body": "Ang katalogo ng gamot ay binuo mula sa opisyal na rehistradong data ng gamot sa Saudi Arabia (Saudi Food and Drug Authority): ang opisyal na pangalan, aktibong sangkap, lakas, anyo ng dosis at ang rehistradong presyo. Ang isang gamot ay inilalathala lamang pagkatapos itong makapasa sa medikal na pagsusuri ng platform.",
+        "item2Name": "Mga insurer sa kalusugan",
+        "item2Body": "Ang listahan ng mga insurer ay nagmumula sa opisyal na listahan ng mga lisensyadong kumpanya ng health insurance na inilathala ng Insurance Authority (dokumento na may petsang 14 Oktubre 2026, nakuha noong 16 Oktubre 2026). Ang mga klase ng insurance ay ipinapakita lamang ayon sa sinasabi ng opisyal na pinagmulan.",
+        "item3Name": "Mga doktor, pasilidad at botika",
+        "item3Body": "Ang kanilang data ay kung ano ang inirehistro nila sa platform, sinuri laban sa kanilang mga lisensya, na bineberipika ng platform sa pagpaparehistro at pana-panahon. Ang numero ng lisensya ng isang doktor mula sa Saudi Commission for Health Specialties ay ipinapakita sa kanyang pahina, na may markang na-verify pagkatapos ng pag-apruba ng platform.",
+        "item4Name": "Mga lab test, radiology at home nursing",
+        "item4Body": "Ang mga serbisyong ito ay nagmumula sa mga katalogo ng serbisyo ng platform, at ang isang serbisyo ay inilalathala lamang pagkatapos itong makapasa sa pagsusuri ng platform. Ang mga presyo at availability sa isang pahina ng serbisyo ay itinakda ng provider na nag-aalok nito.",
+        "item5Name": "Mga artikulo at pahina ng kondisyon",
+        "item5Body": "Ang mga medikal na artikulo ay isinulat ng mga na-verify na doktor at sinusuri ng platform bago ilathala."
+      },
+      "methodology": {
+        "title": "Pamamaraan sa data at presyo",
+        "intro": "Paano nakukuha ng data ang lugar nito sa isang pampublikong pahina, paano itinatakda ang mga bayarin at presyo na nakikita mo, at paano nakararating ang mga pagbabago sa site.",
+        "s1Title": "Walang inilalathala bago ito suriin",
+        "s1Body": "Ang isang gamot, doktor o serbisyo ay lumalabas sa isang pampublikong pahina lamang pagkatapos itong makapasa sa mga pagsusuri ng platform: para sa mga gamot, pagiging karapat-dapat sa paglathala at isang aprubadong medikal na pagsusuri; para sa mga provider, isang na-verify na lisensya. Ang hindi nakapasa ay hindi inilalathala, hindi ini-index para sa paghahanap, at hindi kailanman inihaharap bilang available.",
+        "s2Title": "Paano itinatakda ang mga bayarin at presyo",
+        "s2Body": "Ang mga bayarin sa konsultasyon at serbisyo ay itinakda ng provider at ipinapakita bago ka mag-book. Ang mga presyo ng gamot na ipinapakita ay ang mga rehistradong presyo ng katalogo, at ang alok ng isang botika ay hindi maaaring lumampas sa presyo ng katalogo. Ang mga presyo ay nasa Saudi riyal at kasama ang value-added tax kung saan ito naaangkop. Kinokolekta ng platform ang bayad sa ngalan ng provider sa pamamagitan ng isang payment gateway na lisensyado ng Saudi Central Bank, at hindi nag-iimbak ng data ng card.",
+        "s3Title": "Paano nangyayari ang mga update",
+        "s3Body": "Ang mga pagbabago sa katalogo ay inilalathala sa sandaling maaprubahan ang mga ito, at ang mga pampublikong pahina at sitemap ay binubuo mula sa live na katalogo, kaya ang isang pagwawasto o bagong listahan ay hindi na kailangang maghintay ng muling pagbuo ng site. Inaabisuhan ang mga search engine tungkol sa mga pagbabago sa katalogo. Kung ang data ay naantala o hindi available, sinasabi ito ng site sa halip na iharap ang lumang data bilang kasalukuyan.",
+        "s4Title": "Mga pagwawasto",
+        "s4Body": "Kung may mali sa isang pahina, ang pagwawasto ay ginagawa sa mismong data, hindi lamang sa teksto ng pahina. Inilalarawan ng patakarang editoryal at pagwawasto kung paano mag-ulat ng isang pagkakamali."
+      },
+      "editorial": {
+        "title": "Patakarang editoryal at pagwawasto",
+        "intro": "Ang nilalamang pangkalusugan sa Nabd Plus — mga artikulo at pahina ng kondisyon — ay sumusunod sa mga patakaran sa pahinang ito.",
+        "s1Title": "Sino ang sumusulat ng nilalaman",
+        "s1Body": "Ang mga medikal na artikulo ay isinulat ng mga na-verify na doktor.",
+        "s2Title": "Pagsusuri bago ilathala",
+        "s2Body": "Sinusuri ng platform ang mga medikal na artikulo bago ilathala ang mga ito. Ang nilalaman ay para sa pangkalahatang edukasyon lamang at hindi kapalit ng isang konsultasyon, at hindi ito kailanman nagtataguyod ng mga gamot na nangangailangan ng reseta.",
+        "s3Title": "Pag-uulat ng isang pagkakamali",
+        "s3Body": "Kung makakita ka ng isang pagkakamali — sa isang artikulo, isang pahina ng kondisyon, o anumang data sa site — sabihin sa amin sa pamamagitan ng pahina ng pakikipag-ugnayan. Ang mga ulat ay sinusuri, at ang isang nakumpirmang pagkakamali ay itinawasto sa nilalaman at sa pinagbabatayang data kung saan ito nagmula.",
+        "s4Title": "Paano lumalabas ang mga pagwawasto",
+        "s4Body": "Ang isang pagwawasto ay inilalapat sa mismong pahina, kaya nakikita ng bawat mambabasa ang naitama na teksto; hindi namin iniiwan ang isang maling bersyon na nakatayo sa tabi ng isang naitama."
+      }
+
   },
   "InsuranceWeb": {
     "title": "Segurong pangkalusugan",
