@@ -7,10 +7,11 @@ live domain data SKIP explicitly when none exists.
 import os
 import time
 import uuid
+from urllib.parse import urlparse
 
 from lib import journey, step
 
-ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
+ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://localhost:3001')
 
 EMAIL = 'admin@nabd.test'
 
@@ -33,9 +34,9 @@ def main():
         return fail('admin clicks', 'python playwright not installed')
 
     import j_admin
-    from lib import mail_code, enroll_device_flow
+    from lib import mail_code, enroll_device_flow, browser_passkey_authenticator
 
-    journey('admin clicks: login through the browser (2FA)')
+    journey('admin clicks: login through the browser (passkey seeded at gate setup)')
     try:
         pw = sync_playwright().start()
         # CHROMIUM: a preinstalled browser (e.g. /opt/pw-browsers/chromium) when the bundled one is absent.
@@ -56,8 +57,15 @@ def main():
     except OSError:
         _dev = ''
     if len(_dev) >= 16:
-        ctx.add_cookies([{'name': 'admin_device', 'value': _dev, 'domain': '127.0.0.1', 'path': '/'}])
+        ctx.add_cookies([{'name': 'admin_device', 'value': _dev, 'domain': urlparse(ADMIN_WEB).hostname, 'path': '/'}])
     page = ctx.new_page()
+    # The gate admin's login is a passkey ceremony now (seed_passkey_db.js seeded the credential
+    # at gate setup): give this browser the same credential as a virtual authenticator before the
+    # form is driven, so the page's passkey step completes like a real admin's Touch ID would.
+    if not browser_passkey_authenticator(ctx, page, EMAIL):
+        browser.close()
+        pw.stop()
+        return
     try:
         page.goto(f'{ADMIN_WEB}/login', wait_until='load', timeout=45000)
     except Exception as e:
@@ -81,15 +89,20 @@ def main():
                 page.click('button[type="submit"]')
         if sent.value.status >= 400:
             raise RuntimeError(f'login answered {sent.value.status}')
-        page.wait_for_selector('input[inputmode="numeric"]', timeout=20000)
-        code = mail_code(EMAIL, t0)
-        if not code:
-            step('admin browser login', False, 'no 2FA mail')
-            browser.close()
-            pw.stop()
-            return
-        page.fill('input[inputmode="numeric"]', code)
-        page.click('button[type="submit"]')
+        # Whichever second factor the account is on: the passkey step (the enrolled gate admin —
+        # a button the virtual authenticator answers) or the OTP step (no passkey enrolled).
+        page.wait_for_selector('input[inputmode="numeric"], button:has-text("تأكيد بمفتاح الأمان")', timeout=20000)
+        if page.locator('input[inputmode="numeric"]').count():
+            code = mail_code(EMAIL, t0)
+            if not code:
+                step('admin browser login', False, 'no 2FA mail')
+                browser.close()
+                pw.stop()
+                return
+            page.fill('input[inputmode="numeric"]', code)
+            page.click('button[type="submit"]')
+        else:
+            page.locator('button:has-text("تأكيد بمفتاح الأمان")').first.click()
         page.wait_for_url('**/admin**', timeout=20000)
     except Exception as e:
         step('admin browser login', False, f'login form changed: {e}')

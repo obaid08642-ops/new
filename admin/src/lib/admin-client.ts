@@ -77,6 +77,51 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   return payload as T;
 }
 
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+/** Filename from `content-disposition: attachment; filename="x.csv"`, else the fallback. */
+export function filenameFromDisposition(disposition: string | null, fallback: string): string {
+  if (disposition) {
+    const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition);
+    if (match) {
+      const raw = match[1].replace(/"/g, '');
+      try { return decodeURIComponent(raw); } catch { return raw; }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * File download through the BFF with the same step-up retry adminFetch gives
+ * write calls. A plain <a href> navigation can never send X-Step-Up-Token,
+ * so a ?format=csv|xlsx export answered every passkey-enrolled admin with
+ * 403 step_up_required and no file (the reports page's export links were
+ * dead for exactly the admins step-up protects). Fetching the bytes here
+ * lets the 403 run the passkey ceremony once and retry with the token; the
+ * caller then triggers the browser download from the blob.
+ */
+export async function downloadAdminFile(path: string, fallbackFilename: string): Promise<DownloadedFile> {
+  const headers = new Headers();
+  const send = () => fetch(bffPath(path), { method: 'GET', headers, credentials: 'same-origin' });
+  let response = await send();
+  if (response.status === 403) {
+    const payload = await response.clone().json().catch(() => null);
+    if (isStepUpRefusal(response.status, payload)) {
+      headers.set(STEP_UP_HEADER, await passkeyStepUpToken('GET', path));
+      response = await send();
+    }
+  }
+  if (!response.ok) {
+    const payload = await response.clone().json().catch(() => null);
+    throw new AdminApiError(response.status, payload);
+  }
+  const blob = await response.blob();
+  return { blob, filename: filenameFromDisposition(response.headers.get('content-disposition'), fallbackFilename) };
+}
+
 let cachedEmail: string | null = null;
 
 async function passkeyStepUpToken(method: string, path: string): Promise<string> {

@@ -1,4 +1,4 @@
-import { webauthnOrigins, webauthnRpId } from '../../common/webauthn-config';
+import { storedPublicKeyBytes, webauthnOrigins, webauthnRpId } from '../../common/webauthn-config';
 import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -267,7 +267,7 @@ export class PasskeyService {
         requireUserVerification: true,
         credential: {
           id: cred.credential_id,
-          publicKey: new Uint8Array(cred.public_key),
+          publicKey: storedPublicKeyBytes(cred.public_key),
           counter: storedCounter,
           transports: (cred.transports || []) as AuthenticatorTransport[],
         },

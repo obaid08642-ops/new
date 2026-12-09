@@ -1,0 +1,34 @@
+# Patch for .github/workflows/live-gate.yml (live-gate axe step, shard 1)
+#
+# WHY THIS IS A PATCH FILE, NOT A COMMIT: the Muse GitHub App cannot push
+# .github/workflows/* files (403 "Resource not accessible by integration" -
+# no Workflows permission, and the reviewer will not grant it). The reviewer
+# applies this patch by hand:
+#   git apply docs/handoff/live-gate-axe-step.patch
+#
+# WHAT IT DOES: runs `node tools/live/seed_legal_db.js` in the axe step BEFORE
+# `seed_legal.py`. The axe step runs BEFORE enrolment (run_gate.sh), so the API
+# seed's @StepUp() PUTs would 403 here and the pages would stay 404
+# for the axe check. The DB seed publishes the policies straight into Mongo
+# without needing an enrolled admin. The journey shards do NOT need this patch:
+# run_gate.sh itself invokes seed_legal_db.js.
+#
+# Base: main 759dbcbb (verified: the workflow file is identical at c2c99a82
+# and 759dbcbb, so this applies cleanly on current main).
+#
+diff --git a/.github/workflows/live-gate.yml b/.github/workflows/live-gate.yml
+index a9b331b1..4523c130 100644
+--- a/.github/workflows/live-gate.yml
++++ b/.github/workflows/live-gate.yml
+@@ -194,7 +194,10 @@ jobs:
+         run: |
+           npm install --no-save --prefix /tmp/axe axe-core@4.10.3
+           # The policy pages answer 404 until their texts are published (the gate seeds them before its journeys, which run
+-          # after this step), so the same idempotent seed runs first here.
++          # after this step). The DB seed publishes them without needing an enrolled admin: this step runs BEFORE
++          # enrolment (run_gate.sh), so the API seed's @StepUp() PUTs would 403 here and the pages would stay 404.
++          # seed_legal.py still runs after it as the verifier/fallback.
++          node tools/live/seed_legal_db.js
+           (cd tools/live && python3 seed_legal.py)
+           A11Y_BASE=http://127.0.0.1:3100 AXE_JS=/tmp/axe/node_modules/axe-core/axe.min.js python3 tools/a11y/axe-pages.py
+ 
