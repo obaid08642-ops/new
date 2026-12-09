@@ -57,6 +57,7 @@ def _reuse():
     admin = Client(tok, 'admin-api') if tok else None
     if admin:
         admin.stepup_email = EMAIL  # enrolled passkey: @StepUp() refusals get the real ceremony (lib.py)
+        w.stepup_email = EMAIL  # the panel session carries the same step-up identity (AdminWeb in lib.py)
         enroll_admin_device(admin, EMAIL)  # 7C-C2 + D-35 flow, idempotent
         _enroll_browser_device(w, admin, EMAIL)
     return w, admin
@@ -127,6 +128,7 @@ def login(email=EMAIL, password=PASSWORD):
         import json
         json.dump([{'name': c.name, 'value': c.value} for c in w.jar], open(SESSION_FILE, 'w'))
     admin = Client(tok, 'admin-api') if tok else None
+    w.stepup_email = email  # the panel session carries the same step-up identity (AdminWeb in lib.py)
     # D-35: enroll both devices BEFORE asserting anything that needs them. The
     # BFF proxies with the browser device, so the gate device (first device:
     # code only) and then the browser device (approved from the gate device,

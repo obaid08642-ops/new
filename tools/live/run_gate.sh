@@ -103,8 +103,13 @@ setup_step admin-seed node "$ROOT/tools/live/seed_admin.js" || { echo "admin see
 # by construction (see seed_passkey_db.js's header). The RP id/origin must match the backend's —
 # start-backend.sh exports the same defaults for the stack it starts, and the step shells here
 # do not inherit them.
-export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-127.0.0.1}"
-export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://127.0.0.1:3001}"
+export WEBAUTHN_RP_ID="${WEBAUTHN_RP_ID:-localhost}"
+export WEBAUTHN_ORIGIN="${WEBAUTHN_ORIGIN:-http://localhost:3001}"
+# The admin web is addressed as `localhost`, never 127.0.0.1: Chrome refuses WebAuthn on an
+# IP-literal origin ("This is an invalid domain"), so a browser journey can never complete the
+# passkey login against 127.0.0.1 — the API-side assertions are hand-built and never cared.
+# start-backend.sh carries the same defaults for the backend's expected RP/origin.
+export NABD_ADMIN_WEB="${NABD_ADMIN_WEB:-http://localhost:3001}"
 export LIVE_PASSKEY_FILE="${LIVE_PASSKEY_FILE:-/tmp/nabd-live-passkeys.json}"
 # 7C-C3 (v4: moved above the setup seeds — these exports used to sit after the
 # legal seeds, so the setup scripts never saw them from the shell and ran on

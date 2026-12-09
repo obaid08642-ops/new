@@ -348,15 +348,23 @@ def browser_passkey_authenticator(ctx, page, email):
     except Exception as e:
         step('browser passkey: counter range reserved for the virtual authenticator', False, str(e))
         return False
+    def _std_b64(b64url):
+        # The key file stores base64url (webauthn_authenticator.js's format);
+        # Chrome's WebAuthn.addCredential validates STANDARD base64 and rejects
+        # '-'/'_' outright ("Invalid parameters") — a random key file contains
+        # one with near-certainty, which is why the browser journeys crashed at
+        # this call in CI. Convert before handing the credential over.
+        raw = base64.urlsafe_b64decode(b64url + '=' * (-len(b64url) % 4))
+        return base64.b64encode(raw).decode()
     credential = {
-        'credentialId': entry['credential_id'],
+        'credentialId': _std_b64(entry['credential_id']),
         'isResidentCredential': True,
         'rpId': os.environ.get('WEBAUTHN_RP_ID') or os.environ.get('PASSKEY_RP_ID') or 'nabd.plus',
-        'privateKey': entry['private_key'],
+        'privateKey': _std_b64(entry['private_key']),
         'signCount': start,
     }
     if entry.get('user_id'):
-        credential['userHandle'] = base64.urlsafe_b64encode(str(entry['user_id']).encode()).decode().rstrip('=')
+        credential['userHandle'] = base64.b64encode(str(entry['user_id']).encode()).decode()
     cdp = ctx.new_cdp_session(page)
     cdp.send('WebAuthn.enable')
     v = cdp.send('WebAuthn.addVirtualAuthenticator', {'options': {
@@ -436,6 +444,34 @@ class WebClient(Client):
         return next((c.value for c in self.jar if c.name == name), None)
 
 
+def web_step_up_token(client, method, bff_path):
+    """The step-up ceremony of the real admin client, driven through the BFF
+    (admin/src/lib/step-up.ts): assertion options and issue are BFF routes
+    (/api/admin/auth/step-up/*, proxied 1:1 to /api/v1/auth/step-up/*), and the
+    token is bound to the action stepUpAction computes from the BFF path —
+    `METHOD:/api/v1/<rest after /api/admin/>`, segments re-encoded, query
+    excluded. Returns the token, or None when any leg fails (no passkey,
+    refused assertion): the caller then surfaces the guard's original refusal."""
+    email = getattr(client, 'stepup_email', None)
+    if not email:
+        return None
+    rest = bff_path.split('?')[0]
+    if rest.startswith('/api/admin/'):
+        rest = rest[len('/api/admin/'):]
+    rest = '/'.join(urllib.parse.quote(urllib.parse.unquote(seg), safe="-_.!~*'()") for seg in rest.split('/'))
+    action = f"{method.upper()}:/api/v1/{rest}"
+    client._in_stepup = True
+    try:
+        r = client.post('/api/admin/auth/step-up/options', {})
+        assertion = webauthn_assertion(email, r.get('challenge')) if r.ok else None
+        if not assertion:
+            return None
+        r = client.post('/api/admin/auth/step-up/issue', {'identifier': email, 'action': action, 'response': assertion})
+        return r.get('token') if r.ok else None
+    finally:
+        client._in_stepup = False
+
+
 class AdminWeb(WebClient):
     """admin/src/utils/api.ts: fetchWithAdminGuard -> /api/admin/<path>, x-admin-csrf on writes."""
 
@@ -450,7 +486,29 @@ class AdminWeb(WebClient):
             path = '/api/admin/' + path[len('/admin/'):]
         elif not path.startswith('/api/') and not path.startswith('http'):
             path = '/api/admin' + path
-        return super().req(method, path, body, h, idem)
+        r = super().req(method, path, body, h, idem)
+        # Step-up (@StepUp() routes): the real admin client answers the guard's
+        # 403 step_up_required / step_up_invalid with the passkey ceremony for the
+        # exact action (admin/src/lib/step-up.ts) and retries once with
+        # x-step-up-token; a gate panel session whose account has an enrolled
+        # passkey does the same here. WebClient.req carries no such retry of its
+        # own, so without this every @StepUp() call through the panel session —
+        # the client the journeys drive for admin operations — surfaced the
+        # refusal untouched. The guard refused before the handler ran, so the
+        # retry is the first execution. When the ceremony cannot complete, the
+        # original refusal is returned untouched.
+        if (r.status == 403 and self.stepup_email and not getattr(self, '_stepup_retrying', False)
+                and not getattr(self, '_in_stepup', False) and isinstance(r.body, dict)
+                and (r.body.get('message') in ('step_up_required', 'step_up_invalid')
+                     or r.body.get('code') in ('step_up_required', 'step_up_invalid'))):
+            token = web_step_up_token(self, method, path)
+            if token:
+                self._stepup_retrying = True
+                try:
+                    return self.req(method, path, body, {**(headers or {}), 'x-step-up-token': token}, idem)
+                finally:
+                    self._stepup_retrying = False
+        return r
 
 
 def web_login(ctx, base, identifier, password, path='/api/auth/login'):

@@ -7,10 +7,11 @@ live domain data SKIP explicitly when none exists.
 import os
 import time
 import uuid
+from urllib.parse import urlparse
 
 from lib import journey, step
 
-ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
+ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://localhost:3001')
 
 EMAIL = 'admin@nabd.test'
 
@@ -56,7 +57,7 @@ def main():
     except OSError:
         _dev = ''
     if len(_dev) >= 16:
-        ctx.add_cookies([{'name': 'admin_device', 'value': _dev, 'domain': '127.0.0.1', 'path': '/'}])
+        ctx.add_cookies([{'name': 'admin_device', 'value': _dev, 'domain': urlparse(ADMIN_WEB).hostname, 'path': '/'}])
     page = ctx.new_page()
     # The gate admin's login is a passkey ceremony now (seed_passkey_db.js seeded the credential
     # at gate setup): give this browser the same credential as a virtual authenticator before the
