@@ -91,32 +91,33 @@ describe('the offer fields of the catalogue payload', () => {
 });
 
 describe('one list, every entry point', () => {
-  const expectCards = async (idPrefix: string) => {
-    await waitFor(() => expect(screen.getByTestId(`${idPrefix}-r-served`)).toBeTruthy(), { timeout: 15000 });
+  // card ids are index-based (G-D1): the served scan is the first card, the unoffered one the second
+  const expectCards = async (servedId: string, noneId: string) => {
+    await waitFor(() => expect(screen.getByTestId(servedId)).toBeTruthy(), { timeout: 15000 });
     expect(screen.getAllByText(/3 centres/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/From 120\.00 SAR/).length).toBeGreaterThan(0);
     expect(screen.getAllByText('At the centre').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Insurance accepted').length).toBeGreaterThan(0);
     // the scan nobody offers is listed with the reason, even though the order's place is "home" and it cannot be done at home
-    expect(screen.getByTestId(`${idPrefix}-r-none`)).toBeTruthy();
+    expect(screen.getByTestId(noneId)).toBeTruthy();
     expect(screen.getAllByText(/Not available in your area yet/).length).toBeGreaterThan(0);
     // its buttons stay on the card, switched off; the offered scan's are live
     for (const part of ['add', 'order']) {
-      expect(screen.getByTestId(`${idPrefix}-r-none-${part}`).props.accessibilityState).toMatchObject({ disabled: true });
-      expect(screen.getByTestId(`${idPrefix}-r-served-${part}`).props.accessibilityState?.disabled).toBeFalsy();
+      expect(screen.getByTestId(`${noneId}-${part}`).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByTestId(`${servedId}-${part}`).props.accessibilityState?.disabled).toBeFalsy();
     }
   };
 
   it("the hub's radiology tab lists every scan with its offer lines", async () => {
     await render(wrap(<DiagnosticsHub />));
-    await expectCards('diag-scan');
+    await expectCards('diag-scan-0', 'diag-scan-1');
     expect(mockApi.mock.calls.some(([path]) => String(path).startsWith('/radiology/services?page=1&limit=20'))).toBe(true);
   });
 
   it('the radiology service home draws the same cards from the same paged catalogue, with no second fetch of the whole list', async () => {
     mockTab = undefined;
     await render(wrap(<ServiceHome />));
-    await expectCards('ordering-item');
+    await expectCards('ordering-item-0', 'ordering-item-1');
     // the public-list cache may have answered (the hub test read the same page): either way the whole list is never fetched in one go
     for (const [path] of mockApi.mock.calls) expect(String(path)).not.toBe('/radiology/services');
     for (const [path] of mockApi.mock.calls.filter(([p]) => String(p).startsWith('/radiology/services'))) expect(String(path)).toMatch(/^\/radiology\/services\?page=1&limit=20/);
@@ -147,9 +148,9 @@ describe('the payment filter and the price keep working on the catalogue lists',
     mockTab = undefined;
     mockApi.mockImplementation(async (path: string) => serveCatalog(path, { labs: LABS }));
     await render(wrap(<DiagnosticsHub />));
-    await waitFor(() => expect(screen.getByTestId('diag-test-cash-t')).toBeTruthy(), { timeout: 15000 });
-    expect(screen.queryByTestId('diag-test-ins-t')).toBeNull();
-    expect(screen.queryByTestId('diag-test-ins-o')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('diag-test-0')).toBeTruthy(), { timeout: 15000 });
+    expect(screen.queryByTestId('diag-test-1')).toBeNull();
+    expect(screen.queryByTestId('diag-test-2')).toBeNull();
   });
 
   it('the nursing list keeps the price of a service nobody offers, and uses the from-price when nurses do', async () => {

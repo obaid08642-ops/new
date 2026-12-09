@@ -27,7 +27,7 @@ export type CatalogueKind = 'lab' | 'radiology';
 export const isUnoffered = (item: Pick<CatalogItem, 'offer'>): boolean => item.offer?.providersCount === 0;
 
 /** One test or scan of the catalogue as a card: tags, offer lines (centres, from-price, where, insurance), rating, "Add to cart" and "Order now". */
-export function CatalogueCard({ item, kind, art, place, payer, idPrefix, width, isPackage = false }: { item: CatalogItem; kind: CatalogueKind; art: DiagArtKey; place: 'home' | 'clinic'; payer?: 'cash' | 'insurance'; idPrefix: string; width?: number; /** A lab package: opens the package page and shows how many tests it holds. */ isPackage?: boolean }) {
+export function CatalogueCard({ item, kind, art, place, payer, testID, width, isPackage = false }: { item: CatalogItem; kind: CatalogueKind; art: DiagArtKey; place: 'home' | 'clinic'; payer?: 'cash' | 'insurance'; testID: string; width?: number; /** A lab package: opens the package page and shows how many tests it holds. */ isPackage?: boolean }) {
   const { k, num, money, lang } = useScreenUi();
   const text = useDiagText();
   const { items, addItem } = useDiagnosticsCart();
@@ -47,7 +47,7 @@ export function CatalogueCard({ item, kind, art, place, payer, idPrefix, width, 
   const open = () => router.push((isPackage ? `/diagnostics/package-detail?id=${item.id}&serviceType=${place}` : kind === 'lab' ? `/diagnostics/test-detail?id=${item.id}` : `/diagnostics/test-detail?id=${item.id}&isRadiology=true`) as Href);
   return (
     <ItemCard
-      testID={`${idPrefix}-${item.id}`}
+      testID={testID}
       name={item.name}
       nameMark={item.nameMark}
       art={art}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import DiagnosticsHub from '../../../app/(tabs)/diagnostics';
@@ -46,14 +46,15 @@ describe('Diagnostics hub, radiology: category chips', () => {
 
   it('filters the scans by their category on the server and back to all', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><DiagnosticsHub /></SafeAreaProvider>);
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-us')).toBeTruthy(), { timeout: 15000 });
+    // card ids are index-based (G-D1), in served order: r-mri, r-us
+    await waitFor(() => expect(screen.getByTestId('diag-scan-1')).toBeTruthy(), { timeout: 15000 });
     expect(screen.getByLabelText(k('diag.cat.group'))).toBeTruthy();
     expect(screen.getAllByTestId('diag-art-mri', { hidden: true }).length).toBeGreaterThan(0); // one illustration per category
     await fireEvent.press(screen.getByTestId('diag-cat-mri'));
-    await waitFor(() => expect(screen.queryByTestId('diag-scan-r-us')).toBeNull());
-    expect(screen.getByTestId('diag-scan-r-mri')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('diag-scan-1')).toBeNull());
+    expect(within(screen.getByTestId('diag-scan-0')).getByText('Test knee scan')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('diag-cat-all'));
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-us')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('diag-scan-1')).toBeTruthy());
     const paths = mockApi.mock.calls.map(([path]) => String(path));
     expect(paths.some((path) => path.startsWith('/radiology/services?page=1&limit=20&category=mri'))).toBe(true);
     expect(paths.some((path) => path.includes('/radiology/modalities'))).toBe(false);
@@ -61,15 +62,15 @@ describe('Diagnostics hub, radiology: category chips', () => {
 
   it('shows a category with nothing in it as an empty line, not a blank screen', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><DiagnosticsHub /></SafeAreaProvider>);
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-us')).toBeTruthy(), { timeout: 15000 });
+    await waitFor(() => expect(screen.getByTestId('diag-scan-1')).toBeTruthy(), { timeout: 15000 });
     await fireEvent.press(screen.getByTestId('diag-cat-mammography'));
     await waitFor(() => expect(screen.getByText(k('diag.empty.noMatch'))).toBeTruthy());
   });
 
   it('Order now on a scan skips the cart: the lab choice with that one scan', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><DiagnosticsHub /></SafeAreaProvider>);
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-mri')).toBeTruthy(), { timeout: 15000 });
-    await fireEvent.press(screen.getByTestId('diag-scan-r-mri-order'));
+    await waitFor(() => expect(screen.getByTestId('diag-scan-0')).toBeTruthy(), { timeout: 15000 });
+    await fireEvent.press(screen.getByTestId('diag-scan-0-order'));
     expect(mockAdd).not.toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/diagnostics/lab-comparison', params: { kind: 'radiology', id: 'r-mri', name: 'Test knee scan', single: '1', mode: 'home', payer: 'cash' } });
   });
