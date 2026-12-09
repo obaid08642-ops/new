@@ -92,7 +92,7 @@
     "eslint": "^10.12.0",
     "jest": "^30.4.2",
     "knip": "6.51.1",
-    "mongodb-memory-server": "^11.2.0",
+    "mongodb-memory-server": "^12.0.0",
     "socket.io-client": "^4.8.3",
     "ts-jest": "^29.4.11",
     "ts-node": "^10.9.2",
@@ -120,6 +120,10 @@
   },
   "overrides": {
     "multer": "^2.5.0",
-    "unzipper": "0.12.4"
+    "unzipper": "0.12.4",
+    "mongoose": {
+      "mongodb": "6.22.0"
+    },
+    "ws": "8.23.1"
   }
 }
