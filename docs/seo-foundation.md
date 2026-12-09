@@ -59,8 +59,28 @@ data). A slug does not change when a title changes.
   name URLs that resolve — `tests/ai-discovery-contract.test.ts` enforces it.
 - Policy in code is not proof of access in production: hosting/WAF settings
   can silently block bots the robots file grants. The fetched-evidence
-  verification loop (programme Phase 5) is the control; never claim a bot can
-  read the site from the robots file alone.
+  verification loop is the control; never claim a bot can read the site from
+  the robots file alone. The loop is executable:
+  `tools/seo/bot-fetch-audit.mjs` samples real URLs from the live sitemap
+  index and fetches each one as every named crawler below, failing (exit 2)
+  on any block, noindex header, or non-HTML answer. Live runs are
+  owner/ops-side (production cannot be honestly fetched from every
+  environment); the tool's contract test runs in CI.
+
+### 5.1 AI answer engines and the index each one reads (Phase 8.1, verified 2026-12-09)
+
+| Engine | Reads | Platform consequence |
+|---|---|---|
+| ChatGPT Search | Bing index + own crawlers (OAI-SearchBot, GPTBot, ChatGPT-User) | Bing indexing and crawler access are load-bearing |
+| Microsoft Copilot | Bing index | Same Bing dependency as ChatGPT Search |
+| Google AI Overviews / AI Mode / Gemini | Google index (Googlebot, Google-Extended) | Standard Google SEO governs AI answers |
+| Perplexity | Own crawl (PerplexityBot, Perplexity-User) | Direct crawler access required |
+| Claude | Own crawl (ClaudeBot, Claude-SearchBot, Claude-User) | Direct crawler access required |
+| Grok | xAI publishes no official crawler token or IP list (checked 2026-12-09; tokens circulating in third-party lists are unconfirmed by the operator) | No token is named in robots-policy: the wildcard grant covers any xAI fetcher, and Grok access cannot be bot-verified — never invent a token to "fix" this |
+
+Citation and answer measurement against these engines is the Phase 13
+programme; this phase owns access, answer-shaped content, and the files
+(`llms.txt` / `llms-full.txt`, §5) the engines read.
 
 ## 6. Regulator-scoped data fields
 
