@@ -6,7 +6,7 @@ import { Model } from 'mongoose';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import Redis from 'ioredis';
-import { webauthnOrigins, webauthnRpId } from './webauthn-config';
+import { storedPublicKeyBytes, webauthnOrigins, webauthnRpId } from './webauthn-config';
 import { PasskeyCredential } from '../modules/auth/schemas/passkey-credential.schema';
 
 export const STEP_UP_KEY = 'stepUp';
@@ -141,7 +141,7 @@ export class StepUpService {
         requireUserVerification: true,
         credential: {
           id: cred.credential_id,
-          publicKey: new Uint8Array(cred.public_key),
+          publicKey: storedPublicKeyBytes(cred.public_key),
           counter: cred.counter || 0,
           transports: (cred.transports || []) as AuthenticatorTransport[],
         },

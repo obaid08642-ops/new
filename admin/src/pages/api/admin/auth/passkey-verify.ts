@@ -33,7 +33,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const refresh = (payload as any)?.token?.refreshToken || (payload as any)?.refresh_token;
     if (!token) return res.status(502).json({ code: 'backend_login_missing_access_token' });
     const csrf = randomBytes(32).toString('base64url');
-    const cookies = [cookie('admin_access', token), cookie('admin_csrf', csrf, false)];
+    // 7C-C2: enroll this browser's device id so the mandatory allow-list accepts it.
+    // Same block as verify-2fa.ts: a passkey login must bind the browser device
+    // exactly like an OTP login. Without it the session never receives an
+    // admin_device cookie, the device is never enrolled, and every proxied call
+    // is refused device_not_enrolled — the passkey login could not complete.
+    let deviceId = req.cookies?.['admin_device'];
+    if (!deviceId || deviceId.length < 16) {
+      deviceId = [...randomBytes(32)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    try {
+      const enrollHeaders: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'x-admin-device': deviceId };
+      if (process.env.ADMIN_GATE_TOKEN) enrollHeaders['x-admin-gate-token'] = process.env.ADMIN_GATE_TOKEN;
+      await upstreamFetch(`${backendBase()}/api/v1/admin/devices/enroll`, {
+        method: 'POST',
+        headers: enrollHeaders,
+        body: JSON.stringify({ device_id: deviceId, name: 'admin-browser' }),
+      }).catch(() => null);
+    } catch { /* enrollment failure surfaces as device_not_enrolled on next call */ }
+    const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+    const cookies = [cookie('admin_access', token), cookie('admin_csrf', csrf, false),
+      `admin_device=${encodeURIComponent(deviceId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}${secure}`];
     if (refresh) cookies.push(cookie('admin_refresh', refresh));
     res.setHeader('set-cookie', cookies);
     return res.status(200).json({ user: (payload as any).user || null });
