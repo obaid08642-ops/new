@@ -16,10 +16,18 @@ MAIL = os.environ.get('NABD_MAIL', '/tmp/nabd-mail.jsonl')
 # passkey outright). The helpers below complete both, the way the real admin client does.
 PASSKEY_FILE = os.environ.get('LIVE_PASSKEY_FILE') or '/tmp/nabd-live-passkeys.json'
 _LIVE_DIR = os.path.dirname(os.path.abspath(__file__))
-# Chromium counts a virtual authenticator's assertions from the credential's signCount; the API
-# ceremonies (webauthn_assert.js) count from the key file's stored counter. Reserving a range per
-# signer keeps every presented counter strictly increasing for the server, which rejects a counter
-# that does not move (a cloned-authenticator signal).
+# Two passkey credentials per gate account (seed_passkey_db.js, v10): the
+# API/software authenticator signs the `accounts` credential and the
+# browser's virtual authenticator signs the `browser_accounts` credential.
+# Each has its own passkey_credentials row and its own server-side
+# signature counter, so no ordering between browser and API ceremonies
+# can collide: one credential shared by two signers failed the server's
+# monotonic-counter check the moment the API assertions advanced the
+# stored counter past the browser's range (the reports-export step-up was
+# refused with "counter value 300012 was lower than expected"). The
+# browser entry still reserves a range per run (BROWSER_COUNTER_RANGE)
+# because a fresh browser context re-adds its credential from the key
+# file and its counter must keep increasing across runs.
 BROWSER_COUNTER_RANGE = 100000
 # 7C: admin hardening headers. The gate backend requires every direct
 # /api/v1/admin/* call to carry an enrolled device id (C2) and the network
@@ -277,6 +285,19 @@ def passkey_entry(email):
         return None
 
 
+def browser_passkey_entry(email):
+    """The enrolled BROWSER record for a gate account (key file
+    `browser_accounts`, seeded by seed_passkey_db.js next to the API
+    record): a different credential id and keypair from passkey_entry,
+    so the virtual authenticator's signature counter lives on its own
+    server-side row and can never collide with the API ceremonies'."""
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            return (json.load(f).get('browser_accounts') or {}).get((email or '').lower())
+    except Exception:
+        return None
+
+
 def webauthn_assertion(email, challenge):
     """One assertion from the gate account's enrolled authenticator (tools/live/webauthn_assert.js),
     as an AuthenticationResponseJSON dict — or None when the account has no usable credential here."""
@@ -322,22 +343,30 @@ def step_up_token(client, method, path):
 
 
 def browser_passkey_authenticator(ctx, page, email):
-    """Register the gate account's enrolled passkey as a Chromium virtual authenticator (CDP
-    WebAuthn), so the real browser login's passkey step completes against the same credential the
-    API ceremonies use. The stored counter first jumps BROWSER_COUNTER_RANGE ahead and the browser
-    counts from the pre-jump value: browser assertions (j_admin_clicks runs last in its shard) stay
-    below every later API assertion, so the server's monotonic-counter check holds for both
-    signers. Returns False — a failed step, never a silent skip — when no credential is enrolled."""
+    """Register the gate account's BROWSER passkey as a Chromium virtual authenticator (CDP
+    WebAuthn), so the real browser login's passkey step completes against the browser
+    credential seeded for this account. It is a DIFFERENT credential from the API
+    ceremonies' (seed_passkey_db.js seeds one row per signer): each signer verifies
+    against its own server-side counter row, so browser and API assertions can
+    interleave freely — the v8 range split over a single shared credential could
+    not survive that (the API assertions advanced the stored counter past the
+    browser's range and the browser's step-up was refused as a suspected clone).
+    The stored browser counter still jumps BROWSER_COUNTER_RANGE ahead at setup
+    and the browser counts from the pre-jump value, because a fresh browser
+    context re-adds the credential from the key file and its counter must keep
+    increasing across runs. Returns False — a failed step, never a silent
+    skip — when no browser credential is enrolled."""
     import base64
-    entry = passkey_entry(email)
+    entry = browser_passkey_entry(email)
     if not entry:
-        step('browser passkey: enrolled credential present for the virtual authenticator', False,
-             f'no passkey for {email} in {PASSKEY_FILE} (seed_passkey_db.js runs at gate setup)')
+        step('browser passkey: enrolled browser credential present for the virtual authenticator', False,
+             f'no browser passkey for {email} in {PASSKEY_FILE} (seed_passkey_db.js runs at gate setup)')
         return False
     try:
         with open(PASSKEY_FILE, encoding='utf8') as f:
             data = json.load(f)
-        acct = data['accounts'][email.lower()]
+        data.setdefault('browser_accounts', {})
+        acct = data['browser_accounts'][email.lower()]
         start = int(acct.get('counter') or 0)
         acct['counter'] = start + BROWSER_COUNTER_RANGE
         tmp = PASSKEY_FILE + '.tmp'

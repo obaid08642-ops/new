@@ -105,16 +105,43 @@ const ACCOUNTS = [
 ];
 
 const DEVICE_NAME = 'live gate software authenticator';
+const BROWSER_DEVICE_NAME = 'live gate browser authenticator';
+
+/**
+ * TWO credentials per gate account (v10): the API/software authenticator
+ * (key file `accounts`) and the browser's virtual authenticator (key file
+ * `browser_accounts`) sign DIFFERENT credentials, each with its own
+ * passkey_credentials row and its own server-side signature counter.
+ *
+ * WHY: one credential shared by two signers cannot pass the server's
+ * monotonic-counter check under interleaving. The v8 range reservation
+ * (browser counts from `start`, API counts from `start + 100000`) only
+ * holds while every browser assertion precedes every API assertion — but
+ * j_admin_clicks interleaves them (browser login, then j_admin.login()'s
+ * API ceremonies, then browser click flows with step-up). The API
+ * assertions advanced the stored counter past the browser's range, and
+ * the browser's reports-export step-up was refused with
+ * `step_up_rejected ... reason=Response counter value 300012 was lower
+ * than expected` — a deterministic 30 s download timeout, not a flake.
+ * Separate rows make each signer's counter independent, so no ordering
+ * between browser and API ceremonies can ever collide again. The browser
+ * entry keeps the range bump (its counter must still increase across
+ * runs, since a fresh browser context re-adds the credential from the
+ * key file); the API entry's counter is untouched by browser setup.
+ * Product code is untouched: startLogin already allows every credential
+ * of the user, finishLogin and issueFromAssertion both look the row up
+ * by credential_id, so each signer verifies against its own row.
+ */
 
 /** The passkey_credentials row for a key-file entry — see the header for the field-by-field derivation. */
-function rowFor(entry, userId, now = new Date()) {
+function rowFor(entry, userId, deviceName = DEVICE_NAME, now = new Date()) {
   return {
     user_id: userId,
     credential_id: entry.credential_id,
     public_key: Buffer.from(entry.cose_public_key, 'base64url'),
     counter: entry.counter || 0,
     transports: ['internal'],
-    device_name: DEVICE_NAME.slice(0, 80),
+    device_name: deviceName.slice(0, 80),
     last_used_at: now,
     syncable: false,
     createdAt: now,
@@ -128,35 +155,59 @@ function rowFor(entry, userId, now = new Date()) {
  * the parsed key file; the caller persists it (an entry minted here must
  * reach the key file even if a later account fails, or the next run's
  * guard below would trip over this run's row).
+ *
+ * Seeds BOTH credentials of the account (see the TWO-credentials note
+ * above): the API/software entry from `keyData.accounts` and the browser
+ * entry from `keyData.browser_accounts`, minting whichever is missing.
+ * The foreign-credential guard runs once over both: every row the
+ * account already holds must match one of the two key-file entries, or
+ * the seed stops loudly instead of adding a third credential.
  */
 async function seedAccount(db, email, keyData) {
   const user = await db.collection('users').findOne({ email });
   if (!user || !user.id) {
     throw new Error(`${email}: no seeded user row (seed_admin.js runs first) — cannot seed a passkey for an account that does not exist`);
   }
-  let entry = keyData.accounts[email] || null;
-  if (!entry) {
-    entry = auth.createCredential();
-    keyData.accounts[email] = entry;
+  keyData.accounts = keyData.accounts || {};
+  keyData.browser_accounts = keyData.browser_accounts || {};
+  const specs = [
+    { store: keyData.accounts, deviceName: DEVICE_NAME },
+    { store: keyData.browser_accounts, deviceName: BROWSER_DEVICE_NAME },
+  ];
+  for (const spec of specs) {
+    if (!spec.store[email]) spec.store[email] = auth.createCredential();
+    spec.store[email].user_id = user.id;
   }
-  entry.user_id = user.id;
-
   const creds = db.collection('passkey_credentials');
-  const mine = await creds.findOne({ credential_id: entry.credential_id });
-  if (mine) {
-    if (mine.user_id !== user.id) {
-      throw new Error(`${email}: the key file's credential_id already belongs to a different user — the key file and the database disagree; wipe the test database (fresh stack) or restore the matching key file`);
+  let present = 0;
+  for (const spec of specs) {
+    const entry = spec.store[email];
+    const mine = await creds.findOne({ credential_id: entry.credential_id });
+    if (mine) {
+      if (mine.user_id !== user.id) {
+        throw new Error(`${email}: the key file's credential_id already belongs to a different user — the key file and the database disagree; wipe the test database (fresh stack) or restore the matching key file`);
+      }
+      present++;
     }
-    console.log(`passkey already seeded for ${email} (${entry.credential_id})`);
-    return 'existing';
   }
   const held = await creds.countDocuments({ user_id: user.id });
-  if (held > 0) {
+  if (held > present) {
     throw new Error(`${email}: the account already holds ${held} passkey credential(s) this key file does not — it was provisioned outside this seed. Wipe the test database (fresh stack) or restore the key file; there is deliberately no way around the second factor.`);
   }
-  await creds.insertOne(rowFor(entry, user.id));
-  console.log(`passkey seeded for ${email} (${entry.credential_id})`);
-  return 'inserted';
+  const results = [];
+  for (const spec of specs) {
+    const entry = spec.store[email];
+    const mine = await creds.findOne({ credential_id: entry.credential_id });
+    if (mine) {
+      console.log(`passkey already seeded for ${email} (${entry.credential_id}) [${spec.deviceName}]`);
+      results.push('existing');
+      continue;
+    }
+    await creds.insertOne(rowFor(entry, user.id, spec.deviceName));
+    console.log(`passkey seeded for ${email} (${entry.credential_id}) [${spec.deviceName}]`);
+    results.push('inserted');
+  }
+  return results.every((r) => r === 'existing') ? 'existing' : 'inserted';
 }
 
 async function main() {
@@ -169,9 +220,11 @@ async function main() {
       if (dryRun) {
         const user = await mongoose.connection.db.collection('users').findOne({ email });
         if (!user || !user.id) throw new Error(`${email}: no seeded user row (seed_admin.js runs first)`);
-        const entry = keyData.accounts[email] || { credential_id: '(fresh keypair would be minted)', cose_public_key: '', counter: 0 };
-        const row = rowFor({ ...entry, cose_public_key: entry.cose_public_key || Buffer.alloc(77).toString('base64url') }, user.id);
-        console.log(JSON.stringify({ ...row, public_key: `Buffer(${row.public_key.length} bytes)` }, null, 1));
+        for (const [store, deviceName] of [[keyData.accounts, DEVICE_NAME], [keyData.browser_accounts, BROWSER_DEVICE_NAME]]) {
+          const entry = (store || {})[email] || { credential_id: '(fresh keypair would be minted)', cose_public_key: '', counter: 0 };
+          const row = rowFor({ ...entry, cose_public_key: entry.cose_public_key || Buffer.alloc(77).toString('base64url') }, user.id, deviceName);
+          console.log(JSON.stringify({ ...row, public_key: `Buffer(${row.public_key.length} bytes)` }, null, 1));
+        }
         continue;
       }
       await seedAccount(mongoose.connection.db, email, keyData);
@@ -189,4 +242,4 @@ if (require.main === module) {
   main().catch((e) => { console.error(`seed_passkey_db: ${e.message || e}`); process.exit(1); });
 }
 
-module.exports = { rowFor, seedAccount, ACCOUNTS, DEVICE_NAME };
+module.exports = { rowFor, seedAccount, ACCOUNTS, DEVICE_NAME, BROWSER_DEVICE_NAME };
