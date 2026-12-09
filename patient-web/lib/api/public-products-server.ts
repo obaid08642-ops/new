@@ -42,6 +42,8 @@ export type PublicProduct = {
   online_exclusive?: boolean;
   /** Approved for search engines (indexing_eligibility); a published item that is not stays on the site with noindex. */
   indexable?: boolean;
+  /** Date of the last medical review (owner decision 2026-10-16: a public trust signal on the product page); absent on answers from before the field was sent. */
+  last_reviewed?: string | null;
   available_online: boolean;
   availability_status: string;
   available: boolean;
