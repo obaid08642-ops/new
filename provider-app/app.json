@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Nabd Plus Provider",
+    "description": "Receive orders, manage appointments, calls, schedules and earnings.",
     "slug": "nabd-plus-provider",
     "version": "1.0.0",
     "orientation": "portrait",
