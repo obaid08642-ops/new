@@ -174,6 +174,11 @@ export default async function LocaleLayout({ children, params }: Props) {
                 <Link href={`/${typedLocale}/terms`}>{t("footerTerms")}</Link>
                 <Link href={`/${typedLocale}/privacy`}>{t("footerPrivacy")}</Link>
                 <Link href={`/${typedLocale}/refund-policy`}>{legalLinks("refundPolicy")}</Link>
+                <Link href={`/${typedLocale}/about`}>{t("footerAbout")}</Link>
+                <Link href={`/${typedLocale}/contact`}>{t("footerContact")}</Link>
+                <Link href={`/${typedLocale}/data-sources`}>{t("footerDataSources")}</Link>
+                <Link href={`/${typedLocale}/methodology`}>{t("footerMethodology")}</Link>
+                <Link href={`/${typedLocale}/editorial-policy`}>{t("footerEditorial")}</Link>
                 <Link href={`/${typedLocale}/settings/help`}>{t("footerSupport")}</Link>
                 {isPathHidden("/articles", disabled) ? null : <Link href={`/${typedLocale}/articles`}>{t("footerArticles")}</Link>}
                 <Link href={`/${typedLocale}/map`}>{t("footerMap")}</Link>
