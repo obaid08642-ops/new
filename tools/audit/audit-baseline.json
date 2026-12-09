@@ -1,6 +1,8 @@
 {
   "apps": {
     "backend": {
+      "mongodb": "critical",
+      "mongoose": "critical",
       "nodemailer": "high"
     },
     "admin": {},
@@ -21,7 +23,7 @@
     }
   },
   "reasons": {
-    "backend": "nodemailer needs a MAJOR upgrade (owner decision; held back in deps-n1). fastify was cleared in range by deps-n1 (5.12.8, PR #2945) and removed from the list above.",
+    "backend": "nodemailer needs a MAJOR upgrade (owner decision; held back in deps-n1). mongodb/mongoose: the driver SRV-validation advisory GHSA-qmhq-mh7j-xr7c / CVE-2026-126837 is fixed ONLY in driver 7.8.0 (the 6.x line ends at 6.22.0, applied in the advisory-drift slice for the timeout advisory GHSA-77w5-j825-v4qm); driver 7.x requires the mongoose 9 MAJOR upgrade — held decision, same class as nodemailer. fastify was cleared in range by deps-n1 (5.12.8, PR #2945) and removed from the list above.",
     "patient-app": "Expo SDK 58 / React Native / Metro build tooling and its transitive packages; fixes need an Expo SDK major upgrade (mobile team); nothing here runs on the server",
     "provider-app": "Expo SDK 58 / React Native / Firebase / Metro; fixes need an Expo SDK and Firebase major upgrade (mobile team); @maplibre/maplibre-react-native is flagged only through its expo peer (@expo/cli, already listed), no advisory of its own"
   }
