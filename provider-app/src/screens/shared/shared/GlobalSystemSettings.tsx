@@ -60,7 +60,7 @@ export function GlobalSystemSettings({ hideAppearance }: { hideAppearance?: bool
           <Text style={{ fontSize: 20 }}>{mode ==='dark'?'':''}</Text>
           <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.7c667c79')}</Text>
         </View>
-        <Switch value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-theme-toggle" value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />
@@ -71,7 +71,7 @@ export function GlobalSystemSettings({ hideAppearance }: { hideAppearance?: bool
           <I name="globe" size={20} color={theme.primary} />
           <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.46aba317')}</Text>
         </View>
-        <Switch value={lang === 'en'} onValueChange={toggleLang} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-language-toggle" value={lang === 'en'} onValueChange={toggleLang} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />
@@ -83,7 +83,7 @@ export function GlobalSystemSettings({ hideAppearance }: { hideAppearance?: bool
           <I name="user" size={20} color={theme.textSub} />
           <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.a1053990')}</Text>
         </View>
-        <Switch value={bioEnabled} onValueChange={handleBioToggle} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-biometrics-toggle" value={bioEnabled} onValueChange={handleBioToggle} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />

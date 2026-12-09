@@ -110,7 +110,7 @@ export const OtpModal = ({ visible, onClose, onVerify, target, type = 'email', o
             <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>
               {tt('otp.09055b8b')}
             </Text>
-            <TouchableOpacity onPress={onClose} style={{ padding: SP.sm, backgroundColor: theme.surface2, borderRadius: R.full }}>
+            <TouchableOpacity testID="otp-close" onPress={onClose} style={{ padding: SP.sm, backgroundColor: theme.surface2, borderRadius: R.full }}>
               <NIcon name="close" size={20} color={theme.textSub} />
             </TouchableOpacity>
           </View>
@@ -133,6 +133,7 @@ export const OtpModal = ({ visible, onClose, onVerify, target, type = 'email', o
             {otp.map((digit, index) => (
               <TextInput
                 key={index}
+                testID={`otp-digit-${index}`}
                 ref={el => { inputs.current[index] = el; }}
                 value={digit}
                 onChangeText={(val) => handleChange(val, index)}
@@ -168,12 +169,13 @@ export const OtpModal = ({ visible, onClose, onVerify, target, type = 'email', o
           ) : null}
 
           <NBtn
+            testID="otp-verify"
             label={loading ? (tt('otp.745ba323')) : (tt('otp.c470c8c7'))}
             onPress={submit}
             disabled={loading || otp.join('').length < OTP_LEN}
           />
 
-          <TouchableOpacity style={{ marginTop: SP.lg, alignItems: 'center' }} onPress={onResend} disabled={!onResend}>
+          <TouchableOpacity testID="otp-resend" style={{ marginTop: SP.lg, alignItems: 'center' }} onPress={onResend} disabled={!onResend}>
             <Text style={{ fontSize: FS.sm, color: theme.primary, fontWeight: FW.med }}>
               {tt('otp.a0ad4bbe')}
             </Text>

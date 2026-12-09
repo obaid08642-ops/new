@@ -129,9 +129,9 @@ export function OrderingSettingsScreen({ kind, onBack, onNav }: OrderingScreenPr
             </>)}
 
             {step === 3 && (<>
-              <NToggle label={tt('oset.70a5ac6f')} sub={tt('oset.bf07182e')} value={s.auto_accept} onChange={(v) => patch({ auto_accept: v })} />
+              <NToggle testID="settings-auto-accept" label={tt('oset.70a5ac6f')} sub={tt('oset.bf07182e')} value={s.auto_accept} onChange={(v) => patch({ auto_accept: v })} />
               {s.modes.includes('facility') && (
-                <NToggle label={tt('oset.ab513fe3')} sub={tt('oset.17d1edf9')} value={s.walk_in} onChange={(v) => patch({ walk_in: v })} />
+                <NToggle testID="settings-walk-in" label={tt('oset.ab513fe3')} sub={tt('oset.17d1edf9')} value={s.walk_in} onChange={(v) => patch({ walk_in: v })} />
               )}
               {s.modes.includes('home') && <Label sub>{tt('oset.2794f73f')}</Label>}
             </>)}

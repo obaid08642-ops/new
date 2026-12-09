@@ -314,28 +314,28 @@ function Step1Basic({ data, update, submitRef }: StepProps<DoctorRegData>) {
 
   return (
     <View>
-      <NInput innerRef={legalNameRef} label={tt('docreg.90a495ca')} value={data.legalName} onChange={v => update({ legalName: v })} required error={errs.legalName} returnKey="next" onSubmit={() => nameArRef.current?.focus()} />
+      <NInput testID="reg-field-legal-name" innerRef={legalNameRef} label={tt('docreg.90a495ca')} value={data.legalName} onChange={v => update({ legalName: v })} required error={errs.legalName} returnKey="next" onSubmit={() => nameArRef.current?.focus()} />
       <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: -SP.sm, marginBottom: SP.md, textAlign: AR ? 'right' : 'left', lineHeight: 18 }}>
         {tt('docreg.83336395')}
       </Text>
-      <NInput innerRef={nameArRef} label={tt('docreg.c98fb734')} value={data.nameAr} onChange={v => update({ nameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
-      <NInput innerRef={nameEnRef} label={tt('docreg.637e03fb')} value={data.nameEn} onChange={v => update({ nameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
+      <NInput testID="reg-field-name-ar" innerRef={nameArRef} label={tt('docreg.c98fb734')} value={data.nameAr} onChange={v => update({ nameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
+      <NInput testID="reg-field-name-en" innerRef={nameEnRef} label={tt('docreg.637e03fb')} value={data.nameEn} onChange={v => update({ nameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
       <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: -SP.sm, marginBottom: SP.md, textAlign: AR ? 'right' : 'left', lineHeight: 18 }}>
         {tt('docreg.c6e2123d')}
       </Text>
       
-      <NPhoneInput innerRef={phoneRef} label={tt('docreg.42c8946e')} value={data.phone} onChange={v => update({ phone: v })} error={errs.phone} required />
-      <NInput innerRef={emailRef} label={tt('docreg.8605844e')} value={data.email} onChange={v => update({ email: v })} kbType="email-address" caps="none" error={errs.email} required returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
+      <NPhoneInput testID="reg-field-phone" innerRef={phoneRef} label={tt('docreg.42c8946e')} value={data.phone} onChange={v => update({ phone: v })} error={errs.phone} required />
+      <NInput testID="reg-field-email" innerRef={emailRef} label={tt('docreg.8605844e')} value={data.email} onChange={v => update({ email: v })} kbType="email-address" caps="none" error={errs.email} required returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
       
       <Text style={{ fontSize: FS.sm, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>{tt('docreg.8640b000')} *</Text>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.lg }}>
-        <TouchableOpacity onPress={() => update({ gender: 'M' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.gender === 'M' ? theme.primary : theme.border, backgroundColor: data.gender === 'M' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}><Text style={{ color: data.gender === 'M' ? theme.primary : theme.text }}>{tt('docreg.38c7b72b')}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => update({ gender: 'F' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.gender === 'F' ? theme.primary : theme.border, backgroundColor: data.gender === 'F' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}><Text style={{ color: data.gender === 'F' ? theme.primary : theme.text }}>{tt('docreg.dc8f800e')}</Text></TouchableOpacity>
+        <TouchableOpacity testID="reg-gender-m" onPress={() => update({ gender: 'M' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.gender === 'M' ? theme.primary : theme.border, backgroundColor: data.gender === 'M' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}><Text style={{ color: data.gender === 'M' ? theme.primary : theme.text }}>{tt('docreg.38c7b72b')}</Text></TouchableOpacity>
+        <TouchableOpacity testID="reg-gender-f" onPress={() => update({ gender: 'F' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.gender === 'F' ? theme.primary : theme.border, backgroundColor: data.gender === 'F' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}><Text style={{ color: data.gender === 'F' ? theme.primary : theme.text }}>{tt('docreg.dc8f800e')}</Text></TouchableOpacity>
       </View>
 
-      <NInput innerRef={passwordRef} label={tt('docreg.password')} value={data.password} onChange={v => update({ password: v })} secure error={errs.password} required returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
+      <NInput testID="reg-field-password" innerRef={passwordRef} label={tt('docreg.password')} value={data.password} onChange={v => update({ password: v })} secure error={errs.password} required returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
       <NPassStrength password={data.password} />
-      <NInput innerRef={confirmPassRef} label={tt('docreg.confirmPassword')} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure error={errs.confirmPass} required returnKey="done" onSubmit={handleNext} />
+      <NInput testID="reg-field-confirm-pass" innerRef={confirmPassRef} label={tt('docreg.confirmPassword')} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure error={errs.confirmPass} required returnKey="done" onSubmit={handleNext} />
     </View>
   );
 }
@@ -392,9 +392,9 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
 
   return (
     <View>
-      <NInput label={tt('docreg.bf13f762')} value={data.nationalId} onChange={v=>update({nationalId:v})} kbType="numeric" required />
-      <NInput label={tt('docreg.bf1d0b9f')} value={data.scfhsNumber} onChange={v=>update({scfhsNumber:v})} kbType="numeric" required />
-      <TouchableOpacity onPress={() => setShowExpiryCal(true)}>
+      <NInput testID="reg-field-national-id" label={tt('docreg.bf13f762')} value={data.nationalId} onChange={v=>update({nationalId:v})} kbType="numeric" required />
+      <NInput testID="reg-field-scfhs-number" label={tt('docreg.bf1d0b9f')} value={data.scfhsNumber} onChange={v=>update({scfhsNumber:v})} kbType="numeric" required />
+      <TouchableOpacity testID="reg-field-license-expiry" onPress={() => setShowExpiryCal(true)}>
         <NInput label={tt('docreg.ee5f77aa')} placeholder={tt('docreg.e2701538')} value={data.licenseExpiry} onChange={() => {}} editable={false} icon="calendar" required hint={tt('docreg.d620e5a8')} />
       </TouchableOpacity>
       <NDatePickerSheet
@@ -407,13 +407,13 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
         onClose={() => setShowExpiryCal(false)}
         title={tt('docreg.50ede357')}
       />
-      <NInput label={tt('docreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} hint={tt('docreg.f8a55b7b')} />
-      <NInput label={tt('docreg.3f934541')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
+      <NInput testID="reg-field-iban" label={tt('docreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} hint={tt('docreg.f8a55b7b')} />
+      <NInput testID="reg-field-account-holder-name" label={tt('docreg.3f934541')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
       
       <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR ? 'right':'left' }}>{tt('docreg.821ad572')}</Text>
-      <DocBtn label={tt('docreg.5125dcc5')} done={!!data.idFrontUri} onPress={() => pick('idFrontUri')} />
-      <DocBtn label={tt('docreg.190277a4')} done={!!data.scfhsDocUri} onPress={() => pick('scfhsDocUri')} />
-      <DocBtn label={tt('docreg.556e463a')} done={!!data.extraDocUri} onPress={() => pick('extraDocUri')} desc={tt('docreg.1f876656')} />
+      <DocBtn testID="reg-doc-id-front-uri" label={tt('docreg.5125dcc5')} done={!!data.idFrontUri} onPress={() => pick('idFrontUri')} />
+      <DocBtn testID="reg-doc-scfhs-doc-uri" label={tt('docreg.190277a4')} done={!!data.scfhsDocUri} onPress={() => pick('scfhsDocUri')} />
+      <DocBtn testID="reg-doc-extra-doc-uri" label={tt('docreg.556e463a')} done={!!data.extraDocUri} onPress={() => pick('extraDocUri')} desc={tt('docreg.1f876656')} />
     </View>
   );
 }
@@ -447,14 +447,14 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
     <View>
       <View style={{ alignItems: 'center', marginBottom: SP.md }}>
         {uploadsOn ? (
-<TouchableOpacity onPress={pickPhoto} style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: theme.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: theme.primary }}>
+<TouchableOpacity testID="reg-photo-pick" onPress={pickPhoto} style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: theme.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: theme.primary }}>
           {data.profilePhotoUri ? <Image source={{ uri: data.profilePhotoUri }} style={{ width: 100, height: 100 }} /> : <I name="camera" size={32} color={theme.textSub} />}
         </TouchableOpacity>
 ) : <UploadsUnavailable />}
         <Text style={{ fontSize: FS.sm, color: theme.primary, marginTop: SP.sm, fontWeight: FW.bold }}>{tt('docreg.46fe39da')}</Text>
       </View>
       <View style={{ alignItems: 'center', marginBottom: SP.xl, paddingHorizontal: SP.md }}>
-        <TouchableOpacity onPress={() => setShowRemoveBg(true)} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, backgroundColor: theme.primary, paddingHorizontal: SP.xl, paddingVertical: SP.md, borderRadius: R.full, elevation: 2, shadowColor: theme.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, marginBottom: SP.sm }}>
+        <TouchableOpacity testID="reg-photo-remove-bg" onPress={() => setShowRemoveBg(true)} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, backgroundColor: theme.primary, paddingHorizontal: SP.xl, paddingVertical: SP.md, borderRadius: R.full, elevation: 2, shadowColor: theme.primary, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, marginBottom: SP.sm }}>
           <I name="image" size={20} color={theme.textInv} />
           <Text style={{ fontSize: FS.md, color: theme.textInv, fontWeight: FW.bold }}>{tt('docreg.b582d025')}</Text>
         </TouchableOpacity>
@@ -467,7 +467,7 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', padding: SP.md, backgroundColor: theme.surface2 }}>
             <Text style={{ color: theme.textInv, fontWeight: FW.bold }}>{tt('docreg.00ae2f17')}</Text>
-            <TouchableOpacity onPress={() => setShowRemoveBg(false)} style={{ padding: SP.xs }}>
+            <TouchableOpacity testID="reg-photo-remove-bg-close" onPress={() => setShowRemoveBg(false)} style={{ padding: SP.xs }}>
               <Text style={{ color: theme.danger, fontWeight: FW.bold }}>{tt('docreg.e6d3a19e')}</Text>
             </TouchableOpacity>
           </View>
@@ -475,7 +475,7 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
         </SafeAreaView>
       </Modal>
 
-      <NDropdown
+      <NDropdown testID="reg-field-specialty"
         label={tt('docreg.de60b396')}
         value={data.specialty}
         options={specialties.map(s => ({ val: s.id, label: AR ? s.ar : s.en }))}
@@ -483,9 +483,9 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
         placeholder={tt('docreg.bb74c97a')}
       />
       <View style={{ height: SP.sm }} />
-      <NInput label={tt('docreg.72b34c53')} value={data.subSpecialty} onChange={v=>update({subSpecialty:v})} required hint={tt('docreg.13c5df13')} />
+      <NInput testID="reg-field-sub-specialty" label={tt('docreg.72b34c53')} value={data.subSpecialty} onChange={v=>update({subSpecialty:v})} required hint={tt('docreg.13c5df13')} />
       <View style={{ height: SP.sm }} />
-      <NDropdown
+      <NDropdown testID="reg-field-degree"
         label={tt('docreg.65dc76f9')}
         value={data.degree}
         options={DEGREES.map(d => ({ val: d.id, label: AR ? d.ar : d.en }))}
@@ -493,8 +493,8 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
         placeholder={tt('docreg.bc8c680e')}
       />
       <View style={{ height: SP.sm }} />
-      <NInput label={tt('docreg.4ca1465a')} value={data.yearsExp} onChange={v=>update({yearsExp:v})} kbType="numeric" required />
-      <NInput label={tt('docreg.d5e7f06d')} value={data.bio} onChange={v=>update({bio:v})} multi lines={4} placeholder={tt('docreg.6b088d3e')} />
+      <NInput testID="reg-field-years-exp" label={tt('docreg.4ca1465a')} value={data.yearsExp} onChange={v=>update({yearsExp:v})} kbType="numeric" required />
+      <NInput testID="reg-field-bio" label={tt('docreg.d5e7f06d')} value={data.bio} onChange={v=>update({bio:v})} multi lines={4} placeholder={tt('docreg.6b088d3e')} />
       
       <View style={{ marginTop: SP.md }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
@@ -502,7 +502,7 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm, paddingVertical: SP.sm, flexDirection: AR ? 'row-reverse' : 'row' }}>
           {uploadsOn ? (
-<TouchableOpacity onPress={async () => {
+<TouchableOpacity testID="reg-images-add" onPress={async () => {
             let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, aspect: [4, 3], quality: 0.8, allowsMultipleSelection: true, selectionLimit: 5 });
             if (!result.canceled) {
               const uris = result.assets.map(a => a.uri);
@@ -515,7 +515,7 @@ function Step3Profile({ data, update, submitRef }: StepProps<DoctorRegData>) {
           {data.clinicImagesUris.map((uri: string, i: number) => (
             <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
               <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-              <TouchableOpacity onPress={() => update({ clinicImagesUris: data.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+              <TouchableOpacity testID={`reg-image-remove-${i}`} onPress={() => update({ clinicImagesUris: data.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                 <I name="close" size={16} color={theme.textInv} />
               </TouchableOpacity>
             </View>
@@ -565,12 +565,12 @@ function Step4PricingAndLocation({ data, update, submitRef }: StepProps<DoctorRe
         <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.md }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: data.offersClinic ? SP.md : 0 }}>
             <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('docreg.e29f0bc5')}</Text>
-            <Switch value={data.offersClinic} onValueChange={v=>update({offersClinic:v})} />
+            <Switch testID="reg-toggle-offers-clinic" value={data.offersClinic} onValueChange={v=>update({offersClinic:v})} />
           </View>
           {data.offersClinic && (
             <View>
-              <NInput label={tt('docreg.b3395982')} value={data.clinicPrice} onChange={v=>update({clinicPrice:v})} kbType="numeric" />
-              <NInput label={tt('docreg.f3db4d8e')} value={data.clinicDuration} onChange={v=>update({clinicDuration:v})} kbType="numeric" />
+              <NInput testID="reg-field-clinic-price" label={tt('docreg.b3395982')} value={data.clinicPrice} onChange={v=>update({clinicPrice:v})} kbType="numeric" />
+              <NInput testID="reg-field-clinic-duration" label={tt('docreg.f3db4d8e')} value={data.clinicDuration} onChange={v=>update({clinicDuration:v})} kbType="numeric" />
             </View>
           )}
         </View>
@@ -579,12 +579,12 @@ function Step4PricingAndLocation({ data, update, submitRef }: StepProps<DoctorRe
         <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.md }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: data.offersVideo ? SP.md : 0 }}>
             <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('docreg.4c6baf1c')}</Text>
-            <Switch value={data.offersVideo} onValueChange={v=>update({offersVideo:v})} />
+            <Switch testID="reg-toggle-offers-video" value={data.offersVideo} onValueChange={v=>update({offersVideo:v})} />
           </View>
           {data.offersVideo && (
             <View>
-              <NInput label={tt('docreg.a6697d10')} value={data.videoPrice} onChange={v=>update({videoPrice:v})} kbType="numeric" />
-              <NInput label={tt('docreg.d4281126')} value={data.videoDuration} onChange={v=>update({videoDuration:v})} kbType="numeric" />
+              <NInput testID="reg-field-video-price" label={tt('docreg.a6697d10')} value={data.videoPrice} onChange={v=>update({videoPrice:v})} kbType="numeric" />
+              <NInput testID="reg-field-video-duration" label={tt('docreg.d4281126')} value={data.videoDuration} onChange={v=>update({videoDuration:v})} kbType="numeric" />
             </View>
           )}
         </View>
@@ -593,32 +593,32 @@ function Step4PricingAndLocation({ data, update, submitRef }: StepProps<DoctorRe
         <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.md }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: data.offersHome ? SP.md : 0 }}>
             <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('docreg.dd755f3e')}</Text>
-            <Switch value={data.offersHome} onValueChange={v=>update({offersHome:v})} />
+            <Switch testID="reg-toggle-offers-home" value={data.offersHome} onValueChange={v=>update({offersHome:v})} />
           </View>
           
           {data.offersHome && (
             <View>
-              <NInput label={tt('docreg.184442eb')} value={data.homePrice} onChange={v=>update({homePrice:v})} kbType="numeric" />
-              <NInput label={tt('docreg.318d58f4')} value={data.homeDuration} onChange={v=>update({homeDuration:v})} kbType="numeric" />
+              <NInput testID="reg-field-home-price" label={tt('docreg.184442eb')} value={data.homePrice} onChange={v=>update({homePrice:v})} kbType="numeric" />
+              <NInput testID="reg-field-home-duration" label={tt('docreg.318d58f4')} value={data.homeDuration} onChange={v=>update({homeDuration:v})} kbType="numeric" />
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
                 <Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('docreg.2c379867')}</Text>
-                <Switch value={data.homeTransportFee} onValueChange={v=>update({homeTransportFee:v})} />
+                <Switch testID="reg-toggle-home-transport-fee" value={data.homeTransportFee} onValueChange={v=>update({homeTransportFee:v})} />
               </View>
               {data.homeTransportFee && (
-                <NInput label={tt('docreg.ffc709f9')} value={data.homeTransportPrice} onChange={v=>update({homeTransportPrice:v})} kbType="numeric" />
+                <NInput testID="reg-field-home-transport-price" label={tt('docreg.ffc709f9')} value={data.homeTransportPrice} onChange={v=>update({homeTransportPrice:v})} kbType="numeric" />
               )}
               
               <Text style={{ fontSize: FS.sm, color: theme.text, marginTop: SP.md, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left' }}>{tt('docreg.676725c1')}</Text>
               
               {/* +/- controls & text input */}
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md }}>
-                <TouchableOpacity 
+                <TouchableOpacity testID="reg-radius-dec" 
                   onPress={() => update({ homeRadius: Math.max(1, data.homeRadius - 1) })}
                   style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
                 >
                   <Text style={{ fontSize: 20, fontWeight: 'bold', color: theme.text }}>-</Text>
                 </TouchableOpacity>
-                <TextInput
+                <TextInput testID="reg-field-home-radius"
                   value={String(data.homeRadius)}
                   onChangeText={v => {
                     const num = parseInt(v.replace(/\D/g, '')) || 0;
@@ -627,7 +627,7 @@ function Step4PricingAndLocation({ data, update, submitRef }: StepProps<DoctorRe
                   keyboardType="numeric"
                   style={{ flex: 1, height: 44, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.inputBg, borderRadius: R.md, color: theme.text, textAlign: 'center', fontSize: FS.md, fontWeight: 'bold' }}
                 />
-                <TouchableOpacity 
+                <TouchableOpacity testID="reg-radius-inc" 
                   onPress={() => update({ homeRadius: Math.min(100, data.homeRadius + 1) })}
                   style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
                 >
@@ -639,13 +639,13 @@ function Step4PricingAndLocation({ data, update, submitRef }: StepProps<DoctorRe
               {/* Fast presets */}
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.md }}>
                 {[1, 5, 10, 20, 50].map(km => (
-                  <TouchableOpacity key={km} onPress={() => update({ homeRadius: km })} style={{ flex: 1, padding: SP.sm, borderWidth: 1, borderColor: data.homeRadius === km ? theme.primary : theme.border, backgroundColor: data.homeRadius === km ? theme.primaryLight : theme.bg, borderRadius: R.sm, alignItems: 'center' }}>
+                  <TouchableOpacity testID={`reg-radius-${km}`} key={km} onPress={() => update({ homeRadius: km })} style={{ flex: 1, padding: SP.sm, borderWidth: 1, borderColor: data.homeRadius === km ? theme.primary : theme.border, backgroundColor: data.homeRadius === km ? theme.primaryLight : theme.bg, borderRadius: R.sm, alignItems: 'center' }}>
                     <Text style={{ color: data.homeRadius === km ? theme.primary : theme.textSub, fontWeight: FW.bold }}>{km} {tt('docreg.17e9ee72')}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
               <View style={{ marginTop: SP.md }}>
-                <TouchableOpacity onPress={() => setShowMap(true)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface3, padding: SP.md, borderRadius: R.md, borderWidth: 1, borderColor: theme.border }}>
+                <TouchableOpacity testID="reg-map-open" onPress={() => setShowMap(true)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface3, padding: SP.md, borderRadius: R.md, borderWidth: 1, borderColor: theme.border }}>
                   <NIcon name="map" size={24} color={theme.primary} />
                   <Text style={{ flex: 1, marginHorizontal: SP.sm, color: theme.text, fontSize: FS.md, textAlign: AR ? 'right' : 'left' }}>
                     {tt('docreg.fd16e8ce')}
@@ -711,14 +711,14 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
           {WORK_DAYS.map(day => {
             const active = ((data[daysKey] as string[]) || []).includes(day.k);
             return (
-              <TouchableOpacity key={day.k} onPress={() => toggleDay(day.k, svcKey)} style={{ paddingHorizontal: SP.sm, paddingVertical: 6, borderRadius: R.sm, borderWidth: 1, borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primaryLight : theme.bg }}>
+              <TouchableOpacity testID={`reg-day-${svcKey}-${day.k}`} key={day.k} onPress={() => toggleDay(day.k, svcKey)} style={{ paddingHorizontal: SP.sm, paddingVertical: 6, borderRadius: R.sm, borderWidth: 1, borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primaryLight : theme.bg }}>
                 <Text style={{ fontSize: FS.xs, color: active ? theme.primary : theme.textSub }}>{AR ? day.ar : day.k}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <NDropdown
+        <NDropdown testID={`reg-field-${svcKey}-shift`}
           label={tt('docreg.76c75903')}
           value={String(data[shiftKey] || '')}
           options={SHIFT_OPTIONS.map(s => ({ val: s.val, label: AR ? s.ar : s.en }))}
@@ -731,10 +731,10 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
         </Text>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.sm }}>
           <View style={{ flex: 1 }}>
-            <NDropdown label={tt('docreg.ecdb7711')} value={String(data[startKey] || '')} options={HOURS} onChange={v => update({ [startKey]: v } as any)} />
+            <NDropdown testID={`reg-field-${svcKey}-start`} label={tt('docreg.ecdb7711')} value={String(data[startKey] || '')} options={HOURS} onChange={v => update({ [startKey]: v } as any)} />
           </View>
           <View style={{ flex: 1 }}>
-            <NDropdown label={tt('docreg.32c46ecf')} value={String(data[endKey] || '')} options={HOURS} onChange={v => update({ [endKey]: v } as any)} />
+            <NDropdown testID={`reg-field-${svcKey}-end`} label={tt('docreg.32c46ecf')} value={String(data[endKey] || '')} options={HOURS} onChange={v => update({ [endKey]: v } as any)} />
           </View>
         </View>
 
@@ -743,10 +743,10 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
             <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left', marginTop: SP.sm }}>{tt('docreg.13027adb')}</Text>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.sm }}>
               <View style={{ flex: 1 }}>
-                <NDropdown label={tt('docreg.ecdb7711')} value={String(data[startEveKey] || '')} options={HOURS} onChange={v => update({ [startEveKey]: v } as any)} />
+                <NDropdown testID={`reg-field-${svcKey}-start-eve`} label={tt('docreg.ecdb7711')} value={String(data[startEveKey] || '')} options={HOURS} onChange={v => update({ [startEveKey]: v } as any)} />
               </View>
               <View style={{ flex: 1 }}>
-                <NDropdown label={tt('docreg.32c46ecf')} value={String(data[endEveKey] || '')} options={HOURS} onChange={v => update({ [endEveKey]: v } as any)} />
+                <NDropdown testID={`reg-field-${svcKey}-end-eve`} label={tt('docreg.32c46ecf')} value={String(data[endEveKey] || '')} options={HOURS} onChange={v => update({ [endEveKey]: v } as any)} />
               </View>
             </View>
           </>
@@ -759,10 +759,10 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
   return (
     <View>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.lg }}>
-        <TouchableOpacity onPress={() => update({ scheduleType: 'unified' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.scheduleType === 'unified' ? theme.primary : theme.border, backgroundColor: data.scheduleType === 'unified' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
+        <TouchableOpacity testID="reg-schedule-type-unified" onPress={() => update({ scheduleType: 'unified' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.scheduleType === 'unified' ? theme.primary : theme.border, backgroundColor: data.scheduleType === 'unified' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
           <Text style={{ color: data.scheduleType === 'unified' ? theme.primary : theme.text, fontWeight: FW.bold }}>{tt('docreg.d87d4d8e')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => update({ scheduleType: 'per_service' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.scheduleType === 'per_service' ? theme.primary : theme.border, backgroundColor: data.scheduleType === 'per_service' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
+        <TouchableOpacity testID="reg-schedule-type-per_service" onPress={() => update({ scheduleType: 'per_service' })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.scheduleType === 'per_service' ? theme.primary : theme.border, backgroundColor: data.scheduleType === 'per_service' ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
           <Text style={{ color: data.scheduleType === 'per_service' ? theme.primary : theme.text, fontWeight: FW.bold }}>{tt('docreg.f95f92da')}</Text>
         </TouchableOpacity>
       </View>
@@ -774,14 +774,14 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
             {WORK_DAYS.map(day => {
               const active = data.unifiedDays.includes(day.k);
               return (
-                <TouchableOpacity key={day.k} onPress={() => toggleDay(day.k, 'unified')} style={{ paddingHorizontal: SP.sm, paddingVertical: 6, borderRadius: R.sm, borderWidth: 1, borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primaryLight : theme.bg }}>
+                <TouchableOpacity testID={`reg-day-unified-${day.k}`} key={day.k} onPress={() => toggleDay(day.k, 'unified')} style={{ paddingHorizontal: SP.sm, paddingVertical: 6, borderRadius: R.sm, borderWidth: 1, borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primaryLight : theme.bg }}>
                   <Text style={{ fontSize: FS.xs, color: active ? theme.primary : theme.textSub }}>{AR ? day.ar : day.k}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <NDropdown
+          <NDropdown testID="reg-field-unified-shift"
             label={tt('docreg.76c75903')}
             value={data.unifiedShift}
             options={SHIFT_OPTIONS.map(s => ({ val: s.val, label: AR ? s.ar : s.en }))}
@@ -793,10 +793,10 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
           </Text>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.sm }}>
             <View style={{ flex: 1 }}>
-              <NDropdown label={tt('docreg.ecdb7711')} value={data.unifiedStart} options={HOURS} onChange={v => update({ unifiedStart: v })} />
+              <NDropdown testID="reg-field-unified-start" label={tt('docreg.ecdb7711')} value={data.unifiedStart} options={HOURS} onChange={v => update({ unifiedStart: v })} />
             </View>
             <View style={{ flex: 1 }}>
-              <NDropdown label={tt('docreg.32c46ecf')} value={data.unifiedEnd} options={HOURS} onChange={v => update({ unifiedEnd: v })} />
+              <NDropdown testID="reg-field-unified-end" label={tt('docreg.32c46ecf')} value={data.unifiedEnd} options={HOURS} onChange={v => update({ unifiedEnd: v })} />
             </View>
           </View>
 
@@ -805,10 +805,10 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
               <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left', marginTop: SP.sm }}>{tt('docreg.13027adb')}</Text>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, marginBottom: SP.sm }}>
                 <View style={{ flex: 1 }}>
-                  <NDropdown label={tt('docreg.ecdb7711')} value={data.unifiedStartEve} options={HOURS} onChange={v => update({ unifiedStartEve: v })} />
+                  <NDropdown testID="reg-field-unified-start-eve" label={tt('docreg.ecdb7711')} value={data.unifiedStartEve} options={HOURS} onChange={v => update({ unifiedStartEve: v })} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <NDropdown label={tt('docreg.32c46ecf')} value={data.unifiedEndEve} options={HOURS} onChange={v => update({ unifiedEndEve: v })} />
+                  <NDropdown testID="reg-field-unified-end-eve" label={tt('docreg.32c46ecf')} value={data.unifiedEndEve} options={HOURS} onChange={v => update({ unifiedEndEve: v })} />
                 </View>
               </View>
             </>
@@ -823,7 +823,7 @@ function Step5Schedule({ data, update, submitRef }: StepProps<DoctorRegData>) {
       )}
 
       {/* Vacation Date Calendar */}
-      <TouchableOpacity onPress={() => setShowVacationCal(true)}>
+      <TouchableOpacity testID="reg-field-vacation-date" onPress={() => setShowVacationCal(true)}>
         <NInput label={tt('docreg.be8de242')} placeholder={tt('docreg.cf583776')} value={data.vacationDate} onChange={(val) => { update({ vacationDate: val }); setShowVacationCal(false); }} editable={false} icon="calendar" />
       </TouchableOpacity>
 
@@ -896,7 +896,7 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
     <View>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface2, padding: SP.lg, borderRadius: R.md, marginBottom: SP.sm }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('docreg.e52fa8bf')}</Text>
-        <Switch value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
+        <Switch testID="reg-toggle-cash-only" value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
       </View>
 
       {!data.cashOnly && (
@@ -905,19 +905,19 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
           {data.offersClinic && (
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
               <Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('docreg.427605ab')}</Text>
-              <Switch value={data.insuranceClinic} onValueChange={v=>update({insuranceClinic:v})} />
+              <Switch testID="reg-toggle-insurance-clinic" value={data.insuranceClinic} onValueChange={v=>update({insuranceClinic:v})} />
             </View>
           )}
           {data.offersVideo && (
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
               <Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('docreg.4c6baf1c')}</Text>
-              <Switch value={data.insuranceVideo} onValueChange={v=>update({insuranceVideo:v})} />
+              <Switch testID="reg-toggle-insurance-video" value={data.insuranceVideo} onValueChange={v=>update({insuranceVideo:v})} />
             </View>
           )}
           {data.offersHome && (
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('docreg.c1be7bcf')}</Text>
-              <Switch value={data.insuranceHome} onValueChange={v=>update({insuranceHome:v})} />
+              <Switch testID="reg-toggle-insurance-home" value={data.insuranceHome} onValueChange={v=>update({insuranceHome:v})} />
             </View>
           )}
         </View>
@@ -932,7 +932,7 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
 
             return (
               <View key={co.id} style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.sm, borderWidth: 1, borderColor: isAccepted ? theme.primary : theme.border }}>
-                <TouchableOpacity onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <TouchableOpacity testID={`reg-insurance-company-${co.id}`} onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ fontSize: FS.md, color: theme.text, fontWeight: FW.bold }}>{AR ? co.ar : co.en}</Text>
                   <View style={{ width: 22, height: 22, borderRadius: R.sm, borderWidth: 2, borderColor: isAccepted ? theme.primary : theme.border, backgroundColor: isAccepted ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                     {isAccepted && <I name="check" size={12} color={theme.textInv} />}
@@ -946,7 +946,7 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
                       {co.plans.map(p => {
                         const hasPlan = acceptedObj.plans.includes(p);
                         return (
-                          <TouchableOpacity key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
+                          <TouchableOpacity testID={`reg-insurance-plan-${co.id}-${p}`} key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
                             <Text style={{ fontSize: FS.xs, color: hasPlan ? theme.primary : theme.textSub }}>{p}</Text>
                           </TouchableOpacity>
                         );
@@ -965,8 +965,8 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
       <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left' }}>{tt('docreg.5a85d253')}</Text>
       <GeoPicker value={{ region: (data as any).region, city: data.city, district: (data as any).district }} onChange={v => update(v as any)} locale={lang} />
       <View style={{ height: SP.sm }} />
-      <NInput label={tt('docreg.05805aaf')} value={data.address} onChange={v=>update({address:v})} required />
-      <NInput label={tt('docreg.14b8c03c')} value={data.clinicName} onChange={v=>update({clinicName:v})} />
+      <NInput testID="reg-field-address" label={tt('docreg.05805aaf')} value={data.address} onChange={v=>update({address:v})} required />
+      <NInput testID="reg-field-clinic-name" label={tt('docreg.14b8c03c')} value={data.clinicName} onChange={v=>update({clinicName:v})} />
       
       <View style={{ height: 200, borderRadius: R.lg, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, marginTop: SP.md }}>
         <MapView
@@ -976,7 +976,7 @@ function Step6Insurance({ data, update, submitRef }: StepProps<DoctorRegData>) {
         >
           {data.location && <Marker coordinate={{ latitude: data.location.lat, longitude: data.location.lng }} />}
         </MapView>
-        <TouchableOpacity 
+        <TouchableOpacity testID="reg-use-my-location" 
           style={{ position: 'absolute', bottom: SP.md, right: SP.md, backgroundColor: theme.card, padding: SP.sm, borderRadius: R.full, elevation: 4, shadowColor: theme.text, shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: {width:0, height:2} }}
           onPress={() => void useMyLocation()}
         >
