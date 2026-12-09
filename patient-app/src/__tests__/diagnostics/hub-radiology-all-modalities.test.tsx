@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import DiagnosticsHub from '../../../app/(tabs)/diagnostics';
@@ -48,23 +48,24 @@ describe('Diagnostics hub, radiology: all four modalities', () => {
 
   it('shows every scan with All and each chip keeps its own modality', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><DiagnosticsHub /></SafeAreaProvider>);
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-us')).toBeTruthy(), { timeout: 15000 });
-    for (const id of ['r-us', 'r-xr', 'r-ct', 'r-mri']) expect(screen.getByTestId(`diag-scan-${id}`)).toBeTruthy();
+    // card ids are index-based (G-D1), in served order: r-us, r-xr, r-ct, r-mri
+    await waitFor(() => expect(screen.getByTestId('diag-scan-0')).toBeTruthy(), { timeout: 15000 });
+    for (const idx of [0, 1, 2, 3]) expect(screen.getByTestId(`diag-scan-${idx}`)).toBeTruthy();
     const paths = mockApi.mock.calls.map(([path]) => String(path));
     expect(paths.some((path) => path.startsWith('/radiology/services?page=1&limit=20') && path.includes('home_visit'))).toBe(false);
-    for (const [chip, id] of [['xray', 'r-xr'], ['ct', 'r-ct'], ['mri', 'r-mri'], ['ultrasound', 'r-us']] as const) {
+    for (const [chip, name] of [['xray', 'Test chest scan'], ['ct', 'Test head scan'], ['mri', 'Test knee scan'], ['ultrasound', 'Test belly scan']] as const) {
       await fireEvent.press(screen.getByTestId(`diag-cat-${chip}`));
-      await waitFor(() => expect(screen.getByTestId(`diag-scan-${id}`)).toBeTruthy());
-      await waitFor(() => expect(screen.getAllByTestId(/^diag-scan-r-[a-z]+$/)).toHaveLength(1));
+      await waitFor(() => expect(within(screen.getByTestId('diag-scan-0')).getByText(name)).toBeTruthy());
+      await waitFor(() => expect(screen.getAllByTestId(/^diag-scan-\d+$/)).toHaveLength(1));
     }
     await fireEvent.press(screen.getByTestId('diag-cat-all'));
-    await waitFor(() => expect(screen.getAllByTestId(/^diag-scan-r-[a-z]+$/)).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByTestId(/^diag-scan-\d+$/)).toHaveLength(4));
   });
 
   it('Order now on a scan that cannot be done at home opens the order at the centre', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><DiagnosticsHub /></SafeAreaProvider>);
-    await waitFor(() => expect(screen.getByTestId('diag-scan-r-ct')).toBeTruthy(), { timeout: 15000 });
-    await fireEvent.press(screen.getByTestId('diag-scan-r-ct-order'));
+    await waitFor(() => expect(screen.getByTestId('diag-scan-2')).toBeTruthy(), { timeout: 15000 });
+    await fireEvent.press(screen.getByTestId('diag-scan-2-order'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/diagnostics/lab-comparison', params: { kind: 'radiology', id: 'r-ct', name: 'Test head scan', single: '1', mode: 'facility', payer: 'cash' } });
   });
 });
