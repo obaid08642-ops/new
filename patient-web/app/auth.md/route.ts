@@ -18,6 +18,10 @@ An authenticated MCP tool called without a valid token answers HTTP 401 with \`W
 - Prescription items are never ordered by an agent: they need the patient's prescription or a consultation.
 - No agent access to medical records, prescriptions or reports.
 
+## Rate limits
+- The MCP endpoint answers at most 30 requests per minute from one client. Signed-in tools are also limited per client and patient (30 calls per minute), and the tools that hold a slot or send a request are capped at 10 calls per hour for one patient.
+- Over the limit, a call fails with a \`RATE_LIMITED\` error instead of a result. Slow down and retry later; do not retry in a tight loop.
+
 ## Patient data
 Patient records, prescriptions, appointments, orders and messages are private. They are never public content, and the patient web serves them only to the signed-in patient. Automated scraping of private pages or bypassing sign-in (OTP) is not allowed.
 `;
