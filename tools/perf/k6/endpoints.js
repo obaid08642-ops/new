@@ -21,7 +21,7 @@ const LOCALES = ['ar', 'en', 'ur', 'hi', 'bn', 'fil'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const dur = (s) => Number(String(s).replace(/s$/, ''));
 
-// [name, kind, request]; kind: public | user | write
+// [name, kind, request]; kind: public | user | write | provider (the fixture doctor's token)
 const ROUTES = [
   ['catalogue', 'public', () => ({ url: `${API}/public/products/search?locale=${pick(LOCALES)}&limit=20` })],
   ['product_search', 'public', () => ({ url: `${API}/public/products/search?q=${encodeURIComponent(pick(TERMS))}&locale=${pick(LOCALES)}&limit=20` })],
@@ -39,12 +39,14 @@ const ROUTES = [
   ['health', 'public', () => ({ url: `${API}/health/liveness` })],
   ['unread', 'user', () => ({ url: `${API}/notifications/unread-count` })],
   ['appointments', 'user', () => ({ url: `${API}/care/appointments` })],
+  ['provider_queue', 'provider', () => ({ url: `${API}/provider/jobs/queue?status=incoming`, skip: !(FX && FX.doctor_token) })],
+  ['provider_stats', 'provider', () => ({ url: `${API}/provider/stats/today`, skip: !(FX && FX.doctor_token) })],
   ['slots', 'user', (d) => ({ url: `${API}/care/doctors/${FX && FX.doctor_id}/slots?date=${FX && FX.slot_day}&service_type=video`, skip: !(FX && FX.doctor_id) })],
   ['cart_add', 'write', (d) => ({ method: 'POST', url: `${API}/cart/items`, body: JSON.stringify({ medicine_id: pick(d.medicineIds), quantity: 1 }), skip: !d.medicineIds.length })],
   ['chat_send', 'write', () => ({ method: 'POST', url: `${API}/chat/threads/${FX && FX.thread_id}/messages`, body: JSON.stringify({ body: 'perf test data', type: 'text', client_message_id: `ep-${RUN}-${__VU}-${__ITER}` }), skip: !(FX && FX.thread_id) })],
 ];
 const only = __ENV.ONLY ? new Set(__ENV.ONLY.split(',')) : null;
-const routes = ROUTES.filter(([n, kind]) => (!only || only.has(n)) && (kind === 'public' || (kind === 'user' && TOKENS.length) || (kind === 'write' && TOKENS.length && WRITES)));
+const routes = ROUTES.filter(([n, kind]) => (!only || only.has(n)) && (kind === 'public' || (kind === 'user' && TOKENS.length) || (kind === 'write' && TOKENS.length && WRITES) || (kind === 'provider' && FX && FX.doctor_token)));
 
 const scenarios = {};
 const thresholds = {};
@@ -69,7 +71,8 @@ export function run(data) {
   const q = def[2](data);
   if (q.skip) return;
   const headers = { 'Content-Type': 'application/json' };
-  if (def[1] !== 'public') headers.Authorization = `Bearer ${TOKENS[__VU % TOKENS.length]}`;
+  if (def[1] === 'provider') headers.Authorization = `Bearer ${FX.doctor_token}`;
+  else if (def[1] !== 'public') headers.Authorization = `Bearer ${TOKENS[__VU % TOKENS.length]}`;
   if (q.method === 'POST') headers['Idempotency-Key'] = `${RUN}-${__VU}-${__ITER}`;
   const r = q.method === 'POST' ? http.post(q.url, q.body, { headers, tags: { route } }) : http.get(q.url, { headers, tags: { route } });
   check(r, { ok: (x) => x.status >= 200 && x.status < 400 });
