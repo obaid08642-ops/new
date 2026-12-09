@@ -46,6 +46,15 @@ Public pages that describe what each Nabd Plus feature does today (all six langu
 - [Arabic articles](/ar/articles), [English articles](/en/articles): health articles; each at ${origin}/{lang}/articles/{slug}.
 - Medical conditions: ${origin}/{lang}/condition/{code}.
 
+## Trust and transparency
+
+- [About Nabd Plus](/ar/about): what the platform is, who provides its services, and who operates it.
+- [Contact](/ar/contact): support, complaints and privacy requests, each through the platform itself.
+- [Data sources](/ar/data-sources): where the medicine, insurer, provider and content data comes from.
+- [Methodology](/ar/methodology): how data is verified before it is published, and how fees and prices are set.
+- [Editorial and corrections policy](/ar/editorial-policy): who writes the health content, how it is reviewed, and how errors are corrected.
+- Terms, privacy and the cancellation and refund policy: ${origin}/{lang}/terms, ${origin}/{lang}/privacy and ${origin}/{lang}/refund-policy.
+
 ## Full lists
 
 - [llms-full.txt](/llms-full.txt): every public doctor, facility, pharmacy, condition, article, lab test, radiology and nursing service, with their pages in all six languages, and the product catalogue in each language.
