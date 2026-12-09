@@ -325,8 +325,8 @@ export default function NursingMegaProfile() {
         title={k('nur.book.title')}
         footer={
           <>
-            {typeof insuranceSent === 'string' ? <Button theme={theme} size="lg" fullWidth label={k('nur.book.followApproval')} onPress={() => router.push({ pathname: '/nursing/insurance-status', params: { bookingId: insuranceSent } } as unknown as Href)} /> : null}
-            <Button theme={theme} size="lg" fullWidth variant="outline" label={k('nur.book.home')} onPress={() => router.push('/(tabs)' as Href)} />
+            {typeof insuranceSent === 'string' ? <Button testID="nursing-booking-follow-approval" theme={theme} size="lg" fullWidth label={k('nur.book.followApproval')} onPress={() => router.push({ pathname: '/nursing/insurance-status', params: { bookingId: insuranceSent } } as unknown as Href)} /> : null}
+            <Button testID="nursing-booking-home" theme={theme} size="lg" fullWidth variant="outline" label={k('nur.book.home')} onPress={() => router.push('/(tabs)' as Href)} />
           </>
         }
       >
@@ -338,6 +338,7 @@ export default function NursingMegaProfile() {
   const footer =
     status === 'ready' ? (
       <Button
+        testID="nursing-booking-confirm"
         theme={theme}
         size="lg"
         fullWidth
@@ -372,7 +373,7 @@ export default function NursingMegaProfile() {
           <DayStrip days={days} value={dayIndex} onChange={setDayIndex} label={k('nur.book.day')} />
           <SlotGrid slots={slots} value={selectedTime} onChange={setSelectedTime} loading={loadingSlots} emptyText={k(slotsEmptyKey(slotsReason))} />
           {fields.map((f) => (
-            <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`${f.label}: ${f.value}`} onPress={() => setPickerId(f.id)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
+            <Pressable key={f.id} testID={`nursing-option-${f.id}`} accessibilityRole="button" accessibilityLabel={`${f.label}: ${f.value}`} onPress={() => setPickerId(f.id)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
               <Text style={{ ...scale(t, 'tag', 'regular'), color: c.text.secondary, ...textFlow }}>{f.label}</Text>
               <Text style={{ ...scale(t, 'small', 'bold'), color: c.text.primary, ...textFlow }}>{f.value}</Text>
             </Pressable>
@@ -420,6 +421,7 @@ export default function NursingMegaProfile() {
           {(picker?.values ?? []).map((v, i, all) => (
             <Radio
               key={String(v.id)}
+              testID={`nursing-option-value-${v.id}`}
               theme={theme}
               label={v.label}
               selected={picker?.current === v.id}

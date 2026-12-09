@@ -161,14 +161,14 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
                 </Text>
               </View>
             </View>
-            <TouchableOpacity onPress={handleUnlink} style={{ marginTop: SP.md, alignSelf: AR ? 'flex-start' : 'flex-end' }}>
+            <TouchableOpacity testID="settings-facility-unlink" onPress={handleUnlink} style={{ marginTop: SP.md, alignSelf: AR ? 'flex-start' : 'flex-end' }}>
               <Text style={{ color: theme.danger, fontWeight: FW.bold, fontSize: FS.xs }}>
                 {tt('dset.6f2c5cae')}
               </Text>
             </TouchableOpacity>
           </NCard>
         ) : (
-          <NSettingsRow icon="document" label={tt('tpg.49f85f02', { p1: String(invitationsCount) })} onPress={() => onNavigate('facility_invitations')} />
+          <NSettingsRow testID="settings-facility-invitations" icon="document" label={tt('tpg.49f85f02', { p1: String(invitationsCount) })} onPress={() => onNavigate('facility_invitations')} />
         )}
 
         {/* ── Appearance & Language ─────────────────────────────────── */}
@@ -181,7 +181,7 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
                 {(mode === 'dark' ? tt('nna.7c667c79') : tt('nna.42addd35'))}
               </Text>
             </View>
-            <Switch value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
+            <Switch testID="settings-theme-toggle" value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
           </View>
           <NDivider />
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -191,7 +191,7 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
                 {tt('dset.f683ac37')}
               </Text>
             </View>
-            <TouchableOpacity onPress={toggleLang}
+            <TouchableOpacity testID="settings-language-toggle" onPress={toggleLang}
               style={{ paddingHorizontal: SP.lg, paddingVertical: SP.sm, backgroundColor: theme.primaryLight, borderRadius: R.md }}>
               <Text style={{ color: theme.primary, fontWeight: FW.bold }}>{AR ? 'EN' : tt('doctorSettings.languageArabic')}</Text>
             </TouchableOpacity>
@@ -213,28 +213,28 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
             )}
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
-                <Switch value={clinicActive} onValueChange={setClinicActive} trackColor={{ true: theme.primary }} />
+                <Switch testID="settings-clinic-active" value={clinicActive} onValueChange={setClinicActive} trackColor={{ true: theme.primary }} />
                 <Text style={{ color: theme.text, fontSize: FS.sm }}>{tt('dset.4c8c52cf')}</Text>
               </View>
-              <NInput label="" value={clinicPrice} onChange={setClinicPrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={clinicActive} />
+              <NInput testID="settings-clinic-price" label="" value={clinicPrice} onChange={setClinicPrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={clinicActive} />
             </View>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
-                <Switch value={onlineActive} onValueChange={setOnlineActive} trackColor={{ true: theme.primary }} />
+                <Switch testID="settings-online-active" value={onlineActive} onValueChange={setOnlineActive} trackColor={{ true: theme.primary }} />
                 <Text style={{ color: theme.text, fontSize: FS.sm }}>{tt('dset.bd6b50ce')}</Text>
               </View>
-              <NInput label="" value={onlinePrice} onChange={setOnlinePrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={onlineActive} />
+              <NInput testID="settings-online-price" label="" value={onlinePrice} onChange={setOnlinePrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={onlineActive} />
             </View>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
-                <Switch value={homeActive} onValueChange={setHomeActive} trackColor={{ true: theme.primary }} />
+                <Switch testID="settings-home-active" value={homeActive} onValueChange={setHomeActive} trackColor={{ true: theme.primary }} />
                 <Text style={{ color: theme.text, fontSize: FS.sm }}>{tt('dset.c1be7bcf')}</Text>
               </View>
-              <NInput label="" value={homePrice} onChange={setHomePrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={homeActive} />
+              <NInput testID="settings-home-price" label="" value={homePrice} onChange={setHomePrice} kbType="numeric" style={{ width: 80, marginVertical: 0 }} editable={homeActive} />
             </View>
           </View>
           
-          {!isPricingLocked && <NBtn label={tt('dset.8800c1d3')} onPress={requestDeltaUpdate} style={{ marginTop: SP.md }} />}
+          {!isPricingLocked && <NBtn testID="settings-pricing-save" label={tt('dset.8800c1d3')} onPress={requestDeltaUpdate} style={{ marginTop: SP.md }} />}
           {pendingPricing && (
             <Text style={{ fontSize: FS.xs, color: theme.info, marginTop: SP.sm, textAlign: AR ? 'right' : 'left' }}>
               {tt('docSettings.pendingPricing', {
@@ -248,20 +248,20 @@ export function DoctorSettingsTab({ onLogout, onNavigate }: { onLogout: () => vo
 
         {/* ── Profile & Configuration ───────────────────────────────── */}
         <NSecHeader title={tt('dset.14d67ef8')} />
-        <NSettingsRow icon="user" label={tt('dset.36e97817')} onPress={() => onNavigate('profile_edit')} />
-        <NSettingsRow icon="chat" label={tt('support.open')} onPress={() => onNavigate('support')} />
-        <NSettingsRow icon="mapPin" label={tt('dset.acf5b93e')} onPress={() => onNavigate('location_config')} />
-        <NSettingsRow icon="calendar" label={tt('dset.5a364b81')} onPress={() => onNavigate('doctor_leaves')} />
-        <NSettingsRow icon="document" label={tt('dset.0bdcea89')} onPress={() => onNavigate('rx_templates')} />
-        <NSettingsRow icon="document" label={tt('dset.05582341')} onPress={() => onNavigate('saved_diagnoses')} />
-        <NSettingsRow icon="shield" label={tt('dset.7f16ce9f')} onPress={() => onNavigate('doctor_blacklist')} />
-        <NSettingsRow icon="calendar" label={tt('dset.837e2d0f')} onPress={() => onNavigate('availability_engine')} />
-        <NSettingsRow icon="shield" label={tt('dset.a0fc16e1')} onPress={() => onNavigate('insurance_config')} />
-       <NSettingsRow icon="shield" label={tt('dset.679ae00d')} onPress={() => onNavigate('insurance_requests')} />
-        <NSettingsRow icon="shield" label={t('disputes.title')} onPress={() => onNavigate('provider_disputes')} />
+        <NSettingsRow testID="settings-profile-edit" icon="user" label={tt('dset.36e97817')} onPress={() => onNavigate('profile_edit')} />
+        <NSettingsRow testID="settings-support" icon="chat" label={tt('support.open')} onPress={() => onNavigate('support')} />
+        <NSettingsRow testID="settings-location-config" icon="mapPin" label={tt('dset.acf5b93e')} onPress={() => onNavigate('location_config')} />
+        <NSettingsRow testID="settings-doctor-leaves" icon="calendar" label={tt('dset.5a364b81')} onPress={() => onNavigate('doctor_leaves')} />
+        <NSettingsRow testID="settings-rx-templates" icon="document" label={tt('dset.0bdcea89')} onPress={() => onNavigate('rx_templates')} />
+        <NSettingsRow testID="settings-saved-diagnoses" icon="document" label={tt('dset.05582341')} onPress={() => onNavigate('saved_diagnoses')} />
+        <NSettingsRow testID="settings-doctor-blacklist" icon="shield" label={tt('dset.7f16ce9f')} onPress={() => onNavigate('doctor_blacklist')} />
+        <NSettingsRow testID="settings-availability-engine" icon="calendar" label={tt('dset.837e2d0f')} onPress={() => onNavigate('availability_engine')} />
+        <NSettingsRow testID="settings-insurance-config" icon="shield" label={tt('dset.a0fc16e1')} onPress={() => onNavigate('insurance_config')} />
+       <NSettingsRow testID="settings-insurance-requests" icon="shield" label={tt('dset.679ae00d')} onPress={() => onNavigate('insurance_requests')} />
+        <NSettingsRow testID="settings-provider-disputes" icon="shield" label={t('disputes.title')} onPress={() => onNavigate('provider_disputes')} />
         <GlobalSystemSettings hideAppearance />
         
-        <NBtn label={tt('dset.b2a19694')} onPress={onLogout} variant="outline" style={{ borderColor: theme.danger, marginTop: SP.lg }} labelStyle={{ color: theme.danger }} />
+        <NBtn testID="settings-logout" label={tt('dset.b2a19694')} onPress={onLogout} variant="outline" style={{ borderColor: theme.danger, marginTop: SP.lg }} labelStyle={{ color: theme.danger }} />
       </ScrollView>
     </View>
   );

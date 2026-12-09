@@ -1,5 +1,6 @@
 // P14.2 / P14.27 capacity scenarios (docs/perf/SCALE_ARCHITECTURE.md §5), over the real traffic mix:
-// browse, search, product, doctor, logged-in reads, add to cart, payment webhook, booking (slot list + hold), chat,
+// browse, search, product, doctor, logged-in reads, provider fulfilment reads (jobs queue + stats, with the
+// fixture doctor's token), add to cart, payment webhook, booking (slot list + hold), chat,
 // call join. Campaign fan-out is one admin action, not a per-user request: fanout.py measures it.
 //   k6 run -e BASE=https://staging.example -e SCENARIO=load tools/perf/k6/capacity.js
 //   tools/perf/k6/ladder.sh   (the step-by-step ceiling: SCENARIO=constant at rising VUS, one summary per step)
@@ -29,6 +30,7 @@ const RUN = __ENV.RUN_ID || `${Date.now()}`;
 
 const publicApi = new Trend('public_api', true);
 const loggedIn = new Trend('logged_in_api', true);
+const provider = new Trend('provider_api', true);
 const checkout = new Trend('checkout', true);
 const booking = new Trend('booking', true);
 const chat = new Trend('chat', true);
@@ -54,7 +56,7 @@ const stages = {
 if (!stages) throw new Error(`unknown SCENARIO ${SCENARIO}`);
 
 const ENDPOINTS = ['catalogue', 'product_search', 'search', 'autocomplete', 'product', 'doctors', 'doctor', 'unread', 'appointments',
-  'cart_add', 'slots', 'slot_hold', 'chat_send', 'chat_read', 'call_join', 'payment_webhook'];
+  'provider_queue', 'provider_stats', 'cart_add', 'slots', 'slot_hold', 'chat_send', 'chat_read', 'call_join', 'payment_webhook'];
 // SCALE_ARCHITECTURE §5 starting targets: public reads 300 ms, logged-in 500 ms, transactions 800 ms (p95)
 const stop = SCENARIO === 'stress';
 export const options = {
@@ -63,6 +65,7 @@ export const options = {
   thresholds: {
     public_api: [{ threshold: 'p(95)<300', abortOnFail: stop }],
     logged_in_api: ['p(95)<500'],
+    provider_api: ['p(95)<500'],
     chat: ['p(95)<500'],
     call_join: ['p(95)<500'],
     checkout: ['p(95)<800'],
@@ -138,6 +141,15 @@ export default function (data) {
     loggedIn.add(r.timings.duration); ok(r, 'unread');
     r = http.get(`${API}/care/appointments`, Object.assign({ tags: { name: 'appointments' } }, auth(token)));
     loggedIn.add(r.timings.duration); ok(r, 'appointments');
+  });
+  if (FX && FX.doctor_token && chance(0.3)) group('provider: fulfilment reads', () => {
+    // every VU polls as the one fixture provider: this measures the routes' cost under load, not a fleet of
+    // providers. The fulfilment writes (accept/start/complete) transition a job once, so they cannot repeat in a
+    // loop; they are covered by the provider journey tests, and the load-bearing provider surface is these reads.
+    let r = http.get(`${API}/provider/jobs/queue?status=incoming`, Object.assign({ tags: { name: 'provider_queue' } }, auth(FX.doctor_token)));
+    provider.add(r.timings.duration); ok(r, 'provider queue');
+    r = http.get(`${API}/provider/stats/today`, Object.assign({ tags: { name: 'provider_stats' } }, auth(FX.doctor_token)));
+    provider.add(r.timings.duration); ok(r, 'provider stats');
   });
   if (!(token && WRITES)) return sleep(1 + Math.random() * 2);
 

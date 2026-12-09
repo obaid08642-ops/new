@@ -1469,45 +1469,45 @@ function LabSettings({ onLogout, onNavigate }:{ onLogout:()=>void; onNavigate:(s
  </NCard>
  <NSecHeader title={tt('labdash.c41188df')} />
  <NCard style={{marginBottom:SP.xl}}>
- <NSettingsRow icon="document" label={tt('labdash.93935d9c')} onPress={()=>onNavigate('test_menu')} />
- <NSettingsRow icon="scan" label={tt('labdash.31ebb394')} onPress={()=>onNavigate('bundles')} />
- <NSettingsRow icon="home" label={tt('labdash.2b2e547e')} onPress={()=>onNavigate('home_service')} />
- <NSettingsRow icon="calendar" label={tt('labdash.82f7fda8')} onPress={()=>onNavigate('working_hours')} />
- <NSettingsRow icon="shield" label={tt('labdash.1653fa4d')} onPress={()=>onNavigate('insurance_config')} />
-<NSettingsRow icon="shield" label={tt('labdash.679ae00d')} onPress={()=>onNavigate('insurance_requests')} />
-<NSettingsRow icon="document" label={tt('labdash.7a80399f')} onPress={()=>onNavigate(ORDERING_ENTRY)} />
- <NSettingsRow icon="document" label={tt('labdash.2bd7bf71')} onPress={()=>onNavigate('certificates_config')} />
- <NSettingsRow icon="camera" label={tt('labdash.07de3762')} onPress={()=>onNavigate('media_config')} />
+ <NSettingsRow testID="settings-test-menu" icon="document" label={tt('labdash.93935d9c')} onPress={()=>onNavigate('test_menu')} />
+ <NSettingsRow testID="settings-bundles" icon="scan" label={tt('labdash.31ebb394')} onPress={()=>onNavigate('bundles')} />
+ <NSettingsRow testID="settings-home-service" icon="home" label={tt('labdash.2b2e547e')} onPress={()=>onNavigate('home_service')} />
+ <NSettingsRow testID="settings-working-hours" icon="calendar" label={tt('labdash.82f7fda8')} onPress={()=>onNavigate('working_hours')} />
+ <NSettingsRow testID="settings-insurance-config" icon="shield" label={tt('labdash.1653fa4d')} onPress={()=>onNavigate('insurance_config')} />
+<NSettingsRow testID="settings-insurance-requests" icon="shield" label={tt('labdash.679ae00d')} onPress={()=>onNavigate('insurance_requests')} />
+<NSettingsRow testID="settings-ordering" icon="document" label={tt('labdash.7a80399f')} onPress={()=>onNavigate(ORDERING_ENTRY)} />
+ <NSettingsRow testID="settings-certificates-config" icon="document" label={tt('labdash.2bd7bf71')} onPress={()=>onNavigate('certificates_config')} />
+ <NSettingsRow testID="settings-media-config" icon="camera" label={tt('labdash.07de3762')} onPress={()=>onNavigate('media_config')} />
  </NCard>
 
  {/* Marketing & Reputation */}
  <NSecHeader title={tt('labdash.de62827e')} />
  <NCard style={{ marginBottom:SP.xl }}>
  {[
- { icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
- { icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
- { icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
- { icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNavigate('support') },
- { icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
+ { tid: 'settings-promotions', icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
+ { tid: 'settings-web-config', icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
+ { tid: 'settings-reputation', icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
+ { tid: 'settings-support', icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNavigate('support') },
+ { tid: 'settings-crm', icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
  ))}
  </NCard>
  <GlobalSystemSettings />
  <NSecHeader title={tt('labdash.a668a3ad')} />
  <NCard style={{marginBottom:SP.xl}}>
- <NSettingsRow icon="briefcase" label={tt('labdash.ebb9f1de')} onPress={() => onNavigate('medical_jobs')} />
- <NSettingsRow icon="bookOpen" label={tt('labdash.0e14b12f')} onPress={() => onNavigate('drug_index')} />
+ <NSettingsRow testID="settings-medical-jobs" icon="briefcase" label={tt('labdash.ebb9f1de')} onPress={() => onNavigate('medical_jobs')} />
+ <NSettingsRow testID="settings-drug-index" icon="bookOpen" label={tt('labdash.0e14b12f')} onPress={() => onNavigate('drug_index')} />
  </NCard>
  <NSecHeader title={tt('labdash.b42c5798')} />
  <NCard style={{marginBottom:SP.xl}}>
  {[
- { icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('password') },
+ { tid: 'settings-password', icon: 'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('password') },
  ].map((r,i)=>(
- <NSettingsRow key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
+ <NSettingsRow testID={r.tid} key={i} icon={r.icon} label={AR?r.ar:r.en} onPress={r.action} />
  ))}
  </NCard>
- <NCard><NSettingsRow icon="lock" label={tt('labdash.d56d4be0')} onPress={()=>setShowLO(true)} danger /></NCard>
+ <NCard><NSettingsRow testID="settings-logout" icon="lock" label={tt('labdash.d56d4be0')} onPress={()=>setShowLO(true)} danger /></NCard>
  </ScrollView>
  <NConfirm visible={showLO} title={tt('labdash.d56d4be0')} msg={tt('labdash.2c77c9c9')}
  onOk={()=>{setShowLO(false);onLogout();}} onCancel={()=>setShowLO(false)} okLabel={tt('labdash.d6c04a80')} />

@@ -224,6 +224,7 @@ export function PharmacyMoreScreen({ onNavigate, onToggleOnline }: { onNavigate:
             <NCard style={{ paddingVertical: 0 }}>
               {section.rows.map(row => (
                 <NSettingsRow
+                  testID={`settings-${row.route.replace(/_/g, '-')}`}
                   key={row.route}
                   icon={row.icon}
                   label={AR ? row.ar : row.en}

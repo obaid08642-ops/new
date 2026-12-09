@@ -282,7 +282,7 @@ export function DoctorAvailabilityScreen({ onBack, onNavigate }: { onBack: () =>
 
  {/* Insurance Config — managed on the dedicated screen (delta approval) */}
  <NCard style={{ marginBottom: SP.xl }}>
- <NSettingsRow icon="shield" label={tt('dav.c3b6b676')} onPress={() => onNavigate && onNavigate('insurance_config')} />
+ <NSettingsRow testID="settings-insurance-config" icon="shield" label={tt('dav.c3b6b676')} onPress={() => onNavigate && onNavigate('insurance_config')} />
  </NCard>
  {/* Weekly Schedule */}
  <NSecHeader title={tt('dav.02e787eb')} />

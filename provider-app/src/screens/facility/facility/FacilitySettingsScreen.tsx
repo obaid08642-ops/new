@@ -134,19 +134,19 @@ return (
  <NSecHeader title={tt('fset.535eaf37')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'facility', ar:'معلومات المنشأة', en:'Facility Information', action: () => onNavigate('facility_info') },
- { icon:'home', ar:'الأقسام والخدمات', en:'Departments & Services', action: () => onNavigate('departments') },
- { icon:'wallet', ar:'الأسعار والتعريفات', en:'Pricing & Rates', action: openPricing },
- { icon:'shield', ar:'إعدادات التأمين', en:'Insurance Settings', action: () => onNavigate('insurance_config') },
- { icon:'shield', ar:'طلبات التأمين الواردة', en:'Insurance Requests', action: () => onNavigate('insurance_requests') },
- { icon:'document', ar:'الرخص والمستندات الرسمية', en:'Licenses & Documents', action: () => onNavigate('certificates_config') },
- { icon:'camera', ar:'الصور والوسائط', en:'Photos & Media', action: () => onNavigate('media_config') },
- { icon:'users', ar:'إدارة الحسابات الفرعية',en:'Sub-Account Management', action: () => onNavigate('subaccounts') },
- { icon:'calendar', ar:'المواعيد والجداول', en:'Schedule & Shifts', action: () => onNavigate('shifts') },
- { icon:'document', ar:'إدارة الأسرّة', en:'Bed Management', action: () => onNavigate('beds') },
- { icon:'scan', ar:'نظام QR Check-in', en:'QR Check-in System', action: () => onNavigate('qr_checkin') },
+ { tid: 'settings-facility-info', icon:'facility', ar:'معلومات المنشأة', en:'Facility Information', action: () => onNavigate('facility_info') },
+ { tid: 'settings-departments', icon:'home', ar:'الأقسام والخدمات', en:'Departments & Services', action: () => onNavigate('departments') },
+ { tid: 'settings-pricing', icon:'wallet', ar:'الأسعار والتعريفات', en:'Pricing & Rates', action: openPricing },
+ { tid: 'settings-insurance-config', icon:'shield', ar:'إعدادات التأمين', en:'Insurance Settings', action: () => onNavigate('insurance_config') },
+ { tid: 'settings-insurance-requests', icon:'shield', ar:'طلبات التأمين الواردة', en:'Insurance Requests', action: () => onNavigate('insurance_requests') },
+ { tid: 'settings-certificates-config', icon:'document', ar:'الرخص والمستندات الرسمية', en:'Licenses & Documents', action: () => onNavigate('certificates_config') },
+ { tid: 'settings-media-config', icon:'camera', ar:'الصور والوسائط', en:'Photos & Media', action: () => onNavigate('media_config') },
+ { tid: 'settings-subaccounts', icon:'users', ar:'إدارة الحسابات الفرعية',en:'Sub-Account Management', action: () => onNavigate('subaccounts') },
+ { tid: 'settings-shifts', icon:'calendar', ar:'المواعيد والجداول', en:'Schedule & Shifts', action: () => onNavigate('shifts') },
+ { tid: 'settings-beds', icon:'document', ar:'إدارة الأسرّة', en:'Bed Management', action: () => onNavigate('beds') },
+ { tid: 'settings-qr-checkin', icon:'scan', ar:'نظام QR Check-in', en:'QR Check-in System', action: () => onNavigate('qr_checkin') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR?row.ar:row.en}
  onPress={row.action} />
  ))}
  </NCard>
@@ -155,33 +155,33 @@ return (
  <NSecHeader title={tt('fset.2f3036ab')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
- { icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
- { icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNavigate('subscriptions_ads') },
- { icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
- { icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
+ { tid: 'settings-promotions', icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
+ { tid: 'settings-web-config', icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
+ { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNavigate('subscriptions_ads') },
+ { tid: 'settings-reputation', icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
+ { tid: 'settings-crm', icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR ? row.ar : row.en} onPress={row.action} />
  ))}
  </NCard>
 
  <NSecHeader title={tt('fset.e1eec1dc')} />
  <NCard style={{ marginBottom: SP.xl }}>
- <NToggle label={tt('fset.81e1b733')} value={mode==='dark'} onChange={toggleTheme} />
- <NSettingsRow icon="globe" label={tt('fset.a1d2dc5b')} onPress={toggleLang} />
- <NSettingsRow icon="bell" label={tt('fset.5e885201')} onPress={() => onNavigate('notifications')} />
- <NSettingsRow icon="chart" label={tt('fset.90758730')} onPress={() => onNavigate('auto_reports')} />
- <NSettingsRow icon="briefcase" label={tt('fset.ebb9f1de')} onPress={() => onNavigate('medical_jobs')} />
- <NSettingsRow icon="bookOpen" label={tt('fset.0e14b12f')} onPress={() => onNavigate('drug_index')} />
+ <NToggle testID="settings-theme-toggle" label={tt('fset.81e1b733')} value={mode==='dark'} onChange={toggleTheme} />
+ <NSettingsRow testID="settings-language-toggle" icon="globe" label={tt('fset.a1d2dc5b')} onPress={toggleLang} />
+ <NSettingsRow testID="settings-notifications" icon="bell" label={tt('fset.5e885201')} onPress={() => onNavigate('notifications')} />
+ <NSettingsRow testID="settings-auto-reports" icon="chart" label={tt('fset.90758730')} onPress={() => onNavigate('auto_reports')} />
+ <NSettingsRow testID="settings-medical-jobs" icon="briefcase" label={tt('fset.ebb9f1de')} onPress={() => onNavigate('medical_jobs')} />
+ <NSettingsRow testID="settings-drug-index" icon="bookOpen" label={tt('fset.0e14b12f')} onPress={() => onNavigate('drug_index')} />
  </NCard>
 
  <NSecHeader title={tt('fset.b42c5798')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('security') },
- { icon:'document', ar:'سجل العمليات', en:'Audit Log', action: () => onNavigate('audit_logs') },
+ { tid: 'settings-security', icon:'lock', ar:'تغيير كلمة المرور', en:'Change Password', action: () => onNavigate('security') },
+ { tid: 'settings-audit-logs', icon:'document', ar:'سجل العمليات', en:'Audit Log', action: () => onNavigate('audit_logs') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR?row.ar:row.en}
  onPress={row.action} />
  ))}
  {/* FAC-06: the Two-Factor Auth and Linked Devices rows were removed — the facility security
@@ -193,12 +193,12 @@ return (
  <NSecHeader title={tt('fset.3820e8ef')} />
  <NCard style={{ marginBottom: SP.xl }}>
  {[
- { icon:'document', ar:'الشروط والأحكام', en:'Terms & Conditions', action: () => onNavigate('legal_terms') },
- { icon:'shield', ar:'سياسة الخصوصية', en:'Privacy Policy', action: () => onNavigate('legal_privacy') },
- { icon:'help', ar:'الدعم الفني', en:'Technical Support', action: () => onNavigate('support') },
- { icon:'info', ar:'حول التطبيق', en:'About App', action: () => onNavigate('about_app') },
+ { tid: 'settings-legal-terms', icon:'document', ar:'الشروط والأحكام', en:'Terms & Conditions', action: () => onNavigate('legal_terms') },
+ { tid: 'settings-legal-privacy', icon:'shield', ar:'سياسة الخصوصية', en:'Privacy Policy', action: () => onNavigate('legal_privacy') },
+ { tid: 'settings-support', icon:'help', ar:'الدعم الفني', en:'Technical Support', action: () => onNavigate('support') },
+ { tid: 'settings-about-app', icon:'info', ar:'حول التطبيق', en:'About App', action: () => onNavigate('about_app') },
  ].map((row, i) => (
- <NSettingsRow key={i} icon={row.icon} label={AR?row.ar:row.en}
+ <NSettingsRow testID={row.tid} key={i} icon={row.icon} label={AR?row.ar:row.en}
  onPress={row.action} />
  ))}
  {/* FAC-06: these four rows used to ALL open 'support'. Terms/Privacy now open the real
@@ -209,7 +209,7 @@ return (
  <NCard style={{ marginBottom: SP.md }}><MyContractRow /></NCard>
 
  <NCard>
- <NSettingsRow icon="" label={tt('fset.d56d4be0')}
+ <NSettingsRow testID="settings-logout" icon="" label={tt('fset.d56d4be0')}
  onPress={() => setLogout(true)} danger />
  </NCard>
  </ScrollView>

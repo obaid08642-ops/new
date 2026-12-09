@@ -340,7 +340,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
       {/* Center Type Removed (Auto-detected from Welcome Screen) */}
 
-      <NInput
+      <NInput testID="reg-field-name-ar"
         innerRef={nameArRef}
         label={tt('labreg.8938d20f')}
         placeholder={tt('labreg.5ca2a0e6')}
@@ -348,7 +348,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         icon="testTube" required error={errs.name} caps="words"
         returnKey="next" onSubmit={() => nameEnRef.current?.focus()}
       />
-      <NInput
+      <NInput testID="reg-field-name-en"
         innerRef={nameEnRef}
         label={tt('labreg.4a581750')}
         placeholder={tt('phx.793563d1')}
@@ -359,7 +359,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
       <NDivider label={tt('labreg.0b853973')} style={{ marginVertical: SP.lg }} />
 
-      <NInput
+      <NInput testID="reg-field-manager-name"
         innerRef={mgrNameRef}
         label={tt('labreg.aaaf6e82')}
         placeholder={tt('labreg.3e8e688a')}
@@ -367,7 +367,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         required error={errs.mgr} caps="words"
         returnKey="next" onSubmit={() => emailRef.current?.focus()}
       />
-      <NInput
+      <NInput testID="reg-field-manager-email"
         innerRef={emailRef}
         label={tt('labreg.8605844e')}
         placeholder="lab@email.com"
@@ -375,7 +375,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         required error={errs.email} kbType="email-address"
         returnKey="next" onSubmit={() => phoneRef.current?.focus()}
       />
-      <NPhoneInput
+      <NPhoneInput testID="reg-field-manager-phone"
         innerRef={phoneRef}
         label={tt('labreg.098e976b')}
         value={data.managerPhone} onChange={v => update({ managerPhone: v })}
@@ -393,7 +393,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         </View>
       </NCard>
 
-      <NInput
+      <NInput testID="reg-field-tech-officer-name"
         innerRef={techOfficerNameRef}
         label={tt('labreg.f85cb713')}
         placeholder={tt('labreg.d399f041')}
@@ -401,7 +401,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         required error={errs.tech} caps="words"
         returnKey="next" onSubmit={() => techOfficerScfhsRef.current?.focus()}
       />
-      <NInput
+      <NInput testID="reg-field-tech-officer-scfhs"
         innerRef={techOfficerScfhsRef}
         label={tt('labreg.0e8f6103')}
         placeholder="123456"
@@ -412,7 +412,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
       <NDivider label={tt('labreg.password')} style={{ marginVertical: SP.lg }} />
 
-      <NInput
+      <NInput testID="reg-field-password"
         innerRef={passwordRef}
         label={tt('labreg.password')}
         placeholder="••••••••" value={data.password}
@@ -422,7 +422,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         returnKey="next" onSubmit={() => confirmPassRef.current?.focus()}
       />
       <NPassStrength password={data.password} />
-      <NInput
+      <NInput testID="reg-field-confirm-pass"
         innerRef={confirmPassRef}
         label={tt('labreg.confirmPassword')}
         placeholder="••••••••" value={data.confirmPass}
@@ -436,7 +436,7 @@ function LStep1({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         {LANGS.map(l => {
           const on = (data.languages || []).includes(l.id);
           return (
-            <TouchableOpacity key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
+            <TouchableOpacity testID={`reg-language-${l.id}`} key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
               style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primaryLight : theme.bg }}>
               <Text style={{ fontSize: 13, color: on ? theme.primary : theme.text }}>{AR ? l.ar : l.en}</Text>
             </TouchableOpacity>
@@ -526,31 +526,31 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
         </View>
       </NCard>
 
-      <NInput label={tt('labreg.09540875')}
+      <NInput testID="reg-field-cr-number" label={tt('labreg.09540875')}
         placeholder="1234567890" value={data.crNumber}
         onChange={v => update({ crNumber: v.replace(/\D/g, '') })}
         required error={errs.cr} kbType="numeric" maxLen={10}
         hint={tt('labreg.0c3e5bc8')} />
 
-      <NInput label={tt('labreg.a80db342')}
+      <NInput testID="reg-field-moh-license" label={tt('labreg.a80db342')}
         placeholder={tt('phx.b1683b8a')} value={data.mohLicense}
         onChange={v => update({ mohLicense: v })}
         required error={errs.moh}
         hint={tt('labreg.15394017')} />
 
-      <LicenseExpiryField value={data.licenseExpiry} onChange={v => update({ licenseExpiry: v })} error={errs.expiry} />
+      <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v => update({ licenseExpiry: v })} error={errs.expiry} />
 
       {/* Lab Specific Setup */}
       {(data.centerType === 'lab' || data.centerType === 'both') && (
         <>
-          <NInput label={tt('labreg.c900fc4b')}
+          <NInput testID="reg-field-lab-category" label={tt('labreg.c900fc4b')}
             placeholder={tt('labreg.a993409d')}
             value={(data as any).labCategory || ''}
             onChange={v => update({ labCategory: v } as any)}
             required
             error={errs.labCategory}
             hint={tt('labreg.03da1524')} />
-          <NInput label={tt('labreg.3c328d53')}
+          <NInput testID="reg-field-lab-accreditation" label={tt('labreg.3c328d53')}
             placeholder={tt('phx.ca05684a')}
             value={(data as any).labAccreditation || ''}
             onChange={v => update({ labAccreditation: v } as any)}
@@ -561,14 +561,14 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
       {/* Radiology Specific Setup */}
       {(data.centerType === 'radiology' || data.centerType === 'both') && (
         <>
-          <NInput label={tt('labreg.1c1bfdea')}
+          <NInput testID="reg-field-rad-safety-license" label={tt('labreg.1c1bfdea')}
             placeholder={tt('phx.ce1cb63a')}
             value={(data as any).radSafetyLicense || ''}
             onChange={v => update({ radSafetyLicense: v } as any)}
             required
             error={errs.radSafetyLicense}
             hint={tt('labreg.5992d0bb')} />
-          <NInput label={tt('labreg.da700f9d')}
+          <NInput testID="reg-field-rad-equipment" label={tt('labreg.da700f9d')}
             placeholder={tt('labreg.f7ea9ee8')}
             value={(data as any).radEquipment || ''}
             onChange={v => update({ radEquipment: v } as any)}
@@ -578,13 +578,13 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
         </>
       )}
 
-      <NInput label={tt('labreg.730b8353')}
+      <NInput testID="reg-field-iban" label={tt('labreg.730b8353')}
         placeholder={tt('phx.8b707323')} value={data.iban}
         onChange={v => update({ iban: v.toUpperCase().replace(/\s/g, '') })}
         required error={errs.iban} maxLen={24}
         hint={tt('labreg.f8a55b7b')} />
 
-      <NInput label={tt('labreg.3c637c3b')}
+      <NInput testID="reg-field-tax-number" label={tt('labreg.3c637c3b')}
         placeholder={tt('phx.5dad8b41')} value={data.taxNumber}
         onChange={v => update({ taxNumber: v })} maxLen={15} />
 
@@ -593,9 +593,9 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
         {tt('labreg.79461c83')}
       </Text>
       <View style={st.docGrid}>
-        <DocCard label={tt('qqbo.e6133586')} done={!!data.crUri} onPress={() => pick('crUri')} required />
-        <DocCard label={tt('qqbo.bade04d5')} done={!!data.mohUri} onPress={() => pick('mohUri')} required />
-        <DocCard label={tt('qqbo.a704384a')} done={!!data.logoUri} onPress={() => pick('logoUri')} />
+        <DocCard testID="reg-doc-cr-uri" label={tt('qqbo.e6133586')} done={!!data.crUri} onPress={() => pick('crUri')} required />
+        <DocCard testID="reg-doc-moh-uri" label={tt('qqbo.bade04d5')} done={!!data.mohUri} onPress={() => pick('mohUri')} required />
+        <DocCard testID="reg-doc-logo-uri" label={tt('qqbo.a704384a')} done={!!data.logoUri} onPress={() => pick('logoUri')} />
       </View>
     </View>
   );
@@ -639,7 +639,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         {errs.city && <Text style={[st.err, { color: theme.danger }]}>{errs.city}</Text>}
       </View>
 
-      <NInput label={tt('labreg.e2bff93c')}
+      <NInput testID="reg-field-address" label={tt('labreg.e2bff93c')}
         placeholder={tt('labreg.b84e181b')}
         value={data.address} onChange={v => update({ address: v })}
         required error={errs.address} multi lines={2} />
@@ -647,7 +647,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
       {/* Map view implementation with circle */}
       <NCard style={{ marginBottom: SP.xl, marginTop: SP.md }}>
                 <Text style={[st.label, { color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }]}>{tt('labreg.a99bde52')}</Text>
-        <TouchableOpacity onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
+        <TouchableOpacity testID="reg-location-open" onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
           {data.location.lat ? (
             <View style={{ alignItems: 'center' }}>
               <Icon name="location" size={32} color={theme.success} />
@@ -666,7 +666,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
       {/* Home Collection */}
       <NCard style={{ marginBottom: SP.xl }}>
-        <NToggle
+        <NToggle testID="reg-toggle-has-home-svc"
           label={tt('labreg.ee1c4702')}
           sub={tt('labreg.90016250')}
           value={data.hasHomeSvc}
@@ -682,13 +682,13 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
             
             {/* +/- controls & manual input */}
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md }}>
-              <TouchableOpacity 
+              <TouchableOpacity testID="reg-radius-dec" 
                 onPress={() => update({ homeRadius: Math.max(1, data.homeRadius - 1) })}
                 style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
               >
                 <Text style={{ fontSize: 20, fontWeight: 'bold', color: theme.text }}>-</Text>
               </TouchableOpacity>
-              <TextInput
+              <TextInput testID="reg-field-home-radius"
                 value={String(data.homeRadius)}
                 onChangeText={v => {
                   const num = parseInt(v.replace(/\D/g, '')) || 0;
@@ -697,7 +697,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                 keyboardType="numeric"
                 style={{ flex: 1, height: 44, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.inputBg, borderRadius: R.md, color: theme.text, textAlign: 'center', fontSize: FS.md, fontWeight: 'bold' }}
               />
-              <TouchableOpacity 
+              <TouchableOpacity testID="reg-radius-inc" 
                 onPress={() => update({ homeRadius: Math.min(100, data.homeRadius + 1) })}
                 style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
               >
@@ -708,7 +708,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, marginBottom: SP.lg }}>
               {[2, 4, 6, 8, 10, 15, 20, 30, 50].map(r => (
-                <TouchableOpacity key={r} onPress={() => update({ homeRadius: r })}
+                <TouchableOpacity testID={`reg-radius-${r}`} key={r} onPress={() => update({ homeRadius: r })}
                   style={[st.chip, {
                     backgroundColor: data.homeRadius === r ? theme.primary : theme.surface2,
                     borderColor: data.homeRadius === r ? theme.primary : theme.border,
@@ -723,7 +723,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
               ))}
             </View>
 
-            <NInput
+            <NInput testID="reg-field-home-collection-fee"
               label={(data.centerType === 'radiology' ? tt('nnc.4cc33a33') : tt('nnc.cac149b0'))}
               placeholder="0"
               value={data.homeCollectionFee || ''}
@@ -733,7 +733,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
             <Text style={{ fontSize: 14, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: 8, marginTop: 16 }}>{data.centerType === 'radiology' ? tt('labreg.targetGendersRadiology') : tt('labreg.targetGendersLab')}</Text>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: 12, marginBottom: 24 }}>
               {['all', 'male', 'female'].map(g => (
-                <TouchableOpacity key={g} onPress={() => update({ targetGenders: g })}
+                <TouchableOpacity testID={`reg-target-gender-${g}`} key={g} onPress={() => update({ targetGenders: g })}
                   style={{ flex: 1, padding: 12, borderWidth: 1, borderColor: data.targetGenders === g ? theme.primary : theme.border, backgroundColor: data.targetGenders === g ? withAlpha(tokens.purple, 0.10) : '#FFF', borderRadius: 8, alignItems: 'center' }}>
                   <Text style={{ color: data.targetGenders === g ? theme.primary : theme.text }}>
                     {g === 'all' ? (tt('labreg.c1f920b3')) : g === 'male' ? (tt('labreg.7b2206d8')) : (tt('labreg.f758e6b3'))}
@@ -741,7 +741,7 @@ function LStep3({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                 </TouchableOpacity>
               ))}
             </View>
-            <NInput
+            <NInput testID="reg-field-home-collector-count"
               label={(data.centerType === 'radiology' ? tt('nnc.b161a0c5') : tt('nnc.5ba6c99f'))}
               placeholder="2"
               value={data.homeCollectorCount}
@@ -848,7 +848,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
       {data.centerType === 'both' && (
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.xl }}>
           {isLab && (
-            <TouchableOpacity onPress={() => setTab('lab')}
+            <TouchableOpacity testID="reg-catalogue-tab-lab" onPress={() => setTab('lab')}
               style={[st.tabBtn, {
                 backgroundColor: tab === 'lab' ? tokens.purple : theme.surface2,
                 borderColor: tab === 'lab' ? tokens.purple : theme.border,
@@ -861,7 +861,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
             </TouchableOpacity>
           )}
           {isRad && (
-            <TouchableOpacity onPress={() => setTab('rad')}
+            <TouchableOpacity testID="reg-catalogue-tab-rad" onPress={() => setTab('rad')}
               style={[st.tabBtn, {
                 backgroundColor: tab === 'rad' ? tokens.mintDeep : theme.surface2,
                 borderColor: tab === 'rad' ? tokens.mintDeep : theme.border,
@@ -907,14 +907,14 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
       {/* Select/Clear All */}
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.lg }}>
         <View style={{ flex: 1 }}>
-          <NBtn label={tt('labreg.ac65a989')} variant="outline" size="sm"
+          <NBtn testID="reg-select-all" label={tt('labreg.ac65a989')} variant="outline" size="sm"
             onPress={() => {
               if (tab === 'lab') update({ enabledTests: labCatalog.map(t => t.id) });
               else update({ enabledScans: radCatalog.map(s => s.id) });
             }} />
         </View>
         <View style={{ flex: 1 }}>
-          <NBtn label={tt('labreg.a007f1de')} variant="secondary" size="sm"
+          <NBtn testID="reg-select-none" label={tt('labreg.a007f1de')} variant="secondary" size="sm"
             onPress={() => {
               if (tab === 'lab') update({ enabledTests: [] });
               else update({ enabledScans: [] });
@@ -929,7 +929,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         return (
           <NCard key={test.id} style={{ marginBottom: SP.sm }}
             accent={enabled ? tokens.purple : undefined}>
-            <TouchableOpacity
+            <TouchableOpacity testID={`reg-test-toggle-${test.id}`}
               onPress={() => toggleTest(test.id)}
               style={{
                 flexDirection: AR ? 'row-reverse' : 'row',
@@ -961,7 +961,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                 </View>
               </View>
               {enabled && (
-                <TouchableOpacity onPress={() => setExpanded(expanded ? null : test.id)}>
+                <TouchableOpacity testID={`reg-test-expand-${test.id}`} onPress={() => setExpanded(expanded ? null : test.id)}>
                   <Icon name={expanded ? 'close' : 'edit'} size={14} color={theme.textSub} />
                 </TouchableOpacity>
               )}
@@ -972,12 +972,12 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
               <View style={{ marginTop: SP.lg, paddingTop: SP.md, borderTopWidth: 1, borderTopColor: theme.border }}>
                 <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
                   <View style={{ flex: 1 }}>
-                    <NPriceInput label={tt('labreg.9cd84c5e')}
+                    <NPriceInput testID={`reg-test-price-${test.id}`} label={tt('labreg.9cd84c5e')}
                       value={data.testPrices[test.id] ?? ''}
                       onChange={v => setTestPrice(test.id, v)} required />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <NInput label={tt('labreg.cbcb1de6')}
+                    <NInput testID={`reg-test-turnaround-${test.id}`} label={tt('labreg.cbcb1de6')}
                       placeholder={`${test.hours}h`}
                       value={data.testTurnaround[test.id] ?? ''}
                       onChange={v => setTestTurnaround(test.id, v)}
@@ -985,7 +985,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                   </View>
                 </View>
                 {data.hasHomeSvc && (
-                  <NToggle
+                  <NToggle testID={`reg-test-home-${test.id}`}
                     label={tt('labreg.ebc42152')}
                     value={data.testHomeAvail[test.id] ?? false}
                     onChange={v => setTestHome(test.id, v)}
@@ -993,7 +993,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                   />
                 )}
                 {!data.cashOnly && (
-                  <NToggle
+                  <NToggle testID="reg-toggle-test-insurance-cov"
                     label={tt('labreg.eb93575d')}
                     value={data.testInsuranceCov[test.id] ?? false}
                     onChange={v => update({ testInsuranceCov: { ...data.testInsuranceCov, [test.id]: v } })}
@@ -1012,7 +1012,7 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
         return (
           <NCard key={scan.id} style={{ marginBottom: SP.sm }}
             accent={enabled ? tokens.mintDeep : undefined}>
-            <TouchableOpacity
+            <TouchableOpacity testID={`reg-scan-toggle-${scan.id}`}
               onPress={() => toggleScan(scan.id)}
               style={{
                 flexDirection: AR ? 'row-reverse' : 'row',
@@ -1052,11 +1052,11 @@ function LStep4({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
             {enabled && (
               <View style={{ marginTop: SP.md }}>
-                <NPriceInput label={tt('labreg.9cd84c5e')}
+                <NPriceInput testID={`reg-scan-price-${scan.id}`} label={tt('labreg.9cd84c5e')}
                   value={data.scanPrices[scan.id] ?? ''}
                   onChange={v => setScanPrice(scan.id, v)} required />
                 {!data.cashOnly && (
-                  <NToggle
+                  <NToggle testID={`reg-scan-insurance-${scan.id}`}
                     label={tt('labreg.eb93575d')}
                     value={data.scanInsuranceCov[scan.id] ?? false}
                     onChange={v => setScanInsurance(scan.id, v)}
@@ -1143,7 +1143,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
           {WORK_DAYS.map(d => {
             const active = data.workDays.includes(d.k);
             return (
-              <TouchableOpacity key={d.k} onPress={() => toggleDay('workDays', d.k)}
+              <TouchableOpacity testID={`reg-day-work-${d.k}`} key={d.k} onPress={() => toggleDay('workDays', d.k)}
                 style={[st.dayChip, {
                   backgroundColor: active ? theme.primary : theme.surface2,
                   borderColor: active ? theme.primary : theme.border,
@@ -1158,7 +1158,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', marginBottom: SP.md }}>
           {['morning', 'evening', 'both'].map((s) => (
-            <TouchableOpacity
+            <TouchableOpacity testID={`reg-shift-${s}`}
               key={s}
               onPress={() => update({ shiftType: s as any })}
               style={{
@@ -1175,10 +1175,10 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
         {(data.shiftType === 'morning' || data.shiftType === 'both') && (
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
-            <NInput label={tt('labreg.563ba643')} placeholder="08:00"
+            <NInput testID="reg-field-open-time" label={tt('labreg.563ba643')} placeholder="08:00"
               value={data.openTime} onChange={v => update({ openTime: v })}
               style={{ flex: 1, marginBottom: SP.sm }} />
-            <NInput label={tt('labreg.21aa79dc')} placeholder="14:00"
+            <NInput testID="reg-field-close-time" label={tt('labreg.21aa79dc')} placeholder="14:00"
               value={data.closeTime} onChange={v => update({ closeTime: v })}
               style={{ flex: 1, marginBottom: SP.sm }} />
           </View>
@@ -1186,10 +1186,10 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
         {(data.shiftType === 'evening' || data.shiftType === 'both') && (
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
-            <NInput label={tt('labreg.8b705c2a')} placeholder="16:00"
+            <NInput testID="reg-field-evening-open-time" label={tt('labreg.8b705c2a')} placeholder="16:00"
               value={data.eveningOpenTime} onChange={v => update({ eveningOpenTime: v })}
               style={{ flex: 1, marginBottom: SP.sm }} />
-            <NInput label={tt('labreg.ea50d084')} placeholder="22:00"
+            <NInput testID="reg-field-evening-close-time" label={tt('labreg.ea50d084')} placeholder="22:00"
               value={data.eveningCloseTime} onChange={v => update({ eveningCloseTime: v })}
               style={{ flex: 1, marginBottom: SP.sm }} />
           </View>
@@ -1209,7 +1209,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
             {WORK_DAYS.map(d => {
               const active = data.homeWorkDays.includes(d.k);
               return (
-                <TouchableOpacity key={d.k} onPress={() => toggleDay('homeWorkDays', d.k)}
+                <TouchableOpacity testID={`reg-day-home-${d.k}`} key={d.k} onPress={() => toggleDay('homeWorkDays', d.k)}
                   style={[st.dayChip, {
                     backgroundColor: active ? theme.primary : theme.surface2,
                     borderColor: active ? theme.primary : theme.border,
@@ -1222,10 +1222,10 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
             })}
           </View>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
-            <NInput label={tt('labreg.ecdb7711')} placeholder="07:00"
+            <NInput testID="reg-field-home-open-time" label={tt('labreg.ecdb7711')} placeholder="07:00"
               value={data.homeOpenTime} onChange={v => update({ homeOpenTime: v })}
               style={{ flex: 1, marginBottom: 0 }} />
-            <NInput label={tt('labreg.32c46ecf')} placeholder="14:00"
+            <NInput testID="reg-field-home-close-time" label={tt('labreg.32c46ecf')} placeholder="14:00"
               value={data.homeCloseTime} onChange={v => update({ homeCloseTime: v })}
               style={{ flex: 1, marginBottom: 0 }} />
           </View>
@@ -1233,7 +1233,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
       )}
 
       {/* Planned Vacation date calendar */}
-      <TouchableOpacity onPress={() => setShowVacationCal(true)}>
+      <TouchableOpacity testID="reg-field-vacation-date" onPress={() => setShowVacationCal(true)}>
         <NInput label={tt('labreg.be8de242')} placeholder={tt('labreg.58daddcc')} value={data.vacationDate} editable={false} onChange={() => {}} />
       </TouchableOpacity>
       {showVacationCal && (
@@ -1250,7 +1250,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
       {/* Insurance accepts */}
       <NCard style={{ marginBottom: SP.xl, marginTop: SP.md }}>
-        <NToggle
+        <NToggle testID="reg-toggle-cash-only"
           label={tt('labreg.e7adc8ef')}
           sub={tt('labreg.785bfe68')}
           value={data.cashOnly}
@@ -1267,7 +1267,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
 
             return (
               <NCard key={co.id} style={{ marginBottom: SP.sm }}>
-                <TouchableOpacity onPress={() => toggleCompany(co.id)}
+                <TouchableOpacity testID={`reg-insurance-company-${co.id}`} onPress={() => toggleCompany(co.id)}
                   style={{
                     flexDirection: AR ? 'row-reverse' : 'row',
                     alignItems: 'center', justifyContent: 'space-between',
@@ -1292,7 +1292,7 @@ function LStep6({ data, update, submitRef }: StepProps<DiagnosticsRegData>) {
                       {co.plans.map(p => {
                         const hasPlan = acceptedObj.plans.includes(p);
                         return (
-                          <TouchableOpacity key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
+                          <TouchableOpacity testID={`reg-insurance-plan-${co.id}-${p}`} key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
                             <Text style={{ fontSize: FS.xs, color: hasPlan ? theme.primary : theme.textSub }}>{p}</Text>
                           </TouchableOpacity>
                         );

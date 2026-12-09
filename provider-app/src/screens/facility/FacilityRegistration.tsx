@@ -202,30 +202,30 @@ function Step1Basic({ data, update, submitRef }: StepProps<FacilityRegData>) {
       
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.lg }}>
         {FACILITY_TYPES.map(t => (
-          <TouchableOpacity key={t.id} onPress={() => update({ facilityType: t.id })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.facilityType === t.id ? theme.primary : theme.border, backgroundColor: data.facilityType === t.id ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
+          <TouchableOpacity testID={`reg-facility-type-${t.id}`} key={t.id} onPress={() => update({ facilityType: t.id })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.facilityType === t.id ? theme.primary : theme.border, backgroundColor: data.facilityType === t.id ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
             <Text style={{ color: data.facilityType === t.id ? theme.primary : theme.text }}>{AR ? t.ar : t.en}</Text>
           </TouchableOpacity>
         ))}
       </View>
       {errs.type && <Text style={{ fontSize: FS.xs, color: theme.danger, marginBottom: SP.md }}>{errs.type}</Text>}
 
-      <NInput innerRef={nameArRef} label={tt('facreg.ce1851d8')} value={data.facilityNameAr} onChange={v => update({ facilityNameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
-      <NInput innerRef={nameEnRef} label={tt('facreg.7733a526')} value={data.facilityNameEn} onChange={v => update({ facilityNameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
+      <NInput testID="reg-field-facility-name-ar" innerRef={nameArRef} label={tt('facreg.ce1851d8')} value={data.facilityNameAr} onChange={v => update({ facilityNameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
+      <NInput testID="reg-field-facility-name-en" innerRef={nameEnRef} label={tt('facreg.7733a526')} value={data.facilityNameEn} onChange={v => update({ facilityNameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
       
-      <NInput innerRef={mgrNameRef} label={tt('facreg.601810d6')} value={data.managerName} onChange={v => update({ managerName: v })} required error={errs.mgr} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
-      <NPhoneInput innerRef={phoneRef} label={tt('facreg.52d66dfa')} value={data.managerPhone} onChange={v => update({ managerPhone: v })} required error={errs.phone} />
-      <NInput innerRef={emailRef} label={tt('facreg.6a0806b6')} value={data.managerEmail} onChange={v => update({ managerEmail: v })} kbType="email-address" caps="none" required error={errs.email} returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
+      <NInput testID="reg-field-manager-name" innerRef={mgrNameRef} label={tt('facreg.601810d6')} value={data.managerName} onChange={v => update({ managerName: v })} required error={errs.mgr} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
+      <NPhoneInput testID="reg-field-manager-phone" innerRef={phoneRef} label={tt('facreg.52d66dfa')} value={data.managerPhone} onChange={v => update({ managerPhone: v })} required error={errs.phone} />
+      <NInput testID="reg-field-manager-email" innerRef={emailRef} label={tt('facreg.6a0806b6')} value={data.managerEmail} onChange={v => update({ managerEmail: v })} kbType="email-address" caps="none" required error={errs.email} returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
       
-      <NInput innerRef={passwordRef} label={tt('facreg.password')} value={data.password} onChange={v => update({ password: v })} secure required error={errs.pass} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
+      <NInput testID="reg-field-password" innerRef={passwordRef} label={tt('facreg.password')} value={data.password} onChange={v => update({ password: v })} secure required error={errs.pass} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
       <NPassStrength password={data.password} />
-      <NInput innerRef={confirmPassRef} label={tt('facreg.confirmPassword')} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
+      <NInput testID="reg-field-confirm-pass" innerRef={confirmPassRef} label={tt('facreg.confirmPassword')} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
       
       <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginTop: 12, marginBottom: 6, textAlign: AR ? 'right' : 'left' }}>{tt('facreg.93dfda41')}</Text>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         {LANGS.map(l => {
           const on = (data.languages || []).includes(l.id);
           return (
-            <TouchableOpacity key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
+            <TouchableOpacity testID={`reg-language-${l.id}`} key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
               style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primaryLight : theme.bg }}>
               <Text style={{ fontSize: 13, color: on ? theme.primary : theme.text }}>{AR ? l.ar : l.en}</Text>
             </TouchableOpacity>
@@ -257,16 +257,16 @@ function Step2Legal({ data, update, submitRef }: StepProps<FacilityRegData>) {
 
 return (
     <View>
-      <NInput label={tt('facreg.7e54a94b')} value={data.crNumber} onChange={v=>update({crNumber:v})} kbType="numeric" required />
-      <NInput label={tt('facreg.796857a4')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
-      <NInput label={tt('common.iban')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} error={errs.iban} />
-      <NInput label={tt('review.9706b164')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
-      <LicenseExpiryField value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
+      <NInput testID="reg-field-cr-number" label={tt('facreg.7e54a94b')} value={data.crNumber} onChange={v=>update({crNumber:v})} kbType="numeric" required />
+      <NInput testID="reg-field-moh-license" label={tt('facreg.796857a4')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
+      <NInput testID="reg-field-iban" label={tt('common.iban')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} error={errs.iban} />
+      <NInput testID="reg-field-account-holder-name" label={tt('review.9706b164')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
+      <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
       
       <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR?'right':'left' }}>{tt('facreg.821ad572')}</Text>
-      <DocBtn label={tt('facreg.e518d1e8')} done={!!data.crDocUri} onPress={() => pick('crDocUri')} />
-      <DocBtn label={tt('facreg.27343b74')} done={!!data.mohDocUri} onPress={() => pick('mohDocUri')} />
-      <DocBtn label={tt('facreg.de61fbe4')} done={!!data.facilityLogoUri} onPress={() => pick('facilityLogoUri')} />
+      <DocBtn testID="reg-doc-cr-doc-uri" label={tt('facreg.e518d1e8')} done={!!data.crDocUri} onPress={() => pick('crDocUri')} />
+      <DocBtn testID="reg-doc-moh-doc-uri" label={tt('facreg.27343b74')} done={!!data.mohDocUri} onPress={() => pick('mohDocUri')} />
+      <DocBtn testID="reg-doc-facility-logo-uri" label={tt('facreg.de61fbe4')} done={!!data.facilityLogoUri} onPress={() => pick('facilityLogoUri')} />
       
       <View style={{ marginTop: SP.md }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
@@ -274,7 +274,7 @@ return (
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm, paddingVertical: SP.sm, flexDirection: AR ? 'row-reverse' : 'row' }}>
           {uploadsOn ? (
-<TouchableOpacity onPress={async () => {
+<TouchableOpacity testID="reg-images-add" onPress={async () => {
             let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, aspect: [4, 3], quality: 0.8, allowsMultipleSelection: true, selectionLimit: 5 });
             if (!result.canceled) {
               const uris = result.assets.map(a => a.uri);
@@ -287,7 +287,7 @@ return (
           {(data.facilityImagesUris||[]).map((uri: string, i: number) => (
             <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
               <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-              <TouchableOpacity onPress={() => update({ facilityImagesUris: data.facilityImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+              <TouchableOpacity testID={`reg-image-remove-${i}`} onPress={() => update({ facilityImagesUris: data.facilityImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                 <I name="close" size={16} color={theme.textInv} />
               </TouchableOpacity>
             </View>
@@ -379,11 +379,11 @@ function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityR
       <GeoPicker value={{ region: (data as any).region, city: data.city, district: (data as any).district }} onChange={v=>update({ region: v.region, city: v.city, district: v.district } as any)} locale={lang} />
       {errs.city && <Text style={{ fontSize: FS.xs, color: theme.danger, marginBottom: SP.sm }}>{errs.city}</Text>}
 
-      <NInput label={tt('facreg.e2bff93c')} value={data.fullAddress} onChange={v => update({ fullAddress: v })} required error={errs.addr} multi lines={2} />
+      <NInput testID="reg-field-full-address" label={tt('facreg.e2bff93c')} value={data.fullAddress} onChange={v => update({ fullAddress: v })} required error={errs.addr} multi lines={2} />
 
       <NCard style={{ marginBottom: SP.xl, marginTop: SP.md }}>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{tt('facreg.a99bde52')}</Text>
-        <TouchableOpacity onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
+        <TouchableOpacity testID="reg-location-open" onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
           {data.location && data.location.lat ? (
             <View style={{ alignItems: 'center' }}>
               <I name="location" size={32} color={theme.success} />
@@ -484,7 +484,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
 
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.xl }}>
           {(Object.keys(TYPES) as any[]).map(t => (
-            <TouchableOpacity key={t} onPress={() => { setModalType(t); resetTemp(); }} style={{ width: '47%', padding: SP.md, backgroundColor: theme.surface2, borderRadius: R.md, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>
+            <TouchableOpacity testID={`reg-sub-add-${t}`} key={t} onPress={() => { setModalType(t); resetTemp(); }} style={{ width: '47%', padding: SP.md, backgroundColor: theme.surface2, borderRadius: R.md, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>
               <I name="add" size={24} color={TYPES[t].color} />
               <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginTop: SP.xs }}>{tt('facilityRegistration.addType', { p1: AR ? TYPES[t].ar : TYPES[t].en })}</Text>
             </TouchableOpacity>
@@ -503,7 +503,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{AR ? sub.nameAr : sub.nameEn}</Text>
                   <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{AR ? TYPES[sub.type].ar : TYPES[sub.type].en} • {sub.license || sub.specialty || '--'}</Text>
                 </View>
-                <TouchableOpacity onPress={() => update({ subProviders: data.subProviders.filter((_:any, i:number) => i !== idx) })}>
+                <TouchableOpacity testID={`reg-sub-remove-${idx}`} onPress={() => update({ subProviders: data.subProviders.filter((_:any, i:number) => i !== idx) })}>
                   <I name="close" size={20} color={theme.danger} />
                 </TouchableOpacity>
               </View>
@@ -520,24 +520,24 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
             <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text }}>
               {tt('facilityRegistration.registerNewType', { p1: AR ? TYPES[modalType || 'doctor']?.ar : TYPES[modalType || 'doctor']?.en })}
             </Text>
-            <TouchableOpacity onPress={() => setModalType(null)}><I name="close" size={28} color={theme.text} /></TouchableOpacity>
+            <TouchableOpacity testID="reg-sub-close" onPress={() => setModalType(null)}><I name="close" size={28} color={theme.text} /></TouchableOpacity>
           </View>
           
           <ScrollView style={{ flex: 1, padding: SP.xl }} keyboardShouldPersistTaps="handled">
-            <NInput label={tt('facreg.7eb8db66')} value={tempSub.nameAr} onChange={v=>setTempSub({...tempSub, nameAr:v})} required />
-            <NInput label={tt('facreg.25d8873f')} value={tempSub.nameEn} onChange={v=>setTempSub({...tempSub, nameEn:v})} required />
-            <NInput label={tt('facreg.529e911b')} value={tempSub.email} onChange={v=>setTempSub({...tempSub, email:v.toLowerCase()})} required kbType="email-address" />
-            <NInput label={tt('facreg.a2ab6871')} value={tempSub.license} onChange={v=>setTempSub({...tempSub, license:v})} required />
+            <NInput testID="reg-sub-field-name-ar" label={tt('facreg.7eb8db66')} value={tempSub.nameAr} onChange={v=>setTempSub({...tempSub, nameAr:v})} required />
+            <NInput testID="reg-sub-field-name-en" label={tt('facreg.25d8873f')} value={tempSub.nameEn} onChange={v=>setTempSub({...tempSub, nameEn:v})} required />
+            <NInput testID="reg-sub-field-email" label={tt('facreg.529e911b')} value={tempSub.email} onChange={v=>setTempSub({...tempSub, email:v.toLowerCase()})} required kbType="email-address" />
+            <NInput testID="reg-sub-field-license" label={tt('facreg.a2ab6871')} value={tempSub.license} onChange={v=>setTempSub({...tempSub, license:v})} required />
             
             {modalType === 'doctor' && (
               <View style={{ gap: SP.md, marginBottom: SP.md }}>
-                <NDropdown
+                <NDropdown testID="reg-sub-field-specialty"
                   label={tt('facreg.de60b396')}
                   value={tempSub.specialty}
                   options={specialties.map(s => ({ val: s.id, label: AR ? s.ar : s.en }))}
                   onChange={v => setTempSub({ ...tempSub, specialty: v })}
                 />
-                <NDropdown
+                <NDropdown testID="reg-sub-field-degree"
                   label={tt('facreg.65dc76f9')}
                   value={tempSub.degree}
                   options={DEGREES.map(d => ({ val: d.id, label: AR ? d.ar : d.en }))}
@@ -556,7 +556,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   ].map(mode => (
                     <View key={mode.key} style={{ backgroundColor: theme.bg, padding: SP.sm, borderRadius: R.sm, borderWidth: 1, borderColor: tempSub[mode.enb] ? theme.primary : theme.border }}>
                       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: tempSub[mode.enb] ? SP.sm : 0 }}>
-                        <View style={{ flex: 1 }}><NCheckbox label={AR ? mode.ar : mode.en} value={!!tempSub[mode.enb]} onChange={v => setTempSub({...tempSub, [mode.enb]: v})} /></View>
+                        <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-mode-${mode.enb}`} label={AR ? mode.ar : mode.en} value={!!tempSub[mode.enb]} onChange={v => setTempSub({...tempSub, [mode.enb]: v})} /></View>
                         {tempSub[mode.enb] && (
                           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
                             <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{tt('facreg.9c72a7be')}</Text>
@@ -566,7 +566,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                       </View>
                       {tempSub[mode.enb] && (
                         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginTop: 4 }}>
-                           <NCheckbox label={tt('facreg.47c1c1c4')} value={tempSub[mode.ins]} onChange={v => setTempSub({...tempSub, [mode.ins]: v})} />
+                           <NCheckbox testID={`reg-sub-insurance-${mode.ins}`} label={tt('facreg.47c1c1c4')} value={tempSub[mode.ins]} onChange={v => setTempSub({...tempSub, [mode.ins]: v})} />
                         </View>
                       )}
                     </View>
@@ -580,7 +580,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -589,10 +589,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
 
@@ -614,7 +614,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 <View style={{ gap: SP.sm }}>
                   {labCatalog.map(t => (
                     <View key={t.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? t.ar : t.en} value={!!(tempSub.enabledTests || []).includes(t.id)} onChange={() => toggleTest(t.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-test-${t.id}`} label={AR ? t.ar : t.en} value={!!(tempSub.enabledTests || []).includes(t.id)} onChange={() => toggleTest(t.id)} /></View>
                       {!!(tempSub.enabledTests || []).includes(t.id) && (
                         <TextInput value={tempSub.testPrices?.[t.id] || ''} onChangeText={v => setTempSub({ ...tempSub, testPrices: { ...(tempSub.testPrices || {}), [t.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
@@ -627,13 +627,13 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {tt('facreg.80329036')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={tt('facreg.715def7a')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.715def7a')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
                       <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
@@ -644,7 +644,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -653,10 +653,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -675,7 +675,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 <View style={{ gap: SP.sm }}>
                   {radCatalog.map(s => (
                     <View key={s.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? s.ar : s.en} value={!!(tempSub.enabledScans || []).includes(s.id)} onChange={() => toggleScan(s.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-scan-${s.id}`} label={AR ? s.ar : s.en} value={!!(tempSub.enabledScans || []).includes(s.id)} onChange={() => toggleScan(s.id)} /></View>
                       {!!(tempSub.enabledScans || []).includes(s.id) && (
                         <TextInput value={tempSub.scanPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, scanPrices: { ...(tempSub.scanPrices || {}), [s.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
@@ -688,13 +688,13 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {tt('facreg.80329036')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={tt('facreg.51910b8d')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.51910b8d')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
                       <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
@@ -705,7 +705,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -714,10 +714,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -736,7 +736,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 <View style={{ gap: SP.sm }}>
                   {nursingCatalog.map(s => (
                     <View key={s.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? s.ar : s.en} value={!!(tempSub.enabledNursing || []).includes(s.id)} onChange={() => toggleNursing(s.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-nursing-${s.id}`} label={AR ? s.ar : s.en} value={!!(tempSub.enabledNursing || []).includes(s.id)} onChange={() => toggleNursing(s.id)} /></View>
                       {!!(tempSub.enabledNursing || []).includes(s.id) && (
                         <TextInput value={tempSub.nursingPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, nursingPrices: { ...(tempSub.nursingPrices||{}), [s.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
@@ -749,13 +749,13 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {tt('facreg.8df50de4')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={tt('facreg.6e1f9d74')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.6e1f9d74')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
                       <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
@@ -766,7 +766,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -775,10 +775,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -791,9 +791,9 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
                   {tt('facreg.a70a12f3')}
                 </Text>
-                <NCheckbox label={tt('facreg.b7822c5b')} value={!!tempSub.pharmDelivery} onChange={v => setTempSub({...tempSub, pharmDelivery: v})} />
+                <NCheckbox testID="reg-sub-toggle-pharm-delivery" label={tt('facreg.b7822c5b')} value={!!tempSub.pharmDelivery} onChange={v => setTempSub({...tempSub, pharmDelivery: v})} />
                 <View style={{ height: SP.sm }} />
-                <NCheckbox label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
               </View>
             )}
 
@@ -803,7 +803,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm, paddingVertical: SP.sm, flexDirection: AR ? 'row-reverse' : 'row' }}>
                 {uploadsOn ? (
-<TouchableOpacity onPress={async () => {
+<TouchableOpacity testID="reg-sub-images-add" onPress={async () => {
                   let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, aspect: [4, 3], quality: 0.8, allowsMultipleSelection: true, selectionLimit: 5 });
                   if (!result.canceled) {
                     const uris = result.assets.map(a => a.uri);
@@ -816,7 +816,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 {(tempSub.clinicImagesUris||[]).map((uri: string, i: number) => (
                   <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
                     <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-                    <TouchableOpacity onPress={() => setTempSub({ ...tempSub, clinicImagesUris: tempSub.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+                    <TouchableOpacity testID={`reg-sub-image-remove-${i}`} onPress={() => setTempSub({ ...tempSub, clinicImagesUris: tempSub.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                       <I name="close" size={16} color={theme.textInv} />
                     </TouchableOpacity>
                   </View>
@@ -824,7 +824,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
               </ScrollView>
             </View>
 
-            <NBtn label={tt('facreg.a8cb327e')} onPress={saveSub} style={{ marginTop: SP.xxl, marginBottom: 50 }} />
+            <NBtn testID="reg-sub-save" label={tt('facreg.a8cb327e')} onPress={saveSub} style={{ marginTop: SP.xxl, marginBottom: 50 }} />
           </ScrollView>
         </SafeAreaView>
       </Modal>
@@ -983,14 +983,14 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
     <View>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface2, padding: SP.lg, borderRadius: R.md, marginBottom: SP.lg }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('facreg.de9796af')}</Text>
-        <Switch value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
+        <Switch testID="reg-toggle-cash-only" value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
       </View>
 
       {!data.cashOnly && (
         <View style={{ marginBottom: SP.xl }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface2, padding: SP.lg, borderRadius: R.md, marginBottom: SP.lg }}>
             <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('facreg.7dbbcd9f')}</Text>
-            <Switch value={data.hasInsuranceCoordinator} onValueChange={v=>update({hasInsuranceCoordinator:v})} />
+            <Switch testID="reg-toggle-has-insurance-coordinator" value={data.hasInsuranceCoordinator} onValueChange={v=>update({hasInsuranceCoordinator:v})} />
           </View>
 
           <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.md }}>{tt('facreg.b7d7af1c')}</Text>
@@ -1000,7 +1000,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
 
             return (
               <View key={co.id} style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.sm, borderWidth: 1, borderColor: isAccepted ? theme.primary : theme.border }}>
-                <TouchableOpacity onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <TouchableOpacity testID={`reg-insurance-company-${co.id}`} onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ fontSize: FS.md, color: theme.text, fontWeight: FW.bold }}>{AR ? co.ar : co.en}</Text>
                   <View style={{ width: 22, height: 22, borderRadius: R.sm, borderWidth: 2, borderColor: isAccepted ? theme.primary : theme.border, backgroundColor: isAccepted ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                     {isAccepted && <I name="check" size={12} color={theme.textInv} />}
@@ -1014,7 +1014,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
                       {co.plans.map(p => {
                         const hasPlan = acceptedObj.plans.includes(p);
                         return (
-                          <TouchableOpacity key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
+                          <TouchableOpacity testID={`reg-insurance-plan-${co.id}-${p}`} key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
                             <Text style={{ fontSize: FS.xs, color: hasPlan ? theme.primary : theme.textSub }}>{p}</Text>
                           </TouchableOpacity>
                         );
