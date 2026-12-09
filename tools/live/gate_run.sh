@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 API=http://127.0.0.1:8002
-ADMIN_WEB=http://127.0.0.1:3001
+ADMIN_WEB=http://localhost:3001
 PATIENT_WEB=http://127.0.0.1:3000
 export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
 export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"

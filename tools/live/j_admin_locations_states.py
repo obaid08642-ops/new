@@ -4,10 +4,11 @@ when a search matches nothing, and explains in Arabic why a region with active c
   Stack: backend :8002, admin :3001 (locations are seeded by the backend)."""
 import os
 import time
+from urllib.parse import urlparse
 
-from lib import journey, step, mail_code
+from lib import journey, step, mail_code, browser_passkey_authenticator
 
-ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
+ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://localhost:3001')
 EMAIL, PASSWORD = 'admin@nabd.test', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass')
 
 
@@ -25,9 +26,17 @@ def run():
     except OSError:
         dev = ''
     if len(dev) >= 16:
-        ctx.add_cookies([{'name': 'admin_device', 'value': dev, 'domain': '127.0.0.1', 'path': '/'}])
+        ctx.add_cookies([{'name': 'admin_device', 'value': dev, 'domain': urlparse(ADMIN_WEB).hostname, 'path': '/'}])
     page = ctx.new_page()
     page.on('dialog', lambda d: d.accept())
+    # The gate admin's login is a passkey ceremony now (seed_passkey_db.js seeded the credential
+    # at gate setup): give this browser the same credential as a virtual authenticator before the
+    # form is driven, as j_admin_clicks does, or the login waits forever for an OTP input the
+    # passkey account never shows (an enrolled admin has no OTP fallback).
+    if not browser_passkey_authenticator(ctx, page, EMAIL):
+        browser.close()
+        pw.stop()
+        return
     journey('admin locations: empty search and the reason a parent cannot be disabled')
     page.goto(f'{ADMIN_WEB}/login', wait_until='load', timeout=45000)
     t0 = time.time()
@@ -42,9 +51,14 @@ def run():
         t0 = time.time()
         with page.expect_response(lambda r: r.request.method == 'POST' and 'login' in r.url, timeout=20000) as sent:
             page.click('button[type="submit"]')
-    page.wait_for_selector('input[inputmode="numeric"]', timeout=20000)
-    page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))
-    page.click('button[type="submit"]')
+    # Whichever second factor the account is on: the passkey step (the enrolled gate admin —
+    # a button the virtual authenticator answers) or the OTP step (no passkey enrolled).
+    page.wait_for_selector('input[inputmode="numeric"], button:has-text("تأكيد بمفتاح الأمان")', timeout=20000)
+    if page.locator('input[inputmode="numeric"]').count():
+        page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))
+        page.click('button[type="submit"]')
+    else:
+        page.locator('button:has-text("تأكيد بمفتاح الأمان")').first.click()
     page.wait_for_url('**/admin**', timeout=20000)
     page.goto(f'{ADMIN_WEB}/admin/locations', wait_until='load', timeout=45000)
     page.wait_for_selector('tbody tr', timeout=15000)
