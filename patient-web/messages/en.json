@@ -1035,6 +1035,8 @@
   "Metadata": {
     "siteTitle": "Nabd Plus",
     "siteDescription": "Nabd Plus digital patient portal.",
+    "catalogueDatasetName": "Nabd Plus medicines catalogue",
+    "catalogueDatasetDescription": "The public Nabd Plus catalogue of medicines and pharmacy products in Saudi Arabia: names, active ingredients, official prices and availability, published as live machine-readable feeds.",
     "publicDescription": "Nabd Plus public patient portal and medicine information catalogue.",
     "portalTitle": "Patient portal",
     "loginTitle": "Patient sign in",

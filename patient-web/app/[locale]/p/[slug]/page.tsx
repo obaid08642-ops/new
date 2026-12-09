@@ -145,20 +145,25 @@ export default async function PublicProductPage({ params }: Props) {
       isAccessibleForFree: true,
       isFamilyFriendly: true,
       speakable: speakableSpec,
-      offers: {
-        "@type": "Offer",
-        price: product.price,
-        priceCurrency: product.currency || SA_MARKET_DEFAULTS.currency.code,
-        url: canonical,
-        availability: product.available ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
-        itemCondition: "https://schema.org/NewCondition",
-        seller: {
-          "@type": "Organization",
-          name: "Nabd Plus",
-          url: "https://nabd.plus",
+      // An Offer exists only when the page itself can sell at a price: with no price the buy card
+      // says "price unavailable", so asserting one would fabricate it. Availability mirrors the
+      // page's own visible three-state chip: available / limited / unavailable (discontinued).
+      ...(product.price > 0 ? {
+        offers: {
+          "@type": "Offer",
+          price: product.price,
+          priceCurrency: product.currency || SA_MARKET_DEFAULTS.currency.code,
+          url: canonical,
+          availability: product.availability_status === "discontinued" ? "https://schema.org/Discontinued" : product.available ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
+          itemCondition: "https://schema.org/NewCondition",
+          seller: {
+            "@type": "Organization",
+            name: "Nabd Plus",
+            url: "https://nabd.plus",
+          },
+          // Needs-review #471: no shipping rate, return policy or price expiry is published until the backend provides them.
         },
-        // Needs-review #471: no shipping rate, return policy or price expiry is published until the backend provides them.
-      },
+      } : {}),
     },
     // schema.org Drug (MedicalDrug is not a schema.org type): only properties Drug defines, from catalogue fields.
     {
@@ -171,7 +176,8 @@ export default async function PublicProductPage({ params }: Props) {
       availableStrength: drugStrength(product.strength),
       prescriptionStatus: product.is_rx ? "https://schema.org/PrescriptionOnly" : "https://schema.org/OTC",
       warning: product.warnings?.length ? product.warnings.join(" ") : undefined,
-      indication: product.indications?.length ? product.indications.map((text) => ({ "@type": "MedicalIndication", name: text })) : undefined,
+      // No `indication` property: schema.org defines no such property on Drug (the indications
+      // stay visible on the page and in its FAQPage block, from the same catalogue fields).
       manufacturer: product.manufacturer ? { "@type": "Organization", name: product.manufacturer } : undefined,
       url: canonical,
       image: images[0],

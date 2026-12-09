@@ -81,6 +81,30 @@ describe("public product page (catalog v14)", () => {
     expect(html).toContain('href="/en/c/Medicine%20%26%20Treatment/Prescribed%20Treatments"');
   });
 
+  // SEO Phase 6 (6.1): structured data must match the visible page — with no price the buy card
+  // says "price unavailable", so the Product carries no Offer at all rather than a price of 0.
+  it("asserts no Offer when the product has no price", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, price: 0, old_price: null, has_discount: false });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).toContain('"@type":"Product"');
+    expect(html).not.toContain('"@type":"Offer"');
+    expect(html).not.toContain('"price":0');
+  });
+
+  // SEO Phase 6 (6.1): the Offer's availability mirrors the visible three-state chip —
+  // available / limited / unavailable (discontinued) — never "limited" for a discontinued item.
+  it("maps the visible availability states into the Offer", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, available: false, availability_status: "discontinued" });
+    const discontinued = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(discontinued).toContain('"availability":"https://schema.org/Discontinued"');
+    state.getPublicProduct.mockResolvedValue({ ...product, available: false, availability_status: "none" });
+    const limited = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(limited).toContain('"availability":"https://schema.org/LimitedAvailability"');
+    state.getPublicProduct.mockResolvedValue({ ...product, available: true, availability_status: "none" });
+    const inStock = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(inStock).toContain('"availability":"https://schema.org/InStock"');
+  });
+
   // Decision D (issue 1556): a product with variants draws the picker and the chosen variant's own price.
   it("issue 1819: draws the cold-chain chip and the interactions section only when the server sends them", async () => {
     state.getPublicProduct.mockResolvedValue({ ...product, cold_chain: true, interactions: ["warfarin", "aspirin"] });

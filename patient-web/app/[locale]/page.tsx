@@ -15,6 +15,7 @@ import { PublicDataUnavailableError } from "@/lib/api/public-unavailable";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { isPathHidden } from "@/lib/modules";
 import { getMarketConfig } from "@/lib/market/market-config";
+import { catalogueDataset } from "@/lib/seo/structured-data";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -123,6 +124,18 @@ export default async function LandingPage({ params }: Props) {
             inLanguage: locale,
             isPartOf: { "@type": "WebSite", url: siteOrigin() },
           },
+          // seo.md 6.3: the public catalogue is a genuine dataset — it is really distributed
+          // (merchant feed + the public AI-catalog API named in /.well-known/ai-catalog.json).
+          catalogueDataset({
+            name: metadata("catalogueDatasetName"),
+            description: metadata("catalogueDatasetDescription"),
+            locale,
+            path: "/c",
+            distributions: [
+              { format: "application/xml", url: `${siteOrigin()}/feeds/google-merchant/${locale}` },
+              { format: "application/json", url: `${(process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace(/\/$/, "")}/api/v1/public/ai-catalog/products` },
+            ],
+          }),
         ]}
       />
       <div className={styles.page}>
