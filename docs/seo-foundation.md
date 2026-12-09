@@ -97,3 +97,112 @@ review data). Types are chosen per page purpose — the medical family
 (Physician, Pharmacy, MedicalCondition/Test/Procedure, Product+Offer+
 DrugStrength, FAQPage, …); finance types are never force-fit onto a
 healthcare page.
+
+## 9. Public API, MCP and agent surfaces (Phase 9 evaluation)
+
+seo.md Phase 9 asks for an *evaluation* of a documented read-only public
+API and of an MCP server. Both already exist; this section is the
+evaluation record (verified from source, 2026-12-09). The agent-commerce
+build itself (AC-1…AC-6) is specified in
+`docs/review/AGENT_COMMERCE_SPEC_2026-10-12.md`. MCP is a distribution and
+integration channel, not a ranking factor.
+
+### Public data API (9.1, re-based: entities, not assets)
+
+- Lookup, current fee/price, market and freshness data are served by the
+  versioned REST API (`/api/v1`, URI versioning, default v1): the public
+  medicine list and product cards (`/public/medicines`,
+  `/public/products/*`), public categories, the doctors listing, the
+  published labs / radiology / nursing catalogues, the AI-catalog feeds
+  (`/public/ai-catalog/products`, `/public/ai-catalog/services`), the
+  merchant feed, and the SEO resolve / meta / sitemap endpoints. Every
+  priced payload names its currency (the market's `DEFAULT_CURRENCY`;
+  SA = SAR, the only live market).
+- The public developer surface is deliberately a *subset*:
+  `.well-known/openapi.json` documents the public catalogue operations
+  only and says so; the full generated OpenAPI document
+  (`backend/openapi.json`, served at `/api/docs` when Swagger is enabled)
+  covers the whole API. `.well-known/api-catalog` (RFC 9727 linkset) and
+  `.well-known/ai-catalog.json` index the feeds and their status endpoint.
+- Historical price: a `medicine_price_history` collection is written on
+  every price change, but its only readers are admin endpoints. No public
+  history series exists; exposing one is an owner decision (Phase 9
+  checklist), not a silent build.
+- Currency conversion / unit conversion (price-spec items) re-base away:
+  one live market means amounts are unambiguous because the currency is
+  named on every payload, and this catalogue's unit data is the medicine's
+  strength / form / package size, served as fields (and as DrugStrength in
+  the structured data, Phase 6).
+- Per-record source bookkeeping (`sfda_price_source`,
+  `sfda_price_updated_at`) is internal by design (Issue 1555,
+  `backend/src/modules/medicines/public-medicine.ts`): the public price
+  *is* the SFDA official price, and source attribution lives at catalogue
+  level (`/data-sources`, Phases 4/5). The public freshness signals are
+  the record timestamps (`updatedAt`, sitemap lastmod) and `last_reviewed`
+  on the product surface.
+
+### API design documentation (9.2)
+
+- Authentication: the OAuth metadata documents (RFC 8414 / RFC 9728,
+  under `.well-known/`), `auth.md` (the agent-facing service
+  documentation), and the OpenAPI security scheme (`access-token`; roles
+  and ownership are documented per operation — authentication never
+  implies authorization).
+- Rate limits: enforced, and stated here and in `auth.md` — global REST
+  default 200 requests/minute per client (tunable per deployment via
+  `THROTTLER_LIMIT`); MCP RPC 30/minute; signed-in agent tools 30/minute
+  per client+patient, with write tools capped at 10/hour per patient; the
+  public agent-commerce checkout-session 10/minute.
+- Errors: one central catalogue and envelope
+  (`backend/src/common/error-catalog.ts` and the error-envelope contract);
+  MCP errors map to the same codes (`RATE_LIMITED`,
+  `AUTHENTICATION_REQUIRED`, …) and never leak stack traces or storage
+  internals (pinned by `agent-safety.spec.ts`).
+- Pagination: `page`/`limit` (plus cursor variants) on the list
+  endpoints, documented per operation in the generated OpenAPI document.
+- Versioning: URI `/api/v1`; the MCP transport negotiates its own
+  protocol versions (2025-06-18 current, 2024-11-05 legacy) and refuses
+  unknown ones before any tool runs.
+- Availability: `/health/liveness`, linked as the status document from
+  the API catalog and the public OpenAPI subset.
+- Licensing: catalogue data ships only from official sources [FIX-11];
+  reuse terms for API data are an owner decision if the API is ever
+  commercialized (Phase 9 checklist) — no licence is claimed today.
+- No private credentials or internal infrastructure are exposed: public
+  payloads pass the internal-field strippers (`public-medicine.ts`,
+  `StripInternalReviewFieldsInterceptor`).
+
+### MCP (9.3)
+
+- Anonymous tools are read-only: `search_entities`, `get_entity_detail`,
+  `find_alternatives` (the re-based "compare": therapeutic equivalents
+  with prices), `check_availability` (honest by construction — it never
+  invents slots or stock), `prepare_transaction` (prepares links only;
+  the patient confirms and pays on Nabd Plus),
+  `check_prescription_required`, `search_medicines`, `search_doctors`,
+  `search_facilities`, plus the public `consultation_slots` (real slots
+  only). All read through the governed public-eligibility filter;
+  unapproved or deleted records never surface.
+- Signed-in tools exist because the owner approved agent commerce (AC-3):
+  they act only on the patient's own data under OAuth scopes
+  (`agent:read`, `agent:order`, `agent:book`), write tools require
+  idempotency keys and the patient's refund-policy consent, and an agent
+  can never select an offer, complete a payment, or bypass a
+  prescription. The spec's read-only tool list maps to the anonymous
+  surface; the write surface is the patient's own consented actions, not
+  a public data API.
+- The spec's security requirements, one by one: read-only by default
+  (above); authentication where appropriate (OAuth 2.1, PKCE S256,
+  per-tool scopes, 15-minute access tokens bound to the MCP resource);
+  rate limiting (above); input validation (the global ValidationPipe —
+  whitelist, no unlisted properties — plus per-tool input schemas);
+  audit logs (every call is logged with tool name and outcome:
+  `mcp_audit_log` for anonymous calls, `actor_type: 'agent'` entries for
+  signed-in calls; raw arguments are never logged); no arbitrary database
+  access (a fixed tool switch over named collections and the existing
+  domain services — no caller-supplied queries); no admin functions (no
+  admin tool exists); no private provider credentials (internal-field
+  stripping on every response).
+- The ACP/UCP discovery files and the `/public/ai-catalog/*` feeds are
+  the same landscape: agent-readable catalogues whose checkout sessions
+  end on Nabd Plus pages, with prescription items refused.
