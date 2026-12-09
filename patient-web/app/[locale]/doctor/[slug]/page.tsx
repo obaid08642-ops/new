@@ -3,6 +3,7 @@ import { physician, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
+import { doctorIndexDecision } from "@/lib/seo/doctor-completeness";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -63,6 +64,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? c("doctorMetaDescriptionCity", { name, specialty, city: cityName, brand: shared("brand") })
     : c("doctorMetaDescription", { name, specialty, brand: shared("brand") });
 
+  // G-6 (SEO Phase 3, item 3.5): completeness grading decides the canonical page's index flag.
+  // The grading ships DISABLED (lib/seo/doctor-completeness.ts): until the reviewer signs off
+  // the thresholds and the production completeness distribution is pulled, the decision is
+  // always index:true — today's behaviour. The page stays reachable and bookable either way;
+  // only this metadata flag can change. The city variant never uses the decision: it stays
+  // noindex (duplicate control) whatever the grade.
+  const indexDecision = doctorIndexDecision(extractDoctors([data.entity])[0]);
+
   return {
     title: city ? `${name} | ${specialty} | ${decodeURIComponent(city)}` : `${name} | ${specialty}`,
     description: desc,
@@ -71,7 +80,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       languages: contentLanguageAlternates(`/doctor/${encodeURIComponent(slug)}`),
     },
     openGraph: { title: name, description: desc, url: canonical, type: "profile" },
-    robots: city ? { index: false, follow: true } : { index: true, follow: true },
+    robots: city ? { index: false, follow: true } : { index: indexDecision.index, follow: true },
   };
 }
 
