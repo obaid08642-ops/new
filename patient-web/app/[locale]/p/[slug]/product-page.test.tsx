@@ -118,6 +118,19 @@ describe("public product page (catalog v14)", () => {
     expect(plain).not.toContain("warfarin");
   });
 
+  it("SEO Phase 5.3: draws the last-medical-review freshness fact only when the API sends a date", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: "2026-10-16T08:30:00.000Z" });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).toContain("lastReviewed");
+    expect(html).toContain("Oct 16, 2026");
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: null });
+    const plain = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(plain).not.toContain("lastReviewed");
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: "not-a-date" });
+    const garbage = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(garbage).not.toContain("lastReviewed");
+  });
+
   it("draws the variant picker and the chosen variant's price when the product has variants", async () => {
     state.getPublicProduct.mockResolvedValue({ ...product, id: "d2", is_rx: false, old_price: null, variant_group: "vg_diva", variant: { kind: "power", power: -2.5, colour: null, shade: null, position: 1 } });
     const variant = (id: string, power: number, price: number) => ({ id, sku: 1, slug: `diva-${id}`, name: `Diva ${power}`, price, old_price: null, currency: "SAR", is_rx: false, online_exclusive: false, available: true, availability_status: "none", image: `${id}.webp`, variant: { kind: "power", power, colour: null, shade: null, position: 0 } });

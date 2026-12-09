@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { JsonLd } from "@/components-next/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
-import { CardGrid, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
+import { CardGrid, FaqList, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
 import { NotifyMeButton } from "@/components-next/diagnostics/notify-me-button";
 import { ButtonLink } from "@/components-next/pharmacy/button-link";
 import { NURSING, serviceIcon } from "@/components-next/nursing/nursing-parts";
@@ -18,6 +18,7 @@ import { pickName, pickTexts } from "@/lib/i18n/localized";
 import { citiesOf, cityName, priceRange, publicNursingServices, serviceForToken, serviceTokens } from "@/lib/nursing/service-pages";
 import { localizedUrl } from "@/lib/seo";
 import { breadcrumbList, medicalWebPage, nursingService, service as serviceLd } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 
 type Props = { params: Promise<{ locale: string; citySlug: string; serviceSlug: string }> };
 
@@ -78,6 +79,15 @@ export default async function HomeNursingServiceCityPage({ params }: Props) {
   const description = pickTexts(locale, service.descriptions);
   const title = t("nursingService.title", vars);
   const related = serviceTokens(data.services).filter((x) => x.token !== token).slice(0, 8);
+  // AEO (Phase 8.3): FAQPage + visible FAQ reusing the exact sentences the price section above
+  // renders — the price range only exists when a nurse priced the service, and the provider
+  // count only when nurses offer it here. Nothing is asked that the page does not already state.
+  const faqT = await getTranslations("SeoFaq");
+  const priceSentence = range ? (range.low === range.high ? t("nursingService.priceFrom", { price: money(locale, range.low) }) : t("nursingService.priceRange", { low: money(locale, range.low), high: money(locale, range.high) })) : null;
+  const faqs: Array<{ q: string; a: string }> = [
+    ...(priceSentence ? [{ q: faqT("nursingCityPriceQ", vars), a: priceSentence }] : []),
+    ...(providers > 0 ? [{ q: faqT("nursingCityProvidersQ", vars), a: t("nursingService.providers", { count: providers }) }] : []),
+  ];
 
   return (
     <LandingPage locale={locale} title={title} intro={t("nursingService.intro", vars)} backHref={`/${locale}/home-nursing/${encodeURIComponent(citySlug)}`}>
@@ -95,6 +105,7 @@ export default async function HomeNursingServiceCityPage({ params }: Props) {
           nursingService({ name, path: p, locale, description: description ?? t("ld.nursingServiceCity", vars) }),
           // the offer range exists only when a nurse priced the service: nothing is invented for a service nobody offers yet
           serviceLd({ name, path: p, locale, provider: "Nabd Plus", description: t("ld.nursingServiceCity", vars), serviceType: "Home nursing", city: cityLabel, offers: range ?? null }),
+          ...(faqs.length ? [faqJsonLd(faqs)] : []),
         ]}
       />
       <DirectAnswer sentences={[seo("nursingServiceWho", vars), description]} />
@@ -106,6 +117,12 @@ export default async function HomeNursingServiceCityPage({ params }: Props) {
           ) : null}
           {providers > 0 ? <p>{t("nursingService.providers", { count: providers })}</p> : null}
           <ButtonLink href={`/${locale}/home-care/services/${encodeURIComponent(service.id)}/book`} label={t("nursingService.book")} />
+        </LandingSection>
+      ) : null}
+
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
         </LandingSection>
       ) : null}
 

@@ -273,7 +273,15 @@ export default async function PublicProductPage({ params }: Props) {
     ]),
   ].filter((g): g is DetailGroup => g !== null);
 
+  // The freshness line (SEO Phase 5.3): the date of the last medical review, a public trust signal by owner
+  // decision 2026-10-16. Shown only when the API sends a parseable date — never an invented one.
+  const reviewedAt = product.last_reviewed ? new Date(product.last_reviewed) : null;
+  const reviewedDate = reviewedAt && !Number.isNaN(reviewedAt.getTime())
+    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(reviewedAt)
+    : null;
+
   const facts: Array<[string, string, FallbackMark | null]> = ([
+    [t("lastReviewed"), reviewedDate, null],
     [t("form"), product.form, fallbackMark(product.fallback_langs, "form", locale)],
     [t("strength"), product.strength, fallbackMark(product.fallback_langs, "strength", locale)],
     [t("packageSize"), product.package_size || product.package_content_details, fallbackMark(product.fallback_langs, "package_size", locale)],

@@ -1,5 +1,6 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { hospital, medicalClinic, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -9,7 +10,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { patientApiUrl } from "@/lib/api/upstream";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { CONSULT, ActionLinks, Facts, RowCard, SectionCard, type FactRow } from "@/components-next/consult/consult-parts";
-import { ChipSet, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
+import { ChipSet, FaqList, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
 import { FacilityMap } from "@/components-next/facility/facility-map";
 import { directionsHref, facilityHoursRows, facilityPoint, type FacilityHoursRow } from "@/lib/facility/hours";
 import { pickText } from "@/components-next/diagnostics/diag-parts";
@@ -93,12 +94,27 @@ export default async function FacilityCanonicalPage({ params }: Props) {
     ...(point ? [{ href: directionsHref(point), label: t("facility.directions"), external: true }] : []),
     { href: `/${locale}/consultations/doctors`, label: t("facility.book") },
   ];
+  // AEO (Phase 8.3): FAQPage + visible FAQ from this page's own facts only — location, the working
+  // hours the record carries, its departments and the insurance it lists. A fact the record lacks
+  // produces no question (the sections above follow the same rule).
+  const faqT = await getTranslations("SeoFaq");
+  const listFmt = new Intl.ListFormat(locale, { type: "conjunction" });
+  const faqs: Array<{ q: string; a: string }> = [
+    ...(fac.address && place
+      ? [{ q: faqT("facilityWhereQ", { name }), a: faqT("facilityWhereA", { name, address: fac.address, place }) }]
+      : place || fac.address
+        ? [{ q: faqT("facilityWhereQ", { name }), a: faqT("facilityWherePlaceA", { name, place: place || (fac.address as string) }) }]
+        : []),
+    ...(hours.length ? [{ q: faqT("facilityHoursQ", { name }), a: hours.map((h) => `${h.label}: ${h.value}`).join(" · ") }] : []),
+    ...(departments.length ? [{ q: faqT("facilityDepartmentsQ", { name }), a: faqT("facilityDepartmentsA", { name, list: listFmt.format(departments) }) }] : []),
+    ...(insurance.length ? [{ q: faqT("facilityInsuranceQ", { name }), a: faqT("facilityInsuranceA", { name, list: listFmt.format(insurance) }) }] : []),
+  ];
 
   return (
     <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations/doctors`}>
       {/* // i18n-ok: structured data is kept exactly as published (SEO); links point straight at /consultations/doctors — /consultations itself is only a redirect and /consultations/clinics has no list page (needs-review issue 793, audit6 W-44) */}
       <DirectAnswer sentences={directAnswer} />
-      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }])]} />
+      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }]), ...(faqs.length ? [faqJsonLd(faqs)] : [])]} />
 
       {fac.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- the facility's own logo, any host; alt is its name
@@ -134,6 +150,12 @@ export default async function FacilityCanonicalPage({ params }: Props) {
       {insurance.length ? (
         <LandingSection id="insurance" title={t("facility.insurance")}>
           <ChipSet label={t("facility.insurance")} items={insurance} tone={SERVICE_ICONS.insurance.tone} />
+        </LandingSection>
+      ) : null}
+
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
         </LandingSection>
       ) : null}
 

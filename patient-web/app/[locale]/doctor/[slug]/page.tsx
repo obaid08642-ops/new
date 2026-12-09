@@ -1,5 +1,6 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { physician, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -133,6 +134,21 @@ export default async function DoctorCanonicalPage({ params }: Props) {
   // the visit types the entity record offers (clinic first, as the booking page opens), in the order the booking page lists them
   const scheduleTypes = (["clinic", "video", "home"] as const).filter((type): type is ScheduleType => Array.isArray(doctor.consultation_modes) && doctor.consultation_modes.includes(type));
   const insurers: string[] = Array.isArray(relationships.accepted_insurance) ? relationships.accepted_insurance : [];
+  // AEO (Phase 8.3): FAQPage + visible FAQ built only from this page's own fields — where the doctor
+  // practises, the consultation types offered, the insurance the record lists, and how booking works.
+  // The city variant is a noindex duplicate of this page, so the FAQ lives on the canonical page only.
+  const faqT = await getTranslations("SeoFaq");
+  const listFmt = new Intl.ListFormat(locale, { type: "conjunction" });
+  const faqs: Array<{ q: string; a: string }> = city
+    ? []
+    : [
+        ...(facilityName || doctor.city
+          ? [{ q: faqT("doctorWhereQ", { name: doctorName }), a: [facilityName ? seo("doctorFacility", { facility: facilityName }) : null, doctor.city ? seo("doctorCity", { city: doctor.city }) : null].filter(Boolean).join(" ") }]
+          : []),
+        ...(modes.length ? [{ q: faqT("doctorModesQ", { name: doctorName }), a: seo("doctorModes", { modes: listFmt.format(modes) }) }] : []),
+        ...(insurers.length ? [{ q: faqT("doctorInsuranceQ", { name: doctorName }), a: faqT("doctorInsuranceA", { name: doctorName, list: listFmt.format(insurers) }) }] : []),
+        { q: faqT("doctorBookQ", { name: doctorName }), a: seo("doctorBook") },
+      ];
 
   return (
     <ConsultPage locale={locale} title={doctorName} backHref={`/${locale}/consultations/doctors`}>
@@ -153,6 +169,7 @@ export default async function DoctorCanonicalPage({ params }: Props) {
             { name: doctor.specialty || (await getTranslations("PublicLanding"))("ld.crumbDoctors"), locale: locale as Locale, path: "/consultations/doctors" },
             { name: doctorName, locale: locale as Locale, path: doctorPath },
           ]),
+          ...(faqs.length ? [faqJsonLd(faqs)] : []),
         ]}
       />
       <DirectAnswer sentences={directAnswer} />
@@ -183,6 +200,18 @@ export default async function DoctorCanonicalPage({ params }: Props) {
         <SectionCard id="reviews-title" title={doctorsT("reviewsTitle")}>
           <ReviewList items={reviews} scoreLabel={(score) => c("ratingOutOf", { value: formatNumber(locale, score) })} />
           {doctor.id ? <ButtonLink href={`/${locale}/consultations/doctors/${encodeURIComponent(String(doctor.id))}/reviews`} label={doctorsT("reviewsSeeAll")} variant="outline" /> : null}
+        </SectionCard>
+      ) : null}
+      {faqs.length > 0 ? (
+        <SectionCard id="doctor-faq" title={faqT("title")}>
+          <div>
+            {faqs.map((f, i) => (
+              <details key={i} className={styles.faq}>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
         </SectionCard>
       ) : null}
       <ActionLinks actions={[{ href: `/${locale}/consultations/doctors/${doctor.id || slug}`, label: c("actionBookConsultation") }]} />
