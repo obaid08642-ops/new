@@ -1,0 +1,1485 @@
+{
+ "version": 2,
+ "clusters": [
+  {
+   "id": "kw.doctors.specialties.sa.ar",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "طبيب {specialty} في {city}",
+      "دكتور {specialty} في {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "حجز موعد طبيب {specialty}",
+      "احجز عند طبيب {specialty} في {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.doctors.specialties.sa.en",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "{specialty} doctor in {city}",
+      "{specialty} doctors in {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "book a {specialty} doctor appointment",
+      "book {specialty} consultation in {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.doctors.specialties.sa.ur",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "{city} میں {specialty} ڈاکٹر",
+      "{specialty} ڈاکٹر {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "{specialty} ڈاکٹر کی اپائنٹمنٹ بک کریں"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.doctors.specialties.sa.hi",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "{city} में {specialty} डॉक्टर",
+      "{specialty} डॉक्टर {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "{specialty} डॉक्टर की अपॉइंटमेंट बुक करें"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.doctors.specialties.sa.bn",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "{city} এ {specialty} ডাক্তার",
+      "{specialty} ডাক্তার {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "{specialty} ডাক্তারের অ্যাপয়েন্টমেন্ট বুক করুন"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.doctors.specialties.sa.fil",
+   "family": "doctors",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "specialty",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "find-provider",
+     "templates": [
+      "doktor ng {specialty} sa {city}",
+      "{specialty} doctor sa {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema",
+      "llms"
+     ]
+    },
+    {
+     "intent": "book-visit",
+     "templates": [
+      "mag-book ng appointment sa {specialty} doctor"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "bodySection"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.ar",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "سعر {medicine}",
+      "سعر دواء {medicine} في السعودية"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "اطلب {medicine} من صيدلية",
+      "شراء {medicine} أونلاين"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.en",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "{medicine} price",
+      "{medicine} price in Saudi Arabia"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "order {medicine} from a pharmacy",
+      "buy {medicine} online in Saudi Arabia"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.ur",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "{medicine} کی قیمت"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "{medicine} فارمیسی سے منگوائیں"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.hi",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "{medicine} की कीमत"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "{medicine} फार्मेसी से मंगवाएं"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.bn",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "{medicine} এর দাম"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "{medicine} ফার্মেসি থেকে অর্ডার করুন"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.products_medicines.medicines.sa.fil",
+   "family": "products_medicines",
+   "entityScope": "medicines",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "medicine"
+   ],
+   "intents": [
+    {
+     "intent": "medicine-price",
+     "templates": [
+      "presyo ng {medicine}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema",
+      "bodySection"
+     ]
+    },
+    {
+     "intent": "medicine-availability",
+     "templates": [
+      "umorder ng {medicine} sa botika"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "searchSuggestion"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.ar",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "سعر تحليل {test} في {city}",
+      "حجز تحليل {test}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.en",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "{test} test price in {city}",
+      "book a {test} lab test"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.ur",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "{city} میں {test} لیب ٹیسٹ کی قیمت"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.hi",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "{city} में {test} लैब टेस्ट की कीमत"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.bn",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "{city} এ {test} ল্যাব টেস্টের দাম"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.lab_tests.lab_tests.sa.fil",
+   "family": "lab_tests",
+   "entityScope": "lab_tests",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "test",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "lab-test-book",
+     "templates": [
+      "presyo ng {test} lab test sa {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.ar",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "سعر أشعة {scan} في {city}",
+      "حجز أشعة {scan}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.en",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "{scan} price in {city}",
+      "book a {scan} scan"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.ur",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "{city} میں {scan} ریڈیالوجی کی قیمت"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.hi",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "{city} में {scan} रेडियोलॉजी کی قیمت"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.bn",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "{city} এ {scan} রেডিওলজির দাম"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.radiology.radiology.sa.fil",
+   "family": "radiology",
+   "entityScope": "radiology",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "scan",
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "radiology-book",
+     "templates": [
+      "presyo ng {scan} sa {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.ar",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "تمريض منزلي في {city}",
+      "خدمة {service} في المنزل"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.en",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "home nursing in {city}",
+      "{service} at home"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.ur",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "{city} میں ہوم نرسنگ",
+      "گھر پر {service} کی خدمت"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.hi",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "{city} में होम नर्सिंग",
+      "घर पर {service} सेवा"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.bn",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "{city} এ হোম নার্সিং",
+      "বাড়িতে {service} পরিষেবা"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.home_nursing.nursing.sa.fil",
+   "family": "home_nursing",
+   "entityScope": "nursing",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "city",
+    "service"
+   ],
+   "intents": [
+    {
+     "intent": "home-nursing",
+     "templates": [
+      "home nursing sa {city}",
+      "{service} sa bahay"
+     ],
+     "answeringElements": [
+      "title",
+      "h1",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.ar",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "صيدلية توصيل في {city}",
+      "توصيل أدوية في {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.en",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "pharmacy delivery in {city}",
+      "medicine delivery in {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.ur",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "{city} میں فارمیسی ڈیلیوری"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.hi",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "{city} میں फार्मेसी डिलीवरी"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.bn",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "{city} এ ফার্মেসি ডেলিভারি"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.pharmacies.pharmacies.sa.fil",
+   "family": "pharmacies",
+   "entityScope": "pharmacies",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "city"
+   ],
+   "intents": [
+    {
+     "intent": "pharmacy-delivery",
+     "templates": [
+      "pharmacy delivery sa {city}"
+     ],
+     "answeringElements": [
+      "title",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.ar",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "استشارة {specialty}",
+      "تخصص {specialty}"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.en",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "{specialty} consultation",
+      "{specialty} specialist consultation"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.ur",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "{specialty} مشاورت"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.hi",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "{specialty} परामर्श"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.bn",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "{specialty} পরামর্শ"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.specialties.specialties.sa.fil",
+   "family": "specialties",
+   "entityScope": "specialties",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "specialty"
+   ],
+   "intents": [
+    {
+     "intent": "service-info",
+     "templates": [
+      "konsultasyon sa {specialty}"
+     ],
+     "answeringElements": [
+      "title",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.ar",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "ar",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "أعراض {condition}",
+      "معلومات عن {condition}"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.en",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "en",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "{condition} symptoms",
+      "about {condition}"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "authored-from-app-strings",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.ur",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "ur",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "{condition} کی علامات"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.hi",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "hi",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "{condition} के लक्षण"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.bn",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "bn",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "{condition} এর লক্ষণ"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  },
+  {
+   "id": "kw.conditions.conditions.sa.fil",
+   "family": "conditions",
+   "entityScope": "conditions",
+   "market": "SA",
+   "locale": "fil",
+   "slots": [
+    "condition"
+   ],
+   "intents": [
+    {
+     "intent": "condition-info",
+     "templates": [
+      "sintomas ng {condition}"
+     ],
+     "answeringElements": [
+      "title",
+      "bodySection",
+      "faq",
+      "schema"
+     ]
+    }
+   ],
+   "evidenceClass": "machine-candidate",
+   "status": "candidate",
+   "translationReview": "pending",
+   "sourceRef": "Derived 2026-12-09 from the platform's catalogue structure (backend seed catalogues: specialties 33, labs 65, radiology 34, nursing 33) and the apps' own locale strings (patient-web/messages/*.json service nouns). Satisfiability verified against the page families; search demand not yet validated."
+  }
+ ]
+}
