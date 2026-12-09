@@ -16,8 +16,13 @@ const DENY: Record<string, string[]> = {
   fil: ["medical review", "klinikal na pagsusuri", "kailangan ng review", "kailangan ng repaso"],
   tl: ["medical review", "klinikal na pagsusuri", "kailangan ng review", "kailangan ng repaso"],
 };
-// Explicit key names that may match a phrase because they describe a user's ORDER / request. Empty today: no kept key matches.
-const ALLOW_KEYS = new Set<string>([]);
+// Explicit key names that may match a deny-listed phrase for a legitimate reason.
+// PublicProduct.lastReviewed states a COMPLETED, dated medical review — the record's
+// last_reviewed, rendered only when a parseable date exists (owner decision 2026-10-16
+// designating last_reviewed a public trust signal) — not content "needing review".
+// Its ar/hi/bn values are the natural translations of "medical review", which is why
+// they match the deny list. The guard still scans every other key.
+const ALLOW_KEYS = new Set<string>(["PublicProduct.lastReviewed"]);
 
 const FIELDS = /needs_clinical_review|medical_review_status|reviewed_by/;
 // API types, DTO/schema/zod files and request-building code may name the fields.
