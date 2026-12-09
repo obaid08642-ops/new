@@ -59,12 +59,12 @@ export function useDocumentPicker<T>(update: (patch: Partial<T>) => void) {
 }
 
 /** Square upload tile (grid of 2 or 3 per row). */
-export function DocCard({ label, done, onPress, required }: { label: string; done: boolean; onPress: () => void; required?: boolean }) {
+export function DocCard({ label, done, onPress, required, testID }: { label: string; done: boolean; onPress: () => void; required?: boolean; testID?: string }) {
   const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const uploadsOn = useUploadsEnabled();
   if (!uploadsOn && !done) return <View style={{ flex: 1, marginHorizontal: 2 }}><UploadsUnavailable /></View>;
   return (
-    <TouchableOpacity onPress={onPress} style={{
+    <TouchableOpacity testID={testID} onPress={onPress} style={{
       flex: 1, minHeight: 90, borderRadius: R.xl, borderWidth: 2, padding: SP.lg, marginHorizontal: 2,
       alignItems: 'center', justifyContent: 'center',
       backgroundColor: done ? theme.successBg : theme.surface2, borderColor: done ? theme.success : theme.border,
@@ -82,12 +82,12 @@ export function DocCard({ label, done, onPress, required }: { label: string; don
 }
 
 /** Full-width upload row with an optional hint. */
-export function DocBtn({ label, desc, done, onPress }: { label: string; desc?: string; done: boolean; onPress: () => void }) {
+export function DocBtn({ label, desc, done, onPress, testID }: { label: string; desc?: string; done: boolean; onPress: () => void; testID?: string }) {
   const { theme } = useTheme();
   const uploadsOn = useUploadsEnabled();
   if (!uploadsOn && !done) return <UploadsUnavailable style={{ marginBottom: SP.md }} />;
   return (
-    <TouchableOpacity onPress={onPress} style={{
+    <TouchableOpacity testID={testID} onPress={onPress} style={{
       padding: SP.lg, borderWidth: 2, borderStyle: 'dashed', borderRadius: R.lg, alignItems: 'center', marginBottom: SP.md,
       borderColor: done ? theme.success : theme.border, backgroundColor: done ? theme.successBg : theme.surface2,
     }}>
@@ -161,20 +161,20 @@ export function MergedPage<T>({ page, step, total, onBack, onNext, data, update,
           </WizardSection>
         );
       })}
-      <NBtn label={tt('wizard.f74c02bd')} onPress={go} loading={busy} style={{ marginTop: SP.sm }} />
+      <NBtn testID="reg-next" label={tt('wizard.f74c02bd')} onPress={go} loading={busy} style={{ marginTop: SP.sm }} />
     </NScroll>
   );
 }
 
 /** The licence expiry date every provider type gives at registration: picked from a calendar, required, never in the past (the server refuses a lapsed licence too). */
-export function LicenseExpiryField({ value, onChange, error, label }: { value: string; onChange: (v: string) => void; error?: string; label?: string }) {
+export function LicenseExpiryField({ value, onChange, error, label, testID }: { value: string; onChange: (v: string) => void; error?: string; label?: string; testID?: string }) {
   const { lang, t: tt } = useLang();
   const { show } = useToast();
   const AR = lang === 'ar';
   const [open, setOpen] = useState(false);
   return (
     <View>
-      <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button">
+      <TouchableOpacity testID={testID} onPress={() => setOpen(true)} accessibilityRole="button">
         <NInput label={label || (tt('wizard.50ede357'))} placeholder={tt('wizard.e2701538')} value={value} onChange={() => {}} editable={false} required error={error} />
       </TouchableOpacity>
       <NDatePickerSheet

@@ -143,16 +143,16 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
 
         <View style={{ marginVertical: SP.lg }}>
           <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: align, marginBottom: SP.sm }}>{tt('review.185780b1')}</Text>
-          <NInput label={tt('review.9706b164')} value={data.accountHolderName}
+          <NInput testID="reg-field-account-holder-name" label={tt('review.9706b164')} value={data.accountHolderName}
             onChange={(v) => update({ accountHolderName: v } as Partial<T>)} placeholder={tt('review.d1423f6b')} />
-          <NInput label={tt('review.730b8353')} value={data.iban}
+          <NInput testID="reg-field-iban" label={tt('review.730b8353')} value={data.iban}
             onChange={(v) => update({ iban: v.toUpperCase().replace(/\s/g, '') } as Partial<T>)} placeholder={tt('phx.8b707323')} maxLen={24} />
           <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: align }}>
             {tt('review.08b2c7a0')}
           </Text>
         </View>
 
-        <TouchableOpacity onPress={() => setShowContract(true)} style={{
+        <TouchableOpacity testID="reg-contract-view" onPress={() => setShowContract(true)} style={{
           backgroundColor: theme.surface, padding: SP.md, borderRadius: R.md, borderWidth: 1, borderColor: theme.primary, alignItems: 'center', marginBottom: SP.lg,
         }}>
           <Text style={{ color: theme.primary, fontWeight: FW.bold, fontSize: FS.md }}>{t('contract.view')}</Text>
@@ -162,9 +162,9 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
         )}
 
         <Text style={{ ...heading, marginTop: SP.md }}>{tt('review.493cbd41')}</Text>
-        <NInput value={data.signerName} onChange={(v) => update({ signerName: v } as Partial<T>)} placeholder={tt('review.321914c8')} />
+        <NInput testID="reg-field-signer-name" value={data.signerName} onChange={(v) => update({ signerName: v } as Partial<T>)} placeholder={tt('review.321914c8')} />
         <Text style={{ ...heading, marginTop: SP.md }}>{tt('review.f44f498a')}</Text>
-        <NInput value={data.signerRole} onChange={(v) => update({ signerRole: v } as Partial<T>)} placeholder={label(config.signatoryRoleHint)} />
+        <NInput testID="reg-field-signer-role" value={data.signerRole} onChange={(v) => update({ signerRole: v } as Partial<T>)} placeholder={label(config.signatoryRoleHint)} />
         {config.declaration && (
           <>
             <Text style={{ ...heading, marginTop: SP.xl }}>{tt('review.8e59f44b')}</Text>
@@ -177,12 +177,12 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
           {data.signatureData ? (
             <View style={{ alignItems: 'center', marginVertical: SP.md }}>
               <Image source={{ uri: data.signatureData }} style={{ width: 200, height: 100, resizeMode: 'contain', backgroundColor: theme.surface }} />
-              <TouchableOpacity onPress={() => setShowSigModal(true)} style={{ marginTop: SP.sm }}>
+              <TouchableOpacity testID="reg-signature-open" onPress={() => setShowSigModal(true)} style={{ marginTop: SP.sm }}>
                 <Text style={{ color: theme.primary }}>{tt('review.d904e855')}</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity onPress={() => setShowSigModal(true)} style={{
+            <TouchableOpacity testID="reg-signature-open" onPress={() => setShowSigModal(true)} style={{
               padding: SP.lg, borderWidth: 1, borderColor: theme.primary, borderRadius: R.md, alignItems: 'center', borderStyle: 'dashed', marginVertical: SP.md,
             }}>
               <Text style={{ color: theme.primary, fontWeight: FW.bold }}>{tt('review.173e3464')}</Text>
@@ -192,11 +192,11 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
 
         {config.agree && (
           <NCard style={{ marginBottom: SP.lg, backgroundColor: theme.surface2 }}>
-            <NCheckbox label={label(config.agree)} value={agreed} onChange={setAgreed} />
+            <NCheckbox testID="reg-agree" label={label(config.agree)} value={agreed} onChange={setAgreed} />
           </NCard>
         )}
 
-        <NBtn label={label(config.submitLabel)} onPress={submit} loading={loading} disabled={!!config.agree && !agreed}
+        <NBtn testID="reg-submit" label={label(config.submitLabel)} onPress={submit} loading={loading} disabled={!!config.agree && !agreed}
           style={{ marginBottom: 50, backgroundColor: theme.success }} />
       </ScrollView>
 

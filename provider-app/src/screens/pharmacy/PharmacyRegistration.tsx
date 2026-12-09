@@ -285,7 +285,7 @@ function PStep1Basic({ data, update, submitRef }: StepProps<PharmacyRegData>) {
         {PHARMACY_TYPES.map(pt => {
           const sel = data.type === pt.id;
           return (
-            <TouchableOpacity key={pt.id} onPress={() => update({ type:pt.id })} style={[s.typeRow, { backgroundColor: sel ? theme.primaryLight : theme.surface2, borderColor: sel ? theme.primary : theme.border, flexDirection: AR?'row-reverse':'row' }]}>
+            <TouchableOpacity testID={`reg-kind-${pt.id}`} key={pt.id} onPress={() => update({ type:pt.id })} style={[s.typeRow, { backgroundColor: sel ? theme.primaryLight : theme.surface2, borderColor: sel ? theme.primary : theme.border, flexDirection: AR?'row-reverse':'row' }]}>
               <I name={pt.icon} size={22} color={sel ? theme.primary : theme.textSub} />
               <Text style={{ flex:1, fontSize:FS.md, color:sel?theme.primary:theme.text, fontWeight:sel?FW.bold:FW.reg, textAlign:AR?'right':'left' }}>{AR?pt.ar:pt.en}</Text>
             </TouchableOpacity>
@@ -293,26 +293,26 @@ function PStep1Basic({ data, update, submitRef }: StepProps<PharmacyRegData>) {
         })}
       </View>
 
-      <NInput innerRef={nameArRef} label={tt('phreg.8c0089ab')} placeholder={tt('phreg.91bfb7cc')} value={data.nameAr} onChange={v=>update({nameAr:v})} required error={errs.nameAr} caps="words" returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
-      <NInput innerRef={nameEnRef} label={tt('phreg.18677482')} placeholder={tt('phx.78be9f17')} value={data.nameEn} onChange={v=>update({nameEn:v})} caps="words" returnKey="next" onSubmit={() => pharmaRef.current?.focus()} />
+      <NInput testID="reg-field-name-ar" innerRef={nameArRef} label={tt('phreg.8c0089ab')} placeholder={tt('phreg.91bfb7cc')} value={data.nameAr} onChange={v=>update({nameAr:v})} required error={errs.nameAr} caps="words" returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
+      <NInput testID="reg-field-name-en" innerRef={nameEnRef} label={tt('phreg.18677482')} placeholder={tt('phx.78be9f17')} value={data.nameEn} onChange={v=>update({nameEn:v})} caps="words" returnKey="next" onSubmit={() => pharmaRef.current?.focus()} />
 
       <NDivider label={tt('phreg.ce98e822')} style={{ marginVertical:SP.lg }} />
-      <NInput innerRef={pharmaRef} label={tt('phreg.e251ab31')} placeholder={tt('phreg.5238c2fa')} value={data.pharmacistName} onChange={v=>update({pharmacistName:v})} required error={errs.pharma} caps="words" hint={tt('phreg.b4a73289')} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
+      <NInput testID="reg-field-pharmacist-name" innerRef={pharmaRef} label={tt('phreg.e251ab31')} placeholder={tt('phreg.5238c2fa')} value={data.pharmacistName} onChange={v=>update({pharmacistName:v})} required error={errs.pharma} caps="words" hint={tt('phreg.b4a73289')} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
       
       <NDivider label={tt('phreg.0b853973')} style={{ marginVertical:SP.lg }} />
-      <NInput innerRef={mgrNameRef} label={tt('phreg.ecf7698a')} placeholder={tt('phreg.acbee32f')} value={data.managerName} onChange={v=>update({managerName:v})} required error={errs.mgr} caps="words" returnKey="next" onSubmit={() => emailRef.current?.focus()} />
-      <NInput innerRef={emailRef} label={tt('phreg.8605844e')} placeholder="pharmacy@email.com" value={data.managerEmail} onChange={v=>update({managerEmail:v.toLowerCase()})} required error={errs.email} kbType="email-address" returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
-      <NPhoneInput innerRef={phoneRef} label={tt('phreg.42c8946e')} value={data.managerPhone} onChange={v=>update({managerPhone:v})} required error={errs.phone} />
-      <NInput innerRef={passwordRef} label={tt('phreg.password')} placeholder="••••••••" value={data.password} onChange={v=>update({password:v})} secure required error={errs.pass} hint={tt('phreg.eee78da7')} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
+      <NInput testID="reg-field-manager-name" innerRef={mgrNameRef} label={tt('phreg.ecf7698a')} placeholder={tt('phreg.acbee32f')} value={data.managerName} onChange={v=>update({managerName:v})} required error={errs.mgr} caps="words" returnKey="next" onSubmit={() => emailRef.current?.focus()} />
+      <NInput testID="reg-field-manager-email" innerRef={emailRef} label={tt('phreg.8605844e')} placeholder="pharmacy@email.com" value={data.managerEmail} onChange={v=>update({managerEmail:v.toLowerCase()})} required error={errs.email} kbType="email-address" returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
+      <NPhoneInput testID="reg-field-manager-phone" innerRef={phoneRef} label={tt('phreg.42c8946e')} value={data.managerPhone} onChange={v=>update({managerPhone:v})} required error={errs.phone} />
+      <NInput testID="reg-field-password" innerRef={passwordRef} label={tt('phreg.password')} placeholder="••••••••" value={data.password} onChange={v=>update({password:v})} secure required error={errs.pass} hint={tt('phreg.eee78da7')} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
       <NPassStrength password={data.password} />
-      <NInput innerRef={confirmPassRef} label={tt('phreg.confirmPassword')} placeholder="••••••••" value={data.confirmPass} onChange={v=>update({confirmPass:v})} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
+      <NInput testID="reg-field-confirm-pass" innerRef={confirmPassRef} label={tt('phreg.confirmPassword')} placeholder="••••••••" value={data.confirmPass} onChange={v=>update({confirmPass:v})} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
 
       <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginTop: 12, marginBottom: 6, textAlign: AR ? 'right' : 'left' }}>{tt('phreg.217eba4d')}</Text>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         {LANGS.map(l => {
           const on = (data.languages || []).includes(l.id);
           return (
-            <TouchableOpacity key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
+            <TouchableOpacity testID={`reg-language-${l.id}`} key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
               style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primaryLight : theme.bg }}>
               <Text style={{ fontSize: 13, color: on ? theme.primary : theme.text }}>{AR ? l.ar : l.en}</Text>
             </TouchableOpacity>
@@ -373,19 +373,19 @@ function PStep2Legal({ data, update, submitRef, uploads }: StepProps<PharmacyReg
 
   return (
     <View>
-      <NInput label={tt('phreg.09540875')} placeholder="1234567890" value={data.crNumber} onChange={v=>update({crNumber:v.replace(/\D/g,'')})} required error={errs.cr} kbType="numeric" maxLen={10} />
-      <NInput label={tt('phreg.a80db342')} placeholder={tt('phx.5b9a7569')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} required error={errs.moh} hint={tt('phreg.8657e8d2')} />
-      <NInput label={tt('phreg.b13a67b8')} placeholder={tt('phx.99185f24')} value={data.sfdaNumber} onChange={v=>update({sfdaNumber:v})} required error={errs.sfda} hint={tt('phreg.e1f1d5f7')} />
-      <LicenseExpiryField value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
-      <NInput label={tt('phreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required error={errs.iban} maxLen={24} hint={tt('phreg.f8a55b7b')} />
-      <NInput label={tt('phreg.3c637c3b')} placeholder={tt('phx.5dad8b41')} value={data.taxNumber} onChange={v=>update({taxNumber:v})} maxLen={15} />
+      <NInput testID="reg-field-cr-number" label={tt('phreg.09540875')} placeholder="1234567890" value={data.crNumber} onChange={v=>update({crNumber:v.replace(/\D/g,'')})} required error={errs.cr} kbType="numeric" maxLen={10} />
+      <NInput testID="reg-field-moh-license" label={tt('phreg.a80db342')} placeholder={tt('phx.5b9a7569')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} required error={errs.moh} hint={tt('phreg.8657e8d2')} />
+      <NInput testID="reg-field-sfda-number" label={tt('phreg.b13a67b8')} placeholder={tt('phx.99185f24')} value={data.sfdaNumber} onChange={v=>update({sfdaNumber:v})} required error={errs.sfda} hint={tt('phreg.e1f1d5f7')} />
+      <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
+      <NInput testID="reg-field-iban" label={tt('phreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required error={errs.iban} maxLen={24} hint={tt('phreg.f8a55b7b')} />
+      <NInput testID="reg-field-tax-number" label={tt('phreg.3c637c3b')} placeholder={tt('phx.5dad8b41')} value={data.taxNumber} onChange={v=>update({taxNumber:v})} maxLen={15} />
 
       <Text style={[s.sectionTitle, { color:theme.text, textAlign:AR?'right':'left', marginTop: SP.md }]}>{tt('phreg.79461c83')}</Text>
       <View style={s.docGrid}>
-        <DocCard label={tt('phreg.4f5b2580')} done={!!data.crUri} onPress={() => pick('crUri')} required />
-        <DocCard label={tt('phreg.d79ac71e')} done={!!data.mohUri} onPress={() => pick('mohUri')} required />
-        <DocCard label={tt('phreg.32fb853d')} done={!!data.sfdaUri} onPress={() => pick('sfdaUri')} required />
-        <DocCard label={tt('phreg.7d87fb6f')} done={!!data.logoUri} onPress={() => pick('logoUri')} />
+        <DocCard testID="reg-doc-cr-uri" label={tt('phreg.4f5b2580')} done={!!data.crUri} onPress={() => pick('crUri')} required />
+        <DocCard testID="reg-doc-moh-uri" label={tt('phreg.d79ac71e')} done={!!data.mohUri} onPress={() => pick('mohUri')} required />
+        <DocCard testID="reg-doc-sfda-uri" label={tt('phreg.32fb853d')} done={!!data.sfdaUri} onPress={() => pick('sfdaUri')} required />
+        <DocCard testID="reg-doc-logo-uri" label={tt('phreg.7d87fb6f')} done={!!data.logoUri} onPress={() => pick('logoUri')} />
       </View>
     </View>
   );
@@ -417,13 +417,13 @@ function PStep3Location({ data, update, submitRef }: StepProps<PharmacyRegData>)
       <Text style={[s.label, { color:theme.text, textAlign:AR?'right':'left' }]}>{tt('phreg.5a85d253')} *</Text>
       <GeoPicker value={{ region: data.region, city: data.city, district: data.district }} onChange={v=>update({ region: v.region, city: v.city, district: v.district })} locale={lang} />
       {errs.city && <Text style={s.err}>{errs.city}</Text>}
-      <NInput label={tt('phreg.e2bff93c')} placeholder={tt('phreg.c2230806')} value={data.address} onChange={v=>update({address:v})} required error={errs.address} multi lines={2} />
-      <NBtn label={data.location?.lat ? (tt('phreg.dcb243b1')) : (tt('phreg.c3bbf60a'))} variant="outline" onPress={() => setShowMap(true)} style={{ marginBottom: SP.xl }} />
+      <NInput testID="reg-field-address" label={tt('phreg.e2bff93c')} placeholder={tt('phreg.c2230806')} value={data.address} onChange={v=>update({address:v})} required error={errs.address} multi lines={2} />
+      <NBtn testID="reg-map-open" label={data.location?.lat ? (tt('phreg.dcb243b1')) : (tt('phreg.c3bbf60a'))} variant="outline" onPress={() => setShowMap(true)} style={{ marginBottom: SP.xl }} />
       <LocationPickerModal visible={showMap} onClose={() => setShowMap(false)} initialLocation={data.location?.lat ? data.location : undefined} onSelectLocation={(loc: any) => { update({ location: { lat: loc.lat, lng: loc.lng } }); setShowMap(false); }} />
 
       {/* Delivery Zone with Interactive Map Circle */}
       <NCard style={{ marginBottom:SP.xl, marginTop: SP.md }}>
-        <NToggle label={tt('phreg.699dae00')} sub={tt('phreg.df4dd0aa')} value={data.hasDelivery} onChange={v=>update({hasDelivery:v})} />
+        <NToggle testID="reg-toggle-has-delivery" label={tt('phreg.699dae00')} sub={tt('phreg.df4dd0aa')} value={data.hasDelivery} onChange={v=>update({hasDelivery:v})} />
 
         {data.hasDelivery && (
           <View style={{ marginTop:SP.lg }}>
@@ -433,13 +433,13 @@ function PStep3Location({ data, update, submitRef }: StepProps<PharmacyRegData>)
             <Text style={[s.label, { color:theme.text, textAlign:AR?'right':'left' }]}>{tt('phreg.0c2459e1')}</Text>
             
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md }}>
-              <TouchableOpacity 
+              <TouchableOpacity testID="reg-radius-dec" 
                 onPress={() => update({ deliveryRadius: Math.max(1, data.deliveryRadius - 1) })}
                 style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
               >
                 <Text style={{ fontSize: 20, fontWeight: 'bold', color: theme.text }}>-</Text>
               </TouchableOpacity>
-              <TextInput
+              <TextInput testID="reg-field-delivery-radius"
                 value={String(data.deliveryRadius)}
                 onChangeText={v => {
                   const num = parseInt(v.replace(/\D/g, '')) || 0;
@@ -448,7 +448,7 @@ function PStep3Location({ data, update, submitRef }: StepProps<PharmacyRegData>)
                 keyboardType="numeric"
                 style={{ flex: 1, height: 44, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.inputBg, borderRadius: R.md, color: theme.text, textAlign: 'center', fontSize: FS.md, fontWeight: 'bold' }}
               />
-              <TouchableOpacity 
+              <TouchableOpacity testID="reg-radius-inc" 
                 onPress={() => update({ deliveryRadius: Math.min(100, data.deliveryRadius + 1) })}
                 style={{ width: 44, height: 44, borderRadius: R.md, backgroundColor: theme.surface3, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}
               >
@@ -459,7 +459,7 @@ function PStep3Location({ data, update, submitRef }: StepProps<PharmacyRegData>)
 
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:SP.sm, marginBottom:SP.md }}>
               {[2, 4, 6, 8, 10, 15, 20, 50].map(r => (
-                <TouchableOpacity key={r} onPress={() => update({ deliveryRadius:r })} style={[s.radiusChip, { backgroundColor: data.deliveryRadius===r ? theme.primary : theme.surface2, borderColor: data.deliveryRadius===r ? theme.primary : theme.border }]}>
+                <TouchableOpacity testID={`reg-radius-${r}`} key={r} onPress={() => update({ deliveryRadius:r })} style={[s.radiusChip, { backgroundColor: data.deliveryRadius===r ? theme.primary : theme.surface2, borderColor: data.deliveryRadius===r ? theme.primary : theme.border }]}>
                   <Text style={{ color:data.deliveryRadius===r?theme.textInv:theme.text, fontWeight:FW.semi }}>{r} {tt('qqcd.43b7eb43')}</Text>
                 </TouchableOpacity>
               ))}
@@ -516,7 +516,7 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
     <View>
 
       <NCard style={{ marginBottom:SP.xl }}>
-        <NToggle label={tt('phreg.4139f1f5')} sub={tt('phreg.c2784b0e')} value={data.is24_7} onChange={v => update({ is24_7:v, workDays: v? ['SUN','MON','TUE','WED','THU','FRI','SAT']: data.workDays })} />
+        <NToggle testID="reg-toggle-is24_7" label={tt('phreg.4139f1f5')} sub={tt('phreg.c2784b0e')} value={data.is24_7} onChange={v => update({ is24_7:v, workDays: v? ['SUN','MON','TUE','WED','THU','FRI','SAT']: data.workDays })} />
       </NCard>
 
       {!data.is24_7 && (
@@ -526,7 +526,7 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
             {WORK_DAYS.map(d => {
               const active = data.workDays.includes(d.k);
               return (
-                <TouchableOpacity key={d.k} onPress={() => toggleDay(d.k)} style={[s.dayChip, { backgroundColor: active ? theme.primary : theme.surface2, borderColor: active ? theme.primary : theme.border }]}>
+                <TouchableOpacity testID={`reg-day-${d.k}`} key={d.k} onPress={() => toggleDay(d.k)} style={[s.dayChip, { backgroundColor: active ? theme.primary : theme.surface2, borderColor: active ? theme.primary : theme.border }]}>
                   <Text style={{ color:active?theme.textInv:theme.text, fontSize:FS.sm, fontWeight:FW.semi }}>{AR?d.ar:d.k}</Text>
                 </TouchableOpacity>
               );
@@ -538,7 +538,7 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
             
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.md }}>
               {['morning', 'evening', 'both'].map((type) => (
-                <TouchableOpacity
+                <TouchableOpacity testID={`reg-shift-${type}`}
                   key={type}
                   onPress={() => update({ shiftType: type as any })}
                   style={{ flex: 1, padding: SP.sm, borderRadius: R.md, borderWidth: 1.5, borderColor: data.shiftType === type ? theme.primary : theme.border, backgroundColor: data.shiftType === type ? theme.primary + '11' : theme.surface2, alignItems: 'center' }}>
@@ -553,8 +553,8 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
               <View style={{ marginBottom: SP.md }}>
                 <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>{tt('phreg.cb086206')}</Text>
                 <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
-                  <View style={{ flex: 1 }}><NDropdown label={tt('phreg.ecdb7711')} value={data.openTime} options={HOURS} onChange={v=>update({openTime:v})} /></View>
-                  <View style={{ flex: 1 }}><NDropdown label={tt('phreg.32c46ecf')} value={data.closeTime} options={HOURS} onChange={v=>update({closeTime:v})} /></View>
+                  <View style={{ flex: 1 }}><NDropdown testID="reg-field-open-time" label={tt('phreg.ecdb7711')} value={data.openTime} options={HOURS} onChange={v=>update({openTime:v})} /></View>
+                  <View style={{ flex: 1 }}><NDropdown testID="reg-field-close-time" label={tt('phreg.32c46ecf')} value={data.closeTime} options={HOURS} onChange={v=>update({closeTime:v})} /></View>
                 </View>
               </View>
             )}
@@ -563,20 +563,20 @@ function PStep4Hours({ data, update, submitRef }: StepProps<PharmacyRegData>) {
               <View>
                 <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>{tt('phreg.13027adb')}</Text>
                 <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
-                  <View style={{ flex: 1 }}><NDropdown label={tt('phreg.ecdb7711')} value={data.eveningOpenTime} options={HOURS} onChange={v=>update({eveningOpenTime:v})} /></View>
-                  <View style={{ flex: 1 }}><NDropdown label={tt('phreg.32c46ecf')} value={data.eveningCloseTime} options={HOURS} onChange={v=>update({eveningCloseTime:v})} /></View>
+                  <View style={{ flex: 1 }}><NDropdown testID="reg-field-evening-open-time" label={tt('phreg.ecdb7711')} value={data.eveningOpenTime} options={HOURS} onChange={v=>update({eveningOpenTime:v})} /></View>
+                  <View style={{ flex: 1 }}><NDropdown testID="reg-field-evening-close-time" label={tt('phreg.32c46ecf')} value={data.eveningCloseTime} options={HOURS} onChange={v=>update({eveningCloseTime:v})} /></View>
                 </View>
               </View>
             )}
           </NCard>
 
           <NCard style={{ marginBottom:SP.xl, display: 'none' }}>
-            <NToggle label={tt('phreg.d765d626')} sub={tt('phreg.639e803e')} value={data.hasNightShift} onChange={v=>update({hasNightShift:v})} />
+            <NToggle testID="reg-toggle-has-night-shift" label={tt('phreg.d765d626')} sub={tt('phreg.639e803e')} value={data.hasNightShift} onChange={v=>update({hasNightShift:v})} />
           </NCard>
         </>
       )}
 
-      <TouchableOpacity onPress={() => setShowVacationCal(true)}>
+      <TouchableOpacity testID="reg-field-vacation-date" onPress={() => setShowVacationCal(true)}>
         <NInput label={tt('phreg.8575bc1a')} placeholder={tt('phreg.e2701538')} value={data.vacationDate} onChange={() => {}} editable={false} icon="calendar" />
       </TouchableOpacity>
 
@@ -615,8 +615,8 @@ function PStep5Catalog({ data, update, submitRef }: StepProps<PharmacyRegData>) 
 
       <NCard style={{ marginBottom:SP.xl }}>
         <Text style={[s.sectionTitle, { color:theme.text, textAlign:AR?'right':'left', marginBottom:SP.lg }]}>{tt('phreg.19854933')}</Text>
-        <NToggle label={tt('phreg.5b8f30d5')} sub={tt('phreg.e94a5a84')} value={data.rxDispensing} onChange={v=>update({rxDispensing:v})} />
-        <NToggle label={tt('phreg.30c64d6a')} sub={tt('phreg.c7af7422')} value={data.otcSelling} onChange={v=>update({otcSelling:v})} />
+        <NToggle testID="reg-toggle-rx-dispensing" label={tt('phreg.5b8f30d5')} sub={tt('phreg.e94a5a84')} value={data.rxDispensing} onChange={v=>update({rxDispensing:v})} />
+        <NToggle testID="reg-toggle-otc-selling" label={tt('phreg.30c64d6a')} sub={tt('phreg.c7af7422')} value={data.otcSelling} onChange={v=>update({otcSelling:v})} />
       </NCard>
 
       <Text style={[s.sectionTitle, { color:theme.text, textAlign:AR?'right':'left' }]}>{tt('phreg.d50b8afe')}</Text>
@@ -624,7 +624,7 @@ function PStep5Catalog({ data, update, submitRef }: StepProps<PharmacyRegData>) 
         {PHARMA_CATS.map(cat => {
           const active = data.enabledCategories.includes(cat.id);
           return (
-            <TouchableOpacity key={cat.id} onPress={() => toggleCat(cat.id)} style={[s.catCard, { backgroundColor: active ? theme.primaryLight : theme.surface2, borderColor: active ? theme.primary : theme.border, width: (W - SP.xl*2 - SP.md*2) / 3 - 1 }]}>
+            <TouchableOpacity testID={`reg-category-${cat.id}`} key={cat.id} onPress={() => toggleCat(cat.id)} style={[s.catCard, { backgroundColor: active ? theme.primaryLight : theme.surface2, borderColor: active ? theme.primary : theme.border, width: (W - SP.xl*2 - SP.md*2) / 3 - 1 }]}>
               <View style={{ marginBottom:SP.xs }}><I name={cat.icon} size={22} color={active ? theme.primary : theme.textSub} /></View>
               <Text style={{ fontSize:FS.xs, color:active?theme.primary:theme.text, fontWeight:active?FW.bold:FW.reg, textAlign:'center', lineHeight:16 }}>{AR?cat.ar:cat.en}</Text>
             </TouchableOpacity>
@@ -633,8 +633,8 @@ function PStep5Catalog({ data, update, submitRef }: StepProps<PharmacyRegData>) 
       </View>
 
       <View style={{ flexDirection:AR?'row-reverse':'row', gap:SP.md, marginBottom:SP.xl }}>
-        <View style={{ flex:1 }}><NBtn label={tt('phreg.ac65a989')} variant="outline" size="sm" onPress={() => update({ enabledCategories: PHARMA_CATS.map(c=>c.id) })} /></View>
-        <View style={{ flex:1 }}><NBtn label={tt('phreg.a007f1de')} variant="secondary" size="sm" onPress={() => update({ enabledCategories:[] })} /></View>
+        <View style={{ flex:1 }}><NBtn testID="reg-select-all" label={tt('phreg.ac65a989')} variant="outline" size="sm" onPress={() => update({ enabledCategories: PHARMA_CATS.map(c=>c.id) })} /></View>
+        <View style={{ flex:1 }}><NBtn testID="reg-select-none" label={tt('phreg.a007f1de')} variant="secondary" size="sm" onPress={() => update({ enabledCategories:[] })} /></View>
       </View>
     </View>
   );
@@ -676,15 +676,15 @@ function PStep6Delivery({ data, update, submitRef }: StepProps<PharmacyRegData>)
       {data.hasDelivery && (
         <NCard style={{ marginBottom:SP.xl }}>
           <Text style={[s.sectionTitle, { color:theme.text, textAlign:AR?'right':'left', marginBottom:SP.lg }]}>{tt('phreg.73b58846')}</Text>
-          {!data.ownDelivery.enabled && <NPriceInput label={tt('phreg.08e8d9d3')} value={data.deliveryFee} onChange={v=>update({deliveryFee:v})} required />}
-          {!data.ownDelivery.enabled && <NPriceInput label={tt('phreg.b00bad4a')} value={data.freeDeliveryAbove} onChange={v=>update({freeDeliveryAbove:v})} />}
-          <NPriceInput label={tt('phreg.d7bb6124')} value={data.minOrderSAR} onChange={v=>update({minOrderSAR:v})} required />
+          {!data.ownDelivery.enabled && <NPriceInput testID="reg-field-delivery-fee" label={tt('phreg.08e8d9d3')} value={data.deliveryFee} onChange={v=>update({deliveryFee:v})} required />}
+          {!data.ownDelivery.enabled && <NPriceInput testID="reg-field-free-delivery-above" label={tt('phreg.b00bad4a')} value={data.freeDeliveryAbove} onChange={v=>update({freeDeliveryAbove:v})} />}
+          <NPriceInput testID="reg-field-min-order-sar" label={tt('phreg.d7bb6124')} value={data.minOrderSAR} onChange={v=>update({minOrderSAR:v})} required />
           
-          <NToggle label={tt('phreg.75b7c909')} sub={tt('phreg.33ff4303')} value={data.expressDelivery} onChange={v=>update({expressDelivery:v})} />
+          <NToggle testID="reg-toggle-express-delivery" label={tt('phreg.75b7c909')} sub={tt('phreg.33ff4303')} value={data.expressDelivery} onChange={v=>update({expressDelivery:v})} />
           {data.expressDelivery && (
             <View style={{ marginTop:SP.md, gap:SP.sm }}>
-              <NPriceInput label={tt('phreg.a7e32cb1')} value={data.expressFee} onChange={v=>update({expressFee:v})} required />
-              <NInput label={tt('phreg.120a94dc')} placeholder="30" value={data.expressMinutes} onChange={v=>update({expressMinutes:v.replace(/\D/g,'')})} kbType="numeric" maxLen={3} />
+              <NPriceInput testID="reg-field-express-fee" label={tt('phreg.a7e32cb1')} value={data.expressFee} onChange={v=>update({expressFee:v})} required />
+              <NInput testID="reg-field-express-minutes" label={tt('phreg.120a94dc')} placeholder="30" value={data.expressMinutes} onChange={v=>update({expressMinutes:v.replace(/\D/g,'')})} kbType="numeric" maxLen={3} />
             </View>
           )}
         </NCard>
@@ -693,7 +693,7 @@ function PStep6Delivery({ data, update, submitRef }: StepProps<PharmacyRegData>)
       <NCard style={{ marginBottom:SP.xl }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.md }}>
           <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('phreg.e29be897')}</Text>
-          <Switch value={!data.cashOnly} onValueChange={v=>update({cashOnly:!v})} />
+          <Switch testID="reg-toggle-cash-only" value={!data.cashOnly} onValueChange={v=>update({cashOnly:!v})} />
         </View>
 
         {!data.cashOnly && (
@@ -705,7 +705,7 @@ function PStep6Delivery({ data, update, submitRef }: StepProps<PharmacyRegData>)
 
               return (
                 <View key={co.id} style={{ backgroundColor: theme.surface, padding: SP.md, borderRadius: R.md, marginBottom: SP.sm, borderWidth: 1, borderColor: isAccepted ? theme.primary : theme.border }}>
-                  <TouchableOpacity onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <TouchableOpacity testID={`reg-insurance-company-${co.id}`} onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={{ fontSize: FS.md, color: theme.text, fontWeight: FW.bold }}>{AR ? co.ar : co.en}</Text>
                     <View style={{ width: 22, height: 22, borderRadius: R.sm, borderWidth: 2, borderColor: isAccepted ? theme.primary : theme.border, backgroundColor: isAccepted ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                       {isAccepted && <I name="check" size={12} color={theme.textInv} />}
@@ -719,7 +719,7 @@ function PStep6Delivery({ data, update, submitRef }: StepProps<PharmacyRegData>)
                         {co.plans.map(p => {
                           const hasPlan = acceptedObj.plans.includes(p);
                           return (
-                            <TouchableOpacity key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
+                            <TouchableOpacity testID={`reg-insurance-plan-${co.id}-${p}`} key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
                               <Text style={{ fontSize: FS.xs, color: hasPlan ? theme.primary : theme.textSub }}>{p}</Text>
                             </TouchableOpacity>
                           );

@@ -144,7 +144,7 @@ export function WelcomeScreen({
  </View>
  </View>
  <View style={{ flexDirection: 'row', gap: SP.sm, alignItems: 'center' }}>
- <TouchableOpacity onPress={toggleLang}
+ <TouchableOpacity testID="auth-language-toggle" onPress={toggleLang}
  style={{
  flexDirection: AR ? 'row-reverse' : 'row',
  alignItems: 'center',
@@ -192,7 +192,7 @@ export function WelcomeScreen({
  {PROVIDER_TYPES.map((pt, idx) => {
  return (
  <Animated.View key={pt.key} style={{ width: '47%', transform: [{ scale: scaleAnims[idx] }] }}>
- <TouchableOpacity onPress={() => handleSelectCard(pt, idx)} activeOpacity={0.85}>
+ <TouchableOpacity testID={`reg-type-${pt.key}`} onPress={() => handleSelectCard(pt, idx)} activeOpacity={0.85}>
  <View style={{
  backgroundColor: theme.card,
  borderColor: theme.border,
@@ -315,6 +315,7 @@ export function WelcomeScreen({
  </View>
 
  <NBtn
+ testID="auth-sheet-login"
  label={tt('auth.492ee8f8')}
  onPress={() => {
  setSheetOpen(false);
@@ -323,6 +324,7 @@ export function WelcomeScreen({
  />
 
  <NBtn
+ testID="reg-type-confirm"
  label={tt('auth.61d6a3b3')}
  onPress={() => {
  setSheetOpen(false);

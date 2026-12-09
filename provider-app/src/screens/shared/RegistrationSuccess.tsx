@@ -69,7 +69,7 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <KeyboardAvoidingView testID="reg-success" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingTop: 24 + insets.top, paddingBottom: 24 + insets.bottom, paddingLeft: 24 + insets.left, paddingRight: 24 + insets.right }}>
         
@@ -95,7 +95,8 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
             </Text>
 
             {!otpSent ? (
-              <TouchableOpacity 
+              <TouchableOpacity
+                testID="reg-success-send-otp"
                 onPress={handleSendOtp}
                 disabled={loading}
                 style={{ backgroundColor: theme.primary, padding: 14, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center' }}>
@@ -111,6 +112,7 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
             ) : (
               <View>
                 <TextInput
+                  testID="reg-success-otp-input"
                   value={otp}
                   onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))}
                   placeholder={tt('regdone.d476c74e')}
@@ -121,7 +123,8 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
                   importantForAutofill="yes"
                   style={{ backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 14, fontSize: 18, textAlign: 'center', letterSpacing: 4, marginBottom: 16, color: theme.text, writingDirection: 'ltr' }}
                 />
-                <TouchableOpacity 
+                <TouchableOpacity
+                  testID="reg-success-verify"
                   onPress={handleVerify}
                   disabled={loading}
                   style={{ backgroundColor: theme.primary, padding: 14, borderRadius: 12, alignItems: 'center' }}>
@@ -144,6 +147,7 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
         )}
 
         <TouchableOpacity
+          testID="reg-success-download-contract"
           onPress={downloadContract}
           disabled={contractLoading}
           style={{ width: '100%', backgroundColor: theme.primary, padding: 16, borderRadius: 12, alignItems: 'center', marginBottom: 12, flexDirection: 'row', justifyContent: 'center' }}>
@@ -157,7 +161,8 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        <TouchableOpacity
+          testID="reg-success-done"
           onPress={() => {
             if (typeof onDone === 'function') {
               onDone();
