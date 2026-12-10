@@ -44,6 +44,10 @@ const STEP_UP_ROUTES: Array<{ verb: string; path: string }> = [
   { verb: 'DELETE', path: '/insurance/companies/:companyId/networks/:networkId' },
   { verb: 'POST', path: '/insurance/companies/:companyId/networks' },
   { verb: 'POST', path: '/insurance/networks/:networkId/rules' },
+  // SEC-4: gateway refund/capture endpoints (payments + moyasar controllers).
+  { verb: 'POST', path: '/payments/refund/:txn' },
+  { verb: 'POST', path: '/payments/capture/:txn' },
+  { verb: 'POST', path: '/moyasar/payments/:moyasarId/refund' },
 ];
 
 type Ctor = { prototype: Record<string, unknown>; name: string };

@@ -20,6 +20,17 @@ describe('Moyasar calls time out', () => {
     const model: any = {
       findOne: jest.fn(async () => payment),
       create: jest.fn(),
+      // SEC-4: atomic cap reservation + rollback, applied to the fake row.
+      findOneAndUpdate: jest.fn(async () => {
+        if (!payment) return null;
+        payment.refunded_amount = (payment.refunded_amount || 0) + 50;
+        payment.status = payment.refunded_amount >= payment.amount ? 'refunded' : 'partially_refunded';
+        return payment;
+      }),
+      updateOne: jest.fn(async () => {
+        if (payment) { payment.refunded_amount = Math.max(0, (payment.refunded_amount || 0) - 50); payment.status = 'paid'; }
+        return {};
+      }),
     };
     return { svc: new MoyasarService(model, {} as any, { emit: jest.fn() } as any), model };
   }
