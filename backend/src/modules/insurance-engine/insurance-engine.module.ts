@@ -1144,6 +1144,7 @@ export class FinanceCoreController {
   /** Internal hook: record commission when an order/booking is paid. */
   @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
   @Post('ledger/accrue') accrue(@Body() b: AccrueDto) { return this.finance.accrue(b); }
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('ledger/provider/summary') providerSummary(@CurrentUser() u: any) { return this.finance.providerSummary(u.id); }
 }
 

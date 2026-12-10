@@ -51,6 +51,7 @@ export class AdminController {
    * points paid out, top referrers, and the latest invites — all from the
    * real referral_invites / loyalty_transactions collections.
    */
+  @RequirePermissions(Permission.CRM_READ)
   @Get('referrals/report')
   async referralReport() {
     const invites = this.connection.db.collection('referral_invites');
@@ -112,6 +113,7 @@ export class AdminController {
   }
 
   /** Loyalty program overview: balances, tiers, top earners, latest movements. */
+  @RequirePermissions(Permission.CRM_READ)
   @Get('loyalty/overview')
   async loyaltyOverview() {
     const accounts = this.connection.db.collection('loyalty_accounts');
@@ -154,6 +156,7 @@ export class AdminController {
    * identity/status, registered devices, request history (appointments),
    * provider profile-change audit (deltas). All live DB reads.
    */
+  @RequirePermissions(Permission.USER_READ)
   @Get('users/:userId/overview')
   async userOverview(@Param('userId') userId: string, @Query('days') daysQ?: string): Promise<any> {
     // Users are addressed by uuid `id`; fall back to legacy Mongo `_id` (never throws).
@@ -305,6 +308,7 @@ export class AdminController {
     sendReportsCsv(res, 'users', rows);
   }
 
+  @RequirePermissions(Permission.USER_READ)
   @Get('users')
   async listUsers(
     @Query('page') page = '1',
@@ -358,6 +362,7 @@ export class AdminController {
   }
 
   /** Per-role counts for the dashboard filter chips (patients/doctors/…). */
+  @RequirePermissions(Permission.USER_READ)
   @Get('users/stats')
   async userStats() {
     const rows = await this.userModel.aggregate([
@@ -381,6 +386,7 @@ export class AdminController {
 
   // ── Sub-admin management (owner-only) ────────────────────────
 
+  @RequirePermissions(Permission.USER_READ)
   @Get('sub-admins')
   async listSubAdmins(@CurrentUser() by: any) {
     this.assertOwner(by, await this.resolveUser(by));

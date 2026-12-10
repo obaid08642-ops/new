@@ -504,10 +504,12 @@ export class AdminNotificationCenterController {
   constructor(private readonly svc: AdminNotificationCenterService) {}
 
   /** Available segments + audience sizes */
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('segments')
   segments() { return this.svc.segmentCounts(); }
 
   /** Overall analytics: delivery/open/CTR (30 days) */
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('stats/overview')
   statsOverview() { return this.svc.overviewStats(); }
 
@@ -522,12 +524,14 @@ export class AdminNotificationCenterController {
   createCampaign(@CurrentUser() admin: any, @Body() body: CreateCampaignDto) { return this.svc.createCampaign(String(admin?.id), body); }
 
   /** List campaigns (paginated) */
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('campaigns')
   listCampaigns(@Query('page') page?: string, @Query('limit') limit?: string) {
     return this.svc.listCampaigns(parseInt(page || '1'), parseInt(limit || '20'));
   }
 
   /** Campaign detail + engagement stats */
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('campaigns/:id')
   getCampaign(@Param('id') id: string) { return this.svc.getCampaign(id); }
 

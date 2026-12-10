@@ -61,6 +61,7 @@ export class LegalEnterpriseController {
   verifyArchive(@Param('id') id: string) { return this.svc.verifyArchive(id); }
 
   // ── Commission history ────────────────────────────────────────────────
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('admin/finance/commission-history')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -69,6 +70,7 @@ export class LegalEnterpriseController {
   }
 
   // ── Full admin audit log ───────────────────────────────────────────────
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('admin/audit-log')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -147,6 +149,7 @@ export class LegalEnterpriseController {
   }
 
   // ── Version comparison ─────────────────────────────────────────────────
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('admin/legal/policy/:key/diff')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

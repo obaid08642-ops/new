@@ -106,6 +106,7 @@ export class NabdExtensionsController {
     return this.svc.rankProviders(parseFloat(lat), parseFloat(lng), type || 'pharmacy');
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('provider/fraud-alerts')
   @Roles(UserRole.ADMIN)
   async getFraudAlerts() {
@@ -173,6 +174,7 @@ export class NabdExtensionsController {
   // MODULE 5: ANALYTICS, ADS & CORPORATES
   // ==========================================
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('admin/analytics/heatmaps')
   @Roles(UserRole.ADMIN)
   async getHeatmaps() {

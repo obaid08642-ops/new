@@ -705,6 +705,7 @@ export class ProviderOnboardingController {
   }
 
   /** Admin: the stored signed contract (newest version) for a moderation account or profile, with the version list. */
+  @RequirePermissions(Permission.FACILITY_READ)
   @UseGuards(JwtAuthGuard) @Get('admin/contracts/:id')
   @Roles(UserRole.ADMIN)
   async adminContract(@CurrentUser() u: any, @Param('id') id: string, @Query('lang') lang?: string) {
@@ -718,6 +719,7 @@ export class ProviderOnboardingController {
   }
 
   /** Admin: the same facts without the PDF (the provider page shows them as soon as it opens). */
+  @RequirePermissions(Permission.FACILITY_READ)
   @UseGuards(JwtAuthGuard) @Get('admin/contracts/:id/meta')
   @Roles(UserRole.ADMIN)
   async adminContractMeta(@CurrentUser() u: any, @Param('id') id: string) {

@@ -32,6 +32,7 @@ export class BansController {
     return this.bansService.unban(type, value);
   }
 
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   getBans() {
     return this.bansService.getBans();

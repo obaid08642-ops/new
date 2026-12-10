@@ -150,12 +150,14 @@ export class OrdersController {
   }
 
   // Admin
+  @RequirePermissions(Permission.ORDER_READ)
   @Get()
   @Roles(UserRole.ADMIN)
   list(@Query('state') state: OrderState, @Query('search') search: string) {
     return this.svc.listAll(state, search);
   }
 
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('admin/escalated')
   @Roles(UserRole.ADMIN)
   escalated() {

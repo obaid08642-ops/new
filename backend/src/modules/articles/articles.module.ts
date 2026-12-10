@@ -190,7 +190,9 @@ export class ArticlesPublicController {
 export class ArticlesAdminController {
   constructor(private svc: ArticlesService, private doctorSvc: DoctorArticlesService) {}
 
+  @RequirePermissions(Permission.CMS_EDIT)
   @Get() list(@Query('status') status?: string) { return this.svc.adminList(status); }
+  @RequirePermissions(Permission.CMS_EDIT)
   @Get(':id') one(@Param('id') id: string) { return this.svc.adminOne(id); }
   @RequirePermissions(Permission.CMS_EDIT)
   @Post() create(@Body() body: CreateDto) { return this.svc.create(body); }

@@ -9,6 +9,7 @@
  * (already registered by their owning modules) — no re-registration here.
  */
 import { clientIp } from '../../common/client-ip';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { billingKindOf, transactionKinds } from '../../common/booking-kind';
 import { ensureInvoiceUniqueIndex } from './invoice-key';
 import { riyadhParts } from '../../common/riyadh-clock';
@@ -840,6 +841,7 @@ export class BillingController {
   }
 
   /** Admin: list recent invoices. */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('admin/list')
   @Roles(UserRole.ADMIN)
   adminInvoices(@Query('limit') limit?: string) {

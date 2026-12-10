@@ -3,6 +3,7 @@
  * so ChatGateway never imports a provider through this module file.
  */
 import { ChatGateway } from './chat.gateway';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { SendMessageDto, CreateDirectDto, CreateGroupDto, CreateBookingDto, MarkReadDto, EditMessageDto, AddReactionDto, AddParticipantDto} from './chat.dto';
 import { ChatService } from './chat.service';
 import { EMERGENCY_LINE } from './consultation-window';
@@ -92,6 +93,7 @@ export class ChatController {
   }
 
   /** Admin console: all threads with message counts (role-gated). */
+  @RequirePermissions(Permission.SUPPORT_MANAGE)
   @Get('admin/threads')
   @Roles(UserRole.ADMIN)
   async adminThreads(@Query('page') page = 1, @Query('limit') limit = 30, @Query('q') q?: string) {

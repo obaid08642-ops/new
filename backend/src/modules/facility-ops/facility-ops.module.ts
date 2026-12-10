@@ -1,4 +1,5 @@
 import { Module, Injectable, Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, BadRequestException, NotFoundException, ForbiddenException, Optional } from '@nestjs/common';
+import { stampMarketFields } from '../markets/market-scope';
 import { CreateShiftDto, CreateAnnouncementDto, CreateResourceDto, UpdateResourceDto, CreateWardDto, AdmitDto, CheckInDto, BookSurgeryDto, DischargeDto, UpdateShiftDto} from './facility-ops.dto';
 import { InjectModel, InjectConnection, MongooseModule } from '@nestjs/mongoose';
 import { Model, Connection, Types } from 'mongoose';
@@ -600,6 +601,7 @@ export class FacilityCommsController {
       if (recipients.length) {
         const now = new Date();
         await this.conn.db.collection('provider_notifications').insertMany(recipients.map((rid: string) => ({
+          ...stampMarketFields({}),
           id: uuid(),
           provider_account_id: rid,
           type: 'admin_message',

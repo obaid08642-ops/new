@@ -1,4 +1,5 @@
 import { postWalletEntry, WalletInsufficientError } from '../../common/wallet-ledger';
+import { stampMarketFields } from '../markets/market-scope';
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, Inject } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Model, Connection } from 'mongoose';
@@ -412,7 +413,7 @@ export class NabdExtensionsService {
 
       // Notify admins so a human reassigns the order to another pharmacy
       try {
-        await (this.orderModel as any).db.collection('notifications').insertOne({
+        await (this.orderModel as any).db.collection('notifications').insertOne({ ...stampMarketFields({}),
           id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           role: 'admin',
           title_key: 'تجاوز مهلة استجابة الصيدلية',

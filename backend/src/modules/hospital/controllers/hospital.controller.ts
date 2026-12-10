@@ -102,6 +102,7 @@ export class HospitalController {
 export class AdminFacilityController {
   constructor(private readonly hospitalService: HospitalService) {}
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('invitations')
   async invitations(@Query() q: AdminFacilityQueryDto) {
     return this.hospitalService.adminListInvitations({ status: q.status, facility_id: q.facility_id, limit: q.limit });
@@ -113,6 +114,7 @@ export class AdminFacilityController {
     return this.hospitalService.cancelInvitation(user.id, id, user, true);
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('memberships')
   async memberships(@Query() q: AdminFacilityQueryDto) {
     return this.hospitalService.adminListMemberships({ facility_id: q.facility_id, limit: q.limit });

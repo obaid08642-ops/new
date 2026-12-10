@@ -26,6 +26,7 @@ export class AdminCrmController {
     private readonly finance: FinanceSuiteService,
   ) {}
 
+  @RequirePermissions(Permission.USER_READ)
   @Get('patients')
   async searchPatients(@Query('q') q?: string, @Query('page') page = '1', @Query('limit') limit = '25') {
     const p = Math.max(1, parseInt(page, 10) || 1);

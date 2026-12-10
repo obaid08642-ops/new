@@ -84,6 +84,7 @@ export class ReturnsController {
 export class AdminReturnsController {
   constructor(private readonly returnsService: ReturnsService) {}
 
+  @RequirePermissions(Permission.ORDER_REFUND)
   @Get()
   list(@Query('status') status?: string) {
     return this.returnsService.adminList(status);

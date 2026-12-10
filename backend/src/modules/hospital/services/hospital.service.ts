@@ -1,4 +1,5 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { stampMarketFields } from '../../markets/market-scope';
 import { Optional, Injectable, BadRequestException, UnauthorizedException, NotFoundException, ConflictException } from '@nestjs/common';
 import { isEmail } from 'class-validator';
 import { InjectModel } from '@nestjs/mongoose';
@@ -246,7 +247,7 @@ export class HospitalService {
       if (clinical) {
         const accId = createdUser.id; // same id for login user and provider account, as provider onboarding does
         // P3.0b: link to the login identity; the credential stays on users.
-        await db.collection('provider_accounts').insertOne({
+        await db.collection('provider_accounts').insertOne({ ...stampMarketFields({}),
           id: accId, user_id: createdUser.id, email, provider_type: clinical.ptype,
           status: 'email_verified', email_verified: true,
           // raw insert: set what the ProviderAccount schema defaults would
@@ -254,7 +255,7 @@ export class HospitalService {
           status_history: [{ from: '', to: 'email_verified', by_user_id: hospitalId, by_role: 'facility', at: new Date() }],
           createdAt: new Date(), updatedAt: new Date(),
         });
-        await db.collection('provider_profiles').insertOne({
+        await db.collection('provider_profiles').insertOne({ ...stampMarketFields({}),
           // raw insert: the unique `id` (and other schema defaults) are not applied — without an id the
           // second sub-account collided on the unique index (409)
           id: randomUUID(), phones: [], enabled_modules: [], commission_rate: DEFAULT_COMMISSION_PERCENT, has_own_delivery: false,

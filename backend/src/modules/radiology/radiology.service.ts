@@ -1,4 +1,5 @@
 import { MAX_SLOT_CAPACITY, confirmSeat, ensureSeatIndex, releaseSeat, reserveSeat, slotCapacityOf, slotStartOf, type SeatBookingStatus } from '../labs/lab-slot-seats';
+import { stampMarketFields } from '../markets/market-scope';
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
@@ -544,7 +545,7 @@ export class RadiologyOpsService {
         requested_changes: { settings_key: 'radiology_schedule', value },
         status: 'pending', createdAt: new Date(), updatedAt: new Date(),
       };
-      await this.conn.collection('provider_deltas').insertOne(delta as any);
+      await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
       return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target: 'settings' } };
     }
     if (!String(body?.name_en || body?.name_ar || '').trim()) throw new BadRequestException('name_required');

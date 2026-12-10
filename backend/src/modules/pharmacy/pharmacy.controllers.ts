@@ -197,6 +197,7 @@ export class AdminPharmacyController {
   }
   // Master spec: admin audit trail for provider unit-price overrides on offers.
   // P13-R3: CSV export of the same filtered history (the JSON list below stays).
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('price-overrides/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="price-overrides.csv"')
@@ -231,6 +232,7 @@ export class AdminPharmacyController {
     ].map(cell).join(','));
     return [header, ...lines].join('\n');
   }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('price-overrides') async priceOverrides(@Query() q: any) {
     const col = (this.allocs as any).orders.db.collection('pharmacy_price_override_audit');
     const filter: any = {};
@@ -302,6 +304,7 @@ export class ProviderBroadcastController {
 export class AdminFulfillmentPolicyController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
   private get col() { return this.conn.collection('pharmacy_fulfillment_policies'); }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get() list(): Promise<any[]> { return this.col.find({ provider_account_id: null }, { projection: { _id: 0 } }).toArray(); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('cod') async setCod(@CurrentUser() u: any, @Body() b: SetCodPolicyDto): Promise<any> {
@@ -346,6 +349,7 @@ export class AdminBroadcastController {
   }
 
   /** Admin monitor list (broadcast-monitor.tsx). */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get()
   async list(@Query('limit') limit?: string) {
     return this.bc.adminList(Math.min(Math.max(Number(limit) || 50, 1), 200));
@@ -418,7 +422,9 @@ export class AdminShortageController {
   constructor(private svc: PharmacyShortageService) {}
   @RequirePermissions(Permission.CATALOG_SHORTAGE_DECIDE)
   @Post() create(@CurrentUser() u: any, @Body() b: CreateDto2) { return this.svc.createByAdmin(u, b); }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get() list(@CurrentUser() u: any, @Query('status') st?: string) { return this.svc.list(u, st); }
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get('dashboard') getDashboard(@CurrentUser() u: any) { return this.svc.getShortageDashboard(u); }
   @RequirePermissions(Permission.CATALOG_SHORTAGE_DECIDE)
   @Post(':id/mark') markShortage(@CurrentUser() u: any, @Param('id') medicineId: string, @Body() b: MarkShortageDto) { return this.svc.adminMarkShortage(u, medicineId, b); }

@@ -46,6 +46,7 @@ export class ObservabilityController {
   }
 
   /** 20.5 — the objectives, so the same numbers drive the alert and the doc. */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @UseGuards(JwtAuthGuard)
   @Get('slos')
   @Roles(UserRole.ADMIN)

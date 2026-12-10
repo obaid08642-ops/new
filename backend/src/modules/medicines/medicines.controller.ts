@@ -217,6 +217,7 @@ export class MedicinesController {
   }
 
   /** Admin: list image suggestions */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/image-suggestions')
   @Roles(UserRole.ADMIN)
   imageSuggestions(@Query('status') status?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
@@ -268,6 +269,7 @@ export class MedicinesController {
   }
 
   /** Admin: the closed lists the ingredients review form offers (INN table, dosage forms, routes, strength units). Admin-only. */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/ingredients/vocab')
   @Roles(UserRole.ADMIN)
   ingredientsVocab() {
@@ -275,6 +277,7 @@ export class MedicinesController {
   }
 
   /** Admin: unified change-request inbox (all types) */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/change-requests')
   @Roles(UserRole.ADMIN)
   changeRequests(@Query('status') status?: string, @Query('type') type?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
@@ -385,6 +388,7 @@ export class MedicinesController {
   }
 
   /** Admin: sales & shortage analytics for the catalog screen. */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/reports')
   @Roles(UserRole.ADMIN)
   adminReports() {
@@ -513,6 +517,7 @@ export class MedicinesController {
     return this.svc.createManualEntry(body, user.id, user.role);
   }
 
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/pending-review')
   @Roles(UserRole.ADMIN)
   pendingLegacyDisabled(): never {

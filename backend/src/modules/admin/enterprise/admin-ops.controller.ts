@@ -45,6 +45,7 @@ export class AdminOpsController {
     };
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('queues/:name/jobs')
   async jobs(@Param('name') name: string, @Query('state') state = 'failed', @Query('start') start = '0', @Query('end') end = '19') {
     const s = Math.max(0, parseInt(start as any, 10) || 0);

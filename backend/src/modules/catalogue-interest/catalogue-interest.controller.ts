@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards, BadRequestException } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { CurrentUser, JwtAuthGuard, Roles, SelfService } from '../../common/auth.guard';
@@ -38,6 +39,7 @@ export class CatalogueInterestController {
 export class AdminCatalogueInterestController {
   constructor(private readonly svc: CatalogueInterestService) {}
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get()
   demand(@Query('service_type') type?: string) { return this.svc.demand(type ? typeOf(type) : undefined); }
 }

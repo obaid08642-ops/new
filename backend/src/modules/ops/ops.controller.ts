@@ -1,4 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
@@ -39,6 +40,7 @@ export class OpsController {
   }
 
   /** B3: actionable alerts — stuck orders past the SLA threshold and failed payments. */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('alerts')
   async alerts() {
     const stuckMin = await opsStuckMinutes(this.conn);
@@ -55,6 +57,7 @@ export class OpsController {
     };
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('overview')
   async overview() {
     const day = new Date().toISOString().slice(0, 10);
@@ -142,6 +145,7 @@ export class OpsController {
   }
 
   /** Unified request feed across every pipeline, normalized + late/problem flags. */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('requests')
   async requests(@Query('kind') kind?: string, @Query('limit') limit?: string) {
     const lim = Math.min(Math.max(parseInt(limit || '30') || 30, 1), 100);
@@ -187,6 +191,7 @@ export class OpsController {
    * R6-8: per-domain service metrics from live data — pharmacy fill rate +
    * avg quote time, consultation no-shows, nursing visits by state.
    */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('domain-metrics')
   async domainMetrics() {
     const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
@@ -245,6 +250,7 @@ export class OpsController {
    * R6-8: live orders with coordinates for the ops map (active bookings only,
    * capped for render). Coordinate-less rows still appear with city only.
    */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('live-map')
   async liveMap(@Query('limit') limit?: string) {
     // Kill switch: serve the static degraded answer (no realtime markers,
@@ -293,6 +299,7 @@ export class OpsController {
   }
 
   /** Traffic for a specific day (up to 14 days back). */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('traffic')
   async traffic(@Query('date') date?: string) {
     const day = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date! : new Date().toISOString().slice(0, 10);

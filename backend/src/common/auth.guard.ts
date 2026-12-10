@@ -14,6 +14,7 @@ import { resolveEffectivePermissions } from './effective-permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { setLogUser } from './structured-logger';
+import { currentMarketContext } from '../modules/markets/market-context';
 
 /**
  * Compatibility hook for RBAC mutation handlers. Effective permissions are no
@@ -307,9 +308,15 @@ export class JwtAuthGuard implements CanActivate {
       }
     }
 
-    // Ownership Isolation check
+    // Ownership Isolation check. SEC-3: the plain built-in admin role grants nothing (owner decision 29), so an
+    // admin bypasses ownership only when they actually hold a permission (custom role / direct grant / owner);
+    // super_admin always may. A permissionless admin is treated like any other non-owner.
     const ownershipOptions = this.reflector.getAllAndOverride<OwnershipOptions>(CHECK_OWNERSHIP_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (ownershipOptions && payload.role !== UserRole.SUPER_ADMIN && payload.role !== UserRole.ADMIN) {
+    let ownershipBypass = payload.role === UserRole.SUPER_ADMIN;
+    if (!ownershipBypass && ownershipOptions && payload.role === UserRole.ADMIN) {
+      ownershipBypass = (await resolveEffectivePermissions(this.connection, payload).catch(() => [])).length > 0;
+    }
+    if (ownershipOptions && !ownershipBypass) {
       const resourceId = req.params[ownershipOptions.paramName || 'id'] ||
                          req.query[ownershipOptions.paramName || 'id'] ||
                          req.body?.[ownershipOptions.paramName || 'id'];
@@ -342,6 +349,31 @@ export class JwtAuthGuard implements CanActivate {
             throw new ForbiddenException('Access denied: You do not own this resource');
           }
         }
+      }
+    }
+
+    // SEC-3 market binding: an authenticated account writes in ITS market, not in whatever market the client
+    // header names. The X-Market hint stays for anonymous catalogue browsing and for permission-gated admin
+    // surfaces; for a patient/provider/guest write, a known account market that differs from the resolved
+    // context is refused instead of stamping child rows into the wrong market (where scoped reads then hide
+    // them). Legacy accounts with no stamped market are not blocked (backfill stamps them); reads are not
+    // bound, so cross-market catalogue browsing keeps working. Auth routes are exempt: signing in and guest
+    // conversion are how an account acquires its market in the first place.
+    const marketCtx = currentMarketContext();
+    const method = String((req as any).method || 'GET').toUpperCase();
+    const reqPath = String((req as any).path || (req as any).originalUrl || (req as any).url || '').split('?')[0];
+    if (marketCtx && subjectId && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+      && payload?.role !== UserRole.ADMIN && payload?.role !== UserRole.SUPER_ADMIN
+      && payload?.scope !== 'impersonation' && !/\/auth\//.test(reqPath)) {
+      let accountMarket: unknown;
+      try {
+        const row: any = await this.connection.collection(payload?.scope === 'provider' ? 'provider_accounts' : 'users')
+          .findOne({ id: subjectId }, { projection: { market_id: 1 } });
+        accountMarket = row?.market_id;
+      } catch { accountMarket = undefined; }
+      if (typeof accountMarket === 'string' && accountMarket && accountMarket !== marketCtx.market_id) {
+        await this.auditBlocked(subjectId, reqPath, 'market_mismatch').catch(() => undefined);
+        throw new ForbiddenException('market_mismatch');
       }
     }
 

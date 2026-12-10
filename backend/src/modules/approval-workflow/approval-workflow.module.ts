@@ -372,6 +372,7 @@ export class ApprovalWorkflowController {
     return this.svc.listMyRequests(u.id);
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('requests/pending')
   @Roles(UserRole.ADMIN)
   pending() {

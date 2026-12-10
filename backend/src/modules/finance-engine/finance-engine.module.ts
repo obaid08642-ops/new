@@ -1555,6 +1555,7 @@ export class AdminFinanceEngineController {
   ) {}
 
   /** Financial reports: daily/weekly/monthly (S16). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('reports/summary')
   reportSummary(@Query('period') period?: string, @Query('from') from?: string, @Query('to') to?: string) {
     const p = period === 'weekly' || period === 'monthly' ? period : 'daily';
@@ -1568,6 +1569,7 @@ export class AdminFinanceEngineController {
     return this.commissions.setRule(u.id, { ...b });
   }
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('commission-rules/history')
   commissionHistory(): Promise<any[]> {
     return this.commissions.history();
@@ -1582,6 +1584,7 @@ export class AdminFinanceEngineController {
   }
 
   /** Maker-checker queue (S14). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('approvals')
   pendingApprovals(): Promise<any[]> {
     return this.approvals.listPending();
@@ -1654,12 +1657,14 @@ export class AdminFinanceEngineController {
   }
 
   /** Duplicate-payment scan for a booking (S15). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('fraud/duplicate-payments/:bookingId')
   dupScan(@Param('bookingId') bookingId: string) {
     return this.fraud.detectDuplicatePayments(bookingId);
   }
 
   /** Provider balance inspector (admin view incl. negative balances, S9). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('provider-balance/:providerId')
   inspectProvider(@Param('providerId') providerId: string) {
     return this.ledger.providerBalance(providerId);

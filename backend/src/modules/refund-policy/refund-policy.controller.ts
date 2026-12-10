@@ -41,6 +41,7 @@ export class PublicRefundPolicyController {
 export class AdminRefundPolicyController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
 
+  @RequirePermissions(Permission.ORDER_REFUND)
   @Get()
   async get(): Promise<any> {
     const doc: any = await this.conn.collection('system_configs').findOne({ key: 'refund_policy' }, { projection: { _id: 0, value: 1 } });

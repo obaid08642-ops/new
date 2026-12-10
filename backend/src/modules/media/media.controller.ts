@@ -14,6 +14,8 @@ import { isConsultationThread } from '../chat/chat.service';
 import { MediaCleanupService } from './media-cleanup.service';
 import { MEDIA_PURPOSE_TO_UPLOAD, UploadSecurityService } from '../storage/upload-security.service';
 import { FilePendingScanException, PENDING_PREFIX, isPendingKey, isUnscanned } from '../storage/pending-scan';
+import { Permission } from '../../common/permissions';
+import { hasEffectivePermission } from '../../common/effective-permissions';
 
 @Controller('media')
 @SelfService()
@@ -169,7 +171,10 @@ export class MediaController {
     if (!keyStr) {
       throw new BadRequestException('key is required');
     }
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    // SEC-3: deleting another account's media (or any object by key) needs the media.delete permission;
+    // the plain built-in admin role grants nothing (owner decision 29). The owner still deletes their own file.
+    const isAdmin = user?.role === UserRole.SUPER_ADMIN
+      || ((user?.role === UserRole.ADMIN) && await hasEffectivePermission(this.connection, user, Permission.MEDIA_DELETE).catch(() => false));
     const asset: any = /^[0-9a-f-]{36}$/i.test(keyStr) ? await this.assets.findOne({ id: { $eq: keyStr } }).lean() : null;
     if (asset) {
       if (!isAdmin && asset.owner_id !== user?.id) throw new ForbiddenException('not_owner');

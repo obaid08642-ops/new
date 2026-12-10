@@ -59,12 +59,14 @@ export class ProvidersController {
     return this.svc.adminCreate(body, admin);
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('admin/all')
   @Roles(UserRole.ADMIN)
   adminAll(@Query('type') type: ProviderType, @Query('status') status: ProviderStatus, @Query('search') search: string) {
     return this.svc.listAll(type, status, search);
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('admin/pending')
   @Roles(UserRole.ADMIN)
   pending() {

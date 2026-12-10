@@ -171,6 +171,7 @@ export class ProviderAdminController {
     private readonly processor: ProviderImageProcessorService,
     @Optional() @InjectConnection() private readonly conn?: Connection,
   ) {}
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get() list(@CurrentUser() u: any, @Query() q: any): Promise<any> { return this.svc.list(u, q); }
   // FP-A-39 (E-14): providers CSV export — declared before ':id' so 'export' is
   // not captured as an account id. Same filters as the list, paged through
@@ -211,13 +212,17 @@ export class ProviderAdminController {
   }
   // Full provider file by USER id (users-management "عرض الملف" — the admin clicks
   // any provider user and must see every registration detail, same as moderation).
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('by-user/:userId') byUser(@CurrentUser() u: any, @Param('userId') userId: string) { return this.svc.detailByUser(u, userId); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('license-expiry') licenseExpiry(@CurrentUser() u: any, @Query() q: LicenseExpiryQueryDto) { return this.svc.licenseExpiryList(u, q); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('provider-deltas') getDeltas(@CurrentUser() u: any) { return this.svc.listDeltas(u); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post('provider-deltas/:id/approve') approveDelta(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.approveDelta(u, id); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post('provider-deltas/:id/reject') rejectDelta(@CurrentUser() u: any, @Param('id') id: string, @Body() body: RejectDeltaDto) { return this.svc.rejectDelta(u, id, body); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get(':id') detail(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.detail(u, id); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post(':id/approve') approve(@CurrentUser() u: any, @Param('id') id: string, @Body() body: ApproveDto) { return this.svc.approve(u, id, body); }
@@ -252,6 +257,7 @@ export class ProviderAdminController {
     return this.processor.retryFailedJobs(id);
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get(':id/image-logs')
   async getImageLogs(@Param('id') id: string) {
     return this.processor.getImageLogs(id);
@@ -579,6 +585,7 @@ export class ProviderServiceOffersController {
 @Roles(UserRole.ADMIN)
 export class AdminServiceOffersController {
   constructor(private readonly svc: ProviderServiceOffersService) {}
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get(':vertical') view(@Param('vertical') vertical: string, @Query('service_id') serviceId?: string, @Query('provider_account_id') providerAccountId?: string) {
     return this.svc.adminView(vertical, { service_id: serviceId, provider_account_id: providerAccountId });
   }
@@ -621,6 +628,7 @@ export class AdminMatchingController {
     private readonly assignment: AssignmentStrategyService,
   ) {}
   // Run matching for a request without modifying state
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('preview/:requestId') preview(@CurrentUser() u: any, @Param('requestId') id: string, @Query('limit') limit?: string) {
     return this.matching.matchForRequest(id, parseInt(limit || '10', 10) || 10);
   }
@@ -640,6 +648,7 @@ export class AdminMatchingController {
     return this.assignment.manualAssign(u, rid, pid);
   }
   // List attempts for a request
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('attempts/:requestId') attempts(@CurrentUser() u: any, @Param('requestId') id: string) {
     return this.assignment.listAttempts(u, id);
   }

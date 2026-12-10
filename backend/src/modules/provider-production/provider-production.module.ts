@@ -14,6 +14,7 @@
  * 12. PATCH  /provider/profile/availability          round-trip كامل
  */
 import { listCrmRecords, mergeCrm, readCrm } from './crm-store';
+import { stampMarketFields } from '../markets/market-scope';
 import { nextClaimStatus } from '../../common/claim-state';
 import {
   Module, Controller, Get, Post, Patch, Put, Delete, Param, Body, Query, UseGuards,
@@ -404,7 +405,7 @@ export class ProviderProductionService {
       createdAt: now,
       updatedAt: now,
     };
-    await this.conn.collection('outbound_referrals').insertOne(row as any);
+    await this.conn.collection('outbound_referrals').insertOne({ ...stampMarketFields(row), ...row } as any);
     return { ...row, _id: undefined };
   }
   async referralNetwork(user: any) {
@@ -448,7 +449,7 @@ export class ProviderProductionService {
       original_price: original, discounted_price: discounted, start_date: start, end_date: end,
       target_parameters: body?.target_parameters || {}, status: 'pending_review', createdAt: now, updatedAt: now,
     };
-    await this.conn.collection('promotioncampaigns').insertOne(row as any);
+    await this.conn.collection('promotioncampaigns').insertOne({ ...stampMarketFields(row), ...row } as any);
     return { ...row, _id: undefined };
   }
   // ═══ 9. Facility shifts — full CRUD handled in facility-ops (PATCH/DELETE added there) ═══

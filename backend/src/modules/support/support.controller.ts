@@ -29,6 +29,7 @@ export class SupportController {
   @Post('requests/:id/reply') reply(@CurrentUser() u: any, @Param('id') id: string, @Body() b: ReplyDto) { return this.svc.reply(u, id, b.message, { internal: b.internal === true }); }
 
   // Admin endpoints — M5: role-restricted (was open to any authenticated user)
+  @RequirePermissions(Permission.SUPPORT_MANAGE)
   @Get('admin/requests') @Roles(UserRole.ADMIN) adminList(@Query('status') status?: string, @Query('breached') breached?: string) { return this.svc.adminList(status, { breached: breached === '1' || breached === 'true' }); }
   // FP-A-39 (E-14): tickets CSV export — same status filter as the list above,
   // served through svc.adminList (its 200-row cap applies, as on the page).
@@ -76,6 +77,7 @@ export class SupportController {
   }
 
   // P6.x-13: admin-managed FAQs.
+  @RequirePermissions(Permission.SUPPORT_MANAGE)
   @Get('admin/faqs') @Roles(UserRole.ADMIN) faqsAdmin(): Promise<any[]> { return this.svc.listFaqsAdmin(); }
   @RequirePermissions(Permission.CMS_EDIT)
   @Post('admin/faqs') @Roles(UserRole.ADMIN) upsertFaq(@Body() b: FaqUpsertDto) { return this.svc.upsertFaq(b); }

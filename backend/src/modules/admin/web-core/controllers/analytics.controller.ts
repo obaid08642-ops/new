@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../../../common/permissions';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { HeatmapData } from '../schemas/heatmap-data.schema';
@@ -34,6 +35,7 @@ export class AnalyticsController {
     cells.set(key, cell);
   }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Roles(UserRole.ADMIN)
   @Get('heatmaps')
   async getHeatmaps() {

@@ -418,6 +418,7 @@ Use null for any field not clearly visible. Do not guess.`;
 export class AdminInsuranceClaimsController {
   constructor(private readonly svc: InsuranceService) {}
 
+  @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Get() list(@Query('status') status?: string) { return this.svc.adminClaims(status); }
 
   @StepUp()
@@ -508,6 +509,7 @@ export class InsuranceController {
    * Admin directory: ALL companies (active + disabled) with their tier networks
    * embedded — powers the admin insurance-companies management screen.
    */
+  @RequirePermissions(Permission.INSURANCE_MANAGE)
   @Get('companies/all')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   async allCompanies() {

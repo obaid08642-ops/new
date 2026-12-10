@@ -239,6 +239,7 @@ export class RadiologyController {
     return this.svc.confirmPreparation(id, user);
   }
 
+  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
@@ -254,6 +255,7 @@ export class RadiologyController {
   }
 
   // --- Admin Catalog CRUD ---
+  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')

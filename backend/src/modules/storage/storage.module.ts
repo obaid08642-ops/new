@@ -15,6 +15,8 @@ import { ClamavService } from './clamav.service';
 import { logEvent } from '../../common/structured-logger';
 import { PendingScanService } from './pending-scan.service';
 import { FilePendingScanException, PENDING_PREFIX, assertScanned, isPendingKey, isUnscanned } from './pending-scan';
+import { Permission } from '../../common/permissions';
+import { hasEffectivePermission } from '../../common/effective-permissions';
 
 export enum StorageBackend { BASE64 = 'base64', S3 = 's3', CLOUDINARY = 'cloudinary', SUPABASE = 'supabase' }
 
@@ -132,13 +134,16 @@ class S3R2Adapter implements StorageAdapter {
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf']);
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB hard cap per file at base64 layer
 
-/** Staff who review private documents (licences, KYC) besides their owner. super_admin was refused before. */
-const STAFF_READERS = new Set(['admin', 'super_admin']);
+/**
+ * SEC-3: a private document (licence, KYC, medical file) is readable by its owner, accounts it is shared with,
+ * the owner/super_admin, or a staff account holding the document.read permission (custom role or direct grant).
+ * The plain built-in admin role grants nothing (owner decision 29), so role alone no longer opens private files.
+ */
 function canRead(o: { visibility?: string; owner_account_id: string; shared_with?: string[] }, requester: { id: string; role?: string }) {
   return o.visibility === 'public_read'
     || o.owner_account_id === requester.id
     || (Array.isArray(o.shared_with) && o.shared_with.includes(requester.id))
-    || STAFF_READERS.has(String(requester.role || '').toLowerCase());
+    || String(requester.role || '').toLowerCase() === 'super_admin';
 }
 
 @Injectable()
@@ -377,10 +382,18 @@ export class StorageService {
   }
 
   /** Fetch object — enforces owner_account_id privacy unless visibility=public_read. */
+  private async staffMayRead(requester: { id: string; role?: string }): Promise<boolean> {
+    const role = String(requester?.role || '').toLowerCase();
+    if (role !== 'admin' && role !== 'super_admin') return false;
+    const db: any = (this.model as any).db;
+    if (!db?.collection) return role === 'super_admin';
+    return hasEffectivePermission(db, requester, Permission.DOCUMENT_READ).catch(() => false);
+  }
+
   async read(id: string, requester: { id: string; role?: string }) {
     const o = await this.model.findOne({ id, deleted: false });
     if (!o) throw new NotFoundException();
-    if (!canRead(o, requester) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
+    if (!canRead(o, requester) && !(await this.staffMayRead(requester)) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
     // a file that has not been scanned is not opened by anyone: not its owner, not staff
     if (isUnscanned(o.scan_status) || isPendingKey(o.external_key)) throw new FilePendingScanException();
     const data = await this.adapter.get(o);
@@ -422,7 +435,7 @@ export class StorageService {
   async signedUrl(id: string, requester: { id: string; role?: string }) {
     const o: any = await this.model.findOne({ id, deleted: false });
     if (!o) throw new NotFoundException();
-    if (!canRead(o, requester) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
+    if (!canRead(o, requester) && !(await this.staffMayRead(requester)) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
     if (isUnscanned(o.scan_status) || isPendingKey(o.external_key)) throw new FilePendingScanException();
 
     // Cloudinary-hosted: build signed delivery URL
