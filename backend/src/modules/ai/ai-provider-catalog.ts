@@ -105,3 +105,41 @@ export function providerHttpErrorCode(providerKey: string, status: number): stri
   if (status === 401 || status === 403) return 'ai_provider_auth_failed';
   return `${providerKey}_http_${status}`;
 }
+
+/**
+ * SEC-5 (F5): where a provider call may go. `base_url` lives on the `ai_providers` DB record and the
+ * call carries the provider API key, so a record pointing anywhere else is SSRF plus key
+ * exfiltration. The admin update DTO cannot write `base_url` (UpdateAiProviderDto has no such
+ * field); the value arrives from the catalogue seed / env sync or direct DB access. Defence in
+ * depth on USE: https only, no credentials/query/fragment, default port, and the host must be the
+ * catalogue host for that provider key. Returns the normalized base (no trailing slash) or null.
+ */
+const PROVIDER_BASE_HOSTS: Partial<Record<AiProviderName, string>> = {
+  gemini: 'generativelanguage.googleapis.com',
+  openai: 'api.openai.com',
+  groq: 'api.groq.com',
+  deepseek: 'api.deepseek.com',
+  openrouter: 'openrouter.ai',
+  cerebras: 'api.cerebras.ai',
+  qwen: 'dashscope.aliyuncs.com',
+  opencode: 'opencode.ai',
+};
+
+export function defaultProviderBaseUrl(key: AiProviderName): string | null {
+  const fromCatalogue = DEFAULT_PROVIDERS.find((p) => p.key === key)?.base_url;
+  if (fromCatalogue) return fromCatalogue;
+  if (key === 'openai') return 'https://api.openai.com/v1';
+  if (key === 'gemini') return 'https://generativelanguage.googleapis.com/v1beta';
+  return null;
+}
+
+export function validatedProviderBaseUrl(key: AiProviderName, baseUrl: string | null | undefined): string | null {
+  const raw = String(baseUrl || '').trim() || defaultProviderBaseUrl(key);
+  if (!raw) return null;
+  let url: URL;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null;
+  if (url.port && url.port !== '443') return null;
+  if (url.hostname !== PROVIDER_BASE_HOSTS[key]) return null;
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+}

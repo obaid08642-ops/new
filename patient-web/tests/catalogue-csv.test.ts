@@ -43,6 +43,14 @@ describe("Public catalogue CSV extract (seo.md 10.3)", () => {
     expect(catalogueItemCsv("en", item({ title: "" }))).toBeNull();
   });
 
+  it("neutralizes spreadsheet formulas in catalogue text (SEC-5 F3)", () => {
+    const row = catalogueItemCsv("en", item({ title: "=2+5+cmd|' /C calc'!A0", description: "@SUM(1+1)", brand: "-2+3" }))!;
+    expect(row).toContain("'=2+5");
+    expect(row).toContain("'@SUM(1+1)");
+    expect(row).toContain("'-2+3");
+    expect(row).not.toMatch(/(^|,)=/);
+  });
+
   it("an empty catalogue is a header-only file, never an error or an invented row", () => {
     expect(catalogueCsv("en", [])).toBe(`${HEADER}\r\n`);
     expect(catalogueCsv("en", [item({ price: 0 })])).toBe(`${HEADER}\r\n`);

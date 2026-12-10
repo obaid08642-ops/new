@@ -11,6 +11,7 @@ import { AdminCreateQuotationDto } from '../dto/admin-create-quotation.dto';
 import { PharmacyQuotationFeedbackDto } from '../dto/pharmacy-quotation-feedback.dto';
 import { ProcurementRequestRepository } from "./repositories/procurementrequest.repository";
 import { QuotationRepository } from "./repositories/quotation.repository";
+import { sanitizeExportCell } from '../../admin/enterprise/report-export.helpers';
 
 @Injectable()
 export class ProcurementService {
@@ -127,7 +128,8 @@ export class ProcurementService {
   // ─── ADMIN: export request items as CSV (Excel-compatible, Arabic-safe) ───
   async adminExportCsv(requestId: string): Promise<string> {
     const req = await this.adminGetRequest(requestId);
-    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // SEC-5 (F3): pharmacist-supplied name/notes must not execute as a spreadsheet formula in the admin's Excel.
+    const esc = (v: any) => `"${String(sanitizeExportCell(v) ?? '').replace(/"/g, '""')}"`;
     const header = ['اسم الصنف', 'الكمية المطلوبة', 'الفئة', 'مطابق للكتالوج', 'ملاحظات'];
     const lines = (req.items || []).map((it: any) => [
       esc(it.raw_name_string || it.medicine_name || ''),

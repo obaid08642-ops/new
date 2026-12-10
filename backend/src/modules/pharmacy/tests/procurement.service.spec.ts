@@ -188,4 +188,18 @@ describe('ProcurementService', () => {
       await expect(service.adminCompleteRequest(REQ_ID)).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('adminExportCsv (SEC-5 F3)', () => {
+    it('neutralizes spreadsheet formulas in pharmacist-supplied name and notes', async () => {
+      mockProcurementModel.findById.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          items: [{ raw_name_string: '=2+5+cmd', requested_quantity: 3, category_group: 'medical', medicine_id: null, notes: '@SUM(1+1)' }],
+        }),
+      });
+      const csv = await service.adminExportCsv(REQ_ID);
+      expect(csv).toContain(`"'=2+5+cmd"`);
+      expect(csv).toContain(`"'@SUM(1+1)"`);
+      expect(csv).not.toContain('"=2+5');
+    });
+  });
 });

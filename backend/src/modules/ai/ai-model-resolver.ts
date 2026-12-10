@@ -3,7 +3,7 @@
  * gemini-2.0-flash, cerebras llama-4-scout). The provider's own model list says which ids exist today; the first one of a short preference list
  * (current free-tier chat models, best first) that is in the list is used. Nothing here prints a key or a response body.
  */
-import type { AiProviderName } from './ai-provider-catalog';
+import { defaultProviderBaseUrl, validatedProviderBaseUrl, type AiProviderName } from './ai-provider-catalog';
 
 /** Best first. Matched by exact id; a provider with no entry keeps its configured model. These are rankings over the provider's live list, not assumptions that an id exists. */
 export const MODEL_PREFERENCE: Partial<Record<AiProviderName, readonly string[]>> = {
@@ -60,7 +60,9 @@ export function pickModel(provider: AiProviderName, available: string[], configu
 
 export function modelsRequest(provider: AiProviderName, baseUrl: string | undefined, key: string): { url: string; headers: Record<string, string> } {
   if (provider === 'gemini') return { url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', headers: { 'x-goog-api-key': key } };
-  return { url: `${baseUrl || 'https://api.openai.com/v1'}/models`, headers: { authorization: `Bearer ${key}` } };
+  // SEC-5 F5: the key goes only to the catalogue host; an off-catalogue base_url falls back to the default.
+  const base = validatedProviderBaseUrl(provider, baseUrl) || defaultProviderBaseUrl(provider) || 'https://api.openai.com/v1';
+  return { url: `${base}/models`, headers: { authorization: `Bearer ${key}` } };
 }
 
 /** The provider's model ids and the HTTP status of the list call (a number only; no body is kept). ids is null when the call failed. */
