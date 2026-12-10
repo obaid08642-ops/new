@@ -3,7 +3,9 @@ import os, re, time
 from lib import AdminWeb, Client, journey, step, mail_code, enroll_admin_device, webauthn_assertion
 
 ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
-EMAIL, PASSWORD = 'admin@nabd.test', 'Adm1n!Live-Pass'
+EMAIL = os.environ.get('LIVE_ADMIN_EMAIL', 'admin@nabd.test')
+# SEC-2: no committed fallback password — the harness must supply it via env.
+PASSWORD = os.environ.get('LIVE_ADMIN_PASSWORD')
 
 
 SESSION_FILE = os.environ.get('LIVE_ADMIN_SESSION')  # run_gate.sh: reuse one admin session across journeys
@@ -123,13 +125,17 @@ def _enroll_browser_device(w, admin, email=EMAIL):
     return rc.ok
 
 
-def login(email=EMAIL, password=PASSWORD):
+def login(email=EMAIL, password=None):
     """The gate admin by default; another admin account (e.g. the super admin of seed_admin.js) gets its own
     session, never the shared session file."""
     shared = email == EMAIL
     reused = _reuse() if shared else None
     if reused:
         return reused
+    if password is None:
+        password = os.environ.get('LIVE_ADMIN_PASSWORD')
+    if not password:
+        raise RuntimeError('LIVE_ADMIN_PASSWORD is not set (SEC-2: no fallback password; export it before running the gate)')
     journey(f'admin: login (admin panel){"" if shared else f" as {email}"}')
     w = AdminWeb(ADMIN_WEB, 'admin')
     _load_browser_device(w, email)

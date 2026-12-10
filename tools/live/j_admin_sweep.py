@@ -69,6 +69,6 @@ if __name__ == '__main__':
     import j_admin
     from lib import summary
     admin, _ = j_admin.login()
-    owner, _ = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass'))
+    owner, _ = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ['LIVE_OWNER_PASSWORD'])
     run(admin, owner)
     summary()

@@ -46,7 +46,9 @@ export function normaliseGuestDeviceId(raw: unknown): string | null {
 
 /** The stored form of a device id: a keyed hash, so the database never holds the id a device presents. */
 export function guestDeviceHash(deviceId: string): string {
-  return createHmac('sha256', process.env.JWT_SECRET || 'guest-device').update(`guest-device:${deviceId}`).digest('hex').slice(0, 48);
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not configured');
+  return createHmac('sha256', secret).update(`guest-device:${deviceId}`).digest('hex').slice(0, 48);
 }
 
 @Injectable()

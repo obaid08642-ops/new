@@ -109,7 +109,7 @@ if __name__ == '__main__':
     import j_admin, j_accounts, j_onboarding, j_consultation
     from lib import summary
     admin, _ = j_admin.login()
-    owner, _ = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass'))
+    owner, _ = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ['LIVE_OWNER_PASSWORD'])
     specs = Client(None, 'anon').get('/catalogs/specialties')
     spec = next((x.get('code') or x.get('id') for x in (specs.body if isinstance(specs.body, list) else specs.items())), 'cardiology')
     p = j_onboarding.register_type('doctor', {'specialty': spec, 'academic_degree': 'consultant'})

@@ -22,6 +22,11 @@ PATIENT_WEB=http://127.0.0.1:3000
 export ADMIN_GATE_TOKEN="${ADMIN_GATE_TOKEN:-live-gate-token}"
 export NABD_ADMIN_GATE_TOKEN="${NABD_ADMIN_GATE_TOKEN:-$ADMIN_GATE_TOKEN}"
 export NABD_ADMIN_DEVICE="${NABD_ADMIN_DEVICE:-live-gate-owner-macbook-01}"
+# SEC-2: no fallback live passwords — export the values the local stack was seeded with.
+if [[ -z "${LIVE_ADMIN_PASSWORD:-}" || -z "${LIVE_OWNER_PASSWORD:-}" ]]; then
+  echo "LIVE_ADMIN_PASSWORD and LIVE_OWNER_PASSWORD must be exported before the gate (SEC-2: no fallback passwords)" >&2
+  exit 1
+fi
 
 alive() { curl -s -o /dev/null -m 3 "$1"; }
 wait_up() { for _ in $(seq 1 "${3:-60}"); do alive "$1" && return 0; sleep 1; done; return 1; }

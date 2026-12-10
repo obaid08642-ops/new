@@ -12,11 +12,12 @@ has none (receipt mode), so that rule is covered by the billing specs (billing-i
 """
 import time
 import uuid
+import os
 from lib import Client, journey, step, summary
 
 IBAN = 'SA0380000000608010167519'
 OWNER_EMAIL = 'owner@nabd.test'
-OWNER_PASSWORD = 'Own3r!Live-Pass'
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 REASON = 'مراجعة المبلغ والحساب البنكي مكتملة'
 WHY = 'قرار المالك: عرض الانطلاق للمزودين الجدد'
 r2 = lambda x: round(float(x) + 1e-9, 2)
