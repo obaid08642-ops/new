@@ -5,6 +5,7 @@ One list drives everything: `patient-web/lib/app-links.ts` (`PUBLIC_APP_LINK_PAT
 | Piece | Where | Kept equal to the list by |
 |---|---|---|
 | iOS universal links | `/.well-known/apple-app-site-association` (patient-web route only; no static copy, nginx passes it to Next) | `patient-web/app/.well-known/apple-app-site-association/route.test.ts`, `patient-web/tests/app-links-static.test.ts` |
+| iOS app entitlements | `patient-app/app.json` + `provider-app/app.json` `ios.associatedDomains` (the same four hosts) | `patient-web/tests/app-links-static.test.ts` |
 | Android app links | `patient-app/app.json` `intentFilters` (4 hosts), `/.well-known/assetlinks.json` | `patient-app/src/__tests__/native-intent.test.ts`, `patient-web/tests/app-links-static.test.ts` |
 | Link -> screen | `patient-app/src/navigation/webLinkMap.ts` (expo-router `+native-intent`) | `native-intent.test.ts`: every listed pattern maps to a route file that exists |
 | App not installed | nothing to do: a universal link / app link is an ordinary https URL, so the browser opens the web page | |
