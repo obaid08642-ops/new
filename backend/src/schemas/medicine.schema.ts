@@ -187,6 +187,16 @@ MedicineSchema.index({ ...PUBLIC_LIVE, 'translations.en.main_category': 1, 'tran
 for (const lang of ['ur', 'hi', 'bn', 'tl'] as const) {
   MedicineSchema.index({ ...PUBLIC_LIVE, [`translations.${lang}.main_category`]: 1, [`translations.${lang}.sub_category`]: 1 }, { name: `public_category_${lang}_tree_v1` });
 }
+// 2026-12-10 (visibility S1): the category tree also reports each category's Arabic canonical name
+// (`ar_name`/`sub_ar_names`, the hreflang join key), grouping by the Arabic pair next to the
+// locale pair. Without these, that group fetched all ~21k documents on every cold tree build.
+// (The tree_v1 indexes above are covered by these and can be dropped once these are built.)
+for (const lang of ['en', 'ur', 'hi', 'bn', 'tl'] as const) {
+  MedicineSchema.index(
+    { ...PUBLIC_LIVE, [`translations.${lang}.main_category`]: 1, [`translations.${lang}.sub_category`]: 1, category: 1, sub_category: 1 },
+    { name: `public_category_${lang}_ar_pair_v1` },
+  );
+}
 // The product id (a uuid string, not _id) is how the product page's related reads, the cart and orders find a product.
 MedicineSchema.index({ id: 1 }, { name: 'id_1' });
 

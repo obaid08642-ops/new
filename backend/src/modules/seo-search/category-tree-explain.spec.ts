@@ -40,4 +40,16 @@ describe('the category tree group is covered by an index in every language (expl
     const stats = plan.stages?.[0]?.$cursor?.executionStats ?? plan.executionStats;
     expect(stats.totalDocsExamined).toBe(0);
   });
+
+  // Visibility S1: the tree also groups by the Arabic pair next to the locale pair (ar_name /
+  // sub_ar_names, the hreflang join key) — that group must be index-covered too.
+  it.each(LANGS)('%s: the Arabic-pair group reads no document', async (db) => {
+    const plan: any = await col.aggregate([
+      { $match: publicMedicineFilter() },
+      { $group: { _id: { ar: '$category', loc: `$translations.${db}.main_category`, ars: '$sub_category', locs: `$translations.${db}.sub_category` }, n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+    ]).explain('executionStats');
+    const stats = plan.stages?.[0]?.$cursor?.executionStats ?? plan.executionStats;
+    expect(stats.totalDocsExamined).toBe(0);
+  });
 });

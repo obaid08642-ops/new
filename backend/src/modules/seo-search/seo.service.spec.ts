@@ -110,6 +110,58 @@ describe('SeoService public discovery governance', () => {
     for (const b of homes) expect(b).not.toContain('<lastmod>');
   });
 
+  it('claims only ar/en for entity detail pages, matching what the pages declare (visibility S1)', async () => {
+    medicineModel.find.mockReturnValue(findChain());
+    providerModel.find.mockReturnValue(findChain([{ id: 'd1', slug: 'dr-sara', name_ar: 'سارة' }]));
+    labModel.find.mockReturnValue(findChain());
+    homeCareModel.find.mockReturnValue(findChain());
+    facilityModel.find.mockReturnValue(findChain([{ id: 'f1', slug: 'kfsh', name_ar: 'مستشفى' }]));
+    articleModel.find.mockReturnValue(findChain([
+      { id: 'a1', slug: 'both-langs', title_ar: 'عنوان', title_en: 'Title' },
+      { id: 'a2', slug: 'arabic-only', title_ar: 'عنوان فقط' },
+    ]));
+
+    const xml = await service.sitemap();
+    const blocks = xml.split('<url>').slice(1);
+    const forSlug = (slug: string) => blocks.filter((b) => b.includes(slug));
+
+    // doctor + facility: ar/en locs only, alternates ar/en + x-default, never ur/hi/bn/fil
+    for (const slug of ['dr-sara', 'kfsh']) {
+      const own = forSlug(slug);
+      expect(own.length).toBe(2);
+      for (const b of own) {
+        expect(b).toContain('hreflang="ar"');
+        expect(b).toContain('hreflang="en"');
+        expect(b).toContain('hreflang="x-default"');
+        expect(b).not.toMatch(/hreflang="(ur|hi|bn|fil)"/);
+      }
+    }
+    // article with both titles: ar/en; Arabic-only article: ar only
+    expect(forSlug('both-langs').length).toBe(2);
+    const arOnly = forSlug('arabic-only');
+    expect(arOnly.length).toBe(1);
+    expect(arOnly[0]).toContain('/ar/articles/arabic-only');
+    expect(arOnly[0]).not.toContain('hreflang="en"');
+  });
+
+  it('robots points crawlers at the patient-web sitemap and llms.txt (one crawler policy)', async () => {
+    const txt = await service.robots();
+    expect(txt).toContain('Sitemap: https://nabd.plus/sitemap.xml');
+    expect(txt).toContain('# LLMS: https://nabd.plus/llms.txt');
+    expect(txt).not.toContain('/api/v1/seo/sitemap.xml');
+  });
+
+  it('llms.txt names Nabd Plus and links the canonical web surfaces, no invented insurer names', async () => {
+    for (const m of [medicineModel, providerModel, labModel, homeCareModel, facilityModel, articleModel]) {
+      m.find.mockReturnValue({ sort: jest.fn().mockReturnValue({ limit: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }) }) });
+    }
+    const txt = await service.llmsTxt();
+    expect(txt).toContain('# Nabd Plus');
+    expect(txt).toContain('https://nabd.plus/sitemap.xml');
+    expect(txt).toContain('https://nabd.plus/llms.txt');
+    expect(txt).not.toMatch(/Nabdah|bupa|Tawuniya|MedGulf/i);
+  });
+
   it('escapes quotes so a slug cannot break out of an href attribute', async () => {
     medicineModel.find.mockReturnValue(findChain([{ id: 'm1', slug: `x" onload="y'z`, name_ar: 'بنادول' }]));
     for (const m of [providerModel, labModel, homeCareModel, facilityModel, articleModel]) m.find.mockReturnValue(findChain());

@@ -276,7 +276,20 @@ export class SeoService {
     // Locale homes (no material-change timestamp of their own → no lastmod)
     for (const l of SITE_LOCALES) addUrl(`${origin}/${l}`, undefined, 'daily', 1.0);
 
-    // One entry per locale page, each with the six hreflang alternates and x-default (Arabic).
+    // One entry per declared locale page, each with that set's hreflang alternates and x-default.
+    // The set is the one the PAGE declares: medicines exist in all six locales (per-locale slugs);
+    // entity detail records carry Arabic/English content only, so their pages declare ar/en and
+    // this sitemap claims the same — a wider claim is non-reciprocal and engines ignore it.
+    // Articles declare a language only when a title exists in it.
+    const declaredLocales = (type: PublicEntityType, d: any): readonly string[] => {
+      if (type === 'medicine') return SITE_LOCALES;
+      if (type === 'article') {
+        const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+        const langs = [...(has(d.title_ar) ? ['ar'] : []), ...(has(d.title_en) ? ['en'] : [])];
+        return langs.length ? langs : ['ar'];
+      }
+      return ['ar', 'en'];
+    };
     const pushEntities = async (
       type: PublicEntityType,
       model: any,
@@ -292,12 +305,14 @@ export class SeoService {
           .limit(5000); // safety cap per type
         for (const d of docs as any[]) {
           const lastmod = d.updatedAt ? new Date(d.updatedAt).toISOString() : undefined;
-          const perLocale = SITE_LOCALES.map((l) => localizedPaths(type, d, l, cities));
-          const variants = perLocale[0]?.length ?? 0;
+          const langs = declaredLocales(type, d);
+          const perLocale = langs.map((l) => localizedPaths(type, d, l as any, cities));
+          const variants = Math.max(0, ...perLocale.map((paths) => paths.length));
+          const fallback = langs.includes('ar') ? langs.indexOf('ar') : 0;
           for (let i = 0; i < variants; i++) {
-            const links = SITE_LOCALES.map((l, li) => perLocale[li][i] ? `<xhtml:link rel="alternate" hreflang="${l}" href="${xmlEsc(origin + perLocale[li][i])}"/>` : '').join('')
-              + (perLocale[0][i] ? `<xhtml:link rel="alternate" hreflang="x-default" href="${xmlEsc(origin + perLocale[0][i])}"/>` : '');
-            SITE_LOCALES.forEach((_, li) => { if (perLocale[li][i]) addUrl(origin + perLocale[li][i], lastmod, changefreq, priority, links); });
+            const links = langs.map((l, li) => perLocale[li][i] ? `<xhtml:link rel="alternate" hreflang="${l}" href="${xmlEsc(origin + perLocale[li][i])}"/>` : '').join('')
+              + (perLocale[fallback]?.[i] ? `<xhtml:link rel="alternate" hreflang="x-default" href="${xmlEsc(origin + perLocale[fallback][i])}"/>` : '');
+            langs.forEach((_, li) => { if (perLocale[li][i]) addUrl(origin + perLocale[li][i], lastmod, changefreq, priority, links); });
           }
         }
       } catch { /* best effort */ }
@@ -348,10 +363,12 @@ export class SeoService {
       // admin publishing controls: whole entity types flipped off
       ...robotsDisallowLines(controls),
       '',
-      `Sitemap: ${PUBLIC_BASE}/api/v1/seo/sitemap.xml`,
+      // One crawler policy: the patient web owns robots/sitemap/llms. This API-host copy points
+      // crawlers at the web sitemap index and llms.txt instead of a second, divergent surface.
+      `Sitemap: ${siteOrigin()}/sitemap.xml`,
       '',
       '# AI crawlers — see llms.txt for a structured site overview',
-      `# LLMS: ${PUBLIC_BASE}/api/v1/seo/llms.txt`,
+      `# LLMS: ${siteOrigin()}/llms.txt`,
       '',
     ].join('\n');
   }
@@ -359,9 +376,10 @@ export class SeoService {
   // ====================================================================
   // LLMS.TXT — structured site overview for AI search engines & LLM agents
   // (llmstxt.org convention). Generated from live data so answers about
-  // Nabdah Plus cite correct services, specialties and coverage.
+  // Nabd Plus cite correct services, specialties and coverage. The patient
+  // web's /llms.txt is the canonical overview; this API-host copy links to it.
   // ====================================================================
-  /** The Arabic page of an entity (the six localized pages are listed in the sitemap). */
+  /** The Arabic page of an entity (entity detail content exists in Arabic and English). */
   private arUrl(type: PublicEntityType, e: any, cities: string[] = []): string | null {
     const path = localizedPaths(type, e, 'ar', cities)[0];
     return path ? `${siteOrigin()}${path}` : null;
@@ -369,16 +387,17 @@ export class SeoService {
 
   async llmsTxt(): Promise<string> {
     const lines: string[] = [];
-    lines.push('# Nabd (نَبْض)');
+    lines.push('# Nabd Plus (نبض بلس)');
     lines.push('');
     lines.push(
-      '> Saudi healthcare super-app: book doctors (clinic, video, home visit), order medicines with delivery, book lab tests, radiology, nursing and home-care visits — with Saudi insurance integration (bupa, Tawuniya, MedGulf and more), Moyasar payments, and real-time telehealth.',
+      '> Saudi healthcare platform: book doctors (clinic, video, home visit), send medicine requests that pharmacies answer with offers, and book lab tests, radiology and home nursing. The site is in Arabic, English, Urdu, Hindi, Bengali and Filipino; entity detail content (doctors, facilities, articles, conditions, services) exists in Arabic and English.',
     );
     lines.push('');
     lines.push('## Platform');
     lines.push('');
     lines.push(`- [Homepage](${PUBLIC_BASE}/): patient, provider and pharmacy apps plus an admin dashboard`);
-    lines.push(`- [Sitemap](${PUBLIC_BASE}/api/v1/seo/sitemap.xml): every public doctor, medicine, service, facility and article`);
+    lines.push(`- [Sitemap](${siteOrigin()}/sitemap.xml): the patient-web sitemap index — every public doctor, medicine, service, facility and article`);
+    lines.push(`- [llms.txt](${siteOrigin()}/llms.txt): the canonical structured overview for AI agents`);
     lines.push('');
 
     // ── Doctors (live top-rated sample) ──────────────────────────
