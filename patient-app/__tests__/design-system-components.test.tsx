@@ -191,25 +191,30 @@ describe('12.A7 — the native renderer keeps the contract semantics', () => {
   it("a ServiceTile is named by its label and draws its service's FIcon from the handoff map", () => {
     const [tile] = render(<ServiceTile name="pharmacy" label="Pharmacy" />);
     expect(tile.props.accessibilityLabel).toBe('Pharmacy');
-    // Handoff §1: a filled glyph (an SVG path) in the pharmacy tone, not a 20px line glyph.
-    const light = tokens('light').color.service;
+    // v7 frameless (owner 2026-12-10): the pharmacy tile draws the approved
+    // capsule artwork itself, artwork-only — no tonal chip behind it.
     expect(labelled([tile])).toContain('RNSVG');
-    expect(labelled([tile])).toContain(light.coral.bg);
-    expect(labelled([tile])).toMatch(svgColour(light.coral.fg));
+    expect(labelled([tile])).toContain('v7-icon-pharmacy-capsule');
+    expect(labelled([tile])).not.toContain(tokens('light').color.service.coral.bg);
   });
 
-  it('FIcon: radius 32% and glyph 52% of the edge, tone colours per theme, decorative unless named', () => {
-    const [soft] = render(<FIcon icon="pill" tone="mint" size={50} />);
+  it('FIcon: v7 artwork at tile scale; chip radius 32% and glyph 52% below it / unmapped, decorative unless named', () => {
+    // mapped service glyph at tile scale: frameless artwork, no chip
+    const [art] = render(<FIcon icon="pill" tone="mint" size={50} />);
+    expect(labelled([art])).toContain('v7-icon-pharmacy-capsule');
+    expect(art.props.style.backgroundColor).toBeUndefined();
+    expect(art.props.importantForAccessibility).toBe('no-hide-descendants');
+    // unmapped glyph keeps the chip contract in both themes
+    const [soft] = render(<FIcon icon="bowl-food" tone="mint" size={50} />);
     expect(soft.props.style.borderRadius).toBe(16);
     expect(soft.props.style.backgroundColor).toBe(tokens('light').color.service.mint.bg);
-    expect(soft.props.importantForAccessibility).toBe('no-hide-descendants');
-    const [dark] = render(<FIcon icon="pill" tone="mint" size={50} theme="dark" />);
+    const [dark] = render(<FIcon icon="bowl-food" tone="mint" size={50} theme="dark" />);
     expect(dark.props.style.backgroundColor).toBe(tokens('dark').color.service.mint.bg);
     const [named] = render(<FIcon icon="pill" tone="coral" label="صيدلية" />);
     expect(named.props.accessibilityRole).toBe('image');
     expect(named.props.accessibilityLabel).toBe('صيدلية');
-    // solid: the tone gradient with the white glyph token
-    const solid = labelled(render(<FIcon icon="pill" tone="teal" chip="solid" />));
+    // solid (unmapped): the tone gradient with the white glyph token
+    const solid = labelled(render(<FIcon icon="bowl-food" tone="teal" chip="solid" />));
     const teal = tokens('light').color.service.teal.solid;
     expect(solid).toMatch(svgColour(teal.from));
     expect(solid).toMatch(svgColour(teal.to));
@@ -334,7 +339,7 @@ describe('handoff §3 — native controls (components 2/4) keep the web semantic
     expect(json).toMatch(svgColour(g.from));
     expect(json).toMatch(svgColour(g.to));
     expect(json).toContain('"minHeight":56'); // a 56 tall page CTA that grows when a long label wraps (translation rule: buttons grow with the text)
-    expect(json).toContain('"borderRadius":18');
+    expect(json).toContain('"borderRadius":20'); // v7 frameless: softer corners, same box
   });
 });
 

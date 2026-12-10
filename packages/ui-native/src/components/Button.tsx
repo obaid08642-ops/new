@@ -15,14 +15,21 @@ import { Icon, Spinner } from '../Icon';
  * Same props and the same geometry as the web renderer (the conformance check in
  * `packages/ui/components/conformance.ts` will not compile if the props
  * diverge): the page CTA is 56 tall with radius 18 and a 17/700 label, the
- * smaller buttons 44 or 40 with radius 14. Colours and shadows come from
- * `tokens(theme)`, so the dark theme is the token file's switch: the primary
- * fill is the `action.primary.gradient` pair (flat coral with an ink label in
- * dark, as on the Auth dark board) under `shadow.button`.
+ * smaller buttons 44 or 40. Colours come from `tokens(theme)`, so the dark
+ * theme is the token file's switch: the primary fill is the
+ * `action.primary.gradient` pair (flat coral with an ink label in dark, as on
+ * the Auth dark board).
+ *
+ * v7 frameless language (owner 2026-12-10 ~15:15 +03, same verdict as the
+ * icons): NO frame on any variant — outline/secondary/icon buttons carry a
+ * soft tint fill instead of a border, the primary is a layered diagonal
+ * gradient (top-left light, deep edge at the bottom, depth inside the shape)
+ * with no cast shadow, and corners are softer (16/20). Geometry, heights,
+ * padding and labels are unchanged: this is styling, not a layout redesign.
  */
 
 const HEIGHT: Record<Size, number> = { sm: 40, md: 44, lg: 56 };
-const RADIUS: Record<Size, number> = { sm: 14, md: 14, lg: 18 };
+const RADIUS: Record<Size, number> = { sm: 16, md: 16, lg: 20 };
 const PAD_X: Record<Size, number> = { sm: 14, md: 16, lg: 24 };
 // The boards set sm/md at 600; the app ships Readex Pro 400/500/700, and 600 draws with the 700 face.
 const FONT: Record<Size, { size: number; family: string }> = {
@@ -56,9 +63,10 @@ function variantStyle(variant: Variant, theme: ThemeName) {
     case 'primary':
       return { bg: 'transparent', fg: c.action.primary.fg, border: 0, borderColor: 'transparent' };
     case 'outline':
-      return { bg: 'transparent', fg: c.action.primary.bg, border: 1.5, borderColor: c.action.primary.bg };
+      // frameless: soft coral tint carries the affordance the frame used to
+      return { bg: c.service.coral.bg, fg: c.service.coral.fg, border: 0, borderColor: 'transparent' };
     case 'secondary':
-      return { bg: c.action.secondary.bg, fg: c.action.secondary.fg, border: 1, borderColor: c.border.onGlass };
+      return { bg: c.bg.sunken, fg: c.action.secondary.fg, border: 0, borderColor: 'transparent' };
     case 'danger':
       return { bg: c.action.danger.bg, fg: c.action.danger.fg, border: 0, borderColor: 'transparent' };
     case 'lime':
@@ -70,15 +78,36 @@ function variantStyle(variant: Variant, theme: ThemeName) {
   }
 }
 
-/** The coral gradient behind a primary button; a positioned SVG so it works on every renderer. */
+/** Mix two #RRGGBB colours; non-hex token values (dark flat) pass through. */
+function mix(a: string, b: string, t: number): string {
+  const pa = /^#([0-9a-f]{6})$/i.exec(a);
+  const pb = /^#([0-9a-f]{6})$/i.exec(b);
+  if (!pa || !pb) return a;
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const mixed = [0, 2, 4].map((i) =>
+    Math.round(channel(pa[1], i) + (channel(pb[1], i) - channel(pa[1], i)) * t)
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return `#${mixed.join('')}`;
+}
+
+/**
+ * The layered coral gradient behind a primary button (v7: top-left light,
+ * four stops, deep edge at the bottom — depth inside the shape, no shadow);
+ * a positioned SVG so it works on every renderer. Every stop sits between
+ * the token pair, so the white label keeps the contrast the tokens promise.
+ */
 function PrimaryFill({ theme, radius, id }: { theme: ThemeName; radius: number; id: string }) {
   const g = tokens(theme).color.action.primary.gradient;
   return (
     <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
       <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={id} x1="0" y1="0" x2="0.65" y2="1">
           <Stop offset="0" stopColor={g.from} />
-          <Stop offset="1" stopColor={g.to} />
+          <Stop offset="0.38" stopColor={mix(g.from, g.to, 0.45)} />
+          <Stop offset="0.74" stopColor={g.to} />
+          <Stop offset="1" stopColor={mix(g.to, '#000000', 0.12)} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" rx={radius} ry={radius} fill={`url(#${id})`} />
@@ -128,7 +157,6 @@ export function Button({
           borderWidth: v.border,
           borderColor: v.borderColor,
           borderRadius: RADIUS[size],
-          boxShadow: variant === 'primary' ? t.shadow.button : undefined,
           opacity: disabled ? 0.5 : 1,
           transform: [{ scale: pressed && !inert ? t.motion.press.scale : 1 }],
         },
@@ -192,10 +220,10 @@ export function IconButton({
   };
   const fill: Record<NonNullable<IconButtonProps['variant']>, { bg: string; border: number }> = {
     plain: { bg: 'transparent', border: 0 },
-    outlined: { bg: c.bg.surface, border: 1 },
+    outlined: { bg: c.bg.sunken, border: 0 },
     filled: { bg: c.service.coral.bg, border: 0 },
     tinted: { bg: c.bg.sunken, border: 0 },
-    glass: { bg: c.glass.bg, border: 1 },
+    glass: { bg: c.glass.bg, border: 0 },
   };
   const glyph = variant === 'filled' ? c.service.coral.fg : toneColour[tone] ?? toneColour.neutral;
 
@@ -214,7 +242,7 @@ export function IconButton({
         {
           width: box,
           height: box,
-          borderRadius: shape === 'square' ? (size === 'lg' ? 18 : 14) : box / 2,
+          borderRadius: shape === 'square' ? (size === 'lg' ? 20 : 16) : box / 2,
           backgroundColor: fill[variant].bg,
           borderWidth: fill[variant].border,
           borderColor: c.border.onGlass,

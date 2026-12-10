@@ -225,12 +225,9 @@ function getVariantStyles(
         textColor: colors.primary,
       };
     case 'outline':
+      // v7 frameless: soft tint instead of a frame
       return {
-        container: {
-          backgroundColor: 'transparent',
-          borderWidth: 1.5,
-          borderColor: colors.primary,
-        },
+        container: { backgroundColor: colors.primarySurface },
         textColor: colors.primary,
       };
     case 'ghost':
@@ -250,11 +247,7 @@ function getVariantStyles(
       };
     case 'glass':
       return {
-        container: {
-          backgroundColor: colors.glassBg,
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
-        },
+        container: { backgroundColor: colors.glassBg },
         textColor: colors.textPrimary,
       };
     default:
