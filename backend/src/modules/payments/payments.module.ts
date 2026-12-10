@@ -4,6 +4,8 @@ import { Model } from 'mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { toHalalas } from '../../common/money';
+import { fromMinor, toMinor } from '../../common/money-minor';
+import { currencyExponent } from '../../common/currency';
 import { Transaction, TransactionSchema } from '../../schemas/transaction.schema';
 import { DiagnosticsIntentDto, IntentMethodDto, RefundPaymentDto } from './payments.dto';
 import { OrderSchema } from '../../schemas/order.schema';
@@ -84,7 +86,7 @@ export class StripeAdapter implements PaymentGateway {
       if (!r.ok) throw new BadGatewayException(j.error?.message || 'stripe_intent_failed');
       return { intent_id: j.id, client_secret: j.client_secret };
     };
-    const body = new URLSearchParams({ amount: String(Math.round(o.amount * 100)), currency: (o.currency || 'sar').toLowerCase(), description: o.description || 'Nabd booking', 'automatic_payment_methods[enabled]': 'true' });
+    const body = new URLSearchParams({ amount: String(toMinor(o.amount, (o.currency || DEFAULT_CURRENCY).toUpperCase())), currency: (o.currency || 'sar').toLowerCase(), description: o.description || 'Nabd booking', 'automatic_payment_methods[enabled]': 'true' });
     return runExternalCall(this.breakers, `payment:${this.name}:create_intent`, run, [body], gatewayUnavailable());
   }
   async verify(id: string) {
@@ -96,14 +98,14 @@ export class StripeAdapter implements PaymentGateway {
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(chargeId: string, amount?: number) {
-    const run = async (charge: string, amt?: number) => {
-      const body = new URLSearchParams({ charge, ...(amt ? { amount: String(Math.round(amt * 100)) } : {}) });
+  async refund(chargeId: string, amount?: number, currency?: string) {
+    const run = async (charge: string, amt?: number, cur?: string) => {
+      const body = new URLSearchParams({ charge, ...(amt ? { amount: String(toMinor(amt, (cur || DEFAULT_CURRENCY).toUpperCase())) } : {}) });
       const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [chargeId, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [chargeId, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -114,7 +116,7 @@ export class TapAdapter implements PaymentGateway {
   private headers() { return { Authorization: `Bearer ${process.env.TAP_API_KEY}`, 'Content-Type': 'application/json' }; }
   async createIntent(o: CreateIntentRequest) {
     const run = async (req: CreateIntentRequest) => {
-      const body = JSON.stringify({ amount: req.amount, currency: req.currency || DEFAULT_CURRENCY, description: req.description, source: { id: 'src_all' }, redirect: { url: process.env.PUBLIC_APP_URL || 'https://example.com/payment/return' } });
+      const body = JSON.stringify({ amount: fromMinor(toMinor(req.amount, (req.currency || DEFAULT_CURRENCY).toUpperCase()), (req.currency || DEFAULT_CURRENCY).toUpperCase()), currency: req.currency || DEFAULT_CURRENCY, description: req.description, source: { id: 'src_all' }, redirect: { url: process.env.PUBLIC_APP_URL || 'https://example.com/payment/return' } });
       const r = await externalFetch(`${this.base}/charges`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       if (!r.ok) throw new BadGatewayException(j.errors?.[0]?.description || 'tap_intent_failed');
@@ -131,13 +133,14 @@ export class TapAdapter implements PaymentGateway {
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(id: string, amount?: number) {
-    const run = async (chargeId: string, amt?: number) => {
-      const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ charge_id: chargeId, amount: amt }) });
+  async refund(id: string, amount?: number, currency?: string) {
+    const run = async (chargeId: string, amt?: number, cur?: string) => {
+      const c = (cur || DEFAULT_CURRENCY).toUpperCase();
+      const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ charge_id: chargeId, amount: amt === undefined ? amt : fromMinor(toMinor(amt, c), c) }) });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -158,7 +161,7 @@ export class MoyasarAdapter implements PaymentGateway {
       const base = returned.base;
       // #550: the return address names our transaction (`?ref=`); the provider appends its own id and status after it.
       const callback = req.return_ref ? `${base}${base.includes('?') ? '&' : '?'}ref=${encodeURIComponent(req.return_ref)}` : base;
-      const body = JSON.stringify({ amount: toHalalas(req.amount), currency: req.currency || DEFAULT_CURRENCY, description: req.description, callback_url: callback, success_url: callback, back_url: callback });
+      const body = JSON.stringify({ amount: toMinor(req.amount, (req.currency || DEFAULT_CURRENCY).toUpperCase()), currency: req.currency || DEFAULT_CURRENCY, description: req.description, callback_url: callback, success_url: callback, back_url: callback });
       const r = await externalFetch(`${this.base}/invoices`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       if (!r.ok) throw new BadGatewayException(j.message || 'moyasar_intent_failed');
@@ -189,15 +192,15 @@ export class MoyasarAdapter implements PaymentGateway {
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(id: string, amount?: number) {
+  async refund(id: string, amount?: number, currency?: string) {
     // Moyasar's documented route is singular: POST /payments/:id/refund.
-    const run = async (paymentId: string, amt?: number) => {
-      const body = JSON.stringify(amt ? { amount: toHalalas(amt) } : {});
+    const run = async (paymentId: string, amt?: number, cur?: string) => {
+      const body = JSON.stringify(amt ? { amount: toMinor(amt, (cur || DEFAULT_CURRENCY).toUpperCase()) } : {});
       const r = await externalFetch(`${this.base}/payments/${paymentId}/refund`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -318,17 +321,25 @@ export class PaymentsService {
    * payment — it is recorded as failed so it can never confirm the booking.
    */
   private gatewayAmountMatches(t: any, raw: any): boolean {
-    // R11 P2: the integer shadow when the transaction has one, else the double converted exactly (never `round(x * 100)`)
-    const amountSar = Number(t.amount || 0);
-    const expectedHalalas = Number.isSafeInteger(t.amount_halalas) ? t.amount_halalas : (Number.isFinite(amountSar) ? toHalalas(amountSar) : NaN);
+    // R11 P2: the integer shadow when the transaction has one, else the double converted exactly (never `round(x * 100)`).
+    // The shadow is a x100 count, so it is the minor-unit count only for a 2-exponent currency (SAR/EGP); for a
+    // 0/3-exponent currency the expected minor units are derived from the amount by that currency's exponent.
     const expectedCurrency = String(t.currency || DEFAULT_CURRENCY).toUpperCase();
-    if (!Number.isFinite(expectedHalalas) || expectedHalalas <= 0) return false;
+    let exponent: number;
+    try { exponent = currencyExponent(expectedCurrency); } catch { return false; }   // unknown currency never settles
+    const amountMajor = Number(t.amount || 0);
+    let expectedMinor: number;
+    try {
+      expectedMinor = exponent === 2 && Number.isSafeInteger(t.amount_halalas) ? t.amount_halalas : (Number.isFinite(amountMajor) ? toMinor(amountMajor, expectedCurrency) : NaN);
+    } catch { return false; }
+    if (!Number.isFinite(expectedMinor) || expectedMinor <= 0) return false;
     if (String(raw?.currency || '').toUpperCase() !== expectedCurrency) return false;
     const rawAmount = Number(raw?.amount);
     if (!Number.isFinite(rawAmount)) return false;
-    // Moyasar and Stripe report minor units (halalas/cents); Tap reports major units.
-    const actualHalalas = this.adapter.name === 'tap' ? Math.round(rawAmount * 100) : Math.round(rawAmount);
-    return actualHalalas === expectedHalalas;
+    // Moyasar and Stripe report minor units; Tap reports major units, converted exactly by the exponent.
+    let actualMinor: number;
+    try { actualMinor = this.adapter.name === 'tap' ? toMinor(rawAmount, expectedCurrency) : Math.round(rawAmount); } catch { return false; }
+    return actualMinor === expectedMinor;
   }
 
   /**
@@ -711,7 +722,7 @@ export class PaymentsService {
     const value = amount === undefined ? refundable : Math.round(Number(amount) * 100) / 100;
     if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
     // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
-    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value);
+    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value, t.currency || DEFAULT_CURRENCY);
     if (!r.refunded) throw new BadRequestException('refund_failed');
     t.refunded_amount = Math.round((Number(t.refunded_amount || 0) + value) * 100) / 100;
     t.status = t.refunded_amount >= Number(t.amount || 0) - 0.001 ? 'refunded' : 'partially_refunded';
