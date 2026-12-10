@@ -65,11 +65,10 @@ def run(admin, admin_email):
     journey('urgent alerts: the admin sets a rule (alerts.tsx rules section)')
     r = admin.get('/admin/admin/urgent-alerts/rules')
     original = r.body.get('rules') if isinstance(r.body, dict) else None
-    step('rules load with defaults from the business rules', r.ok and isinstance(original, list) and len(original) == 4, r)
+    step('rules load with defaults from the business rules', r.ok and isinstance(original, list) and len(original) == 5, r)
     if not isinstance(original, list):
         return
-    bad = admin.put('/admin/admin/urgent-alerts/rules', {'rules': [{'kind': 'fraud_high', 'threshold': 500, 'enabled': True, 'notify_email': True}]})
-    step('an out-of-range threshold is refused', bad.status == 400, bad)
+    bad = admin.put('/admin/admin/urgent-alerts/rules', {'rules': [{'kind': 'fraud_high', 'threshold': 500, 'enabled': True, 'notify_email': True}]})    step('an out-of-range threshold is refused', bad.status == 400, bad)
     rules = [dict(x, threshold=1, enabled=True, notify_email=True) if x.get('kind') == PAY_KIND else x for x in original]
     r = admin.put('/admin/admin/urgent-alerts/rules', {'rules': rules})
     saved = next((x for x in (r.body.get('rules') or []) if x.get('kind') == PAY_KIND), {}) if isinstance(r.body, dict) else {}

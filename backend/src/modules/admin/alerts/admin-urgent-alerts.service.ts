@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Cron } from '@nestjs/schedule';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -49,6 +51,7 @@ export const RULE_RANGES: Record<AdminAlertKind, { min: number; max: number }> =
   order_stuck: { min: 1, max: 10080 },        // minutes an order sits in an open state
   payment_failures: { min: 1, max: 10000 },   // failed payments in the last hour
   fraud_high: { min: 1, max: 100 },           // minimum fraud confidence, percent
+  catalogue_stale: { min: 1, max: 3650 },     // days: source-data age / licence proximity / price-record age
 };
 
 /** Who may see (and is e-mailed) each kind, on top of command.center.view (the today screen's permission). */
@@ -57,6 +60,7 @@ export const KIND_PERMISSION: Record<AdminAlertKind, Permission> = {
   order_stuck: Permission.ORDER_READ,
   payment_failures: Permission.FINANCE_READ,
   fraud_high: Permission.FINANCE_READ,
+  catalogue_stale: Permission.CATALOG_READ,
 };
 
 /** Arabic e-mail lines; the admin inbox renders the same message_key + params (alerts.tsx). */
@@ -65,7 +69,29 @@ const EMAIL_TEXT: Record<AdminAlertKind, (p: Record<string, string | number>) =>
   order_stuck: (p) => `طلب ${p.order_kind} رقم ${p.order_id} عالق في الحالة ${p.state} أكثر من ${p.minutes} دقيقة`,
   payment_failures: (p) => `${p.count} مدفوعات فاشلة خلال الساعة الأخيرة (الحد ${p.threshold})`,
   fraud_high: (p) => `تنبيه احتيال عالي الخطورة: ${p.flag_type} (ثقة ${p.confidence}%)`,
+  catalogue_stale: (p) => p.check === 'licence_expiry'
+    ? (Number(p.days_left) < 0
+      ? `انتهى ترخيص شركة ${p.company} (${p.licence_no}) بتاريخ ${p.licence_expiry}`
+      : `ترخيص شركة ${p.company} (${p.licence_no}) ينتهي بتاريخ ${p.licence_expiry} (بعد ${p.days_left} يوم)`)
+    : p.check === 'sfda_freshness'
+      ? `${p.count} دواء بسعر رسمي لم يُحدَّث سعره منذ أكثر من ${p.threshold_days} يوم`
+      : `مصدر بيانات شركات التأمين الرسمي قديم: جُلب بتاريخ ${p.retrieved_at} (الحد ${p.threshold_days} يوم)`,
 };
+
+/**
+ * The official insurers list is a repo file whose retrieval date is recorded in the file itself
+ * (modules/catalogs/content/insurance-official.v1.json). nest-cli copies it into dist (assets),
+ * so this relative path resolves identically in src and dist. An unreadable file returns null
+ * and the source-age leg simply does not run — a date is never guessed.
+ */
+export function loadInsurerSource(): { retrieved_at?: string } | null {
+  try {
+    const p = path.join(__dirname, '../../../modules/catalogs/content/insurance-official.v1.json');
+    return JSON.parse(fs.readFileSync(p, 'utf8')) as { retrieved_at?: string };
+  } catch {
+    return null;
+  }
+}
 
 const ADMIN_ROLES = ['admin', 'super_admin'];
 const hourWindow = (d: Date) => d.toISOString().slice(0, 13);
@@ -99,6 +125,9 @@ export class AdminUrgentAlertsService implements OnModuleInit {
       { kind: 'order_stuck', threshold: await opsStuckMinutes(this.conn), enabled: true, notify_email: false },
       { kind: 'payment_failures', threshold: FINANCE_DEFAULTS.payment_velocity_failed_1h, enabled: true, notify_email: true },
       { kind: 'fraud_high', threshold: 80, enabled: true, notify_email: true },
+      // 90 days: the official insurers list is re-pulled on that cadence at the slowest, and a
+      // licence three months out is close enough to act on (seo.md Phase 13 / §E 5.6 obligation).
+      { kind: 'catalogue_stale', threshold: 90, enabled: true, notify_email: true },
     ];
   }
 
@@ -208,9 +237,60 @@ export class AdminUrgentAlertsService implements OnModuleInit {
             { flag_type: String(r.flagType || ''), confidence: Math.round(Number(r.confidenceScore || 0) * 100), user_id: String(r.userId || r.providerId || '') },
             '/admin/fraud-monitoring'));
         }
+      } else if (rule.kind === 'catalogue_stale') {
+        // seo.md Phase 13 (the §E 5.6 obligation): an alert that fires when catalogue SOURCE
+        // data itself ages past a threshold. The threshold is in days and applies to all three
+        // legs. Dates that do not parse are skipped, never guessed (one official-list row
+        // prints its expiry in Hijri, exactly as in the source document).
+        const dayMs = 86_400_000;
+        const cutoff = new Date(now.getTime() - rule.threshold * dayMs);
+        // (a) The official insurers source, aged from its own recorded retrieval date.
+        const src = loadInsurerSource();
+        if (src?.retrieved_at) {
+          const retrieved = new Date(src.retrieved_at);
+          if (Number.isFinite(retrieved.getTime()) && retrieved.getTime() < cutoff.getTime()) {
+            candidates.push(base(rule, 'catalogue_source', 'insurance_official', String(src.retrieved_at), 'high',
+              { check: 'source_age', source: 'insurance_official', retrieved_at: String(src.retrieved_at), age_days: Math.floor((now.getTime() - retrieved.getTime()) / dayMs), threshold_days: rule.threshold },
+              '/admin/insurance-companies'));
+          }
+        }
+        // (b) A health insurer's licence already expired, or expiring within the threshold.
+        const insurers = await this.conn.collection('insurance_companies').find(
+          { health_insurance_licensed: true } as never,
+          { projection: { _id: 0, code: 1, id: 1, name_en: 1, name_ar: 1, official_name_ar: 1, licence_no: 1, licence_expiry: 1 } },
+        ).toArray().catch(() => []) as Array<Record<string, unknown>>;
+        const horizon = now.getTime() + rule.threshold * dayMs;
+        for (const r of insurers) {
+          const raw = typeof r.licence_expiry === 'string' ? r.licence_expiry : '';
+          // Only a bare ISO date is a date. The Hijri-printed row carries its annotation in the
+          // same field ('1441-06-03 (Hijri, as printed)') — a prefix match would silently read
+          // it as a Gregorian year-1441 date, which is exactly the guess this leg must not make.
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) continue;
+          const expiry = new Date(raw);
+          if (!Number.isFinite(expiry.getTime()) || expiry.getTime() > horizon) continue;
+          const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / dayMs);
+          candidates.push(base(rule, 'insurer', String(r.code || r.id || r.licence_no || ''), raw, daysLeft < 0 ? 'critical' : 'high',
+            { check: 'licence_expiry', company: String(r.name_en || r.official_name_ar || r.name_ar || r.code || ''), licence_no: String(r.licence_no || ''), licence_expiry: raw, days_left: daysLeft, threshold_days: rule.threshold },
+            '/admin/insurance-companies'));
+        }
+        // (c) Medicines carrying an official (SFDA) price whose price record has gone stale:
+        // one platform alert per oldest stale batch, never one per medicine.
+        const staleFilter = {
+          sfda_price: { $exists: true, $ne: null },
+          $or: [{ sfda_price_updated_at: { $lt: cutoff } }, { sfda_price_updated_at: { $exists: false } }],
+        };
+        const meds = this.conn.collection('medicines');
+        const staleCount = await meds.countDocuments(staleFilter as never).catch(() => 0);
+        if (staleCount > 0) {
+          const oldest = await meds.find({ ...staleFilter, sfda_price_updated_at: { $type: 'date' } } as never,
+            { projection: { _id: 0, sfda_price_updated_at: 1 } }).sort({ sfda_price_updated_at: 1 }).limit(1).toArray().catch(() => []) as Array<{ sfda_price_updated_at?: Date }>;
+          const oldestDate = oldest[0]?.sfda_price_updated_at ? new Date(oldest[0].sfda_price_updated_at) : null;
+          candidates.push(base(rule, 'medicines', 'sfda_price_freshness', oldestDate ? oldestDate.toISOString().slice(0, 10) : 'no-date-recorded', 'high',
+            { check: 'sfda_freshness', count: staleCount, threshold_days: rule.threshold, oldest_updated_at: oldestDate ? oldestDate.toISOString() : 'none recorded' },
+            '/admin/medicines-catalog'));
+        }
       }
     }
-
     const created: AdminAlertDoc[] = [];
     for (const doc of candidates) {
       try {

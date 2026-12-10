@@ -14,9 +14,12 @@
         "watchAssets": false
       },
       {
-        "include": "modules/medicines/data/*.csv",
+        "include": "modules/catalogs/content/*.json",
         "watchAssets": false
       },
+      {
+        "include": "modules/medicines/data/*.csv",
+        "watchAssets": false      },
       {
         "include": "modules/medicines/data/translations-external/*.jsonl",
         "watchAssets": false

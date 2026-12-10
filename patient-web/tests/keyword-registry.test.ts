@@ -23,7 +23,10 @@ import {
  *  - carries a denylisted phrase: endorsement claims, guarantee/outcome claims,
  *    price superlatives / free claims, or competitor brand names,
  *  - promises a price in a template whose page elements do not include the
- *    price-bearing element (schema Offer or body section).
+ *    price-bearing element (schema Offer or body section),
+ *  - stuffs keywords: repeats a slot or a word inside one template, repeats a
+ *    template, or writes a template as a comma-separated keyword list instead
+ *    of a single phrase (seo.md 14.2, added in the Phase 14 gate audit).
  * Model: docs/seo/KEYWORD_DATA_MODEL.md.
  */
 
@@ -420,6 +423,54 @@ describe("derived registry guard (Phase 2 foundation rule)", () => {
         derived.records.filter((r) => r.entityClass === cls).length,
         `${cls}: no record may be shipped before a production catalogue export`,
       ).toBe(0);
+    }
+  });
+});
+
+describe("keyword registry guard — stuffing discipline (seo.md 14.2)", () => {
+  const allTemplates = registry.clusters.flatMap((c) =>
+    c.intents.flatMap((b) => b.templates.map((t) => ({ cluster: c.id, template: t }))),
+  );
+
+  it("no template repeats a slot (each element is named once per phrase)", () => {
+    expect(allTemplates.length).toBeGreaterThan(0);
+    for (const { cluster, template } of allTemplates) {
+      const slots = slotsOf(template);
+      expect(
+        new Set(slots).size,
+        `${cluster}: a slot is repeated in "${template}"`,
+      ).toBe(slots.length);
+    }
+  });
+
+  it("no template repeats a word in its static text", () => {
+    for (const { cluster, template } of allTemplates) {
+      const words = template
+        .replace(/\{[^}]+\}/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      expect(
+        new Set(words).size,
+        `${cluster}: a word is repeated in "${template}"`,
+      ).toBe(words.length);
+    }
+  });
+
+  it("no two templates in the registry are the same phrase", () => {
+    const seen = new Map<string, string>();
+    for (const { cluster, template } of allTemplates) {
+      expect(
+        seen.has(template),
+        `"${template}" appears in both ${seen.get(template)} and ${cluster}`,
+      ).toBe(false);
+      seen.set(template, cluster);
+    }
+  });
+
+  it("templates are single phrases, never comma-separated keyword lists", () => {
+    for (const { cluster, template } of allTemplates) {
+      expect(template.includes(","), `${cluster}: list separator in "${template}"`).toBe(false);
+      expect(template.includes("،"), `${cluster}: list separator in "${template}"`).toBe(false);
     }
   });
 });
