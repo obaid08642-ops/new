@@ -1,5 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { PharmacyOpsController, ProviderPharmacyAliasController } from './pharmacy_ops.controller';
+import { PharmacyOpsController } from './pharmacy_ops.controller';
+import { ProviderPharmacyController } from './pharmacy.controllers';
 
 describe('legacy pharmacy mutation containment', () => {
   const expectCanonicalReject = async (call: () => any) => {
@@ -36,11 +37,11 @@ describe('legacy pharmacy mutation containment', () => {
     await expectCanonicalReject(() => controller.orderDetail());
   });
 
-  it('rejects every provider alias mutation', async () => {
-    const controller = new ProviderPharmacyAliasController({} as any, {} as any);
-    await expectCanonicalReject(() => controller.accept());
+  it('rejects every provider-pharmacy legacy order mutation with its specific code (SEC-6 DS-03 survivor)', async () => {
+    const controller = new ProviderPharmacyController({} as any, {} as any, {} as any, {} as any);
+    await expectCanonicalReject(() => controller.acceptOrder());
     await expectCanonicalReject(() => controller.submitBasket());
-    await expectCanonicalReject(() => controller.insurance(undefined as any, undefined as any));
-    await expectCanonicalReject(() => controller.dispatch());
+    await expectCanonicalReject(() => controller.evaluateInsurance());
+    await expectCanonicalReject(() => controller.orderDispatch());
   });
 });

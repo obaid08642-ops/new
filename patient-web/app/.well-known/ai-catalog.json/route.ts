@@ -119,22 +119,6 @@ const catalog = {
       ]
     },
     {
-      id: "urn:air:nabd.plus:commerce:checkout-session",
-      identifier: "urn:air:nabd.plus:commerce:checkout-session",
-      displayName: "AI Agent Checkout Session Hand-off API",
-      type: "application/json",
-      url: `${api}/api/v1/public/ai-commerce/checkout-session`,
-      representativeQueries: [
-        "Create a secure checkout session for patient order.",
-        "Hand off prepared medical cart to patient for final payment.",
-        "إنشاء رابط جلسة دفع آمن لسلة المشتريات الطبية",
-        "محفوظ چیک آؤٹ سیشن بنائیں",
-        "सुरक्षित चेकआउट सत्र बनाएं",
-        "নিরাপদ চেকআউট সেশন তৈরি করুন",
-        "Gumawa ng ligtas na sesyon ng pag-checkout para sa pasyente."
-      ]
-    },
-    {
       id: "urn:air:nabd.plus:lifecycle:management",
       identifier: "urn:air:nabd.plus:lifecycle:management",
       displayName: "Appointment lifecycle: Rescheduling and cancellation APIs",

@@ -62,7 +62,7 @@ import { ProcurementRequestRepository } from "./services/repositories/procuremen
 import { ProviderAccountRepository } from "./services/repositories/provideraccount.repository";
 import { ProviderAccountProfileRepository } from "./services/repositories/provideraccountprofile.repository";
 // P5.3: merged from PharmacyOpsModule (pharmacy_ops/ → pharmacy/)
-import { PharmacyOpsController, ProviderPharmacyAliasController } from './pharmacy_ops.controller';
+import { PharmacyOpsController } from './pharmacy_ops.controller';
 import { PharmacyPriceReviewService } from './price-review.service';
 import { AdminPriceReviewController, AdminPriceReviewLegacyController } from './price-review.controller';
 import { PharmacyOpsService } from './pharmacy_ops.service';
@@ -176,7 +176,6 @@ import { PharmacyDeliveryService, ProviderPharmacyDeliveryController, AdminPharm
     AdminProcurementController,
     // P5.3: merged from PharmacyOpsModule (pharmacy_ops/ → pharmacy/)
     PharmacyOpsController,
-    ProviderPharmacyAliasController,
     OffersDetailController,
     PromotionsOffersController,
     PharmacyCompatController,

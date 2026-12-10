@@ -328,7 +328,7 @@ export class AiCommerceService {
 
     return {
       session_id: sessionId,
-      status: 'ready_for_patient_handoff',
+      status: 'pending_patient_approval',
       expires_at: expiresAt.toISOString(),
       requires_prescription: hasPrescriptionItem,
       prescription_notice: hasPrescriptionItem
@@ -344,8 +344,10 @@ export class AiCommerceService {
       },
       items_count: validatedItems.length,
       items: validatedItems,
-      checkout_url: `https://nabd.plus/${locale}/checkout/session/${sessionId}`,
-      deep_link: `nabdplus://checkout/session/${sessionId}`,
+      // SEC-6 (DS-02): no checkout_url/deep_link — those targets never existed. The controller
+      // tombstones this flow with 410 until a redeem surface is built.
+      checkout_url: null,
+      deep_link: null,
       governance: {
         human_approval_required: true,
         prescription_enforcement: 'strict_sfda_compliant',

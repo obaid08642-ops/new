@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConnectedAppsView } from '../../components/account/SettingsViews';
+import ConnectedAppsRoute from '../../../app/settings/connected-apps';
 import { message } from '../../components/screen/ScreenKit';
 import { parseAgentConnections } from '../../utils/agentConnections';
 
@@ -53,5 +54,13 @@ describe('Connected AI apps', () => {
     await tap(await screen.findByTestId('connected-app-disconnect-chatgpt'));
     expect(screen.getByText(k('set.apps.failed'))).toBeTruthy();
     expect(screen.getByText('ChatGPT')).toBeTruthy();
+  });
+});
+
+describe('connected-apps route file (SEC-6 DS-01)', () => {
+  it('the Expo route renders the real screen, not an empty module', async () => {
+    mockApi.mockResolvedValue(rows);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConnectedAppsRoute /></SafeAreaProvider>);
+    expect(await screen.findByText('ChatGPT')).toBeTruthy();
   });
 });

@@ -15,7 +15,6 @@ import { HomeCareBookingRepository } from "./repositories/homecarebooking.reposi
 import { HomeCareServiceRepository } from "./repositories/homecareservice.repository";
 import { MedicalSupplyRequestRepository } from "./repositories/medicalsupplyrequest.repository";
 import { NursingVisitReportRepository } from "./repositories/nursingvisitreport.repository";
-import { HomeCarePackagesController } from './home-care-packages.controller';
 import { NursingCompatController } from './nursing-compat.controller';
 import { PatientHomeCareController } from './patient-home-care.controller';
 import { PatientNurseProfileController } from './nurse-profile.controller';
@@ -47,7 +46,7 @@ import { MarketsModule } from '../markets/markets.module';
   ],
   // HomeCareContractController (bookings/:bookingId) goes LAST: registered first it swallowed the static
   // GET /home-care/bookings/my ("my" taken as a booking id -> 404 home_care_booking_not_found).
-  controllers: [NursingController, HomeCareTrackingController, HomeCareCompatController, NursingOpsController, ChatAliasController, HomeCarePackagesController, NursingCompatController, PatientHomeCareController, PatientNurseProfileController, HomeCareContractController],
+  controllers: [NursingController, HomeCareTrackingController, HomeCareCompatController, NursingOpsController, ChatAliasController, NursingCompatController, PatientHomeCareController, PatientNurseProfileController, HomeCareContractController],
   providers: [HomeCareSvc, { provide: 'CarePlanRepository', useClass: CarePlanRepository }, { provide: 'HomeCareBookingRepository', useClass: HomeCareBookingRepository }, { provide: 'HomeCareServiceRepository', useClass: HomeCareServiceRepository }, { provide: 'MedicalSupplyRequestRepository', useClass: MedicalSupplyRequestRepository }, { provide: 'NursingVisitReportRepository', useClass: NursingVisitReportRepository }],
   exports: [HomeCareSvc],
 })

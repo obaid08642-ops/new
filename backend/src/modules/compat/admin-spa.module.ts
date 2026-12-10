@@ -566,29 +566,9 @@ class AdminFinancialController extends AdminController {
 }
 
 /* ── commissions / refunds / coupons ─────────────────────────────────────── */
-@Controller('commissions')
-@UseGuards(JwtAuthGuard)
-@Roles(UserRole.ADMIN)
-class AdminCommissionsController extends AdminController {
-  @RequirePermissions(Permission.FINANCE_READ)
-  @Get()
-  async list() {
-    const rows = await this.conn.collection('commissionrules').find({} as any).limit(200).toArray();
-    return rows.map((r: any) => ({ ...r, id: r.id || String(r._id) }));
-  }
-
-  @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
-  @Put(':id')
-  async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: UpdateDto) {
-    if (body?.commission === undefined) throw new BadRequestException('قيمة العمولة مطلوبة');
-    const res = await this.conn.collection('commissionrules').updateOne(
-      byId(id) as any,
-      { $set: { commission: body.commission, updated_by: uid(user), updatedAt: now() } },
-    );
-    if (!res.matchedCount) throw new NotFoundException('قاعدة العمولة غير موجودة');
-    return { ok: true };
-  }
-}
+// SEC-6 (DS-03) duplicate-route dedupe: GET/PUT commissions is served by CommissionsController (admin/governance, registered via
+// AdminModule before AdminSpaModule; settlement-truth figures + reason + audit). The commissionrules
+// copy here was shadowed and is removed.
 
 @Controller('refunds')
 @UseGuards(JwtAuthGuard)
@@ -1465,7 +1445,6 @@ class AdminNursingPortalController extends AdminController {
     AdminCmsController,
     AdminOrdersController,
     AdminFinancialController,
-    AdminCommissionsController,
     AdminRefundsController,
     AdminCouponsController,
     AdminLoyaltyController,

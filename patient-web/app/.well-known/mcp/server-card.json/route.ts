@@ -64,6 +64,8 @@ export function GET() {
           cancel_hold: "agent:book",
         },
       },
+      // SEC-6 (DS-09): the full tool list, matching the backend card generated from MCP_TOOLS
+      // (public tools plus the authenticated ones named in authorization.authenticated_tools).
       tools: [
         "search_entities",
         "get_entity_detail",
@@ -74,6 +76,17 @@ export function GET() {
         "search_medicines",
         "search_doctors",
         "search_facilities",
+        "consultation_slots",
+        "my_orders",
+        "my_bookings",
+        "create_pharmacy_request",
+        "list_offers",
+        "choose_offer_link",
+        "hold_consultation",
+        "hold_lab",
+        "hold_radiology",
+        "hold_nursing",
+        "cancel_hold",
       ],
       status: "active",
       governance: {

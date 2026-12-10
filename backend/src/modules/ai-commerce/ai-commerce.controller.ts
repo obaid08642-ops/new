@@ -1,8 +1,7 @@
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
-import { Controller, Get, Post, Query, Body, HttpCode } from '@nestjs/common';
+import { Controller, Get, Post, Query, GoneException } from '@nestjs/common';
 import { AiCommerceService, ProductFeedQuery, ServiceFeedQuery } from './ai-commerce.service';
-import { CreateCheckoutSessionDto } from './ai-commerce.dto';
 import { Public } from '../../common/auth.guard';
 import { Throttle } from '@nestjs/throttler';
 
@@ -23,12 +22,16 @@ export class AiCommerceController {
     return this.aiCommerceService.getServiceFeed(query);
   }
 
-  // F-3b: public write — throttle like the other public write surfaces (10/min).
+  // SEC-6 (DS-02): this used to create a checkout session and hand back checkout_url/deep_link
+  // targets that do not exist (no web page, no app route, no redeem endpoint), so every advertised
+  // handoff dead-ended and patient_phone was stored for nothing. Until a redeem surface is built
+  // (auth, expiry, Rx gate, cart materialisation, payment), the route answers honestly with 410
+  // and stores nothing; the ai-catalog entry is removed. Ordering through an assistant goes
+  // through the MCP tools (create_pharmacy_request / hold_*), which return real patient pages.
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Public()
   @Post('ai-commerce/checkout-session')
-  @HttpCode(201)
-  async createCheckoutSession(@Body() dto: CreateCheckoutSessionDto) {
-    return this.aiCommerceService.createCheckoutSession(dto);
+  async createCheckoutSession(): Promise<never> {
+    throw new GoneException('ai_checkout_session_not_available_use_mcp_ordering_tools');
   }
 }

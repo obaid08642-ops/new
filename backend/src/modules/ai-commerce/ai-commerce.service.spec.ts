@@ -175,8 +175,8 @@ describe('AiCommerceService', () => {
       expect(session.pricing.vat_amount).toBe(0);
       expect(session.pricing.total_sar).toBe(37.0); // the total is the price: VAT is never added on top
       expect(session.pricing.tax_registered).toBe(false);
-      expect(session.checkout_url).toContain('https://nabd.plus/ar/checkout/session/');
-      expect(session.deep_link).toContain('nabdplus://checkout/session/');
+      expect(session.checkout_url).toBeNull(); // SEC-6 DS-02: no dead handoff URL
+      expect(session.deep_link).toBeNull();
       expect(session.governance.human_approval_required).toBe(true);
     });
 

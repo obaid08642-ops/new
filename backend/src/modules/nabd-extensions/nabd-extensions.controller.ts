@@ -20,15 +20,8 @@ export class NabdExtensionsController {
   // MODULE 1: EVENT BUS, OPERATIONS & CORE
   // ==========================================
 
-  @SelfService()
-  @Patch('notifications/:id/read')
-  async markNotificationRead(@Param('id') id: string, @CurrentUser() user: any) {
-    // Platform-tail F-5: this route used to ONLY write a UniversalActivity
-    // log — the notification was never marked read, so the unread state the
-    // caller asked to change never changed. The service now performs the
-    // real mark (and keeps the activity log as the audit trail).
-    return this.svc.markNotificationRead(user, id);
-  }
+  // SEC-6 (DS-03) duplicate-route dedupe: PATCH notifications/:id/read is served by the doctors module's NotificationsController
+  // (registered before this module; owner-scoped real mark). The copy here was shadowed and is removed.
 
   // B5-H5-adjacent (BACKEND-2 referral duplicate): POST /referral/code and /referral/claim
   // used to live here — an unguarded duplicate of the canonical referral programme
@@ -72,6 +65,8 @@ export class NabdExtensionsController {
     return this.svc.enrollProgram(user.id, body.programType);
   }
 
+  // SEC-6 (DS-03) duplicate-route dedupe: single survivor for this route (see medical-programs.module.ts). SelfService as the removed twin had.
+  @SelfService()
   @Get('medical/programs/active')
   async getActivePrograms(@CurrentUser() user: any) {
     return this.svc.getActivePrograms(user.id);

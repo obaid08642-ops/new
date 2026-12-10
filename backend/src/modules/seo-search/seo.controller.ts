@@ -3,6 +3,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 import { UseGuards } from '@nestjs/common';
 import { Controller, Get, Post, Body, Param, NotFoundException, Header, Res, UseInterceptors } from '@nestjs/common';
 import { RedisCacheInterceptor } from '../../common/redis-cache.interceptor';
+import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { Response } from 'express';
 import { SeoService } from './seo.service';
 import { toPublicMedicine } from '../medicines/public-medicine';
@@ -17,7 +18,9 @@ import { Permission, RequirePermissions } from '../../common/permissions';
  */
 @UseGuards(JwtAuthGuard)
 @Controller('seo')
-@UseInterceptors(RedisCacheInterceptor)
+// SEC-6 DS-03: the deleted articles SeoController carried the strip interceptor; the surviving
+// handler must carry it too or internal review fields reach public seo/resolve responses.
+@UseInterceptors(RedisCacheInterceptor, StripInternalReviewFieldsInterceptor)
 export class SeoController {
   constructor(
     private readonly svc: SeoService,
