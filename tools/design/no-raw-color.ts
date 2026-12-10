@@ -91,6 +91,10 @@ const SKIP_PATH_PREFIXES: Record<string, string> = {
     'generated from tokens.json by tools/design/sync-client-tokens.mjs; the literals ARE the token file',
   'provider-app/src/constants/theme.generated.ts':
     'same generator, same reason',
+  'provider-app/src/components/icons-artwork.ts':
+    'owner-approved v7 frameless icon artwork (2026-12-10): layered-gradient illustration ' +
+    'data with the provider palette frozen exactly as approved, not UI colour; ' +
+    'source assets in provider-app/assets/icons/*.svg carry the same values',
 };
 
 const isSkippedPath = (file: string) =>

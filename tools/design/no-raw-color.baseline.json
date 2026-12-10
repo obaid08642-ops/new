@@ -3,7 +3,7 @@
   "totals": {
     "patient-web": 3,
     "patient-app": 2,
-    "provider-app": 194,
+    "provider-app": 189,
     "admin": 36
   },
   "files": {
@@ -16,8 +16,7 @@
     "provider-app/src/components/OtpModal.tsx": 1,
     "provider-app/src/components/PlatformMap.web.tsx": 2,
     "provider-app/src/components/SignatureCanvasModal.tsx": 2,
-    "provider-app/src/components/icons.tsx": 3,
-    "provider-app/src/components/ui.tsx": 20,
+    "provider-app/src/components/ui.tsx": 18,
     "provider-app/src/constants/index.ts": 91,
     "provider-app/src/context/index.tsx": 6,
     "provider-app/src/screens/auth/AuthScreens.tsx": 6,
