@@ -53,6 +53,19 @@ describe("agent commerce discovery truthfulness (AC-5)", () => {
     expect(existsSync(join(WEB, "app/.well-known/http-message-signatures-directory"))).toBe(false);
   });
 
+  it("no AI checkout session is advertised while no redeem surface exists (SEC-6 DS-02)", () => {
+    expect(read("app/.well-known/ai-catalog.json/route.ts")).not.toContain("checkout-session");
+    expect(read("app/ai.txt/route.ts")).not.toContain("No public OAuth/OIDC/MCP write access");
+    expect(read("app/ai.txt/route.ts")).toContain("patient OAuth sign-in");
+  });
+
+  it("the web MCP server card lists every backend tool, public and authenticated (SEC-6 DS-09)", () => {
+    const card = read("app/.well-known/mcp/server-card.json/route.ts");
+    for (const tool of ["consultation_slots", "my_orders", "create_pharmacy_request", "hold_consultation", "cancel_hold"]) {
+      expect(card).toContain(`"${tool}"`);
+    }
+  });
+
   it("no discovery file mentions x402, USDC or a wallet", () => {
     for (const f of [
       "app/.well-known/acp.json/route.ts",

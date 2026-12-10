@@ -57,21 +57,7 @@ export class PharmacyOpsController {
   }
 }
 
-/**
- * M2 — Alias surface: the Provider app calls `/provider/pharmacy/*` while the
- * canonical implementation lives under `/pharmacy/*`. Thin delegating controller —
- * no logic duplication.
- */
-@Controller('provider/pharmacy')
-@Roles(UserRole.PHARMACY, UserRole.ADMIN)
-@UseGuards(JwtAuthGuard)
-export class ProviderPharmacyAliasController {
-  constructor(private svc: PharmacyOpsService, private ordersSvc: OrdersService) {}
-
-  @Post('orders/:id/accept') accept() { return canonicalPharmacyFlowRequired(); }
-  @Post('orders/:id/submit-basket') submitBasket() { return canonicalPharmacyFlowRequired(); }
-  @Post('orders/:id/insurance') insurance(@CurrentUser() u: any, @Param('id') id: string) {
-    return canonicalPharmacyFlowRequired();
-  }
-  @Post('orders/:id/dispatch') dispatch() { return canonicalPharmacyFlowRequired(); }
-}
+// SEC-6 (DS-03) duplicate-route dedupe: ProviderPharmacyAliasController (POST provider/pharmacy/orders/:id/{accept,submit-basket,
+// insurance,dispatch}) is removed. ProviderPharmacyController is registered first and answers those
+// routes with the specific legacy-disabled codes; the alias copies (generic canonical-flow code) never
+// answered.

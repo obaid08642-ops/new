@@ -7,13 +7,12 @@ import { LabsController } from '../modules/labs/labs.controller';
 import { RadiologyController } from '../modules/radiology/radiology.controller';
 import { RadiologyProviderController } from '../modules/radiology/controllers/radiology-provider.controller';
 import { NursingController, HomeCareContractController } from '../modules/home-care/home-care.controller';
-import { HomeCarePackagesController } from '../modules/home-care/home-care-packages.controller';
 import { PatientNurseProfileController } from '../modules/home-care/nurse-profile.controller';
 import { NursingCompatController } from '../modules/home-care/nursing-compat.controller';
 import { PatientHomeCareController } from '../modules/home-care/patient-home-care.controller';
 import { CatalogsController } from '../modules/catalogs/catalogs.controller';
 import { CapabilitiesCatalogController } from '../modules/service-catalog/service-catalog-compat.controller';
-import { SeoController } from '../modules/articles/seo.controller';
+import { SeoController } from '../modules/seo-search/seo.controller'; // SEC-6 DS-03: the surviving seo/resolve handler
 import { CatalogueInterestController } from '../modules/catalogue-interest/catalogue-interest.controller';
 import { HomeController } from '../modules/home/home.controller';
 import { HomeCareCompatController, NursingOpsController } from '../modules/home-care/home-care-compat.module';
@@ -111,7 +110,7 @@ describe('the admin console still sees the review state it edits', () => {
 describe('the controllers that reach patients and providers carry the interceptor (a removed decorator fails here)', () => {
   const controllers: Array<[string, unknown]> = [
     ['labs', LabsController], ['radiology', RadiologyController], ['radiology/provider', RadiologyProviderController], ['nursing', NursingController],
-    ['home-care (contract)', HomeCareContractController], ['home-care/packages', HomeCarePackagesController], ['nursing profile', PatientNurseProfileController],
+    ['home-care (contract)', HomeCareContractController], ['nursing profile', PatientNurseProfileController],
     ['nursing compat', NursingCompatController], ['home-care (patient)', PatientHomeCareController], ['catalogs', CatalogsController],
     ['provider/capabilities', CapabilitiesCatalogController], ['seo', SeoController], ['catalogue-interest', CatalogueInterestController], ['home', HomeController],
     ['mcp', McpController], ['home-care (compat)', HomeCareCompatController], ['provider/nursing', NursingOpsController], ['service-catalog', ServiceCatalogController], ['public ai-catalog', AiCommerceController], ['search', SearchController], ['ordering', OrderingController], ['provider/ordering', ProviderOrderingController], ['provider/services', ProviderServiceOffersController],

@@ -363,7 +363,7 @@ countDocuments: jest.fn().mockResolvedValue(10),
       expect(session.pricing.subtotal).toBe(37.0);
       expect(session.pricing.vat_amount).toBe(0);
       expect(session.pricing.total_sar).toBe(37.0);
-      expect(session.checkout_url).toContain('https://nabd.plus/ar/checkout/session/');
+      expect(session.checkout_url).toBeNull(); // SEC-6 DS-02: no dead handoff URL
       expect(session.governance.human_approval_required).toBe(true);
     });
   });

@@ -2,7 +2,6 @@
  * M6 / SEO-2: articles module — public reading endpoints + admin CMS.
  * Public list/detail serve ONLY published articles (soft-delete aware).
  */
-import { SeoController } from './seo.controller';
 import { CreateDto, UpdateDto } from './articles.dto';
 import { DoctorArticlesController, DoctorArticlesService, RejectDoctorArticleDto } from './doctor-articles.controller';
 import {
@@ -290,7 +289,7 @@ export class ArticleBookmarksController {
 
 @Module({
   imports: [MongooseModule.forFeature([{ name: Article.name, schema: ArticleSchema }])],
-  controllers: [ArticlesPublicController, ArticlesAdminController, DoctorArticlesController, SeoController, ArticleBookmarkContractController, ArticleBookmarksController],
+  controllers: [ArticlesPublicController, ArticlesAdminController, DoctorArticlesController, ArticleBookmarkContractController, ArticleBookmarksController],
   providers: [ArticlesService, DoctorArticlesService],
   exports: [ArticlesService],
 })

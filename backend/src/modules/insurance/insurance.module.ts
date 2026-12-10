@@ -593,22 +593,11 @@ export class InsuranceController {
     return this.svc.createRule(networkId, b);
   }
 
-  @Get('coverage-check')
-  coverageCheck(
-    @CurrentUser() u: any,
-    @Query('provider_id') providerId?: string,
-    @Query('facility_id') facilityId?: string,
-    @Query('service_type') serviceType?: string,
-    @Query('service_key') serviceKey?: string
-  ) {
-    if (!serviceType) throw new BadRequestException('service_type is required');
-    return this.svc.checkCoverage(u.id, {
-      provider_id: providerId,
-      facility_id: facilityId,
-      service_type: serviceType,
-      service_key: serviceKey,
-    });
-  }
+  // SEC-6 (DS-03) duplicate-route dedupe: GET insurance/coverage-check is served by InsuranceFlowController
+  // (insurance-engine, reached first through HomeCareModule's import of InsuranceEngineModule), whose answer
+  // ({eligible, has_policy, policy, note_code, live_check:false}) is the shape the web coverage page parses
+  // and the live journey asserts. The copy here was shadowed and is removed. checkCoverage()
+  // (contract-rule lookup) stays as a service method with its spec; re-exposing it needs its own route.
 
   @SelfService()
   @Post('ocr-extract')
