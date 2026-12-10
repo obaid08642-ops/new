@@ -265,3 +265,55 @@ keyword registry; competitor brand names are denylisted in registry phrases
 and are never placed in hidden metadata or irrelevant keyword lists.
 Comparison or alternative pages are created only when they provide a
 factual, fair and current comparison — no competitor logos or colours.
+
+## 11. Social discovery & distribution
+
+The distribution strategy (programme Phase 11). Accounts and posting are
+the owner's (execution spec §C); this section is the rulebook the programme
+ships so the owner's channels amplify the public surface without breaking
+its truthfulness rules.
+
+- **No profile is claimed before it exists.** No official social profile
+  exists on any platform today, so none is named anywhere — not in
+  `sameAs`, not on a page. When the owner creates real profiles, their URLs
+  are added to the Organization `sameAs` by a follow-up change (the
+  Phase 10 rule: machinery exists, values are added only when real).
+- **Channel map.** YouTube (service/condition explainers, Shorts), TikTok
+  and Instagram (short educational video, visual catalogue highlights),
+  X (announcements and data posts), Facebook (community reach), LinkedIn
+  (insurer/employer and provider-facing content), Reddit and health
+  communities (participation, never drive-by promotion), and regional
+  channels the owner chooses (Snapchat is already a login provider on the
+  platform and is the Gulf-relevant candidate).
+- **Formats, each tied to its source surface.** Daily catalogue and
+  availability highlights (governed public catalogue only); medicine
+  price-comparison charts (the public compare surface and the merchant
+  feed — a chart may plot only values a public page shows); city-to-city
+  comparisons inside the live market only (no Egypt comparisons before
+  the EG launch, and ar/en only when it comes); short educational videos
+  and explainers sourced from the conditions and articles families;
+  data visualisations derived from the published lab/radiology/nursing
+  catalogues and the insurers register; a weekly digest of catalogue
+  changes as published by the governed feeds. No invented statistics,
+  deltas or rankings — a number that is not on a public page is not
+  posted.
+- **Every post links its source page** (the canonical URL it was derived
+  from). Links carry the UTM convention the backend already honours
+  (`backend/src/common/attribution.ts`): `utm_source=<platform>`,
+  `utm_medium=social`, `utm_campaign=<series>`, `utm_content=<post slug>`.
+  The server keeps only those five known keys, so no other keys are used.
+- **No spam, no automation.** No community spam, no automated or
+  repetitive low-value posting, no bought engagement or reviews (the
+  spec's prohibition). No posting automation exists in the codebase and
+  none is built by this programme. Social copy obeys the same
+  truthfulness bar as the pages: the medical-claims denylist classes
+  apply, and a claim a page cannot answer truthfully is not posted.
+- **Sharing needs no new code.** Every public page already emits
+  OpenGraph/Twitter cards (`patient-web/lib/seo.ts`, 1200×630 image), and
+  the web and app share actions distribute the canonical page URL.
+- **Measurement.** Referral-to-booking attribution exists server-side
+  (the UTM fields above are stored on orders/bookings). Referral
+  *traffic*, engaged visits and returning users need the owner's
+  analytics and channel accounts — no web analytics tag exists in the
+  codebase today (gap G-8) — so until the owner runs them, no referral
+  numbers are claimed.
