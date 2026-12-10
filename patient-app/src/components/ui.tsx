@@ -95,12 +95,12 @@ export function Button({
   const isRtlLang = lang === 'ar' || lang === 'ur';
   const heights: Record<BtnSize, number> = { sm: 40, md: 50, lg: 56 };
   const fontSizes: Record<BtnSize, number> = { sm: 13, md: 15, lg: 17 };
-  const radius = 16;
+  const radius = 18; // v7 frameless: softer corners, same box
 
   const bg: Record<BtnVariant, string> = {
     primary: 'transparent',
     secondary: colors.secondary,
-    outline: 'transparent',
+    outline: colors.primarySurface ?? 'transparent',
     ghost: 'transparent',
     danger: colors.error,
     gradient: 'transparent',
@@ -136,8 +136,9 @@ export function Button({
     paddingHorizontal: 18,
     opacity: disabled ? 0.5 : 1,
     width: full ? '100%' : undefined,
-    borderWidth: variant === 'outline' ? 1.5 : 0,
-    borderColor: variant === 'outline' ? colors.primary : 'transparent',
+    // v7 frameless: no frame on any variant; outline carries a soft tint instead
+    borderWidth: 0,
+    borderColor: 'transparent',
     backgroundColor: bg[variant],
   };
 
