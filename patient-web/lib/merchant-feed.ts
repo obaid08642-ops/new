@@ -44,8 +44,17 @@ export function merchantFeedXml(locale: Locale, items: MerchantFeedItem[]): stri
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nabd Plus</title><link>${escXml(localizedUrl(locale))}</link><description>Nabd Plus products (${locale})</description>\n${body}\n</channel></rss>`;
 }
 
-/** RFC 4180 field quoting: quote when the value carries a comma, a quote, CR or LF; double internal quotes. */
-const csvField = (v: string): string => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/**
+ * RFC 4180 field quoting (quote when the value carries a comma, a quote, CR or LF; double internal
+ * quotes) plus CSV formula-injection neutralization (SEC-5 F3, same rule as the backend's
+ * sanitizeExportCell): a spreadsheet executes a cell starting with =, +, -, @, a tab or a CR, and
+ * catalogue title/description/brand are not ours to trust, so such a value is prefixed with a
+ * single quote before quoting.
+ */
+const csvField = (v: string): string => {
+  const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 export const CATALOGUE_CSV_HEADER = [
   "id", "title", "description", "link", "price", "currency", "availability", "brand", "gtin", "category", "image_link",

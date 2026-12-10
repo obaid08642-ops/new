@@ -1,4 +1,6 @@
+import { headers as requestHeaders } from "next/headers";
 import { MAX_RETRIES, pause, planRetries, retryAfterTooLong, retryDelayMs, shouldRetryStatus, timeoutFor } from "./request-policy";
+import { clientIpHeaders } from "./client-ip";
 
 const API_BASE_URL = (
   process.env.NABD_API_BASE_URL ||
@@ -25,6 +27,18 @@ export async function callPatientApi(path: string, init: PatientApiInit = {}, ac
   const { timeoutMs, signal: callerSignal, ...options } = init;
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
+  // SEC-5 (F6): forward the proven client address (trusted-hop window only, lib/api/client-ip.ts) so the
+  // backend's per-IP buckets are per visitor. Any caller-supplied forwarding header is dropped first:
+  // only the value proven here may reach the backend. Outside a request scope (tests, build) there is
+  // no visitor to forward; a Next dynamic-rendering bailout must still propagate.
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  headers.delete("cf-connecting-ip");
+  try {
+    for (const [name, value] of Object.entries(clientIpHeaders((await requestHeaders()).get("x-forwarded-for")))) headers.set(name, value);
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("DYNAMIC_SERVER_USAGE")) throw e;
+  }
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   // fetch() labels a string body text/plain, which the API's JSON parser ignores (the handler then sees {}).
   if (typeof options.body === "string" && !headers.has("content-type")) headers.set("content-type", "application/json");

@@ -1,5 +1,6 @@
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { clientIp } from '../../../common/client-ip';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import {
@@ -25,6 +26,16 @@ export class RateLimitAuditGuard extends ThrottlerGuard {
     @InjectConnection() private readonly conn: Connection,
   ) {
     super(options, storageService, reflector);
+  }
+
+  /**
+   * SEC-5 (F6): the bucket key is the proven client address (Express req.ip under TRUST_PROXY_HOPS,
+   * common/client-ip.ts) — for web traffic that is the visitor the BFF forwarded, not the BFF
+   * container shared by every web user. Pinned here so a throttler-default change cannot silently
+   * re-collapse the buckets.
+   */
+  protected async getTracker(req: Record<string, any>): Promise<string> {
+    return clientIp(req as any) || 'unknown';
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
