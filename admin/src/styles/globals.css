@@ -35,6 +35,42 @@ body {
 :where(.rounded-xl) { border-radius: 20px; }
 :where(.backdrop-blur) { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 
+
+/* ---- v7 FRAMELESS buttons (owner 2026-12-10, supersedes v5) ----
+ * Same language as the frameless artwork: no border/frame, no drop shadow;
+ * depth from layered token gradients + one inset gloss, soft radius.
+ * Admin primary stays its teal family (service-teal tokens); danger uses the
+ * action gradient tokens. Sizes/padding stay with the caller's utilities —
+ * no layout change. Adopted on the shared ConfirmDialog and the two
+ * EmptyIcon pages in this slice; remaining inline Tailwind buttons migrate
+ * onto these classes in a follow-up sweep. */
+.nabd-btn-primary, .nabd-btn-secondary, .nabd-btn-danger, .nabd-btn-outline, .nabd-btn-ghost {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nabd-color-action-primary-fg) 22%, transparent);
+  transition: filter 150ms ease;
+}
+.nabd-btn-primary {
+  background: linear-gradient(180deg, var(--nabd-color-service-teal-fg) 0%, color-mix(in srgb, var(--nabd-color-service-teal-fg) 76%, var(--nabd-color-text-primary)) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-secondary {
+  background: linear-gradient(180deg, var(--nabd-color-bg-surface) 0%, var(--nabd-color-bg-sunken) 100%);
+  color: var(--nabd-color-text-primary);
+}
+.nabd-btn-danger {
+  background: linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-danger-bg) 100%);
+  color: var(--nabd-color-action-danger-fg);
+}
+.nabd-btn-outline {
+  background: linear-gradient(180deg, var(--nabd-color-service-teal-bg) 0%, color-mix(in srgb, var(--nabd-color-service-teal-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-service-teal-fg);
+  box-shadow: none;
+}
+.nabd-btn-ghost { background: transparent; color: var(--nabd-color-service-teal-fg); box-shadow: none; }
+.nabd-btn-primary:hover, .nabd-btn-secondary:hover, .nabd-btn-danger:hover, .nabd-btn-outline:hover { filter: brightness(1.06); }
+.nabd-btn-primary:active, .nabd-btn-secondary:active, .nabd-btn-danger:active, .nabd-btn-outline:active { filter: brightness(0.97); }
+
 /* ---- Mobile (device standard 1/3): no horizontal page scroll, 44px targets, 16px inputs ---- */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { min-height: 100dvh; max-inline-size: 100%; overflow-x: clip; }

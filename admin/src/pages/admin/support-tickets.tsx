@@ -103,8 +103,8 @@ export default function SupportTicketsPage() {
               متجاوزة SLA
             </button>
             <div className="flex-1" />
-            <button onClick={load} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm">تحديث </button>
-            <a href={`/api/admin/support/admin/requests/export${filter ? `?status=${encodeURIComponent(filter)}` : ''}`} className="px-4 py-2 bg-white border border-teal-600 text-teal-700 rounded-lg text-sm font-bold">تصدير CSV</a>
+            <button onClick={load} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث </button>
+            <a href={`/api/admin/support/admin/requests/export${filter ? `?status=${encodeURIComponent(filter)}` : ''}`} className="nabd-btn-outline px-4 py-2 text-sm font-bold">تصدير CSV</a>
           </div>
 
           {loading ? (
@@ -174,7 +174,7 @@ export default function SupportTicketsPage() {
                             placeholder="معرّف مسؤول الدعم"
                             className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-56"
                           />
-                          <button onClick={() => setAssignee(t.id, (assigneeDraft[t.id] ?? '').trim())} className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold">تعيين</button>
+                          <button onClick={() => setAssignee(t.id, (assigneeDraft[t.id] ?? '').trim())} className="nabd-btn-primary px-3 py-1.5 text-xs font-bold">تعيين</button>
                           {t.assigned_to ? <button onClick={() => { setAssigneeDraft((d) => ({ ...d, [t.id]: '' })); setAssignee(t.id, ''); }} className="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-bold">إلغاء التعيين</button> : null}
                         </div>
                         {(t.internal_notes || []).length ? (
