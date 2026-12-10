@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { locales, type Locale } from "@/lib/i18n";
-import { SITEMAP_NS, escXml, hreflangLinks, localizedUrl } from "@/lib/seo";
+import { SITEMAP_NS, escXml, hreflangLinksFor, localizedUrl } from "@/lib/seo";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
 /** Sitemap protocol limit per file. */
@@ -46,20 +46,28 @@ export async function citySlugs(): Promise<string[]> {
   return [...new Set(listItems<{ code?: string }>(data).map((c) => String(c.code || "").replace(/^sa-/, "").toLowerCase()).filter(Boolean))].slice(0, 150);
 }
 
-type Entry = { path: string; lastmod?: string; changefreq?: string; priority?: string };
+/**
+ * One locale-less path. `locales` is the set the PAGE declares as hreflang alternates
+ * (lib/seo.ts): hub/static/product/category families declare all six (the default), entity
+ * detail families declare CONTENT_LOCALES (ar/en) because the record content exists only in
+ * those languages. The sitemap must claim exactly the page's set — a wider claim is
+ * non-reciprocal and engines ignore the alternates.
+ */
+type Entry = { path: string; lastmod?: string; changefreq?: string; priority?: string; locales?: readonly Locale[] };
 
-/** One <url> per locale for a locale-less path, each carrying the six hreflang links and x-default. */
+/** One <url> per declared locale for a locale-less path, each carrying that set's hreflang links and x-default. */
 export function localizedEntries(e: Entry): string[] {
   const extra = `${e.lastmod ? `<lastmod>${escXml(e.lastmod)}</lastmod>` : ""}<changefreq>${e.changefreq ?? "weekly"}</changefreq><priority>${e.priority ?? "0.7"}</priority>`;
-  const alternates = hreflangLinks(e.path);
-  return locales.map((l: Locale) => `  <url><loc>${escXml(localizedUrl(l, e.path))}</loc>${alternates}${extra}</url>`);
+  const langs = e.locales ?? locales;
+  const alternates = hreflangLinksFor(e.path, langs);
+  return langs.map((l: Locale) => `  <url><loc>${escXml(localizedUrl(l, e.path))}</loc>${alternates}${extra}</url>`);
 }
 
-/** The URL entries of one locale for locale-less paths: the page's own URL with the six hreflang links and x-default. */
+/** The URL entries of one locale for locale-less paths: the page's own URL with its declared hreflang set and x-default. */
 export function localeEntries(locale: Locale, entries: Entry[]): string[] {
   return entries.map((e) => {
     const extra = `${e.lastmod ? `<lastmod>${escXml(e.lastmod)}</lastmod>` : ""}<changefreq>${e.changefreq ?? "weekly"}</changefreq><priority>${e.priority ?? "0.7"}</priority>`;
-    return `  <url><loc>${escXml(localizedUrl(locale, e.path))}</loc>${hreflangLinks(e.path)}${extra}</url>`;
+    return `  <url><loc>${escXml(localizedUrl(locale, e.path))}</loc>${hreflangLinksFor(e.path, e.locales ?? locales)}${extra}</url>`;
   });
 }
 
@@ -82,15 +90,15 @@ export function urlsetResponse(entries: string[]) {
 }
 
 /**
- * A whole sitemap of locale-less paths, capped to the protocol limit (six URLs per path).
+ * A whole sitemap of locale-less paths, capped to the protocol limit (one URL per declared locale).
  * W-29: over the cap this THROWS instead of silently truncating — a partial sitemap tells crawlers the
  * dropped pages are gone, which is worse than not publishing (sitemapRoute answers 503 and crawlers keep
  * the URLs they know). A family that outgrows the cap must move to the paged per-locale shape
  * (pagedSitemapResponse, as products/labs/nursing already use).
  */
 export function localizedSitemap(entries: Entry[]) {
-  const cap = Math.floor(MAX_SITEMAP_URLS / locales.length);
-  if (entries.length > cap) throw new Error(`sitemap_overflow:${entries.length}>${cap}`);
+  const urls = entries.reduce((n, e) => n + (e.locales ?? locales).length, 0);
+  if (urls > MAX_SITEMAP_URLS) throw new Error(`sitemap_overflow:${urls}>${MAX_SITEMAP_URLS}`);
   return urlsetResponse(entries.flatMap(localizedEntries));
 }
 

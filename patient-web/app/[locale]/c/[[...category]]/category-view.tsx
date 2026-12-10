@@ -63,6 +63,41 @@ async function categoryProductCount(locale: Locale, decoded: string[]): Promise<
   return typeof n === "number" ? n : null;
 }
 
+/**
+ * hreflang alternates of a category page: each locale's OWN name for the same category, joined
+ * across the six category trees on the Arabic canonical name (`ar_name`/`sub_ar_names`) — the same
+ * join the categories sitemap makes, so the two surfaces declare identical alternates. Reusing the
+ * current locale's name under every locale pointed alternates at non-canonical URLs. The catalogue
+ * root and the "all" listing keep the same path in every locale; when the trees cannot be read or
+ * carry no Arabic name yet (older backend), the same-path set stays as the fallback.
+ */
+async function categoryLanguageAlternates(locale: Locale, decoded: string[], path: string): Promise<Record<string, string>> {
+  const samePath = {
+    ...Object.fromEntries(locales.map((supportedLocale) => [supportedLocale, localizedUrl(supportedLocale, path)])),
+    "x-default": localizedUrl("ar", path),
+  };
+  if (decoded.length === 0 || decoded.length > 2 || decoded[0] === "all" || decoded[0] === "الكل") return samePath;
+  const trees = await Promise.all(locales.map(async (l) => ({ locale: l, tree: (await readPublicCategories(l)).data })));
+  const own = trees.find((x) => x.locale === locale)?.tree?.categories.find((c) => c.name === decoded[0]);
+  if (!own?.ar_name) return samePath;
+  const arSub = decoded[1] ? own.sub_ar_names?.[decoded[1]] : undefined;
+  if (decoded[1] && !arSub) return samePath;
+  const languages: Record<string, string> = {};
+  for (const { locale: l, tree } of trees) {
+    const node = tree?.categories.find((c) => c.ar_name === own.ar_name);
+    if (!node) continue;
+    if (!decoded[1]) {
+      languages[l] = localizedUrl(l, `/c/${encodeURIComponent(node.name)}`);
+    } else {
+      const sub = Object.entries(node.sub_ar_names ?? {}).find(([, ar]) => ar === arSub)?.[0];
+      if (sub) languages[l] = localizedUrl(l, `/c/${encodeURIComponent(node.name)}/${encodeURIComponent(sub)}`);
+    }
+  }
+  if (!Object.keys(languages).length) return samePath;
+  if (languages.ar) languages["x-default"] = languages.ar;
+  return languages;
+}
+
 export async function categoryMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, category } = await params;
   if (!isLocale(locale)) return {};
@@ -86,6 +121,7 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
     }
   }
   const canonical = localizedUrl(locale, path);
+  const languages = await categoryLanguageAlternates(locale as Locale, decoded, path);
   const title = name ? name : t("allTitle");
   // A real description when the segment resolves in the category tree (name + product count,
   // localised); the bare "name — brand" remains only for segments the tree does not know.
@@ -97,13 +133,7 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
   return {
     title,
     description,
-    alternates: {
-      canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((supportedLocale) => [supportedLocale, localizedUrl(supportedLocale, path)])),
-        "x-default": localizedUrl("ar", path),
-      },
-    },
+    alternates: { canonical, languages },
     openGraph: {
       type: "website",
       url: canonical,

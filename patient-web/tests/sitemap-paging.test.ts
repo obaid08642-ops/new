@@ -3,7 +3,8 @@ import { pagedSitemapResponse, SITEMAP_LIMIT_URLS, SITEMAP_MAX_BYTES, SITEMAP_PA
 
 /**
  * Paged sitemaps (labs and nursing): one locale per file, at most 45,000 URLs and 45 MB each, every page listed in the index,
- * nothing lost between pages, tests and services that no provider offers yet kept.
+ * nothing lost between pages, tests and services that no provider offers yet kept. Labs files exist for ar/en only (the
+ * lab-by-city page declares ar/en); nursing pages declare all six locales.
  */
 const LOCALES = ["ar", "en", "ur", "hi", "bn", "fil"];
 const CITY_COUNT = 150;
@@ -62,11 +63,11 @@ describe("paged sitemaps never exceed the limits and lose nothing", { timeout: 9
     }
   });
 
-  it.each([["labs", LAB_TESTS * CITY_COUNT], ["nursing", NURSING * CITY_COUNT]] as const)("%s routes: every file within the limits, in the language of the file, with hreflang + x-default", async (kind, paths) => {
+  it.each([["labs", LAB_TESTS * CITY_COUNT, ["ar", "en"]], ["nursing", NURSING * CITY_COUNT, LOCALES]] as const)("%s routes: every file within the limits, in the language of the file, with hreflang + x-default", async (kind, paths, langs) => {
     backend();
     const pages = sitemapPageCount(paths);
     expect(pages).toBeGreaterThan(1);
-    for (const locale of ["ar", "fil"]) {
+    for (const locale of [langs[0], langs[langs.length - 1]]) {
       let total = 0;
       for (let p = 1; p <= pages; p++) {
         const res = await file(kind, locale, p);
@@ -78,7 +79,8 @@ describe("paged sitemaps never exceed the limits and lose nothing", { timeout: 9
         expect(Buffer.byteLength(xml)).toBeLessThanOrEqual(SITEMAP_MAX_BYTES);
         for (const u of urls.slice(0, 50)) {
           expect(u.loc.startsWith(`https://nabd.plus/${locale}/`)).toBe(true);
-          for (const l of LOCALES) expect(u.rest).toContain(`hreflang="${l}"`);
+          for (const l of langs) expect(u.rest).toContain(`hreflang="${l}"`);
+          for (const l of LOCALES.filter((x) => !(langs as readonly string[]).includes(x))) expect(u.rest).not.toContain(`hreflang="${l}"`);
           expect(u.rest).toContain('hreflang="x-default"');
         }
       }
@@ -96,15 +98,18 @@ describe("paged sitemaps never exceed the limits and lose nothing", { timeout: 9
     expect(await (await file("labs", "en", sitemapPageCount(LAB_TESTS * CITY_COUNT))).text()).toContain("/en/labs/T419/city0<");
   });
 
-  it("the index lists every page of every language for labs and nursing, in files that exist", async () => {
+  it("the index lists every page of every declared language for labs and nursing, in files that exist", async () => {
     backend();
     vi.doMock("@/lib/api/public-config-server", () => ({ getDisabledModules: async () => new Set() }));
     const { GET } = await import("@/app/sitemap.xml/route");
     const xml = await (await GET()).text();
-    for (const l of LOCALES) {
+    for (const l of ["ar", "en"]) {
       for (const p of [1, 2, 3]) expect(xml).toContain(`/sitemaps/labs/${l}/${p}.xml`);
-      for (const p of [1, 2]) expect(xml).toContain(`/sitemaps/nursing/${l}/${p}.xml`);
       expect(xml).not.toContain(`/sitemaps/labs/${l}/4.xml`);
+    }
+    for (const l of ["ur", "hi", "bn", "fil"]) expect(xml).not.toContain(`/sitemaps/labs/${l}/`);
+    for (const l of LOCALES) {
+      for (const p of [1, 2]) expect(xml).toContain(`/sitemaps/nursing/${l}/${p}.xml`);
       expect(xml).not.toContain(`/sitemaps/nursing/${l}/3.xml`);
     }
     expect(xml).not.toContain("/sitemaps/labs.xml");

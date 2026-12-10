@@ -855,15 +855,25 @@ export class SeoSearchService {
     return rows.map((p: any) => ({ slug: p.slug || p.id, lastmod: p.updatedAt ? new Date(p.updatedAt).toISOString().slice(0, 10) : undefined }));
   }
 
-  /** Published article slugs for sitemaps (/{locale}/articles/{slug}). */
+  /**
+   * Published article slugs for sitemaps (/{locale}/articles/{slug}). `locales` is the set the
+   * article page itself declares as hreflang alternates: a language is listed only when the
+   * article actually carries a title in it, so the sitemap never claims a version that does not
+   * exist (the titles themselves are not sent).
+   */
   async publicArticleSitemap() {
     const rows = await this.conn.collection('articles')
-      .find(publicIndexableFilter('article'), { projection: { _id: 0, slug: 1, updatedAt: 1, published_at: 1 } })
+      .find(publicIndexableFilter('article'), { projection: { _id: 0, slug: 1, updatedAt: 1, published_at: 1, title_ar: 1, title_en: 1 } })
       .limit(5000)
       .toArray();
+    const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
     return rows
       .filter((a: any) => typeof a.slug === 'string' && a.slug)
-      .map((a: any) => ({ slug: a.slug, lastmod: (a.updatedAt || a.published_at) ? new Date(a.updatedAt || a.published_at).toISOString().slice(0, 10) : undefined }));
+      .map((a: any) => ({
+        slug: a.slug,
+        locales: [...(has(a.title_ar) ? ['ar'] : []), ...(has(a.title_en) ? ['en'] : [])],
+        lastmod: (a.updatedAt || a.published_at) ? new Date(a.updatedAt || a.published_at).toISOString().slice(0, 10) : undefined,
+      }));
   }
 
   /** Location paths for sitemaps. */
@@ -909,12 +919,31 @@ export class SeoSearchService {
       { $group: { _id: { c: `$${key('category')}`, s: `$${key('sub_category')}` }, n: { $sum: 1 } } },
       { $sort: { n: -1 } },
     ]).toArray();
-    const tree: Record<string, { name: string; count: number; subs: Record<string, number> }> = {};
+    const tree: Record<string, { name: string; ar_name?: string; count: number; subs: Record<string, number>; sub_ar_names?: Record<string, string> }> = {};
     for (const r of rows as any[]) {
       const c = r._id?.c; if (!c) continue;
       tree[c] = tree[c] || { name: c, count: 0, subs: {} };
       tree[c].count += r.n;
       if (r._id?.s) tree[c].subs[r._id.s] = (tree[c].subs[r._id.s] || 0) + r.n;
+    }
+    // The Arabic canonical name of each category/sub, from the same documents: a product carries
+    // its Arabic category next to every translation, so grouping by the pair names the join key
+    // hreflang alternates need (each locale's own name for the same category). The pairing with
+    // the most products wins, so a stray mistranslated row cannot rename a category. A name with
+    // no Arabic counterpart on any product gets no ar_name — absent data, absent claim.
+    const pairs = await this.conn.collection(CATALOG_COLLECTIONS.medicines).aggregate([
+      { $match: this.publicProductFilter() },
+      { $group: { _id: { ar: '$category', loc: `$${key('category')}`, ars: '$sub_category', locs: `$${key('sub_category')}` }, n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+    ]).toArray();
+    for (const r of pairs as any[]) {
+      const node = r._id?.loc ? tree[r._id.loc] : undefined;
+      if (!node) continue;
+      if (r._id.ar && !node.ar_name) node.ar_name = r._id.ar;
+      if (r._id.locs && r._id.ars && node.subs[r._id.locs] !== undefined) {
+        node.sub_ar_names = node.sub_ar_names || {};
+        if (!node.sub_ar_names[r._id.locs]) node.sub_ar_names[r._id.locs] = r._id.ars;
+      }
     }
     return { locale, categories: Object.values(tree) };
   }

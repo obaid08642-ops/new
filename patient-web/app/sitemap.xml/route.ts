@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { locales } from "@/lib/i18n";
-import { siteOrigin } from "@/lib/seo";
+import { CONTENT_LOCALES, siteOrigin } from "@/lib/seo";
 import { getProductSitemap } from "@/lib/api/public-products-server";
 import { patientApiUrl } from "@/lib/api/upstream";
 import { getDisabledModules } from "@/lib/api/public-config-server";
@@ -35,16 +35,17 @@ export async function GET() {
   entries.push(...kept);
   // labs and nursing are paged per locale (/sitemaps/<kind>/<locale>/<n>.xml, <= 45,000 URLs each); a module switched off drops its pages.
   // A feed that fails leaves that kind out of this index only: the other sitemaps and the pages crawlers already know stay.
-  const paged: Array<[string, string, () => Promise<unknown[]>]> = [
-    ["labs", "labs.xml", labSitemapEntries],
-    ["nursing", "nursing.xml", nursingSitemapEntries],
+  // Labs claim ar/en only (the lab-by-city page's declared set); nursing pages declare all six.
+  const paged: Array<[string, string, () => Promise<unknown[]>, readonly string[]]> = [
+    ["labs", "labs.xml", labSitemapEntries, CONTENT_LOCALES],
+    ["nursing", "nursing.xml", nursingSitemapEntries, locales],
   ];
-  for (const [kind, file, build] of paged) {
+  for (const [kind, file, build, langs] of paged) {
     if (hidden.has(file)) continue;
     let count = 0;
     try { count = (await build()).length; } catch { count = 0; }
     if (!count) continue;
-    for (const locale of locales) for (let p = 1; p <= sitemapPageCount(count); p++) entries.push(`${siteOrigin()}/sitemaps/${kind}/${locale}/${p}.xml`);
+    for (const locale of langs) for (let p = 1; p <= sitemapPageCount(count); p++) entries.push(`${siteOrigin()}/sitemaps/${kind}/${locale}/${p}.xml`);
   }
   for (const locale of locales) {
     // Light count endpoint (bytes, not megabytes): total → pages.

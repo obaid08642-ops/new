@@ -209,7 +209,9 @@ export async function readPublicProduct(locale: Locale, slug: string): Promise<P
 
 export type CategoryTree = {
   locale: string;
-  categories: Array<{ name: string; count: number; subs: Record<string, number> }>;
+  // ar_name / sub_ar_names: the Arabic canonical name of the same category/sub — the join key
+  // that lets hreflang alternates name each locale's own category page (absent from older backends).
+  categories: Array<{ name: string; ar_name?: string; count: number; subs: Record<string, number>; sub_ar_names?: Record<string, string> }>;
 };
 
 export async function getPublicCategories(locale: Locale): Promise<CategoryTree | null> {
