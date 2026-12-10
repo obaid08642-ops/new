@@ -265,3 +265,111 @@ keyword registry; competitor brand names are denylisted in registry phrases
 and are never placed in hidden metadata or irrelevant keyword lists.
 Comparison or alternative pages are created only when they provide a
 factual, fair and current comparison — no competitor logos or colours.
+
+## 15. Priority, rollout and new-market expansion (seo.md Phase 15)
+
+Phase 15 publishes nothing new by itself: it fixes the order in which the
+programme's work rolls out, records where every priority actually stands, and
+defines the gate a new market must pass before it is SEO-live. The rule from
+the spec — *do not attempt to publish every possible page immediately* — is
+the programme's standing rule: a surface ships only when its phase's gate is
+green, and a market is SEO-live only when every FP-6 item below is green.
+
+### 15.1 The rollout ledger (priorities P1–P6, state verified 2026-12-09)
+
+| Priority | Delivered by | State |
+|---|---|---|
+| P1 Critical foundation — audit, route verification, rendering/indexing/canonical/hreflang/robots/sitemap fixes, data freshness + source transparency, Core Web Vitals, monitoring | Phases 0, 1, 4, 5, 6, 7, 13 | Complete as builds across the closed phases — the foundation itself is merged (audit, discoverability contract, registry); the later fix slices (accidental-noindex, structured-data honesty, sitemap lastmod, monitoring) sit in open PRs at the time of writing. Field CWV and console baselines are the owner's legs (Phase 0 checklist §§1–5) |
+| P2 High-value coverage — valuable entities identified, real keywords, priority markets/languages, category + core entity + localized pages, interactive tools, internal links | Phases 2, 3, 10 | Complete: the keyword registry is derived from the catalogue entities themselves (merged); category/entity/localized pages are the registry families; the spec's calculators/converters are re-based (§A) onto the booking, catalogue-search and pharmacy-comparison surfaces that exist as product |
+| P3 Keyword intelligence expansion — all real entities × markets, evidence-led, not uniform depth | Phase 2 + the Phase 13 measurement loop | The derivation covers every governance-cleared catalogue entity automatically; expansion beyond the seed families is evidence-led by rule [FIX-8]: top families in full × SA first, the long tail from Search Console evidence after launch — never by generating every combination |
+| P4 AI search readiness — crawler accessibility, initial HTML, source attribution, structured data, answer clarity, citation monitoring, public API + MCP evaluation | Phases 6, 8, 9, 13 | Complete as builds: crawler policy (merged), SSR direct answers (merged), attribution surfaces (merged); the bot-fetch audit tool and the structured-data honesty fixes are in open PRs and the 120-question citation dataset is staged, at the time of writing. Live runs are owner/ops-side (Phases 8/13 checklists) |
+| P5 Authority & distribution — original research, external references, brand presence, social content, genuine comparisons, repeat-user value | Phases 10, 11 | Repo-side complete: citable surfaces (feeds, CSV extract, public API/MCP, Dataset markup), the governed catalogue + publication report as the original-research asset, the medicine comparison surface, the distribution strategy (§11). Execution — outreach, social accounts/posting, profiles — is the owner's programme (Phases 10/11 checklists) |
+| P6 Continuous optimization — measured performance decides what expands, what localizes, what improves, what is blocking discovery, which sources need reliability work | Phase 13 machinery + §15.5 | The decision inputs are built (first-party RUM, citation prompt set, count-pull, catalogue-staleness alert, the Phase 14 release gate). Operating the loop is the standing owner/reviewer programme; no metric is claimed in this repo |
+
+### 15.2 The 90-day shape [FIX-5] — milestones with verified states
+
+Dates are planning shape, not promises; the expectation timings of §D govern
+(AI visibility in weeks, classic search in 2–4 months, authority in 12–24).
+
+| Window | Milestone | State (2026-12-09) |
+|---|---|---|
+| Days 0–30 | Foundation + registry seed + provider ASO | **Done** — Phases 0–2 closed and merged; provider store-listing source of truth merged |
+| Days 30–60 | Insurers decision executed | **Open — owner/reviewer decision** (§H-1, recommendation recorded: public entity surface, account flows stay private). Until it is taken, insurers stay non-indexable and no insurer page is claimed anywhere |
+| Days 30–60 | Doctor grading | **Built and merged, ships disabled** — activation is a separate reviewed step after the §H-4 threshold sign-off and the production completeness distribution (Phase 0 checklist §4) |
+| Days 30–60 | FAQ completion | **Built** — FAQ coverage on the eight entity families (PR open at the time of writing) |
+| Days 60–90 | Verification loop | **Built** — the bot-fetch audit; its live run is owner/ops-side (Phase 8 checklist §1) |
+| Days 60–90 | Prompt-set first run | **Dataset built** (120 questions, §13); the first run is the owner's (Phase 13 checklist §3) |
+| Days 60–90 | EG checklist dry-run | **Done** — §15.4 below |
+
+### 15.3 The FP-6 new-market discoverability checklist
+
+Generated from the Phase 0 rules (foundation plan, Phase 6). A country is
+SEO-live only when **every** item is green; until then the market carries no
+public surface and nothing about it is claimed.
+
+1. **Market config** — the market exists in code (currency, timezone, units)
+   via the market machinery, not as a data-only pack.
+2. **Locale set** — the market's locales are declared in the registry's
+   market-locale map; a new market launches ar/en only unless full
+   translations genuinely exist (never claim a locale the content does not
+   carry).
+3. **Currency in Offer schema** — offers on the market's pages carry its own
+   currency from the market config.
+4. **Official-price field for the local regulator** — the market's medicines
+   carry the local regulator's official price field (SFDA for SA, EDA for EG),
+   scoped per §6, from an official source [FIX-11].
+5. **Insurer set** — the market's insurers are staged from the official
+   register with licence values present; no licence claim publishes while a
+   licence field is empty.
+6. **Locations tree** — governorates/cities/districts/areas staged and
+   QA-checked, measured counts recorded (never the pack header's claim).
+7. **Store-listing locales** — both apps carry the market's listing locales
+   as drafts until launch, within the store limits (§12).
+8. **Deep-link hosts** — the origin decision for the market is taken and the
+   app-link/AASA surfaces serve it (fail-closed until then).
+9. **Sitemap/llms registration** — the market's families appear in the
+   sitemap index and the llms files only when the market is live; hreflang
+   declares exactly the market's locales (+ x-default).
+10. **Keyword registry per language** — the derivation generator has been run
+    over the market's catalogues and the guard's coverage test passes for
+    them (an underived cleared entity fails the build).
+
+### 15.4 EG dry-run against the FP-6 checklist (2026-12-09)
+
+EG is the first candidate market (data pack staged; not a market in code).
+The dry-run evaluates the staged pack and the repo — it activates nothing.
+
+| # | Item | Dry-run result |
+|---|---|---|
+| 1 | Market config | **Not green** — EG exists only as the staged data pack + market seed files; no live market config. Blocked on market-chain activation |
+| 2 | Locale set | **Green (definition)** — EG is declared ar/en in the registry's market-locale map; the derivation emitted ar/en only |
+| 3 | Currency in Offer schema | **Not green** — no EG surface exists to carry an EGP offer; follows item 1 |
+| 4 | Official-price field (EDA) | **Not green** — the EG medicines spine is not imported; blocked on the EG-MED-DECIDE decision |
+| 5 | Insurer set | **Not green** — 29 rows staged from the official file, 16 health-insurance-licensed, **zero rows carry a licence number value**; blocked on the FRA register pull (owner-side ops) |
+| 6 | Locations tree | **Green (data)** — the tree is staged (27 governorates; 243 city codes measured in the pack file — the header's 258 is a claim, the measured 243 is what is recorded) |
+| 7 | Store-listing locales | **Green (draft)** — EG ar/en drafts exist for both apps, labelled draft, no non-ar/en EG files |
+| 8 | Deep-link hosts | **Not green** — the origin decision (§H-2, recommendation recorded: same host + market-scoped paths) is not yet taken |
+| 9 | Sitemap/llms registration | **Not green** — correctly absent: no EG URL is listed anywhere while EG is not a market |
+| 10 | Keyword registry per language | **Green (mechanism proven)** — the derivation ran over the staged EG pack with zero hand edits: 572 records (insurers 32 + locations 540), ar/en only; the records ship when the market activates |
+
+Verdict: EG is **not SEO-live** — 4 of 10 items green, each with its qualifier above (a definition, staged data, drafts, a proven mechanism — none of them a live surface), and 6 blocked on named
+gates (market-chain activation, EG-MED-DECIDE, the FRA licence pull, the
+origin decision). BH stays an internal test market; a BH launch would have
+to pass this same checklist end to end (§H-6).
+
+### 15.5 Continuous optimization — the decision loop (P6)
+
+Measured performance decides, through the Phase 13 machinery:
+
+| Question (seo.md P6) | Signal | Source |
+|---|---|---|
+| Which entities deserve more pages | Coverage vs demand | Count-pull counts × console impressions (owner pull) |
+| Which languages need expansion | Per-locale impressions + RUM | Console slicing on registry dimensions (§13.2) + first-party RUM |
+| Which markets deserve localization | The FP-6 checklist state | §15.3/§15.4 — a market advances only through the checklist |
+| Which content needs improvement | Citation + answer quality | The 120-question prompt set, run monthly (§13.3) |
+| Which technical issues limit discovery | Crawl/index state | Bot-fetch audit runs + console crawl data (owner) |
+| Which sources need better reliability | Freshness | The catalogue-staleness alert (§13) + the publication report |
+
+No decision in this loop is taken on an invented number: a signal that
+cannot be measured yet (AI referrals under G-8, field CWV before the owner's
+CrUX access) is recorded as not measurable, never estimated.
