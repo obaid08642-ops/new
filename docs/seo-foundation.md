@@ -227,6 +227,45 @@ integration channel, not a ranking factor.
   the same landscape: agent-readable catalogues whose checkout sessions
   end on Nabd Plus pages, with prescription items refused.
 
+## 10. Content authority, clusters and external presence
+
+Topic clusters are the public families themselves (the registry in §1 is the
+map): each specialty/service hub carries its doctor grids and catalogue
+pages, condition pages link their related doctors from the entity graph,
+and articles and feature pages complete the cluster. Coverage gaps are
+editorial, listed in `docs/seo/CONTENT_GAPS.md` — counted and assigned,
+never filled with invented or machine-translated medical content, and no
+article is generated without original value.
+
+Original content is what only the governed catalogue can say: the live
+catalogue itself, medicine comparisons (`/medicines/compare`), therapeutic
+alternatives, the medicine publication report and the methodology pages.
+No predictions and no unsupported medical claims — the registry denylist
+applies to every phrase the platform publishes.
+
+Citable data surfaces (for directories, researchers and data citations):
+the merchant feed per locale, the AI-catalog feeds, the public API and MCP
+(§9), the Dataset markup on the home page, and the CSV extract of the
+public product catalogue at `/feeds/catalogue/{locale}.csv` — the same
+governed items as the merchant feed in download form; fields the catalogue
+does not hold stay empty. An embeddable widget is a brand-bearing surface:
+it is built only on an owner decision about what it shows. Outreach itself
+is the owner's programme; paid link schemes, link farms and mass guest
+posting are prohibited, always.
+
+Brand identity: one name (Nabd Plus / نبض بلس), one domain (nabd.plus),
+one logo. The Organization nodes (the home page's MedicalOrganization and
+the backend site node) carry the brand name, the web origin and the served
+icon as logo. `sameAs` lists only profiles that exist: no social profile
+is claimed until the owner creates it, and no Wikidata item is created or
+claimed unless its notability and sourcing requirements are genuinely met.
+
+Competitor research: competitor topics are an evidence class in the
+keyword registry; competitor brand names are denylisted in registry phrases
+and are never placed in hidden metadata or irrelevant keyword lists.
+Comparison or alternative pages are created only when they provide a
+factual, fair and current comparison — no competitor logos or colours.
+
 ## 11. Social discovery & distribution
 
 The distribution strategy (programme Phase 11). Accounts and posting are
