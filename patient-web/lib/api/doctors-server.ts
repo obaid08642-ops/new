@@ -1,4 +1,4 @@
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { doctorQuery, doctorSlotsQuery, type DoctorSort } from "./doctors";
 import { filterApiParams, type DoctorFilters } from "@/lib/consult/doctor-filters";
 import { publicReadSignal } from "@/lib/api/public-timeout";

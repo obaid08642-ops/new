@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { locales } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/seo";
 import { getProductSitemap } from "@/lib/api/public-products-server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { MODULE_SITEMAPS } from "@/lib/modules";
 import { publicReadSignal } from "@/lib/api/public-timeout";

@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getPatientArticleBookmarks } from "@/lib/api/articles-server";
+import { getPatientArticleBookmarks } from "@/lib/api/articles-bookmarks-server";
 import { parseArticleList } from "@/lib/api/articles";
 import { requirePatientAccess } from "@/lib/auth/session";
 import type { Locale } from "@/lib/i18n";

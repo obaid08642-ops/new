@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { allowedImageUrl } from "@/lib/image-hosts";
 import { clientIpHeaders } from "@/lib/api/client-ip";

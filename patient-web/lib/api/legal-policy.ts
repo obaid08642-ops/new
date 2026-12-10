@@ -1,5 +1,5 @@
 import { readPublicEntity } from "@/lib/api/public-read";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 
 /** The policies the patient site shows (D-38): terms, privacy, the cancellation and refund policy, the telehealth consent. */
 export type PolicyKey = "patient_terms" | "privacy_policy" | "refund_policy" | "telehealth_consent";

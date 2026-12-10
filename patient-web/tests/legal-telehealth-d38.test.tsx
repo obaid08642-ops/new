@@ -21,9 +21,11 @@ vi.mock("@/components-next/core/core-shell", () => ({ CoreShell: ({ children }: 
 const api = vi.fn();
 const cookieValues: Record<string, string | undefined> = {};
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (cookieValues[name] ? { value: cookieValues[name] } : undefined) }) }));
-vi.mock("@/lib/api/upstream", async () => ({
-  patientApiUrl: (await vi.importActual<typeof import("@/lib/api/upstream")>("@/lib/api/upstream")).patientApiUrl,
+vi.mock("@/lib/api/upstream", () => ({
   callPatientApi: (...a: unknown[]) => api(...a),
+}));
+vi.mock("@/lib/api/patient-api-url", async () => ({
+  patientApiUrl: (await vi.importActual<typeof import("@/lib/api/patient-api-url")>("@/lib/api/patient-api-url")).patientApiUrl,
 }));
 
 import RefundPolicyPage from "../app/[locale]/refund-policy/page";

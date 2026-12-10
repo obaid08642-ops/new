@@ -49,7 +49,6 @@
     "provider-app/src/screens/shared/shared/MedicalJobsPostTab.tsx": 2,
     "provider-app/src/screens/shared/shared/NotificationsCenter.tsx": 1,
     "provider-app/src/screens/shared/shared/SupportCenter.tsx": 1,
-    "admin/src/components/EmptyIcon.tsx": 1,
     "admin/src/pages/admin/ai-control.tsx": 9,
     "admin/src/pages/admin/analytics-suite.tsx": 4,
     "admin/src/pages/admin/command-center.tsx": 5,

@@ -6,7 +6,7 @@ import { localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { readSegment } from "@/lib/api/entity-explore";
 import { findCatalogItem } from "@/lib/api/catalog-lookup";
