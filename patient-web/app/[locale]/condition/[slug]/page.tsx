@@ -1,6 +1,7 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { localizedText } from "@/lib/i18n/localized-field";
 import { medicalWebPage, medicalCondition, breadcrumbList } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
@@ -11,7 +12,7 @@ import { readPublicEntity } from "@/lib/api/public-read";
 import { formatPrice } from "@/lib/format-price";
 import { CONSULT, ActionLinks } from "@/components-next/consult/consult-parts";
 import { DoctorListCard } from "@/components-next/consult/doctor-list-card";
-import { CardGrid, ChipSet, EntityRow, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
+import { CardGrid, ChipSet, EntityRow, FaqList, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
 import { pickText } from "@/components-next/diagnostics/diag-parts";
 import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
 
@@ -67,11 +68,24 @@ export default async function ConditionCanonicalPage({ params }: Props) {
   const symptoms = cond.symptoms ?? [];
   const doctors = rels.doctors ?? [];
   const medicines = rels.relevant_medicines ?? [];
+  // AEO (Phase 8.3): FAQPage + visible FAQ from this page's own content only — the condition's own
+  // overview and symptom list, and the names of the doctors and medicines the page itself lists.
+  // No question is emitted for a section the page does not render.
+  const faqT = await getTranslations("SeoFaq");
+  const listFmt = new Intl.ListFormat(locale, { type: "conjunction" });
+  const doctorNames = doctors.map((d) => pickText(locale, d.name_ar ?? undefined, d.name_en ?? undefined) ?? "").filter(Boolean);
+  const medicineNames = medicines.map((m) => localizedText({ locale, ar: m.name_ar, en: m.name_en }) ?? "").filter(Boolean);
+  const faqs: Array<{ q: string; a: string }> = [
+    ...(overview ? [{ q: faqT("conditionWhatQ", { name: title }), a: overview }] : []),
+    ...(symptoms.length ? [{ q: faqT("conditionSymptomsQ", { name: title }), a: listFmt.format(symptoms) }] : []),
+    ...(doctorNames.length ? [{ q: faqT("conditionDoctorsQ", { name: title }), a: faqT("conditionDoctorsA", { name: title, list: listFmt.format(doctorNames) }) }] : []),
+    ...(medicineNames.length ? [{ q: faqT("conditionMedicinesQ", { name: title }), a: faqT("conditionMedicinesA", { name: title, list: listFmt.format(medicineNames) }) }] : []),
+  ];
 
   return (
     <LandingPage locale={locale} title={title} intro={overview} introIsAnswer backHref={`/${locale}`}>
       {/* // i18n-ok: structured data is kept exactly as published (SEO) */}
-      <JsonLd data={[medicalWebPage({ title, locale: locale as Locale, path: `/condition/${slug}`, speakable: Boolean(overview) }), medicalCondition({ name: title, path: `/condition/${slug}`, locale: locale as Locale, symptoms: cond.symptoms ?? undefined, overview }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: title, locale: locale as Locale, path: `/condition/${slug}` }])]} />
+      <JsonLd data={[medicalWebPage({ title, locale: locale as Locale, path: `/condition/${slug}`, speakable: Boolean(overview) }), medicalCondition({ name: title, path: `/condition/${slug}`, locale: locale as Locale, symptoms: cond.symptoms ?? undefined, overview }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: title, locale: locale as Locale, path: `/condition/${slug}` }]), ...(faqs.length ? [faqJsonLd(faqs)] : [])]} />
 
       {symptoms.length ? (
         <LandingSection id="symptoms" title={t("condition.symptoms")}>
@@ -114,6 +128,12 @@ export default async function ConditionCanonicalPage({ params }: Props) {
               </li>
             ))}
           </CardGrid>
+        </LandingSection>
+      ) : null}
+
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
         </LandingSection>
       ) : null}
 

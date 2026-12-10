@@ -55,3 +55,37 @@ node --test tools/seo/count-pull.test.mjs
 Asserts (1) every endpoint above is still a declared route in
 `seo-search.module.ts`, (2) aggregation math against fixture payloads shaped
 like the real handlers, (3) a failing family surfaces as an error, not a 0.
+
+# Bot-fetch audit (Phase 8.7 fetched-evidence loop)
+
+`bot-fetch-audit.mjs` is the executable control behind
+`docs/seo-foundation.md` §5: robots.txt is a policy, not proof. The tool
+samples real URLs from the live sitemap index (nothing is invented — every
+fetched page came out of a child sitemap) and fetches each sampled page as
+every named AI/search crawler (GPTBot, OAI-SearchBot, ChatGPT-User,
+ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User,
+Google-Extended, Googlebot, Bingbot). A check passes only on HTTP 200 with
+an HTML body and no `x-robots-tag: noindex`.
+
+## Running it (owner / ops)
+
+```sh
+node tools/seo/bot-fetch-audit.mjs --base https://nabd.plus --per-family 3 --out bot-fetch-report.json
+```
+
+- Read-only: GET requests only, no credentials. No default host is baked
+  in: the operator states which environment is being measured.
+- Exit code `0` = every sampled bot fetch passed; `2` = at least one
+  failure or error (failures and errors are listed, never hidden).
+- Run it from an environment that can actually reach production; a
+  sandbox that cannot is not evidence about production either way.
+
+## Contract test
+
+```sh
+node --test tools/seo/bot-fetch-audit.test.mjs
+```
+
+Asserts sitemap-driven sampling, per-bot block detection (403 for one bot
+fails that bot only), noindex-header detection, and that a failing sitemap
+is an error entry — never a pass.

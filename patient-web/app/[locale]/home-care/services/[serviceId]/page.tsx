@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components-next/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import { breadcrumbList, medicalWebPage, nursingService } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { extractHomeCareService, findHomeCareServiceInCatalog, parseHomeCareServiceId } from "@/lib/api/home-care-services";
@@ -63,6 +64,7 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
   const t = await getTranslations("NursingWeb");
   const seo = await getTranslations("SeoAnswer");
   const w = await getTranslations("DiagWeb");
+  const faqT = await getTranslations("SeoFaq");
   // issue 650: the service page is public. A signed-in patient reads the service endpoint; everyone else (and a patient whose
   // session has ended) reads the service out of the public catalog. Signing in is asked for at booking, not here.
   if (!parseHomeCareServiceId(serviceId).success) notFound();
@@ -102,6 +104,18 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
     ...(service.price !== undefined ? [{ label: t("priceLabel"), value: money(locale, service.price), icon: "tag" as const, tone: NURSING.tone }] : []),
     ...(duration ? [{ label: t("durationLabel"), value: duration, icon: "clock-counter-clockwise" as const, tone: NURSING.tone }] : []),
   ];
+  // AEO (Phase 8.3): FAQPage + visible FAQ from the facts this page itself renders — the service
+  // description, its preparation list, the "from" price the offers section shows, its duration,
+  // and insurance availability only when the record states it. A missing fact emits no question.
+  const displayName = name || t("serviceTitle");
+  const faqPrice = service.offer?.fromPrice ?? (service.offer === undefined ? service.price : undefined);
+  const faqs: Array<{ q: string; a: string }> = [
+    { q: faqT("nursingWhatQ", { name: displayName }), a: description ?? seo("homeCareWho", { name: displayName }) },
+    ...(preparation.items.length ? [{ q: faqT("nursingPrepQ", { name: displayName }), a: preparation.items.join(" ") }] : []),
+    ...(faqPrice !== undefined ? [{ q: faqT("nursingPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice) }) }] : []),
+    ...(duration ? [{ q: faqT("nursingDurationQ", { name: displayName }), a: duration }] : []),
+    ...(service.insuranceAvailable ? [{ q: faqT("nursingInsuranceQ", { name: displayName }), a: faqT("nursingInsuranceA", { name: displayName }) }] : []),
+  ];
   return (
     <ConsultPage locale={locale} title={name || t("serviceTitle")} backHref={back}>
       <CatalogueViewBeacon vertical="nursing" serviceId={service.id} />
@@ -109,6 +123,7 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
         medicalWebPage({ title: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}`, description: description ?? null, speakable: true }),
         nursingService({ name: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}`, description: description ?? null }),
         breadcrumbList([{ name: t("serviceTitle"), locale, path: "/nursing/catalog" }, { name: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}` }]),
+        faqJsonLd(faqs),
       ]} />
       <Hero icon={serviceIcon(service.nameAr, service.nameEn)} tone={NURSING.tone} title={<LocalizedField locale={locale} ar={service.names.ar} en={service.names.en} />} sub={t("eyebrow")}>
         <ServiceChips insurance={service.insuranceAvailable ? t("insurance") : undefined} />
@@ -129,6 +144,16 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
           <Facts rows={rows} label={t("serviceTitle")} />
         </SectionCard>
       ) : null}
+      <SectionCard id="service-faq" title={faqT("title")}>
+        <div>
+          {faqs.map((f, i) => (
+            <details key={i} className={consult.faq}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </SectionCard>
       <OffersSection locale={locale} t={w} kind="nursing" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={t("bookCta")} />
       {/* journeys#60 (issue 1069): the service is booked on the website too (the book page asks for sign-in) */}
       {service.offer?.providersCount === 0 ? null : <ButtonLink href={`/${locale}/home-care/services/${encodeURIComponent(serviceId)}/book${pay === "insurance" ? "?pay=insurance" : ""}`} label={t("bookCta")} fullWidth />}

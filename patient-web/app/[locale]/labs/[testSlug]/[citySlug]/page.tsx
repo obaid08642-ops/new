@@ -1,5 +1,6 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { medicalWebPage, breadcrumbList, labTest } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata } from "next";
 import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
@@ -10,7 +11,7 @@ import { patientApiUrl } from "@/lib/api/upstream";
 import { readSegment, type ExploreResult } from "@/lib/api/entity-explore";
 import { findCatalogItem } from "@/lib/api/catalog-lookup";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
-import { CardGrid, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
+import { CardGrid, FaqList, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
 import { LAB, pickText } from "@/components-next/diagnostics/diag-parts";
 
 type Props = { params: Promise<{ locale: string; testSlug: string; citySlug: string }> };
@@ -87,6 +88,14 @@ export default async function LabTestCityPage({ params }: Props) {
   const vars = { test: decTest, city: decCity };
   const facilities = data.facilities;
   const pageTitle = t("labs.title", vars);
+  // AEO (Phase 8.3): the indexable state of this page is exactly "facilities exist in this city" —
+  // the FAQ exists only in that state and names only the facilities the page itself lists.
+  const faqT = await getTranslations("SeoFaq");
+  const facilityNames = facilities.map((fac) => pickText(locale, fac.name_ar ?? undefined, fac.name_en ?? undefined) ?? "").filter(Boolean);
+  const faqs: Array<{ q: string; a: string }> =
+    hasFacilities && facilityNames.length
+      ? [{ q: faqT("labWhereQ", vars), a: faqT("labWhereA", { ...vars, list: new Intl.ListFormat(locale, { type: "conjunction" }).format(facilityNames) }) }]
+      : [];
 
   return (
     <LandingPage locale={locale} title={pageTitle} intro={t("labs.intro", vars)} backHref={`/${locale}/diagnostics/labs`}>
@@ -112,6 +121,7 @@ export default async function LabTestCityPage({ params }: Props) {
             // i18n-ok: structured data is kept exactly as published (SEO)
             description: t("ld.labTest", { test: decTest, city: decCity }),
           }),
+          ...(faqs.length ? [faqJsonLd(faqs)] : []),
         ]}
       />
 
@@ -136,6 +146,11 @@ export default async function LabTestCityPage({ params }: Props) {
           </CardGrid>
         </LandingSection>
       )}
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
+        </LandingSection>
+      ) : null}
     </LandingPage>
   );
 }
