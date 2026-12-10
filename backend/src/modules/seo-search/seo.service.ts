@@ -255,7 +255,6 @@ export class SeoService {
   // ====================================================================
   // SITEMAP — auto-generated XML listing every public entity.
   async sitemap(): Promise<string> {
-    const now = new Date().toISOString();
     const urls: string[] = [];
     const seenUrls = new Set<string>();
     const origin = siteOrigin();
@@ -264,15 +263,18 @@ export class SeoService {
     // Also quotes: the value goes into href="..." attributes (slugs come from provider data).
     const xmlEsc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-    const addUrl = (loc: string, lastmod: string, changefreq = 'weekly', priority = 0.7, alternates = '') => {
+    // seo.md 7.2: lastmod states when the page content last changed materially. A URL whose
+    // record carries no real timestamp gets NO <lastmod> — never the generation time, which
+    // would re-date unchanged pages on every rebuild and read as simulated freshness.
+    const addUrl = (loc: string, lastmod: string | undefined, changefreq = 'weekly', priority = 0.7, alternates = '') => {
       const cleanLoc = loc.trim();
       if (!cleanLoc || seenUrls.has(cleanLoc) || urls.length >= MAX_URLS) return;
       seenUrls.add(cleanLoc);
-      urls.push(`<url><loc>${xmlEsc(cleanLoc)}</loc>${alternates}<lastmod>${lastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`);
+      urls.push(`<url><loc>${xmlEsc(cleanLoc)}</loc>${alternates}${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`);
     };
 
-    // Locale homes
-    for (const l of SITE_LOCALES) addUrl(`${origin}/${l}`, now, 'daily', 1.0);
+    // Locale homes (no material-change timestamp of their own → no lastmod)
+    for (const l of SITE_LOCALES) addUrl(`${origin}/${l}`, undefined, 'daily', 1.0);
 
     // One entry per locale page, each with the six hreflang alternates and x-default (Arabic).
     const pushEntities = async (
@@ -289,7 +291,7 @@ export class SeoService {
           .lean()
           .limit(5000); // safety cap per type
         for (const d of docs as any[]) {
-          const lastmod = d.updatedAt ? new Date(d.updatedAt).toISOString() : now;
+          const lastmod = d.updatedAt ? new Date(d.updatedAt).toISOString() : undefined;
           const perLocale = SITE_LOCALES.map((l) => localizedPaths(type, d, l, cities));
           const variants = perLocale[0]?.length ?? 0;
           for (let i = 0; i < variants; i++) {
@@ -320,7 +322,7 @@ export class SeoService {
 
       for (const p of projections) {
         if (!p.canonical_url) continue; // a projection without a web URL has no page to list
-        const lastmod = p.updated_at ? new Date(p.updated_at).toISOString() : now;
+        const lastmod = p.updated_at ? new Date(p.updated_at).toISOString() : undefined;
         addUrl(p.canonical_url, lastmod, 'weekly', 0.8);
       }
     } catch { /* best effort */ }

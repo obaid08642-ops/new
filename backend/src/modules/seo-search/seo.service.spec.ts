@@ -88,6 +88,28 @@ describe('SeoService public discovery governance', () => {
     expect(xml).not.toContain('/s/medicine/');
   });
 
+  it('stamps lastmod only from a real record timestamp (seo.md 7.2: never the generation time)', async () => {
+    medicineModel.find.mockReturnValue(findChain([
+      { id: 'm1', slug: 'panadol-m1', name_ar: 'بنادول', updatedAt: new Date('2026-08-20T00:00:00Z') },
+      { id: 'm2', slug: 'nostamp-m2', name_ar: 'دواء' },
+    ]));
+    for (const m of [providerModel, labModel, homeCareModel, facilityModel, articleModel]) m.find.mockReturnValue(findChain());
+
+    const xml = await service.sitemap();
+    const blocks = xml.split('<url>').slice(1);
+
+    // the dated record keeps its own date
+    expect(xml).toContain('<lastmod>2026-08-20T00:00:00.000Z</lastmod>');
+    // the undated record's URLs carry no lastmod at all
+    const undated = blocks.filter((b) => b.includes('nostamp-m2'));
+    expect(undated.length).toBeGreaterThan(0);
+    for (const b of undated) expect(b).not.toContain('<lastmod>');
+    // locale homes are never stamped with the generation time either
+    const homes = blocks.filter((b) => /<loc>[^<]*\/(ar|en|ur|hi|bn|fil)<\/loc>/.test(b));
+    expect(homes.length).toBeGreaterThan(0);
+    for (const b of homes) expect(b).not.toContain('<lastmod>');
+  });
+
   it('escapes quotes so a slug cannot break out of an href attribute', async () => {
     medicineModel.find.mockReturnValue(findChain([{ id: 'm1', slug: `x" onload="y'z`, name_ar: 'بنادول' }]));
     for (const m of [providerModel, labModel, homeCareModel, facilityModel, articleModel]) m.find.mockReturnValue(findChain());
