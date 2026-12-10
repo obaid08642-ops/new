@@ -1,4 +1,5 @@
 import { Controller, Get, Query, UseGuards, BadRequestException } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../../common/permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../../common/auth.guard';
@@ -22,6 +23,7 @@ export class AdminSearchDto {
 export class AdminSearchController {
   constructor(@InjectConnection() private conn: Connection) {}
 
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   async search(@Query() dto: AdminSearchDto): Promise<any> {
     const q = (dto.q || '').trim();

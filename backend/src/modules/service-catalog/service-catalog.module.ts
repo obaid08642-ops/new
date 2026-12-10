@@ -262,6 +262,7 @@ export class ServiceCatalogController {
   @Patch('schedule/:entity') setSched(@Param('entity') e: string, @Body() b: ProviderScheduleDto, @CurrentUser() u: any) { return this.svc.upsertSchedule(u, e, b); }
 
   // Admin
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/:type') @Roles(UserRole.ADMIN) adminAll(@Param('type') t: 'lab' | 'radiology', @Query() q: any) { return this.svc.adminListAll(t, q); }
   @RequirePermissions(Permission.CATALOG_APPROVE)
   @Post('admin/:type/:id/approve') @Roles(UserRole.ADMIN) approve(@Param('type') t: 'lab' | 'radiology', @Param('id') id: string, @Body() b: ApproveDto, @CurrentUser() u: any) { return this.svc.adminApproveService(t, id, b.approve !== false, u); }

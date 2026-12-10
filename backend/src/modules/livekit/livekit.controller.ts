@@ -99,18 +99,21 @@ export class LiveKitController {
     return this.svc.getSessionById(sessionId, u.id);
   }
 
+  @RequirePermissions(Permission.SUPPORT_MANAGE)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @Get('admin/rooms')
   getRooms() {
     return this.svc.getActiveRooms();
   }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @Get('admin/analytics')
   getAnalytics() {
     return this.svc.getCallAnalytics();
   }
 
+  @RequirePermissions(Permission.SUPPORT_MANAGE)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @Get('admin/rooms/:roomName/participants')
   getParticipants(@Param('roomName') roomName: string) {

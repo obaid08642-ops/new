@@ -28,6 +28,7 @@ function looksLikeCsvText(buf: Buffer): boolean {
 export class AiController {
   constructor(private svc: AiService, private gateway: AiGatewayService, @Optional() private assistantSvc?: AssistantService) {}
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('config')
   @Roles(UserRole.ADMIN)
   getConfig() {
@@ -42,6 +43,7 @@ export class AiController {
   }
 
   /** AI Gateway admin: full provider registry + mode. */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('admin/gateway')
   @Roles(UserRole.ADMIN)
   gatewayStatus() {
@@ -81,6 +83,7 @@ export class AiController {
   }
 
   /** Admin: usage/token report per provider+model+feature (with fallback counts). */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('admin/usage')
   @Roles(UserRole.ADMIN)
   usage(@Query('days') days?: string) {

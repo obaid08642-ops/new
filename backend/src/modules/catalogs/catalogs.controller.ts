@@ -133,6 +133,7 @@ export class CatalogsController {
   }
 
   // P6.x-2: admin-managed reference specialties (public list hides inactive).
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/specialties')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

@@ -176,6 +176,7 @@ export class LabsController {
     return this.svc.reassign(id, user);
   }
 
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -211,6 +212,7 @@ export class LabsController {
   }
 
   // --- Admin Catalog CRUD ---
+  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')

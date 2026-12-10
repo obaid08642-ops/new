@@ -1554,6 +1554,7 @@ export class SeoAdminController {
    * live DB counts per entity vs sitemap URL counts, so stale downstream
    * state is detectable without manual queries.
    */
+  @RequirePermissions(Permission.SEO_CONTROL)
   @Get('status')
   async status() {
     return this.svc.indexingStatus();
@@ -1563,6 +1564,7 @@ export class SeoAdminController {
    * Medicine SEO report (owner 2026-10-12): approved for publication, and translation gaps per
    * public locale among them. Counts only; nothing is filled in.
    */
+  @RequirePermissions(Permission.SEO_CONTROL)
   @Get('medicine-report')
   async medicineReport(@Query('format') format?: string) {
     const report = await buildMedicineReport(this.svc.connection());

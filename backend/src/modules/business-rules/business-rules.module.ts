@@ -306,6 +306,7 @@ export class BusinessRulesController {
   // account (patients included) while its sibling GET config/pricing is
   // ADMIN-only and both writes are ADMIN + FINANCE_CONFIG_EDIT. No client in
   // the tree reads this route; it now matches the pricing sibling.
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Roles(UserRole.ADMIN)
   @Get('config/surge')
   getSurge() { return this.svc.getSurgeConfig(); }
@@ -319,6 +320,7 @@ export class BusinessRulesController {
   }
 
   /** P6.x-14: platform pricing (surge + fee defaults, persisted). */
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Roles(UserRole.ADMIN)
   @Get('config/pricing')
   pricing() { return this.svc.pricing(); }

@@ -24,18 +24,21 @@ export class AdminProcurementController {
   constructor(private readonly procurementService: ProcurementService) {}
 
   /** GET /admin/procurement - List all requests, optional filter by status */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get()
   async listAll(@Query('status') status?: ProcurementStatus) {
     return this.procurementService.adminListRequests(status);
   }
 
   /** GET /admin/procurement/summary - status counts for the dashboard chips */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('summary')
   async summary() {
     return this.procurementService.adminSummary();
   }
 
   /** GET /admin/procurement/:id/export - download the request items as a CSV (opens in Excel) */
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get(':id/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   async exportCsv(@Param('id') id: string, @Res() res: any) {
@@ -45,6 +48,7 @@ export class AdminProcurementController {
   }
 
   /** GET /admin/procurement/:id - Get single request details */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get(':id')
   async getOne(@Param('id') id: string) {
     return this.procurementService.adminGetRequest(id);
@@ -70,6 +74,7 @@ export class AdminProcurementController {
   }
 
   /** GET /admin/procurement/:id/quotation - Get quotation for a request */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get(':id/quotation')
   async getQuotation(@Param('id') id: string) {
     return this.procurementService.adminGetQuotation(id);

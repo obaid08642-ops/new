@@ -1,4 +1,5 @@
 import { Controller, Post, Get, Body, Query, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { SearchIntentService, ExtractedSearchIntent } from './search-intent.service';
 import { ExtractIntentDto } from './search-intent.dto';
 import { JwtAuthGuard, Roles, Public } from '../../common/auth.guard';
@@ -15,6 +16,7 @@ export class SearchIntentController {
   }
 
   /** R75: consume query analytics — zero/low-result queries drive P9 synonym/ranking work. */
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)
   @Get('analytics/top-queries')

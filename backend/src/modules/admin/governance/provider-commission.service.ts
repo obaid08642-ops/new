@@ -152,6 +152,7 @@ export class ProviderCommissionService {
 export class ProviderCommissionsController {
   constructor(private readonly svc: ProviderCommissionService) {}
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get(':providerId') view(@Param('providerId') id: string) { return this.svc.view(id); }
 
   @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)

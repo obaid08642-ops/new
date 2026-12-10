@@ -442,6 +442,7 @@ export class SecurityHeadersMiddleware implements NestMiddleware {
 export class AuditController {
   constructor(private svc: AuditService, private readonly retention: AuditRetentionService, private readonly history: UserHistoryService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('admin')
   @Roles(UserRole.ADMIN)
   async admin(
@@ -465,6 +466,7 @@ export class AuditController {
     return this.history.activity(u.id, +page, +limit);
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('recent')
   @Roles(UserRole.ADMIN)
   recent() { return this.svc.query({}, 200); }
@@ -475,6 +477,7 @@ export class AuditController {
    * Reading the trail is itself logged (23.4): an auditor's own access to the
    * audit log is exactly what a later reviewer will ask about.
    */
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('timeline')
   @Roles(UserRole.ADMIN)
   async timeline(
@@ -496,6 +499,7 @@ export class AuditController {
   }
 
   /** 23.4 — CSV export for a legal request; the rows are the stored events. */
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('export.csv')
   @Roles(UserRole.ADMIN)
   async exportCsv(
@@ -517,6 +521,7 @@ export class AuditController {
   }
 
   /** 23.3 — the tamper-evidence check, so an operator can run it on demand. */
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('verify')
   @Roles(UserRole.ADMIN)
   async verify() {
@@ -531,11 +536,13 @@ export class AuditController {
     return result;
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('critical')
   @Roles(UserRole.ADMIN)
   critical() { return this.svc.query({ severity: 'critical' }, 100); }
 
   // 23.5 — legal holds and the retention schedule. Every action is itself in the trail.
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('retention/holds')
   @Roles(UserRole.SUPER_ADMIN)
   holds() { return this.retention.listHolds(); }

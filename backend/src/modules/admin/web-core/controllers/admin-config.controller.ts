@@ -23,6 +23,7 @@ const ORDERS_CONSOLE_CONFIG_DEFAULTS = { compensation_max_sar: 500, stuck_minute
 export class AdminConfigController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('sla')
   @Roles(UserRole.ADMIN)
   async getSLA() {
@@ -57,6 +58,7 @@ export class AdminConfigController {
   }
 
   /** 7B-B4: per-dispute refund cap (audited). Read by the disputes controller. */
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('dispute-config')
   @Roles(UserRole.ADMIN)
   async getDisputeConfig() {
@@ -93,6 +95,7 @@ export class AdminConfigController {
   }
 
   /** 7B-B4: goodwill compensation cap (audited). Read by the orders console. */
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('orders-console-config')
   @Roles(UserRole.ADMIN)
   async getOrdersConsoleConfig() {
@@ -132,6 +135,7 @@ export class AdminConfigController {
   }
 
   /** P6.x-13: per-app force-update versions + maintenance flags (audited). */
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('app-versions')
   @Roles(UserRole.ADMIN)
   async getAppVersions() {

@@ -11,7 +11,8 @@ import { UserRole } from './enums';
 // every controller registered in AppModule and fails when an admin write route names no permission.
 type Ctor = { prototype: Record<string, unknown>; name: string };
 const WRITE = new Set<number>([RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE]);
-const VERB: Record<number, string> = { [RequestMethod.POST]: 'POST', [RequestMethod.PUT]: 'PUT', [RequestMethod.PATCH]: 'PATCH', [RequestMethod.DELETE]: 'DELETE' };
+const READ = new Set<number>([RequestMethod.GET]);
+const VERB: Record<number, string> = { [RequestMethod.GET]: 'GET', [RequestMethod.POST]: 'POST', [RequestMethod.PUT]: 'PUT', [RequestMethod.PATCH]: 'PATCH', [RequestMethod.DELETE]: 'DELETE' };
 const ADMIN_ROLES = new Set<string>([UserRole.ADMIN, UserRole.SUPER_ADMIN]);
 // Routes where each admin acts only on their own account. They need no permission: an admin with no role must still
 // enrol and lock their own device, or the device allow-list would lock them out of the panel.
@@ -25,6 +26,11 @@ const OWN_ACCOUNT_ROUTES = new Set<string>([
   'AdminDevicesController.setLock',
   // Step-up: creates a passkey challenge for the caller's own credentials only (the user comes from the JWT, no body).
   'StepUpController.options',
+  // SEC-3: own-account reads — an admin lists only their own enrolled devices / device requests and reads
+  // their own session; requiring a permission would lock a permissionless admin out of device enrolment.
+  'AdminDevicesController.list',
+  'AdminDevicesController.requests',
+  'AdminSecurityController.session',
 ]);
 
 function collectControllers(): Ctor[] {
@@ -55,7 +61,7 @@ const join = (...parts: string[]): string => '/' + parts.map((p) => p.replace(/^
 
 export interface AdminWriteRoute { label: string; permissions: string[] }
 
-export function adminWriteRoutes(): AdminWriteRoute[] {
+export function adminWriteRoutes(methods: Set<number> = WRITE): AdminWriteRoute[] {
   const routes: AdminWriteRoute[] = [];
   for (const ctrl of collectControllers()) {
     const classPaths = asList(Reflect.getMetadata(PATH_METADATA, ctrl));
@@ -75,7 +81,7 @@ export function adminWriteRoutes(): AdminWriteRoute[] {
     }
     for (const [name, fn] of handlers) {
       const method = Reflect.getMetadata(METHOD_METADATA, fn) as number | undefined;
-      if (method === undefined || !WRITE.has(method)) continue;
+      if (method === undefined || !methods.has(method)) continue;
       const handlerRoles = Reflect.getMetadata(ROLES_KEY, fn) as unknown;
       const roles = handlerRoles !== undefined ? asList(handlerRoles) : classRoles;
       const handlerPerms = Reflect.getMetadata(PERMISSIONS_KEY, fn) as unknown;
@@ -120,5 +126,25 @@ describe('admin write routes name a permission (owner decision 29)', () => {
 
   it('the owner (super_admin) holds every permission', () => {
     expect([...ROLE_PERMISSIONS[UserRole.SUPER_ADMIN]].sort()).toEqual([...Object.values(Permission)].sort());
+  });
+});
+
+// SEC-3 (2026-12-10): the same rule for admin READ routes. A plain admin (built-in role grants []) must not
+// read patient profiles, private-document lists, finance or ops surfaces on role alone; every admin GET names
+// the permission it needs, so only custom-role holders (and the owner) pass.
+describe('admin read routes name a permission (SEC-3)', () => {
+  const routes = adminWriteRoutes(READ);
+
+  it('finds the admin read surface', () => {
+    expect(routes.length).toBeGreaterThan(150);
+  });
+
+  it('every admin read route names at least one permission', () => {
+    expect(routes.filter((r) => r.permissions.length === 0).map((r) => r.label).sort()).toEqual([]);
+  });
+
+  it('every named read permission exists in the permission vocabulary', () => {
+    const known = new Set<string>(Object.values(Permission));
+    expect(routes.flatMap((r) => r.permissions.filter((p) => !known.has(p)).map((p) => `${r.label}: ${p}`))).toEqual([]);
   });
 });

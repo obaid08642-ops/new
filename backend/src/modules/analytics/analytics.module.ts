@@ -4,6 +4,7 @@
  * No external analytics service — everything stays in-house.
  */
 import { BadRequestException, Module, Injectable, Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
@@ -241,25 +242,32 @@ export class AdminAnalyticsService {
 export class AdminAnalyticsController {
   constructor(private readonly svc: AdminAnalyticsService) {}
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('overview')
   overview() { return this.svc.overview(); }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('top-searched')
   topSearched(@Query('limit') limit?: string) { return this.svc.topSearched(parseInt(limit || '20')); }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('top-medicines')
   topMedicines(@Query('limit') limit?: string) { return this.svc.topOrderedMedicines(parseInt(limit || '20')); }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('top-doctors')
   topDoctors(@Query('limit') limit?: string) { return this.svc.topDoctors(parseInt(limit || '20')); }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('top-pharmacies')
   topPharmacies(@Query('limit') limit?: string) { return this.svc.topPharmacies(parseInt(limit || '20')); }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('top-services')
   topServices(@Query('limit') limit?: string) { return this.svc.topServices(parseInt(limit || '20')); }
 
   // P13-R10: ranking report per mode/pharmacy/category + search gap reports.
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('ranking/top')
   rankingTop(
     @Query('mode') mode?: string,
@@ -270,17 +278,20 @@ export class AdminAnalyticsController {
     return this.svc.rankingTop(mode || '', pharmacyId, category, parseInt(limit || '20'));
   }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('search/zero-result')
   searchZeroResult(@Query('limit') limit?: string, @Query('days') days?: string) {
     return this.svc.searchZeroResult(parseInt(limit || '20'), parseInt(days || '7'));
   }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('search/emerging')
   searchEmerging(@Query('limit') limit?: string, @Query('days') days?: string) {
     return this.svc.searchEmerging(parseInt(limit || '20'), parseInt(days || '7'));
   }
 
   // P17-17.5: campaign-attributed orders across verticals.
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('campaigns')
   campaigns(@Query('campaign') campaign?: string, @Query('days') days?: string, @Query('limit') limit?: string) {
     return this.svc.campaignReport(campaign || '', parseInt(days || '30'), parseInt(limit || '100'));

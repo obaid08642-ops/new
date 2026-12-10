@@ -1,4 +1,5 @@
 import { moneyShadows } from '../../common/halala-shadow';
+import { stampMarketFields } from '../markets/market-scope';
 import { resolveWriteCurrency } from '../../common/minor-shadow';
 import { mergeCrm, readCrm } from '../provider-production/crm-store';
 import { protectHealthDoc } from '../../common/health-fields';
@@ -353,7 +354,7 @@ export class ProviderOpsService {
 
   private async notifyUser(userId: string, title: string, body: string, data: any) {
     if (!userId) return;
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       user_id: userId, title_key: title, body_key: body,
       type: 'alert', priority: 'critical', is_read: false, data,
@@ -433,7 +434,7 @@ export class ProviderOpsService {
       { id: bookingId } as any,
       { $set: { emergency_escalation: { reason, by: user.id, at: new Date() }, state: 'ESCALATED', updatedAt: new Date() } },
     );
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       role: 'admin', title_key: 'تصعيد طارئ من زيارة تمريض',
       body_key: `الزيارة ${bookingId}: ${reason}`, type: 'alert', priority: 'critical', is_read: false,
@@ -701,7 +702,7 @@ export class ProviderOpsService {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    await this.conn.collection('provider_deltas').insertOne(delta);
+    await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
     return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target: 'settings' } };
   }
 
@@ -795,7 +796,7 @@ export class ProviderOpsService {
     // that refusal means "already credited", and an order the loser claimed on a limited promotion is given back.
     await (this.earningIndex ??= ensureEarningUniqueIndex(this.conn, (m) => this.logger.warn(m)));
     try {
-      await this.conn.collection('platformledgerentries').insertOne(withShadows as any);
+      await this.conn.collection('platformledgerentries').insertOne({ ...stampMarketFields(withShadows), ...withShadows } as any);
     } catch (e: any) {
       if (e?.code !== 11000) throw e;
       if (promoId) await new CommissionResolver(this.conn).releasePromoOrder(promoId).catch(() => undefined);

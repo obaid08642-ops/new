@@ -17,6 +17,7 @@
 import {
   Module, Injectable, BadRequestException, Controller, Get, Post, Body, Query, UseGuards,
 } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles, Public, SelfService } from '../../common/auth.guard';
@@ -599,6 +600,7 @@ export class WorkflowController {
   }
 
   /** Admin-only diagnostic — dump full state map for debugging. */
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @UseGuards(JwtAuthGuard) @Roles(UserRole.ADMIN) @Get('debug/state-map')
   debug() {
     return STATE_MAP;

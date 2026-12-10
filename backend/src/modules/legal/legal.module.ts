@@ -247,6 +247,7 @@ export class LegalController {
   // route; Nest served this one, so /admin/finance-suite crashed on a shape it does not read). The commission config
   // is read and edited only through the finance suite (admin-finance.controller), which writes the same fields.
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('finance/commission-for')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

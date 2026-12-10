@@ -207,6 +207,7 @@ export class ConsistencyService {
 @Roles(UserRole.ADMIN)
 export class ConsistencyController {
   constructor(private svc: ConsistencyService) {}
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('audit') audit() { return this.svc.audit(); }
   @RequirePermissions(Permission.OPS_CRONS_RUN)
   @Post('reconcile') reconcile() { return this.svc.reconcile(); }

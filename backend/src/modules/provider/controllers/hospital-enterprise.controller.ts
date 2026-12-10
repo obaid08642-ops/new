@@ -66,6 +66,7 @@ export class HospitalEnterpriseController {
     };
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('branch-staff/:hospitalId/:branchId')
   async getBranchStaff(
     @Param('hospitalId') hospitalId: string,

@@ -21,6 +21,7 @@ export class AdminLocationController {
     private readonly geo: LocationService,
   ) {}
 
+  @RequirePermissions(Permission.MARKETS_READ)
   @Get()
   async list(@Query('type') type?: string, @Query('parent') parent?: string, @Query('q') q?: string, @Query('include_inactive') includeInactive?: string) {
     const filter: any = {};

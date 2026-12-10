@@ -74,6 +74,7 @@ export class NotificationsController {
   }
 
   // M6/ER-8: admin — delivery status analytics
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('admin/delivery-stats')
   @Roles(UserRole.ADMIN)
   deliveryStats() {
@@ -81,6 +82,7 @@ export class NotificationsController {
   }
 
   // P6.x-7: admin — notification templates (6 languages) + preview + test send
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('admin/templates')
   @Roles(UserRole.ADMIN)
   templates() {

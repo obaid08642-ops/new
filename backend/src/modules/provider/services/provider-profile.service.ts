@@ -1,4 +1,5 @@
 import { splitCredentialPatch, changedCredentials, PROOF_DOC_TYPES } from '../credential-changes';
+import { stampMarketFields } from '../../markets/market-scope';
 import type { CredentialField } from '../credential-changes';
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, Inject } from '@nestjs/common';
 import { Model, Connection } from 'mongoose';
@@ -118,7 +119,7 @@ export class ProviderProfileService {
       requested_changes: next, old_values: previous, proof,
       status: 'pending', createdAt: now, updatedAt: now,
     };
-    await this.connection.collection('provider_deltas').insertOne(delta);
+    await this.connection.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
     await this.audit.create({ provider_account_id: user.id, actor_id: user.id, actor_role: 'provider', action: 'delta.submitted', after: { target: 'credentials', fields } });
     return { ok: true, message: 'credentials_pending_review', pending_review: true, credentials_pending: fields, data: { id: delta.id, status: 'pending', target: 'credentials' } };
   }
@@ -279,7 +280,7 @@ export class ProviderProfileService {
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    await this.connection.collection('provider_deltas').insertOne(delta);
+    await this.connection.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
     await this.audit.create({ provider_account_id: user.id, actor_id: user.id, actor_role: 'provider', action: 'delta.submitted', after: { target } });
     return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target } };
   }
@@ -300,7 +301,7 @@ export class ProviderProfileService {
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    await this.connection.collection('provider_deltas').insertOne(delta);
+    await this.connection.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
     await this.audit.create({ provider_account_id: user.id, actor_id: user.id, actor_role: 'provider', action: 'delta.submitted' });
     return { ok: true, message: 'delta_submitted', data: delta };
   }

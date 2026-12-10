@@ -118,6 +118,7 @@ export class PatientAgentConnectionsController {
 export class AdminAgentClientsController {
   constructor(private readonly oauth: AgentOAuthService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get()
   list() {
     return this.oauth.adminList();
@@ -145,6 +146,7 @@ export class AdminAgentClientsController {
 export class AgentActivityController {
   constructor(private readonly oauth: AgentOAuthService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get()
   list(@Query() q: AgentActivityQueryDto) {
     return this.oauth.listAgentActivity(q);

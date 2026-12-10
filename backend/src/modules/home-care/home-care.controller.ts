@@ -111,6 +111,7 @@ export class NursingController {
   }
 
   // --- Admin Catalog CRUD (nursing/home-care services) ---
+  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')
   @UseGuards(JwtAuthGuard)

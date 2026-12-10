@@ -323,6 +323,7 @@ export class ApiSecurityMiddleware implements NestMiddleware {
 export class ApiSecurityController {
   constructor(private readonly sec: ApiSecurityService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('events')
   async events() {
     const rows = await (this.sec as any).events

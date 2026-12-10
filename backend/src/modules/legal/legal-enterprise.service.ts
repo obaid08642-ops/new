@@ -4,6 +4,7 @@
  * consent management, version diff, country-ready targeting.
  */
 import { renderTextPdf } from '../../common/pdf-text';
+import { stampMarketFields } from '../markets/market-scope';
 import { restrictAccountForLicense } from '../provider-onboarding/facility-license';
 import { recordAudit } from '../../common/audit-record';
 import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
@@ -366,7 +367,7 @@ export class LegalEnterpriseService {
 
   private async notify(userId: string, title: string, body: string, data: any) {
     if (!userId) return;
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       user_id: userId, title_key: title, body_key: body,
       type: 'alert', priority: 'high', is_read: false, data,
@@ -395,7 +396,7 @@ export class LegalEnterpriseService {
     };
     const supported = clean(companies);
     // Governance: matching config stays draft until admin approves.
-    await this.conn.collection('provider_deltas').insertOne({
+    await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields({}),
       id: crypto.randomUUID(),
       provider_id: providerId,
       target: 'insurance_matrix',

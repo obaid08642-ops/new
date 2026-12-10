@@ -19,6 +19,7 @@ import { Permission, RequirePermissions } from '../../common/permissions';
 export class AiContentReviewController {
   constructor(private readonly review: AiContentReviewService) {}
 
+  @RequirePermissions(Permission.REVIEWS_MODERATE)
   @Get()
   list(@Query('status') status?: string, @Query('limit') limit?: string) {
     return this.review.list(status, Number(limit) || 50);

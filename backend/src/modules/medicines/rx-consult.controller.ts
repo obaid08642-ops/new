@@ -95,6 +95,7 @@ export class RxConsultController {
   }
 
   /** GET /api/v1/admin/pharmacy/rx-consult-specialties — the mapping plus the Rx categories to map. */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('admin/pharmacy/rx-consult-specialties')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

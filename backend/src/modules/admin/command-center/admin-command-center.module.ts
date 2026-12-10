@@ -5,6 +5,7 @@
  * ╚════════════════════════════════════════════════════════════════╝
  */
 import { Module, Controller, Get, Query, Param, UseGuards, Injectable, NotFoundException } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../../common/permissions';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../../common/auth.guard';
@@ -174,7 +175,9 @@ export class AdminCommandCenterService {
 @Roles(UserRole.ADMIN)
 export class AdminCommandCenterController {
   constructor(private svc: AdminCommandCenterService) {}
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get() snapshot() { return this.svc.snapshot(); }
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('order/:kind/:id') orderDetail(@Param('kind') kind: string, @Param('id') id: string) { return this.svc.orderDetail(kind, id); }
 }
 

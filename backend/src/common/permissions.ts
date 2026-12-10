@@ -95,6 +95,12 @@ export enum Permission {
   MEDICAL_ACCESS_LOG_VIEW = 'medical.access_log.view',
   // M-06: read-only view of every market + its resolved config (/admin/markets)
   MARKETS_READ = 'markets.read',
+  // SEC-3 (2026-12-10): admin READ routes name a permission too (writes already did, owner decision 29);
+  // these cover the read surfaces no earlier name fitted, plus private-document read and media delete,
+  // which were plain-admin role checks in service code.
+  ADMIN_CONSOLE_READ = 'admin.console.read',
+  DOCUMENT_READ = 'document.read',
+  MEDIA_DELETE = 'media.delete',
 }
 
 /** Arabic labels for the permission catalog (RBAC editor UI). */
@@ -169,6 +175,9 @@ export const PERMISSION_LABELS_AR: Record<string, string> = {
   [Permission.SYSTEM_LOGS_VIEW]: 'عرض سجلات النظام (قراءة فقط)',
   [Permission.MEDICAL_ACCESS_LOG_VIEW]: 'عرض سجل الاطلاع على السجلات الطبية (قراءة فقط)',
   [Permission.MARKETS_READ]: 'عرض الأسواق وإعداداتها (قراءة فقط)',
+  [Permission.ADMIN_CONSOLE_READ]: 'عرض صفحات لوحة الإدارة العامة (قراءة فقط)',
+  [Permission.DOCUMENT_READ]: 'قراءة المستندات الخاصة (تراخيص/KYC)',
+  [Permission.MEDIA_DELETE]: 'حذف ملفات الوسائط',
 };
 
 export interface OwnershipOptions {

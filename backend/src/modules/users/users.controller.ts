@@ -140,6 +140,7 @@ export class UsersController {
   revokeSession(@CurrentUser('id') id: string, @Param('jti') jti: string) {
     return this.users.revokeSession(id, jti);
   }
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   @Roles(UserRole.ADMIN)
   list(@Query('role') role: UserRole, @Query('search') search: string) {
