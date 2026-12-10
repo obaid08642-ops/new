@@ -14,6 +14,10 @@
         "watchAssets": false
       },
       {
+        "include": "modules/catalogs/content/*.json",
+        "watchAssets": false
+      },
+      {
         "include": "modules/medicines/data/*.csv",
         "watchAssets": false
       },

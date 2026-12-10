@@ -265,3 +265,88 @@ keyword registry; competitor brand names are denylisted in registry phrases
 and are never placed in hidden metadata or irrelevant keyword lists.
 Comparison or alternative pages are created only when they provide a
 factual, fair and current comparison — no competitor logos or colours.
+
+## 13. Analytics, monitoring & AI citation measurement (Phase 13)
+
+What measures what — every line below is verified in code; anything that
+needs an owner's account is named as such and never reported from here.
+
+**13.1 Core analytics.** Search Console and Bing Webmaster are the owner's
+console accounts (no verification artifact exists in code; verification and
+the first pulls are owner steps — Phase 0 checklist §§1–2). No third-party
+analytics tag exists in the web app (G-8, re-verified this phase by grep
+over app/lib/components) — the CSP even refuses the edge-injected
+Cloudflare Web Analytics beacon, pinned by `csp-analytics.test.ts`: the
+product's own web-vitals beacon is the chosen measurement and any external
+beacon is an owner decision, recorded as pending in that test. The measurement that exists in-house is
+first-party and privacy-bounded: the RUM reporter posts web-vitals once per
+page view to `/api/v1/rum/vitals` (public, rate-limited, **no user data
+stored**) and the admin "Web vitals" page reads p75 per page type against
+the plan's budgets — that is the field CWV collection; the lab leg is the
+Lighthouse CI pipeline, and the CrUX panel remains the owner's (Phase 0
+checklist §3). Server logs live in the backend logs module (app-logs store +
+admin log views); CDN/edge logs are the owner's Cloudflare account (Phase 0
+checklist §5). Uptime is the external 5-minute monitor with owner mail
+(`uptime-alert`), the status worker, `ops-monitor` and `mongo-healthcheck`.
+Indexing and sitemap reports are console-side readings over the Phase 7
+sitemap machinery. Integrating an analytics platform (13.1's remaining leg)
+is an owner decision — account plus consent posture — not a code task; when
+it lands, the referral measurement below is what it must report.
+
+**13.2 Search performance.** Console pulls are sliced on the registry's own
+dimensions so they join up with the rest of the programme: market (country),
+locale (language), entity, category, page family (page type), device, query,
+search engine; tracking impressions, clicks, CTR, average position, indexed
+and excluded pages, crawl errors, organic landing pages and returning users.
+The slicing is specified here; the data itself exists only in the owner's
+consoles.
+
+**13.3 AI visibility.** The fixed prompt-testing dataset is
+`tools/seo/ai-prompt-set.json`, generated from the catalogue entities by
+`tools/seo/ai-prompt-set.mjs` under the same derivation and denylist rules
+as the keyword registry (contract: `ai-prompt-set.test.mjs`). Run it
+monthly, prompts verbatim, per engine (ChatGPT, Gemini, Perplexity, Claude,
+Copilot, Grok), recording the run date per engine. Score each answer:
+brand mentioned? Nabd URL cited? cited fee/fact correct against the cited
+page itself? competitor mentions? Roll up per run: citation frequency per
+engine, Nabd's share of all citations, and stability (cited in at least two
+consecutive runs). One successful answer is not proof of stable visibility.
+Referral visits are scored only once an analytics platform exists (G-8);
+until then the sheet records "not measurable" — never an estimate. Use
+official AI visibility reports where available, alongside this set.
+
+Scoring sheet (one row per question per engine; keep the raw answers):
+
+| Run date | Engine | Question id | Brand mentioned | Nabd URL cited | Cited fact correct | Competitor mentions | Notes |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+**13.4 Crawler logs.** Identifiable-crawler analysis runs on the server
+logs (backend logs module) and the owner's edge logs; a crawler identity is
+trusted only after verification against the operator's official IP ranges —
+a User-Agent string alone proves nothing, and no repo mechanism claims
+otherwise. The fetched-evidence loop (would a named AI crawler actually
+receive the page?) is the bot-fetch audit built in Phase 8.
+
+**13.5 User behaviour.** Behaviour measurement is the backend's internal
+analytics module, computed from real collections (search queries — written
+by medicine search itself — orders, appointments, push engagements, chat
+messages, users): search-to-book conversion is a product metric owned by
+the product track. Landing-page engagement by page type comes from the RUM
+summary. Campaign attribution is stored server-side on orders and bookings
+(the five known UTM keys, `backend/src/common/attribution.ts`; the social
+UTM convention of §11 writes on those keys) — converting that stored
+attribution into referral-traffic reports is the analytics-platform leg
+above.
+
+**Catalogue-staleness alert (the §E 5.6 obligation, built this phase).**
+The urgent-alerts evaluator (`AdminUrgentAlertsService`, every 5 minutes)
+gained the `catalogue_stale` kind (threshold in days, default 90,
+admin-editable like every kind; visible to `catalog.read` holders). It
+fires when catalogue source data itself ages: (a) the official insurers
+list passes its recorded retrieval date by more than the threshold; (b) a
+health insurer's licence is expired or expires within the threshold; (c)
+medicines carrying an official SFDA price have price records older than
+the threshold (one platform alert per oldest stale batch). Dates that do
+not parse are skipped, never guessed — the one official-list row whose
+expiry is printed in Hijri is excluded from the date check by that rule.
