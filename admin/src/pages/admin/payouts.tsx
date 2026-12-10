@@ -75,7 +75,7 @@ export default function PayoutsPage() {
             <h1 className="text-3xl font-bold">دفعات المزودين</h1>
             <p className="mt-1 text-sm text-slate-500">من طلب السحب إلى التحويل في مكان واحد. حد الاعتماد الثنائي: {queue?.dual_approval_threshold_sar ?? '—'} ر.س، ولا يسمح الخادم باعتماد ذاتي ولا باعتمادين من المدير نفسه.</p>
           </div>
-          <button onClick={() => void load()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white">تحديث</button>
+          <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button>
         </header>
 
         <div role="tablist" className="flex flex-wrap gap-2">
@@ -105,9 +105,9 @@ export default function PayoutsPage() {
                 { key: 'actions', header: 'الإجراء', actions: true, render: (row) => (canPayout && OPEN.includes(String(row.state)) ? (
                   <div className="flex gap-2">
                     {row.state === 'APPROVED_FOR_PAYOUT'
-                      ? <button disabled={saving} onClick={() => void act(row, 'execute')} className="rounded bg-teal-700 px-3 py-1 text-xs font-bold text-white disabled:opacity-50">تم التحويل</button>
-                      : <button disabled={saving} onClick={() => void act(row, 'approve')} className="rounded bg-teal-700 px-3 py-1 text-xs font-bold text-white disabled:opacity-50">{row.state === 'AWAITING_SECOND_APPROVAL' ? 'اعتماد ثانٍ' : 'اعتماد'}</button>}
-                    <button disabled={saving} onClick={() => void act(row, 'reject')} className="rounded border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700 disabled:opacity-50">رفض</button>
+                      ? <button disabled={saving} onClick={() => void act(row, 'execute')} className="nabd-btn-primary px-3 py-1 text-xs font-bold disabled:opacity-50">تم التحويل</button>
+                      : <button disabled={saving} onClick={() => void act(row, 'approve')} className="nabd-btn-primary px-3 py-1 text-xs font-bold disabled:opacity-50">{row.state === 'AWAITING_SECOND_APPROVAL' ? 'اعتماد ثانٍ' : 'اعتماد'}</button>}
+                    <button disabled={saving} onClick={() => void act(row, 'reject')} className="nabd-btn-danger px-3 py-1 text-xs font-bold disabled:opacity-50">رفض</button>
                   </div>
                 ) : null) },
               ]}
