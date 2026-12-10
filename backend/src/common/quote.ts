@@ -1,6 +1,7 @@
 import { isTaxRegistered, platformVatOf } from './tax-registration';
 import { roundSar } from './money';
 import { DEFAULT_CURRENCY } from './market-defaults';
+import { marketCurrency, marketVatRateOverride } from './market-tax';
 
 /**
  * One quote shape for every booking kind. The server states every amount (lines, VAT, discount, total); the clients only display it.
@@ -44,6 +45,8 @@ export async function readVatRate(conn: { collection(name: string): any }): Prom
 
 /** The VAT rate to show on a quote: the configured rate when the platform is VAT-registered, null (no VAT line) when it is not. */
 export async function readQuoteVatRate(conn: { collection(name: string): any }): Promise<number | null> {
+  const override = marketVatRateOverride();
+  if (override !== undefined) return override; // non-SA market: its own confirmed rate, or no VAT line — never Saudi VAT
   return (await isTaxRegistered(conn)) ? readVatRate(conn) : null;
 }
 
@@ -54,7 +57,7 @@ export function buildQuote(input: { kind: string; lines: QuoteLine[]; vat_rate: 
   const registered = input.vat_rate !== null;
   const vat = registered ? platformVatOf(lines, input.vat_rate as number, total) : null;
   return {
-    kind: input.kind, currency: DEFAULT_CURRENCY, lines, discount,
+    kind: input.kind, currency: marketCurrency(DEFAULT_CURRENCY), lines, discount,
     subtotal: vat === null ? total : round2(total - vat), vat_rate: input.vat_rate, vat, total, tax_registered: registered,
     allowed_methods: [...input.allowed_methods],
   };
