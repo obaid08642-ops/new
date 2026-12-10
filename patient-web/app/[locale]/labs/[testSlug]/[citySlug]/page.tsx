@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
-import { medicalWebPage, breadcrumbList, labTest } from "@/lib/seo/structured-data";
+import { medicalWebPage, breadcrumbList, labTest, service as serviceLd } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata } from "next";
 import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
@@ -30,6 +30,8 @@ async function fetchLabTestData(testSlug: string, citySlug: string, locale: stri
     facilities: json.facilities ?? [],
     city: readSegment(citySlug),
     test: pickText(locale as Locale, test.name_ar, test.name_en) ?? readSegment(testSlug),
+    // the catalogue row's own base price, when it carries one (never a default)
+    price: typeof test.price === "number" && test.price > 0 ? test.price : null,
   };
 }
 
@@ -120,6 +122,13 @@ export default async function LabTestCityPage({ params }: Props) {
             locale: locale as Locale,
             // i18n-ok: structured data is kept exactly as published (SEO)
             description: t("ld.labTest", { test: decTest, city: decCity }),
+          }),
+          // the priced node (offers is a Service property, not a MedicalTest one): the
+          // catalogue base price of this test, only when the row carries one
+          serviceLd({
+            name: decTest, path: `/labs/${testSlug}/${citySlug}`, locale: locale as Locale,
+            provider: "Nabd Plus", serviceType: "Laboratory test", city: decCity,
+            offers: data.price ? { low: data.price, high: data.price, currency: "SAR", count: 1 } : null,
           }),
           ...(faqs.length ? [faqJsonLd(faqs)] : []),
         ]}

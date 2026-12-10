@@ -2,7 +2,12 @@ import { readPublicEntity } from "@/lib/api/public-read";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus";
 
-export type CatalogItem = { id?: string; _id?: string; slug?: string; short_code?: string; name_ar?: string; name_en?: string; description_ar?: string; description_en?: string };
+export type CatalogItem = {
+  id?: string; _id?: string; slug?: string; short_code?: string; name_ar?: string; name_en?: string;
+  description_ar?: string; description_en?: string;
+  /** The catalogue base price the list row carries (labs.service public fields); absent when unpriced. */
+  price?: number;
+};
 
 const rows = (data: unknown): CatalogItem[] => {
   if (Array.isArray(data)) return data as CatalogItem[];

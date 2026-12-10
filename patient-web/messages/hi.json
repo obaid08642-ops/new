@@ -1828,7 +1828,14 @@
     "suggestSignIn": "अपना सुझाव भेजने के लिए साइन इन करें।",
     "suggestSignInAction": "साइन इन",
     "coldChain": "प्रशीतन आवश्यक",
-    "interactions": "दवाओं की पारस्परिक क्रिया"
+    "interactions": "दवाओं की पारस्परिक क्रिया",
+    "contraindications": "निषेध",
+    "precautions": "सावधानियाँ",
+    "pregnancy": "गर्भावस्था",
+    "breastfeeding": "स्तनपान",
+    "genericName": "जेनेरिक नाम",
+    "coveredByInsurance": "बीमा द्वारा कवर",
+    "moreInfo": "अधिक जानकारी"
   },
   "Wallet": {
     "wallet": "वॉलेट",

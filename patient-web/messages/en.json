@@ -1828,7 +1828,14 @@
     "suggestSignIn": "Sign in to send your suggestion.",
     "suggestSignInAction": "Sign in",
     "coldChain": "Needs refrigeration",
-    "interactions": "Drug interactions"
+    "interactions": "Drug interactions",
+    "contraindications": "Contraindications",
+    "precautions": "Precautions",
+    "pregnancy": "Pregnancy",
+    "breastfeeding": "Breastfeeding",
+    "genericName": "Generic name",
+    "coveredByInsurance": "Covered by insurance",
+    "moreInfo": "More information"
   },
   "Wallet": {
     "wallet": "Wallet",

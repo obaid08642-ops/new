@@ -226,6 +226,12 @@ export class EntityGraphService implements OnModuleInit {
         consultation_modes: Array.isArray(doctor.consultation_modes) ? doctor.consultation_modes : [],
         experience_years: doctor.experience_years,
         city: doctor.city,
+        // The fee of each visit type, as the profile stores it (the same fields the booking and
+        // the doctors list price from): a positive number or null — never a default fee. The
+        // public doctor page turns these into its priceRange structured data.
+        price_clinic: typeof doctor.price_clinic === 'number' && doctor.price_clinic > 0 ? doctor.price_clinic : null,
+        price_online: typeof doctor.price_online === 'number' && doctor.price_online > 0 ? doctor.price_online : null,
+        price_home: typeof doctor.price_home === 'number' && doctor.price_home > 0 ? doctor.price_home : null,
       },
       relationships: {
         facility,

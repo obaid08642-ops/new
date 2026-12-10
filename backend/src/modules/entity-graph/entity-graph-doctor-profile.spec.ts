@@ -28,6 +28,7 @@ describe('entity graph: the public doctor page carries the full profile', () => 
         bio: 'Interventional cardiologist.', languages: ['ar', 'en'],
         education: [{ university: 'KSU', graduation_year: 2008, fellowship_board: 'SBC', private_note: 'hidden' }],
         rating_avg: 4.6, rating_count: 12, sub_ratings_avg: { doctor: 4.8, clinic: 4.5, waiting: 4.0 },
+        price_clinic: 200, price_online: 0,
         // never part of the public model
         national_id: '1234567890', personal_address: 'home', license_documents: ['doc-1'],
       },
@@ -76,6 +77,14 @@ describe('entity graph: the public doctor page carries the full profile', () => 
     const r: any = await svc.getRelated('doctor', 'dr-bare');
     expect(r.entity).toMatchObject({ photo_url: null, clinicPhotos: [], bio: null, languages: [], education: [], rating: null, rating_avg: null, rating_count: null });
     expect(r.entity.reviews).toMatchObject({ data: [], total: 0, count: 0 });
+  });
+
+  it('sends each visit fee only when the profile really prices it (visibility S2: page priceRange)', async () => {
+    const r: any = await svc.getRelated('doctor', 'dr-full');
+    // a stored 0 and a missing field are both "no fee", never a price
+    expect(r.entity).toMatchObject({ price_clinic: 200, price_online: null, price_home: null });
+    const bare: any = await svc.getRelated('doctor', 'dr-bare');
+    expect(bare.entity).toMatchObject({ price_clinic: null, price_online: null, price_home: null });
   });
 
   it('without the ratings service the page still answers, with an empty list', async () => {

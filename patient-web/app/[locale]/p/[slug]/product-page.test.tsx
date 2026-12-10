@@ -212,6 +212,65 @@ describe("public product page (catalog v14)", () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
   });
 
+  // Visibility S2: the leaflet sections the DTO now carries render as sections, FAQ entries and
+  // structured data — contraindication/adverseOutcome on MedicalTherapy (the type schema.org
+  // defines them for, never on Drug), pregnancy/breastfeeding/generic name on Drug.
+  it("surfaces contraindications, precautions, pregnancy, breastfeeding, generic name and insurance coverage", async () => {
+    state.getPublicProduct.mockResolvedValue({
+      ...product,
+      contraindications: ["Hypersensitivity to aripiprazole"],
+      precautions: ["Monitor for neuroleptic malignant syndrome"],
+      pregnancy: "Use in pregnancy only if clearly needed",
+      breastfeeding: "Discontinue nursing or the drug",
+      more_info: "Additional leaflet information",
+      generic_name: "Aripiprazole",
+      covered_by_insurance: ["bupa", "tawuniya"],
+      interactions: ["Ketoconazole"],
+      last_reviewed: "2026-11-01T00:00:00.000Z",
+    });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    for (const text of ["Hypersensitivity to aripiprazole", "Monitor for neuroleptic malignant syndrome",
+      "Use in pregnancy only if clearly needed", "Discontinue nursing or the drug",
+      "Additional leaflet information", "bupa", "tawuniya"]) expect(html).toContain(text);
+    expect(html).toContain('"@type":"MedicalTherapy"');
+    expect(html).toContain('"contraindication":["Hypersensitivity to aripiprazole"]');
+    expect(html).toContain('"adverseOutcome":[{"@type":"MedicalEntity","name":"Dizziness"}]');
+    expect(html).toContain('"nonProprietaryName":"Aripiprazole"');
+    expect(html).toContain('"pregnancyWarning":"Use in pregnancy only if clearly needed"');
+    expect(html).toContain('"breastfeedingWarning":"Discontinue nursing or the drug"');
+    expect(html).toContain('"interactingDrug":[{"@type":"Drug","name":"Ketoconazole"}]');
+    expect(html).toContain('"name":"covered_by_insurance_ids","value":"bupa, tawuniya"');
+    // dateModified rides on the MedicalWebPage node (a CreativeWork), from last_reviewed
+    expect(html).toContain('"@type":"MedicalWebPage"');
+    expect(html).toContain('"dateModified":"2026-11-01T00:00:00.000Z"');
+    // the Drug node itself carries none of the properties schema.org does not define on it
+    const nodes = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] ?? "[]") as Array<Record<string, unknown>>;
+    const drug = nodes.find((n) => n["@type"] === "Drug") ?? {};
+    expect(drug).not.toHaveProperty("contraindication");
+    expect(drug).not.toHaveProperty("adverseOutcome");
+    expect(drug).not.toHaveProperty("indication");
+    const therapy = nodes.find((n) => n["@type"] === "MedicalTherapy") ?? {};
+    expect(therapy.contraindication).toEqual(["Hypersensitivity to aripiprazole"]);
+  });
+
+  it("emits none of the leaflet structured data when the DTO carries none (negative control)", async () => {
+    state.getPublicProduct.mockResolvedValue({
+      ...product, side_effects: [], contraindications: [], precautions: [],
+      pregnancy: null, breastfeeding: null, more_info: null, generic_name: null,
+      covered_by_insurance: [], interactions: [], last_reviewed: null,
+    });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).not.toContain("MedicalTherapy");
+    expect(html).not.toContain("contraindication");
+    expect(html).not.toContain("adverseOutcome");
+    expect(html).not.toContain("pregnancyWarning");
+    expect(html).not.toContain("breastfeedingWarning");
+    expect(html).not.toContain("nonProprietaryName");
+    expect(html).not.toContain("interactingDrug");
+    expect(html).not.toContain("covered_by_insurance");
+    expect(html).not.toContain("dateModified");
+  });
+
   // F82-3: the page is cached, so a failed read must throw (Next keeps the last good copy) and never become a cached 404.
   it("throws when the service failed, and still answers not-found for a product that does not exist", async () => {
     state.failed = true;

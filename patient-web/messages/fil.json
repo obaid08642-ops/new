@@ -1828,7 +1828,14 @@
     "suggestSignIn": "Mag-sign in para maipadala ang iyong mungkahi.",
     "suggestSignInAction": "Mag-sign in",
     "coldChain": "Kailangang ilagay sa ref",
-    "interactions": "Mga interaksyon ng gamot"
+    "interactions": "Mga interaksyon ng gamot",
+    "contraindications": "Mga kontraindikasyon",
+    "precautions": "Mga pag-iingat",
+    "pregnancy": "Pagbubuntis",
+    "breastfeeding": "Pagpapasuso",
+    "genericName": "Generic na pangalan",
+    "coveredByInsurance": "Sakop ng insurance",
+    "moreInfo": "Karagdagang impormasyon"
   },
   "Wallet": {
     "wallet": "Pitaka",

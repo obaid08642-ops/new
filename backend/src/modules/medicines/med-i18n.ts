@@ -198,6 +198,15 @@ const LONG_TEXT_TR_KEYS: Record<string, string> = {
   how_to_use: 'how_to_use',
   package_content_details: 'package_content_details',
   brand_benefits: 'brand_benefits',
+  // Leaflet sections stored in ar/en columns (owner 2026-12-10: leaflets exist in Arabic and
+  // English in Arab markets). The translations keys name where a ur/hi/bn/tl text WOULD live;
+  // a record without that key yields an absent section — no medical text is ever fabricated
+  // or borrowed from another language (the strict rule in resolveMedicinePublicDto).
+  contraindications: 'contraindications',
+  precautions: 'precautions',
+  pregnancy_info: 'pregnancy_info',
+  breastfeeding_info: 'breastfeeding_info',
+  more_info: 'more_info',
 };
 
 // v14 root fact fields are Arabic-only; localized English forms via dictionaries.
@@ -255,6 +264,18 @@ function publicInteractions(value: unknown): string[] {
     const t = typeof v === 'string' ? v.trim().slice(0, 120) : '';
     if (t && !out.includes(t)) out.push(t);
     if (out.length >= 30) break;
+  }
+  return out;
+}
+
+/** Insurance company ids the record is covered by (validated on write, admin-covered-by-insurance.spec.ts): strings only, trimmed, no duplicates. Ids, not names — resolving them to insurer names is the insurers surface (§H-1), not this DTO. */
+function publicCoveredByInsurance(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const v of value) {
+    const t = typeof v === 'string' ? v.trim().slice(0, 100) : '';
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length >= 50) break;
   }
   return out;
 }
@@ -442,6 +463,19 @@ export function resolveMedicinePublicDto(raw: Record<string, any>, productLocale
     package_content_details: text('package_content_details', LONG_TEXT_TR_KEYS.package_content_details, 'package_content_details', true)
       || fact('package_content_details', String(raw?.package_size || '')),
     brand_benefits: text('brand_benefits', LONG_TEXT_TR_KEYS.brand_benefits, 'brand_benefits', true),
+    // Leaflet sections that existed in the schema but were dropped before the DTO (visibility
+    // audit 2026-12-10): same strict per-language rule as every other section — the page
+    // language's own ar/en column (or a real translations[lang] text), else absent.
+    contraindications: list('contraindications', LONG_TEXT_TR_KEYS.contraindications, 'contraindications', true),
+    precautions: list('precautions', LONG_TEXT_TR_KEYS.precautions, 'precautions', true),
+    pregnancy: text('pregnancy_info', LONG_TEXT_TR_KEYS.pregnancy_info, 'pregnancy', true),
+    breastfeeding: text('breastfeeding_info', LONG_TEXT_TR_KEYS.breastfeeding_info, 'breastfeeding', true),
+    more_info: text('more_info', LONG_TEXT_TR_KEYS.more_info, 'more_info', true),
+    // The generic (scientific) name is one stored string with no locale columns: a short fact,
+    // so it follows the fact rule (translations[lang] first, else the stored value, marked in
+    // fallback_langs when its script is not the page language's).
+    generic_name: fact('generic_name', String(raw?.generic_name || '')),
+    covered_by_insurance: publicCoveredByInsurance(raw?.covered_by_insurance),
     category: fact('category', String(raw?.category || '')),
     sub_category: fact('sub_category', String(raw?.sub_category || '')),
     sub_sub_category: fact('sub_sub_category', String((raw as any)?.sub_sub_category || '')),

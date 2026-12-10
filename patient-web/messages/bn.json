@@ -1828,7 +1828,14 @@
     "suggestSignIn": "আপনার পরামর্শ পাঠাতে সাইন ইন করুন।",
     "suggestSignInAction": "সাইন ইন",
     "coldChain": "ফ্রিজে রাখতে হবে",
-    "interactions": "ওষুধের মিথস্ক্রিয়া"
+    "interactions": "ওষুধের মিথস্ক্রিয়া",
+    "contraindications": "প্রতিনির্দেশনা",
+    "precautions": "সতর্কতা",
+    "pregnancy": "গর্ভাবস্থা",
+    "breastfeeding": "বুকের দুধ খাওয়ানো",
+    "genericName": "জেনেরিক নাম",
+    "coveredByInsurance": "বীমা দ্বারা আচ্ছাদিত",
+    "moreInfo": "আরও তথ্য"
   },
   "Wallet": {
     "wallet": "ওয়ালেট",

@@ -114,7 +114,7 @@ export default async function FacilityCanonicalPage({ params }: Props) {
     <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations/doctors`}>
       {/* // i18n-ok: structured data is kept exactly as published (SEO); links point straight at /consultations/doctors — /consultations itself is only a redirect and /consultations/clinics has no list page (needs-review issue 793, audit6 W-44) */}
       <DirectAnswer sentences={directAnswer} />
-      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }]), ...(faqs.length ? [faqJsonLd(faqs)] : [])]} />
+      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district, streetAddress: fac.address, telephone: fac.phone, geo: point, openingHours: fac.working_hours }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }]), ...(faqs.length ? [faqJsonLd(faqs)] : [])]} />
 
       {fac.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- the facility's own logo, any host; alt is its name

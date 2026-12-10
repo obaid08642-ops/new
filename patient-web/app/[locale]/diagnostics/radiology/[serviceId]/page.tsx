@@ -1,6 +1,6 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { CatalogueViewBeacon } from "@/components-next/diagnostics/catalogue-view-beacon";
-import { service as serviceLd, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { service as serviceLd, breadcrumbList, medicalWebPage, offerRange } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";
 import styles from "@/components-next/consult/consult.module.css";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
@@ -128,7 +128,7 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
           url: localizedUrl(locale, `/diagnostics/radiology/${encodeURIComponent(serviceId)}`),
           inLanguage: locale,
         },
-        serviceLd({ name: name ?? t("title"), path: `/diagnostics/radiology/${serviceId}`, locale, description: description ?? null }), breadcrumbList([{ name: t("title"), locale, path: "/diagnostics/radiology" }, { name: name ?? t("title"), locale, path: `/diagnostics/radiology/${serviceId}` }]), faqJsonLd(faqs)]} />
+        serviceLd({ name: name ?? t("title"), path: `/diagnostics/radiology/${serviceId}`, locale, description: description ?? null, serviceType: "Diagnostic imaging", offers: offerRange(service.offers) ?? (service.price !== undefined && service.offer === undefined ? { low: service.price, high: service.price, currency: "SAR", count: 1 } : null) }), breadcrumbList([{ name: t("title"), locale, path: "/diagnostics/radiology" }, { name: name ?? t("title"), locale, path: `/diagnostics/radiology/${serviceId}` }]), faqJsonLd(faqs)]} />
       <Hero icon={RADIOLOGY.icon} tone={RADIOLOGY.tone} title={name ? <LocalizedField locale={locale} ar={service.names.ar} en={service.names.en} /> : t("title")} sub={description ? <LocalizedField locale={locale} ar={service.descriptions.ar} en={service.descriptions.en} perLocale={perLocaleOf(service.descriptions)} /> : t("detailDescriptionUnavailable")}>
         <TagRow tags={tags} />
       </Hero>

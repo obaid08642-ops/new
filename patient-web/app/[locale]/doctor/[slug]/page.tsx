@@ -163,6 +163,8 @@ export default async function DoctorCanonicalPage({ params }: Props) {
             city: cityName,
             ratingValue: doctor.rating_avg ?? doctor.rating ?? null,
             reviewCount: doctor.reviews_count ?? null,
+            // the profile's own visit fees (entity-graph sends them only when really priced)
+            fees: [doctor.price_clinic, doctor.price_online, doctor.price_home],
           }),
           breadcrumbList([
             { name: "Nabd Plus", locale: locale as Locale, path: "/" }, // i18n-ok: brand name in structured data
