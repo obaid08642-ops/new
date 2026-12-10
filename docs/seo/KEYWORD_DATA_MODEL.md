@@ -107,9 +107,14 @@ two layers:
 **Auto-flow:** when a new country's catalogue lands, re-running the
 generator over that catalogue emits its per-entity records with zero
 hand-authored work (proven 2026-12-09 over the staged EG pack: 0 → 572
-records — 16 health-licensed insurers + 27 governorates + 243 cities from
-the pack's own files). EG records do not ship in `derived.json` until EG is
-a market in code; the proof output is a generator artifact, kept with the
+records — 16 insurers + 27 governorates + 243 cities from the pack's own
+files, as then measured. Correction (2026-12-10): the pack's 29 insurance
+rows are 16 insurers + 13 TPAs, with licence numbers 0/29 pending the FRA
+register ("health-licensed" rested on secondary sources), and the city count
+is 258, not 243 (the measurement regex missed 15 Sinai cities). 572 is the
+as-run figure over the then-measured pack; re-running the proof over the
+corrected pack is still pending). EG records do not ship in `derived.json`
+until EG is a market in code; the proof output is a generator artifact, kept with the
 phase evidence.
 
 ### Sources, eligibility, identity
