@@ -1,5 +1,8 @@
 /* Button and IconButton (components/Button.tsx). Geometry is the boards' (see the
-   component's comment); colours and shadows are tokens. */
+   component's comment); colours are tokens. Paint is v7 FRAMELESS (owner
+   2026-12-10, supersedes v5): no border/frame and no drop shadow on any
+   variant — depth comes from layered token gradients and one inset gloss,
+   the same language as the frameless artwork. Heights/padding unchanged. */
 .nabd-button {
   display: inline-flex;
   align-items: center;
@@ -17,10 +20,11 @@
 .nabd-button--disabled { opacity: 0.5; }
 .nabd-button--inert { cursor: not-allowed; }
 
-/* sizes: page CTA 56/18 at 17/700; outline and small 44 or 40 at radius 14 */
-.nabd-button--sm { height: 40px; padding-inline: 14px; font-size: var(--nabd-font-size-small); font-weight: 600; border-radius: 14px; }
-.nabd-button--md { height: 44px; padding-inline: 16px; font-size: var(--nabd-font-size-control); font-weight: 600; border-radius: 14px; }
-.nabd-button--lg { height: 56px; padding-inline: 24px; font-size: var(--nabd-font-size-h4); font-weight: 700; border-radius: 18px; }
+/* sizes: page CTA 56 tall at 17/700; outline and small 44 or 40 tall.
+   v7 soft radius (frameless artwork language): 18 / 20 / 24 by size. */
+.nabd-button--sm { height: 40px; padding-inline: 14px; font-size: var(--nabd-font-size-small); font-weight: 600; border-radius: 18px; }
+.nabd-button--md { height: 44px; padding-inline: 16px; font-size: var(--nabd-font-size-control); font-weight: 600; border-radius: 20px; }
+.nabd-button--lg { height: 56px; padding-inline: 24px; font-size: var(--nabd-font-size-h4); font-weight: 700; border-radius: 24px; }
 
 .nabd-button--primary {
   background: linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-primary-gradient-to) 100%);
@@ -28,13 +32,15 @@
   background-color: var(--nabd-color-action-primary-bg);
   color: var(--nabd-color-action-primary-fg);
   border: 0;
-  box-shadow: var(--nabd-shadow-button);
+  /* v7: no drop shadow; one inset gloss layer instead */
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nabd-color-action-primary-fg) 25%, transparent);
 }
-/* owner ink override 2026-10-26: the outline button is action-coloured, not ink */
-.nabd-button--outline { background: transparent; color: var(--nabd-color-action-primary-bg); border: 1.5px solid var(--nabd-color-action-primary-bg); }
-.nabd-button--secondary { background: var(--nabd-color-action-secondary-bg); color: var(--nabd-color-action-secondary-fg); border: 1px solid var(--nabd-color-border-onGlass); }
+/* v7 frameless: the old 1.5px outline frame becomes a layered action tint
+   (owner ink override 2026-10-26 kept: action-coloured, not ink) */
+.nabd-button--outline { background: linear-gradient(180deg, color-mix(in srgb, var(--nabd-color-action-primary-bg) 10%, var(--nabd-color-bg-surface)) 0%, color-mix(in srgb, var(--nabd-color-action-primary-bg) 18%, var(--nabd-color-bg-surface)) 100%); color: var(--nabd-color-action-primary-bg); border: 0; }
+.nabd-button--secondary { background: linear-gradient(180deg, var(--nabd-color-action-secondary-bg) 0%, var(--nabd-color-bg-sunken) 100%); color: var(--nabd-color-action-secondary-fg); border: 0; }
 .nabd-button--ghost { background: transparent; color: var(--nabd-color-text-primary); border: 0; }
-.nabd-button--danger { background: var(--nabd-color-action-danger-bg); color: var(--nabd-color-action-danger-fg); border: 0; }
+.nabd-button--danger { background: linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-danger-bg) 100%); background-color: var(--nabd-color-action-danger-bg); color: var(--nabd-color-action-danger-fg); border: 0; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nabd-color-action-danger-fg) 25%, transparent); }
 .nabd-button--lime { background: var(--nabd-color-accent-lime); color: var(--nabd-color-text-onAccent); border: 0; }
 
 .nabd-button__icon { flex-shrink: 0; }
@@ -60,16 +66,16 @@
 .nabd-icon-button--lg { width: 52px; height: 52px; }
 .nabd-icon-button--circle.nabd-icon-button--sm, .nabd-icon-button--circle.nabd-icon-button--md { border-radius: 22px; }
 .nabd-icon-button--circle.nabd-icon-button--lg { border-radius: 26px; }
-.nabd-icon-button--square { border-radius: 14px; }
-.nabd-icon-button--square.nabd-icon-button--lg { border-radius: 18px; }
+.nabd-icon-button--square { border-radius: 20px; }
+.nabd-icon-button--square.nabd-icon-button--lg { border-radius: 24px; }
 
 .nabd-icon-button--plain { background: transparent; border: 0; }
-.nabd-icon-button--outlined { background: var(--nabd-color-bg-surface); border: 1px solid var(--nabd-color-border-onGlass); }
-.nabd-icon-button--filled { background: var(--nabd-color-action-primary-bg); border: 0; color: var(--nabd-color-action-primary-fg); }
+.nabd-icon-button--outlined { background: linear-gradient(180deg, var(--nabd-color-bg-surface) 0%, var(--nabd-color-bg-sunken) 100%); border: 0; }
+.nabd-icon-button--filled { background: linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-primary-gradient-to) 100%); background-color: var(--nabd-color-action-primary-bg); border: 0; color: var(--nabd-color-action-primary-fg); }
 .nabd-icon-button--tinted { background: var(--nabd-color-bg-sunken); border: 0; }
 .nabd-icon-button--glass {
   background: var(--nabd-color-glass-bg);
-  border: 1px solid var(--nabd-color-border-onGlass);
+  border: 0;
   -webkit-backdrop-filter: blur(var(--nabd-color-glass-blur));
   backdrop-filter: blur(var(--nabd-color-glass-blur));
 }

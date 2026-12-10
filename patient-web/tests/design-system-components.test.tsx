@@ -276,18 +276,20 @@ describe("design review — ratings are real or absent, people are real or neutr
 });
 
 describe("handoff §3 — controls (components 2/4) match the boards", () => {
-  it("PrimaryButton is the coral gradient with the button shadow; lg is the 56 / 18 page CTA", () => {
+  it("PrimaryButton is the coral gradient, v7 frameless (inset gloss, no drop shadow); lg is the 56 / 24 page CTA", () => {
     const html = markup(Button, { label: "متابعة", variant: "primary", size: "lg" });
     expect(html).toContain("linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-primary-gradient-to) 100%)");
-    expect(html).toContain("box-shadow:var(--nabd-shadow-button)");
+    expect(html).toContain("box-shadow:inset 0 1px 0 color-mix(in srgb, var(--nabd-color-action-primary-fg) 25%, transparent)");
+    expect(html).not.toContain("var(--nabd-shadow-button)");
     expect(html).toContain("height:56px");
-    expect(html).toContain("border-radius:18px");
+    expect(html).toContain("border-radius:24px");
   });
 
-  it("OutlineButton is 1.5px of the action colour on transparent (owner ink override 2026-10-26); sm is 40 to look at and 44 to hit", () => {
+  it("OutlineButton is v7 frameless: layered action tint, no frame (owner ink override 2026-10-26 kept); sm is 40 to look at and 44 to hit", () => {
     const html = markup(Button, { label: "تعديل", variant: "outline", size: "sm" });
-    expect(html).toContain("border:1.5px solid var(--nabd-color-action-primary-bg)");
-    expect(html).toContain("background:transparent");
+    expect(html).toContain("border:0");
+    expect(html).toContain("color-mix(in srgb, var(--nabd-color-action-primary-bg) 18%, var(--nabd-color-bg-surface))");
+    expect(html).not.toContain("1.5px solid");
     expect(html).toContain("height:40px");
     expect(html).toContain("calc((40px - var(--nabd-a11y-minTouchTarget)) / 2)");
     // md and lg need no extender
@@ -300,16 +302,16 @@ describe("handoff §3 — controls (components 2/4) match the boards", () => {
     expect(html).toContain('fill="currentColor"');
   });
 
-  it("IconButton outlined is the board header button; lg square is the 52 / 18 filter", () => {
+  it("IconButton outlined is the board header button, v7 frameless; lg square is the 52 / 24 filter", () => {
     const back = markup(IconButton, { name: "caret-right", label: "رجوع", variant: "outlined" });
-    expect(back).toContain("background:var(--nabd-color-bg-surface)");
-    expect(back).toContain("border:1px solid var(--nabd-color-border-onGlass)");
+    expect(back).toContain("linear-gradient(180deg, var(--nabd-color-bg-surface) 0%, var(--nabd-color-bg-sunken) 100%)");
+    expect(back).toContain("border:0");
     expect(back).toContain("width:44px");
     expect(back).toContain("min-height:var(--nabd-a11y-minTouchTarget)");
     const filter = markup(IconButton, { name: "sliders", label: "تصفية", variant: "filled", shape: "square", size: "lg" });
     expect(filter).toContain("width:52px");
-    expect(filter).toContain("border-radius:18px");
-    expect(filter).toContain("background:var(--nabd-color-action-primary-bg)");
+    expect(filter).toContain("border-radius:24px");
+    expect(filter).toContain("background:linear-gradient(180deg, var(--nabd-color-action-primary-gradient-from) 0%, var(--nabd-color-action-primary-gradient-to) 100%)");
     expect(filter).toContain('data-icon="sliders"');
   });
 
@@ -536,7 +538,7 @@ describe("handoff §3 — states and the main tab bar (components 4/4) match the
       { id: "labs", art: "labs", label: "l", icon: "test-tube" },
       { id: "consult", art: "consult", label: "c", icon: "stethoscope", raised: true },
     ] });
-    expect(html).toContain("nabd-tone--amber");
+    expect(html).toContain("nabd-tone--coral"); // nav home tone: amber mustard clashed, v7 spot fix
     expect(html).toContain("nabd-tone--mint");
     expect(html).toContain("nabd-nav-art__f-fg");
     expect(html).toContain("nabd-bottom-tab-bar__item--art");
