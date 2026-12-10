@@ -87,6 +87,8 @@ describe('McpService', () => {
       if (colName === 'medicines') {
         return {
           findOne: mockMedicinesFindOne,
+          // search_entities also searches the approved medicine catalogue (S3).
+          find: jest.fn(() => ({ limit: () => ({ toArray: async () => [] }) })),
         };
       }
       if (colName === 'provider_profiles') {
