@@ -203,22 +203,45 @@ export const ILLUSTRATED: Record<IllustratedIcon, Prim[]> = {
     { el: 'path', d: 'M15 23 c1-3 3-4 5-4', stroke: 'paper', strokeWidth: 2.6, opacity: 0.8 },
   ],
 
-  // An adult and a child, side by side: the family account.
+  // An adult and a child with faces, side by side: the family account.
   family: [
-    { el: 'circle', cx: 17, cy: 15, r: 6, fill: 'skin', stroke: 'ink', strokeWidth: 2.2 },
-    { el: 'circle', cx: 32, cy: 18, r: 5, fill: 'blueSoft', stroke: 'ink', strokeWidth: 2.2 },
-    { el: 'path', d: 'M7 40 c0-7 4.5-12 10-12 s10 5 10 12 z', fill: 'coral', stroke: 'ink', strokeWidth: 2.2 },
-    { el: 'path', d: 'M24 40 c0-6 3.5-10 8-10 s8 4 8 10 z', fill: 'blue', stroke: 'ink', strokeWidth: 2.2 },
+    { el: 'path', d: 'M6 41 c0-7.5 5-13 11-13 s11 5.5 11 13 z', fill: 'coral', stroke: 'coral', strokeWidth: 2.2 },
+    { el: 'path', d: 'M13.5 28.5 l3.5 4 3.5-4', stroke: 'paper', strokeWidth: 2 },
+    { el: 'path', d: 'M23 41 c0-6 4-10.5 9-10.5 s9 4.5 9 10.5 z', fill: 'blue', stroke: 'blue', strokeWidth: 2.2 },
+    { el: 'circle', cx: 17, cy: 16, r: 7, fill: 'skin', stroke: 'skin', strokeWidth: 2.2 },
+    { el: 'path', d: 'M10 15 c.5-6 4-8.5 7-8.5 s6.5 2.5 7 8.5 c-2.5-2.5-5-3.5-7-3.5 s-4.5 1-7 3.5 z', fill: 'ink' },
+    { el: 'circle', cx: 14.6, cy: 17, r: 1.1, fill: 'ink' },
+    { el: 'circle', cx: 19.4, cy: 17, r: 1.1, fill: 'ink' },
+    { el: 'path', d: 'M14.8 20.2 q2.2 1.8 4.4 0', stroke: 'ink', strokeWidth: 1.6 },
+    { el: 'circle', cx: 12.6, cy: 19.6, r: 1.5, fill: 'pink', opacity: 0.8 },
+    { el: 'circle', cx: 21.4, cy: 19.6, r: 1.5, fill: 'pink', opacity: 0.8 },
+    { el: 'circle', cx: 32, cy: 20, r: 6, fill: 'skin', stroke: 'skin', strokeWidth: 2.2 },
+    { el: 'path', d: 'M26.5 18.5 c.5-4.5 3-6.5 5.5-6.5 s5 2 5.5 6.5 c-2-2-3.8-2.8-5.5-2.8 s-3.5.8-5.5 2.8 z', fill: 'ink' },
+    { el: 'circle', cx: 30, cy: 21, r: 1, fill: 'ink' },
+    { el: 'circle', cx: 34, cy: 21, r: 1, fill: 'ink' },
+    { el: 'path', d: 'M30.2 23.8 q1.8 1.5 3.6 0', stroke: 'ink', strokeWidth: 1.5 },
+    { el: 'circle', cx: 28.2, cy: 23.4, r: 1.3, fill: 'pink', opacity: 0.8 },
+    { el: 'circle', cx: 35.8, cy: 23.4, r: 1.3, fill: 'pink', opacity: 0.8 },
   ],
 
-  // A clinician in a coat with a stethoscope: the doctor avatar.
+  // A clinician with a face, coat lapels over scrubs, stethoscope around
+  // the neck and a name badge: the v7 doctor on the 48 grid.
   doctor: [
-    { el: 'path', d: 'M10 42 c0-8 6-13 14-13 s14 5 14 13 z', fill: 'paper', stroke: 'ink', strokeWidth: 2.2 },
-    { el: 'path', d: 'M20 29.5 l4 6 4-6', stroke: 'ink', strokeWidth: 2 },
-    { el: 'circle', cx: 24, cy: 17, r: 8, fill: 'skin', stroke: 'ink', strokeWidth: 2.2 },
-    { el: 'path', d: 'M16 16 c1-6 5-8 8-8 s7 2 8 8 c-3-2-6-3-8-3 s-5 1-8 3 z', fill: 'ink' },
-    { el: 'path', d: 'M31 33 v4 a3 3 0 0 1-6 0', stroke: 'blue', strokeWidth: 2 },
-    { el: 'circle', cx: 25, cy: 38.5, r: 2, fill: 'blue' },
+    { el: 'path', d: 'M9 43 c0-8.5 6.5-14 15-14 s15 5.5 15 14 z', fill: 'paper', stroke: 'amber', strokeWidth: 1.2 },
+    { el: 'path', d: 'M18.5 29.5 L24 37 l5.5-7.5 -3-1.2 q-2.5 1.4-5 0 z', fill: 'blue' },
+    { el: 'path', d: 'M18.5 29.5 L24 37 l-2.5 6 L15 32.5 q1.5-2 3.5-3 z', fill: 'paper', stroke: 'amber', strokeWidth: 1 },
+    { el: 'path', d: 'M29.5 29.5 L24 37 l2.5 6 L33 32.5 q-1.5-2-3.5-3 z', fill: 'paper', stroke: 'amber', strokeWidth: 1 },
+    { el: 'path', d: 'M17.5 30 c.3 5.5 3 9 6.5 9 s6.2-3.5 6.5-9', stroke: 'blue', strokeWidth: 2.2 },
+    { el: 'circle', cx: 33, cy: 40.5, r: 3.2, fill: 'coral', stroke: 'coral', strokeWidth: 1.6 },
+    { el: 'circle', cx: 33, cy: 40.5, r: 1.3, fill: 'paper' },
+    { el: 'rect', x: 11.5, y: 38, w: 7, h: 4, rx: 1.2, fill: 'amber', stroke: 'amber', strokeWidth: 1.4 },
+    { el: 'circle', cx: 24, cy: 17, r: 8.5, fill: 'skin', stroke: 'skin', strokeWidth: 2.2 },
+    { el: 'path', d: 'M15.8 16.5 C15 9.5 19 6 24 6 s9 3.5 8.2 10.5 c-.3-3.5-1.8-5.5-4-6.8 C24.5 8 19.5 8.5 17.8 11 c-1.2 1.5-1.8 3.2-2 5.5 z', fill: 'ink' },
+    { el: 'circle', cx: 21, cy: 18, r: 1.2, fill: 'ink' },
+    { el: 'circle', cx: 27, cy: 18, r: 1.2, fill: 'ink' },
+    { el: 'path', d: 'M21.4 22 q2.6 2 5.2 0', stroke: 'ink', strokeWidth: 1.7 },
+    { el: 'circle', cx: 18.6, cy: 21, r: 1.6, fill: 'pink', opacity: 0.8 },
+    { el: 'circle', cx: 29.4, cy: 21, r: 1.6, fill: 'pink', opacity: 0.8 },
   ],
 };
 

@@ -28,7 +28,7 @@ export const NAV_ART_KEYS = ['home', 'pharmacy', 'consult', 'labs', 'nursing'] a
 export type NavArtKey = (typeof NAV_ART_KEYS)[number];
 
 export const NAV_ART_TONE = {
-  home: 'amber',
+  home: 'coral',
   pharmacy: 'coral',
   consult: 'blue',
   labs: 'mint',
@@ -40,12 +40,17 @@ const rr = (x: number, y: number, w: number, h: number, r: number): string =>
 const circle = (cx: number, cy: number, r: number): string => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 -${2 * r} 0z`;
 
 export const NAV_ART: Record<NavArtKey, readonly CategoryArtShape[]> = {
-  // a house: chimney, tone roof, door
+  // a house: chimney, coral-tone roof (was amber fg, a mustard that clashed
+  // with the palette), layered wall, tinted door and window, roof gloss
   home: [
-    { d: rr(41, 12, 7, 14, 2), fill: 'ink' },
-    { d: rr(13, 28, 38, 26, 4), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M7 31L32 9L57 31Z', fill: 'fg', stroke: 'ink', sw: 2 },
-    { d: rr(27, 38, 10, 16, 3), fill: 'coral' },
+    { d: rr(41, 12, 7, 14, 2), fill: 'fg' },
+    { d: rr(13, 28, 38, 26, 4), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: rr(17, 32, 30, 18, 3), fill: 'bg' },
+    { d: 'M7 31L32 9L57 31Z', fill: 'fg' },
+    { d: 'M14 28L30 13', stroke: 'surface', sw: 2.5 },
+    { d: rr(28, 38, 11, 16, 3), fill: 'coral' },
+    { d: circle(36, 46, 1.8), fill: 'surface' },
+    { d: circle(21, 40, 4), fill: 'surface', stroke: 'fg', sw: 2 },
   ],
   pharmacy: CATEGORY_ART.medicines,
   // a stethoscope
