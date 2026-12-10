@@ -265,3 +265,38 @@ keyword registry; competitor brand names are denylisted in registry phrases
 and are never placed in hidden metadata or irrelevant keyword lists.
 Comparison or alternative pages are created only when they provide a
 factual, fair and current comparison — no competitor logos or colours.
+
+## 14. Automated quality gates (seo.md Phase 14)
+
+Every defect class the programme guards against has a named automated gate
+that fails CI; a claim without a gate is a wish, not a rule. The gates run in
+the `patient-web` and `backend` jobs of `patient-production-ci.yml` on every
+pull request (full vitest suite + type check + build; backend jest), with the
+live gate and the Lighthouse lab gate alongside.
+
+| Defect (seo.md 14.1) | Gate |
+|---|---|
+| Missing / duplicate title | Per-page metadata suites + `entity-pages-seo`; duplicates: `public-title-uniqueness` (real `generateMetadata` × real message files, every enumerable public page, per locale) |
+| Missing H1 | Render suites (`feature-pages` asserts the rendered `<h1>` is the page title; screen suites assert `<h1>` presence) |
+| Missing / invalid canonical | Exact-URL canonical assertions in the metadata suites and `entity-pages-seo` |
+| Broken hreflang | `lib/seo.hreflang.test` + per-page alternates in `entity-pages-seo` + sitemap alternates in `sitemaps-llms-locales` |
+| Missing required metadata | Metadata suites (description non-empty, OG/Twitter shape) |
+| Broken internal links | `ai-discovery-contract` resolves every discovery-document link to a real route; sitemap/llms suites resolve their URLs; links are built from route helpers (`client-paths`, `locale-path`) |
+| Incorrect status codes | `entity-pages-seo` (404 for unreviewed/unknown entities), `sitemaps-llms-locales` (404 unknown language file, 503 on outage — never an invented list) |
+| noindex conflicts | The single public registry (`public-indexable.ts`) + `metadata-indexing` + the discoverability contract's non-public legs |
+| Sitemap inconsistencies | `sitemap-paging` (nothing lost, nothing twice, protocol limits), backend sitemap specs |
+| Invalid JSON-LD | `structured-data` builders + per-page type assertions in `entity-pages-seo` (schema.org validity itself is re-verified per Phase 6) |
+| Missing essential HTML | `entity-pages-seo` direct-answer assertions on the server-rendered page |
+
+Keyword gates (14.2) live in `keyword-registry`: cluster→family mapping,
+one owner per intent+scope+market+locale (no cannibalization), evidence
+classification on every record, unsupported combinations rejected (denylist,
+phantom locales, governance coverage), machine candidates never published,
+and the stuffing discipline — no slot or word repeated inside a template, no
+duplicate templates, no comma-list templates. Data gates (14.3) are the
+backend catalogue/medicines/market specs (publication governance, official
+sources, strength parsing, price/fee correctness, market time and currency).
+International gates (14.5) are the hreflang, locale-formatting, market-config
+and message-parity suites. The release gate (14.6) is the composition: no
+page batch ships unless the registry guard, the discoverability contract's
+five legs and the per-page suites are green in CI.
