@@ -105,6 +105,8 @@ describe('AuthService', () => {
       userModel.findOne
         .mockResolvedValueOnce(mockGuest) // guest user lookup
         .mockResolvedValueOnce(null); // existing user lookup (none)
+      // SEC-3: claiming the phone needs OTP ownership proof — the verified marker stands in here.
+      redisService.getJson.mockResolvedValue({ verified: true });
 
       const res = await service.convertGuest('guest1', {
         full_name: 'Real Name',

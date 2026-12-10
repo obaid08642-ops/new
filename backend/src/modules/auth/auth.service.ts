@@ -1416,7 +1416,7 @@ export class AuthService {
 
   async convertGuest(
     guestUserId: string,
-    data: { full_name: string; phone: string; password: string; email?: string }
+    data: { full_name: string; phone: string; password: string; email?: string; otp?: string }
   ) {
     const guestUser = await this.userModel.findOne({ id: guestUserId });
     if (!guestUser) {
@@ -1425,39 +1425,67 @@ export class AuthService {
     if (!guestUser.is_guest) {
       throw new BadRequestException('User is already fully registered');
     }
+    AuthService.assertString(data.phone, 'phone');
+    if (data.email !== undefined) AuthService.assertString(data.email, 'email');
+    // SEC-3: identifiers are claimed in canonical form only, so `05…` and `+9665…` are the same claim and
+    // cannot duplicate an existing account under another spelling.
+    const phone = AuthService.normalizePhone(data.phone.trim());
+    const email = data.email ? data.email.trim().toLowerCase() : undefined;
 
-    const existsPhone = await this.userModel.findOne({ phone: data.phone });
-    if (existsPhone && existsPhone.id !== guestUserId) {
-      throw new ConflictException('Phone already registered');
+    for (const candidate of new Set([phone, data.phone])) {
+      const existsPhone = await this.userModel.findOne({ phone: candidate });
+      if (existsPhone && existsPhone.id !== guestUserId) {
+        throw new ConflictException('Phone already registered');
+      }
     }
-
-    const existingUser = guestUser;
-    
-    if (data.email) {
-      const existsEmail = await this.userModel.findOne({ email: data.email });
-      if (existsEmail && existsEmail.id !== guestUserId) {
-        // Knowing an email is not proof of owning the account: issuing its token
-        // here was an account takeover. Merging guest data into an existing
-        // account must first authenticate as that account, so refuse like the
-        // phone check above.
-        throw new ConflictException('Email already registered');
+    if (email) {
+      for (const candidate of new Set([email, data.email as string])) {
+        const existsEmail = await this.userModel.findOne({ email: candidate });
+        if (existsEmail && existsEmail.id !== guestUserId) {
+          // Knowing an email is not proof of owning the account: issuing its token
+          // here was an account takeover. Merging guest data into an existing
+          // account must first authenticate as that account, so refuse like the
+          // phone check above.
+          throw new ConflictException('Email already registered');
+        }
       }
     }
 
-    if (existingUser.id === guestUserId) {
-      const policy = await this.passwordSecurity?.check(data.password);
-      if (policy && !policy.ok) throw new BadRequestException({ message: policy.code, code: policy.code, statusCode: HttpStatus.BAD_REQUEST });
-      const hash = await bcrypt.hash(data.password, 12);
-      existingUser.full_name = data.full_name;
-      existingUser.phone = data.phone;
-      existingUser.email = data.email;
-      existingUser.password_hash = hash;
-      existingUser.is_guest = false;
-      await existingUser.save();
-      this.events.emit(EVENTS.USER_GUEST_CONVERTED, { user_id: existingUser.id });
+    // SEC-3: claiming an identifier needs the same ownership proof as register — an inline OTP code or the
+    // single-use marker a prior /auth/verify-otp left — for EVERY identifier claimed (phone, and email when
+    // given). Without it a guest could pre-claim a victim's unregistered phone/email with an attacker
+    // password and block (or inherit) the victim's later signup.
+    const contacts = [phone, ...(email ? [email] : [])];
+    const inlineCode = String(data.otp || '').trim();
+    for (const contact of contacts) {
+      let proven = false;
+      if (inlineCode) {
+        try { await this.verifyOtp(contact, inlineCode); proven = true; } catch { /* marker may still prove it */ }
+      }
+      if (!proven) {
+        const mark = await this.redisService.getJson(this.otpVerifiedKey(contact)).catch(() => null);
+        if (mark) {
+          await this.redisService.del(this.otpVerifiedKey(contact)).catch(() => {});
+          proven = true;
+        }
+      }
+      if (!proven) {
+        throw new BadRequestException({ message: 'otp_required', code: 'otp_required', statusCode: HttpStatus.BAD_REQUEST });
+      }
     }
-    
-    return { user: this.publicUser(existingUser), token: await this.signToken(existingUser) };
+
+    const policy = await this.passwordSecurity?.check(data.password);
+    if (policy && !policy.ok) throw new BadRequestException({ message: policy.code, code: policy.code, statusCode: HttpStatus.BAD_REQUEST });
+    const hash = await bcrypt.hash(data.password, 12);
+    guestUser.full_name = data.full_name;
+    guestUser.phone = phone;
+    guestUser.email = email;
+    guestUser.password_hash = hash;
+    guestUser.is_guest = false;
+    await guestUser.save();
+    this.events.emit(EVENTS.USER_GUEST_CONVERTED, { user_id: guestUser.id });
+
+    return { user: this.publicUser(guestUser), token: await this.signToken(guestUser) };
   }
 
   async me(userId: string) {

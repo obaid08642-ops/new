@@ -100,6 +100,9 @@ export class ConvertGuestDto {
   @IsString() phone: string;
   @IsString() @MinLength(8) password: string;
   @IsOptional() @IsString() email?: string;
+  // SEC-3: ownership proof for the claimed phone/email — an inline OTP code, or omit it when a prior
+  // /auth/verify-otp left its single-use marker for each claimed identifier.
+  @IsOptional() @IsString() otp?: string;
 }
 
 @Controller('auth')

@@ -9,6 +9,7 @@ import { Connection } from 'mongoose';
 import { recordAudit } from '../../common/audit-record';
 import { SlotService } from '../care/slot.service';
 import { InstantRequestDto } from './instant-consultation.dto';
+import { stampMarketFields } from '../markets/market-scope';
 
 // M8 — instant consultation (docs/product/ORDERING_MODEL_2026-10-16.md phase M8). A patient broadcasts a request for a
 // specialty to the online doctors of that specialty. The first doctor to accept gets the visit (an atomic claim), the others
@@ -28,6 +29,8 @@ interface InstantRequest {
   expires_at: Date;
   created_at: Date;
   notified_doctor_ids: string[];
+  market_id?: string;
+  operator_id?: string;
   declined_by: string[];
   accepted_by?: string;
   appointment_id?: string;
@@ -183,6 +186,9 @@ export class InstantConsultationService implements OnModuleInit {
     const doc: InstantRequest = {
       id: randomUUID(), patient_id: user.id, family_member_id: familyMemberId, ...(policyAcceptance ? { refund_policy_acceptance: policyAcceptance } : {}), specialty, mode, status: 'broadcasting',
       expires_at: expiresAt, created_at: now, notified_doctor_ids: notified, declined_by: [],
+      // SEC-3: the request is born stamped with its market; the appointment it spawns inherits it (below),
+      // so a doctor accepting under another header cannot move the booking to another market.
+      ...stampMarketFields({}),
     };
     try {
       await this.requests().insertOne(doc as unknown as Record<string, unknown>);
@@ -290,6 +296,7 @@ export class InstantConsultationService implements OnModuleInit {
       specialty: doc.specialty,
       instant: true,
       instant_request_id: doc.id,
+      ...(doc.market_id ? { market_id: doc.market_id, ...(doc.operator_id ? { operator_id: doc.operator_id } : {}) } : stampMarketFields({})),
       status: 'scheduled',
       payment_status: 'not_charged',
       price: typeof price === 'number' ? price : 0,
@@ -357,6 +364,7 @@ export class InstantConsultationService implements OnModuleInit {
       specialty: doc.specialty,
       instant: true,
       instant_request_id: doc.id,
+      ...(doc.market_id ? { market_id: doc.market_id, ...(doc.operator_id ? { operator_id: doc.operator_id } : {}) } : stampMarketFields({})),
       status: 'scheduled',
       payment_status: 'not_charged',
       price: typeof price === 'number' ? price : 0,
