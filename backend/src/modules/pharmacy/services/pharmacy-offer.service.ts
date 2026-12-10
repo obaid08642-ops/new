@@ -15,6 +15,7 @@ import { assertSubstituteInsidePrescription } from './rx-rules';
 import { syncLineReviews } from '../price-review';
 import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
 import { assertProviderLicenceCurrent } from '../../../common/provider-licence';
+import { currentMarketContext } from '../../markets/market-context';
 
 const OFFER_TTL_MS = 10 * 60_000;
 const ACTIVE_PHARMACY_STATUSES = ['approved', 'active'];
@@ -389,6 +390,8 @@ export class PharmacyOfferService {
     const prior: any = await this.offers.findOne({ order_id: orderId, pharmacy_account_id: user.id, status: { $in: ['draft', 'submitted'] } }).lean();
     if (prior?.status === 'submitted') throw new BadRequestException('submitted_offer_cannot_be_edited_create_new_version');
     const values = {
+      // SEC-3: a child row carries its PARENT order's market, never the request header's.
+      ...(order.market_id ? { market_id: order.market_id, ...(order.operator_id ? { operator_id: order.operator_id } : {}) } : {}),
       order_id: orderId,
       broadcast_id: broadcast.id,
       patient_account_id: order.patient_account_id,
@@ -598,6 +601,13 @@ export class PharmacyOfferService {
         }
         const offer: any = await this.offers.findOne({ id: offerId, order_id: orderId, patient_account_id: user.id, status: 'submitted', quote_expires_at: { $gt: now } }).session(session);
         if (!offer) throw new BadRequestException('offer_not_selectable');
+        // SEC-3: selection cannot move an order across markets — the offer, the order and the resolved
+        // request market must agree wherever a market is recorded.
+        const ctxMarket = currentMarketContext()?.market_id;
+        if ((order.market_id && offer.market_id && order.market_id !== offer.market_id)
+          || (ctxMarket && order.market_id && ctxMarket !== order.market_id)) {
+          throw new BadRequestException('market_mismatch');
+        }
 
         const tracking = await this.tracksInventory(offer.pharmacy_account_id);
         for (const item of offer.items.filter((item: any) => item.action !== 'unavailable')) {
@@ -625,6 +635,7 @@ export class PharmacyOfferService {
             ? PharmacyOrderState.COD_DUE_ON_DELIVERY
             : PharmacyOrderState.CASH_CARD_PAYMENT_PENDING;
         const allocation = await this.allocations.create([{
+          ...(order.market_id ? { market_id: order.market_id, ...(order.operator_id ? { operator_id: order.operator_id } : {}) } : {}),
           id: uuidv4(), order_id: orderId, pharmacy_account_id: offer.pharmacy_account_id,
           offer_id: offer.id, offer_version: offer.version,
           status: PharmacyAllocationState.PENDING_REVIEW, stock_reserved: tracking,

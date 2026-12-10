@@ -1,4 +1,5 @@
 import { Cron } from '@nestjs/schedule';
+import { stampMarketFields } from '../markets/market-scope';
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { normalizeCoupon } from '../../common/coupon-doc';
 import { refundedShadows } from './refund-shadows';
@@ -557,7 +558,7 @@ export class LoyaltyRedeemService {
     if (!r.matchedCount) throw new BadRequestException('insufficient_points');
 
     const discount = round2(pts * cfg.point_value_sar);
-    await this.conn.collection('loyalty_transactions').insertOne({
+    await this.conn.collection('loyalty_transactions').insertOne({ ...stampMarketFields({}),
       id: `lt_${uuid()}`, user_id: userId, points_delta: -pts, points: -pts,
       kind: 'redeem', reason: 'order_redemption', order_id: orderId,
       ref_type: 'order', ref_id: orderId, discount_sar: discount, createdAt: new Date(),
@@ -577,10 +578,10 @@ export class LoyaltyRedeemService {
     const balField = acc?.points != null ? 'points' : 'balance';
     await this.conn.collection('loyalty_accounts').updateOne(
       { user_id: userId } as any,
-      { $inc: { [balField]: pts }, $set: { updatedAt: new Date() } },
+      { $inc: { [balField]: pts }, $set: { updatedAt: new Date() }, $setOnInsert: { ...stampMarketFields({}) } },
       { upsert: true } as any,
     );
-    await this.conn.collection('loyalty_transactions').insertOne({
+    await this.conn.collection('loyalty_transactions').insertOne({ ...stampMarketFields({}),
       id: `lt_${uuid()}`, user_id: userId, points_delta: pts, points: pts,
       kind: 'redeem_refund', reason: 'order_cancelled_recredit', order_id: orderId,
       ref_type: 'order', ref_id: orderId, createdAt: new Date(),
@@ -1053,7 +1054,7 @@ export class RefundExecutor {
       // Current pharmacy orders live in pharmacy_orders; `orders` is the legacy cart checkout.
       if (coll === 'orders' && !res?.matchedCount) await this.conn.collection('pharmacy_orders').updateOne({ id: opts.booking_id } as any, set);
     }
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: uuid(), user_id: opts.patient_id,
       title_key: 'تم استرداد المبلغ', body_key: `تم إرجاع ${amount} ر.س ${method === 'gateway' ? 'إلى بطاقتك البنكية' : 'تم تسجيله نقدًا'} — ${opts.reason || ''}`.trim(),
       params: {}, type: 'payment', priority: 'high', read_by: [],
@@ -1453,7 +1454,7 @@ export class ApprovalService {
       createdAt: new Date(), updatedAt: new Date(),
     };
     await this.ops.insertOne(doc as any);
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: uuid(), role: 'admin',
       title_key: 'عملية مالية تنتظر الموافقة',
       body_key: `${type} بقيمة ${payload?.amount ?? ''} ر.س — السبب: ${doc.reason}`,

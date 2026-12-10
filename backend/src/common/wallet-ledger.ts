@@ -3,6 +3,7 @@ import { moneyShadows } from './halala-shadow';
 import { roundToCurrency } from './money-minor';
 import { resolveWriteCurrency } from './minor-shadow';
 import { DEFAULT_CURRENCY } from './market-defaults';
+import { stampMarketFields } from '../modules/markets/market-scope';
 
 type Conn = { collection(name: string): any };
 
@@ -98,7 +99,7 @@ export async function postWalletEntry(
     // one wallet per owner (unique index on ownerId + ownerType): a concurrent creator wins, we read its row
     const now0 = new Date();
     const newCurrency = resolveWriteCurrency();
-    await conn.collection('wallets').updateOne({ ownerId: entry.ownerId, ownerType: entry.ownerType }, { $setOnInsert: { id: randomUUID(), ownerId: entry.ownerId, ownerType: entry.ownerType, balance: 0, currency: newCurrency, ...moneyShadows({ balance: 0 }, ['balance'], newCurrency), savedCards: [], createdAt: now0, updatedAt: now0 } }, { upsert: true });
+    await conn.collection('wallets').updateOne({ ownerId: entry.ownerId, ownerType: entry.ownerType }, { $setOnInsert: { id: randomUUID(), ownerId: entry.ownerId, ownerType: entry.ownerType, balance: 0, currency: newCurrency, ...stampMarketFields({}), ...moneyShadows({ balance: 0 }, ['balance'], newCurrency), savedCards: [], createdAt: now0, updatedAt: now0 } }, { upsert: true });
     wallet = await conn.collection('wallets').findOne({ ownerId: entry.ownerId, ownerType: entry.ownerType });
   }
   if (!wallet) return { credited: false, balance: null };
@@ -131,7 +132,7 @@ export async function postWalletEntry(
     const now = new Date();
     const res: any = await conn.collection('wallet_transactions').updateOne(
       { idempotency_key: key },
-      { $setOnInsert: { id: randomUUID(), walletId: wallet.id, amount, ...moneyShadows({ amount }, ['amount'], cur), type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId, description: entry.description, idempotency_key: key, createdAt: now, updatedAt: now } },
+      { $setOnInsert: { id: randomUUID(), walletId: wallet.id, ...(wallet.market_id ? { market_id: wallet.market_id, ...(wallet.operator_id ? { operator_id: wallet.operator_id } : {}) } : stampMarketFields({})), amount, ...moneyShadows({ amount }, ['amount'], cur), type: entry.type, referenceType: entry.referenceType, referenceId: entry.referenceId, description: entry.description, idempotency_key: key, createdAt: now, updatedAt: now } },
       { upsert: true },
     );
     const created = (res?.upsertedCount ?? 0) > 0 || !!res?.upsertedId;
