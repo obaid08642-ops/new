@@ -23,6 +23,14 @@ describe('resolveCatalogueMarketScope (M-02)', () => {
     expect(out).toBeNull();
     expect(regs.offeredConceptIds).toHaveBeenCalledWith('medicine', 'SA');
   });
+  it('empty registrations for a non-launch market scope to NOTHING (Egypt never inherits the global catalogue)', async () => {
+    const regs = { offeredConceptIds: jest.fn(async () => []) };
+    const out = await runWithMarketContext(ctx('EG'), () => resolveCatalogueMarketScope(regs as any, 'medicine'));
+    expect(out).toEqual({ market_id: 'EG', concept_ids: [] });
+    const filter: Record<string, unknown> = {};
+    applyCatalogueMarketScope(filter, out);
+    expect(filter).toEqual({ id: { $in: [] } });
+  });
 
   it('a request context resolves the ids the REQUEST market offers, for the read\'s kind', async () => {
     const regs = { offeredConceptIds: jest.fn(async (kind: string, market: string) => (market === 'BH' ? ['b1', 'b2'] : ['s1'])) };

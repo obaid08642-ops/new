@@ -19,11 +19,11 @@ export interface CatalogueMarketScope {
  * Returns null — the read keeps exactly today's behaviour — when there is nothing to scope by:
  *  - no registration service wired (bare-constructed services in unit specs, internal tooling), or
  *  - no request market context (jobs, seeds, scripts: context-less/internal reads are unchanged), or
- *  - the registration layer holds NO active rows for this kind+market. No seed/backfill of
- *    `catalogue_registrations` exists anywhere today, so an empty set means "not configured", never
- *    "this market offers nothing" — scoping it would match `id: { $in: [] }` and empty every public
- *    catalogue read (live-gate red on #2871: medicines search, lab list, radiology catalogue all 0).
- *    A market that genuinely offers nothing needs an explicit marker; none exists today (follow-up).
+ *  - the LAUNCH market (SA) holds NO active rows for this kind: SA registrations arrive by backfill,
+ *    so an empty SA set means "not configured", never "offers nothing" — scoping it would empty every
+ *    public catalogue read (live-gate red on #2871). Every OTHER market is the opposite (Egypt launch,
+ *    owner isolation order 2026-12-10): an empty registration set means the market offers NOTHING yet,
+ *    and the read is scoped to empty — a new market must never inherit the global/Saudi catalogue.
  * Request reads always run inside MarketContextMiddleware (registered for every route), so in production a
  * wired catalogue list is always scoped. The scope is also part of the list caches' keys (see the callers):
  * two markets must never be served each other's cached page.
@@ -36,8 +36,8 @@ export async function resolveCatalogueMarketScope(
   const ctx = currentMarketContext();
   if (!ctx) return null;
   const concept_ids = await regs.offeredConceptIds(kind, ctx.market_id);
-  // Empty means "not configured" (see above) — never scope a read down to nothing.
-  if (concept_ids.length === 0) return null;
+  // Empty SA = not configured yet (legacy protection); empty non-SA = offers nothing (isolation).
+  if (concept_ids.length === 0 && ctx.market_id === 'SA') return null;
   return { market_id: ctx.market_id, concept_ids };
 }
 
