@@ -12,7 +12,7 @@ import { useCan } from '@/components/AdminGuard';
  * POST /admin/urgent-alerts/evaluate.
  */
 
-type Kind = 'sla_breach' | 'order_stuck' | 'payment_failures' | 'fraud_high';
+type Kind = 'sla_breach' | 'order_stuck' | 'payment_failures' | 'fraud_high' | 'catalogue_stale';
 type Params = Record<string, string | number | undefined>;
 type Alert = { id: string; kind: Kind; severity: 'high' | 'critical'; params: Params; link: string; created_at: string; read: boolean; emailed_at?: string | null };
 type AlertPage = { data: Alert[]; total: number; page: number; limit: number; unread: number };
@@ -31,6 +31,13 @@ const MESSAGE: Record<Kind, (p: Params) => string> = {
   order_stuck: (p) => `طلب ${orderRef(p)} عالق في الحالة ${p.state} أكثر من ${fmtNum(p.minutes)} دقيقة`,
   payment_failures: (p) => `${fmtNum(p.count)} مدفوعات فاشلة خلال الساعة الأخيرة (الحد ${fmtNum(p.threshold)})`,
   fraud_high: (p) => `تنبيه احتيال عالي الخطورة: ${p.flag_type} (ثقة ${fmtNum(p.confidence)}%)`,
+  catalogue_stale: (p) => p.check === 'licence_expiry'
+    ? (Number(p.days_left) < 0
+      ? `انتهى ترخيص شركة ${p.company} (${p.licence_no}) بتاريخ ${fmtDate(p.licence_expiry)}`
+      : `ترخيص شركة ${p.company} (${p.licence_no}) ينتهي ${fmtDate(p.licence_expiry)} (بعد ${fmtNum(p.days_left)} يوم)`)
+    : p.check === 'sfda_freshness'
+      ? `${fmtNum(p.count)} دواء بسعر رسمي لم يُحدَّث سعره منذ أكثر من ${fmtNum(p.threshold_days)} يوم`
+      : `مصدر بيانات شركات التأمين الرسمي قديم: جُلب بتاريخ ${fmtDate(p.retrieved_at)} (الحد ${fmtNum(p.threshold_days)} يوم)`,
 };
 
 const RULE_META: Record<Kind, { label: string; unit: string; min: number; max: number }> = {
@@ -38,6 +45,7 @@ const RULE_META: Record<Kind, { label: string; unit: string; min: number; max: n
   order_stuck: { label: 'طلب عالق', unit: 'دقيقة في حالة مفتوحة', min: 1, max: 10080 },
   payment_failures: { label: 'مدفوعات فاشلة', unit: 'عملية فاشلة خلال ساعة', min: 1, max: 10000 },
   fraud_high: { label: 'تنبيه احتيال عالي الخطورة', unit: '% حد أدنى للثقة', min: 1, max: 100 },
+  catalogue_stale: { label: 'تقادم بيانات الكتالوج', unit: 'يوم (عمر المصدر / قرب انتهاء الترخيص / عمر سعر رسمي)', min: 1, max: 3650 },
 };
 
 const announceRead = () => window.dispatchEvent(new Event('nabd:alerts-read'));
