@@ -6,8 +6,10 @@ export type CatalogueKind = (typeof CATALOGUE_KINDS)[number];
 
 /**
  * A GLOBAL concept (a medicine, a lab test, a specialty...) registered in ONE market (blueprint section 6): the concept row keeps what is true
- * everywhere (names, ingredient, parameters), this row says "this market offers it" plus the local code and status. No money fields here: prices stay
- * on the provider offering. Rows are never deleted; a market withdrawing a concept sets `status: 'retired'`.
+ * everywhere (names, ingredient, parameters), this row says "this market offers it" plus the local code and status.
+ * Selling prices stay on the provider offering; the regulator REFERENCE price (SFDA for SA, EDA for EG) lives here
+ * per market with its currency/source, because one concept has a different official price in each market.
+ * Rows are never deleted; a market withdrawing a concept sets `status: 'retired'`.
  */
 @Schema({ collection: 'catalogue_registrations', timestamps: true })
 export class CatalogueRegistration {
@@ -23,6 +25,13 @@ export class CatalogueRegistration {
    * Rows are written only from a market's verified classification source — never inferred from another market's data.
    */
   @Prop({ type: Boolean, default: null }) requires_prescription: boolean | null;
+  /** Regulator registration number in this market (EDA registration for EG medicines), if issued. */
+  @Prop({ type: String, default: null }) registration_number: string | null;
+  /** Official reference price in this market (EDA price for EG), major units; null until sourced — never copied from another market. */
+  @Prop({ type: Number, default: null }) reference_price: number | null;
+  @Prop({ type: String, default: null }) reference_price_currency: string | null;
+  @Prop({ type: String, default: null }) reference_price_source: string | null;
+  @Prop({ type: Date, default: null }) reference_price_updated_at: Date | null;
   @Prop({ type: String, required: true, enum: ['active', 'retired'], default: 'active' }) status: 'active' | 'retired';
   @Prop({ required: true }) effective_from: Date;
   @Prop({ type: String, default: null }) created_by: string | null;

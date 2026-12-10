@@ -18,9 +18,16 @@ describe('isOffered', () => {
 });
 
 describe('catalogue_registrations schema', () => {
-  it('has no money fields and a unique (kind, concept, market) index', () => {
+  it('has no money fields beyond the EG-2 reference price and a unique (kind, concept, market) index', () => {
     const paths = Object.keys(CatalogueRegistrationSchema.paths);
-    expect(paths.filter((p) => /price|amount|fee|currency|cost/i.test(p))).toEqual([]);
+    // EG-2: the official per-market reference price (EDA price for EG) is the
+    // only money-shaped data allowed here; sell prices/fees stay out.
+    expect(paths.filter((p) => /price|amount|fee|currency|cost/i.test(p)).sort()).toEqual([
+      'reference_price',
+      'reference_price_currency',
+      'reference_price_source',
+      'reference_price_updated_at',
+    ]);
     const unique = CatalogueRegistrationSchema.indexes().find(([k, o]) => (o as { unique?: boolean }).unique && JSON.stringify(k) === JSON.stringify({ kind: 1, concept_id: 1, market_id: 1 }));
     expect(unique).toBeDefined();
   });
