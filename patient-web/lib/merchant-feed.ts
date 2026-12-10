@@ -43,3 +43,39 @@ export function merchantFeedXml(locale: Locale, items: MerchantFeedItem[]): stri
   const body = items.map((i) => merchantItemXml(locale, i)).filter(Boolean).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nabd Plus</title><link>${escXml(localizedUrl(locale))}</link><description>Nabd Plus products (${locale})</description>\n${body}\n</channel></rss>`;
 }
+
+/** RFC 4180 field quoting: quote when the value carries a comma, a quote, CR or LF; double internal quotes. */
+const csvField = (v: string): string => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+export const CATALOGUE_CSV_HEADER = [
+  "id", "title", "description", "link", "price", "currency", "availability", "brand", "gtin", "category", "image_link",
+] as const;
+
+/**
+ * One row of the public catalogue CSV extract (seo.md 10.3: the download form of this feed, for
+ * directories, researchers and data citations). Same governed item set as the merchant feed; a row
+ * needs the product page's own bar (title, slug, a real price). Fields the catalogue does not hold
+ * stay empty — no stock image, no invented GTIN, no description copied from the title.
+ */
+export function catalogueItemCsv(locale: Locale, p: MerchantFeedItem): string | null {
+  if (!p.title || !p.slug || !(p.price > 0)) return null;
+  const row = [
+    p.id,
+    p.title,
+    p.description || "",
+    localizedUrl(locale, `/p/${encodeURIComponent(p.slug)}`),
+    p.price.toFixed(2),
+    p.currency || SA_MARKET_DEFAULTS.currency.code,
+    p.available ? "in_stock" : "out_of_stock",
+    p.brand || "",
+    p.gtin || "",
+    p.category || "",
+    cdnImage(p.image) || "",
+  ];
+  return row.map((v) => csvField(String(v))).join(",");
+}
+
+export function catalogueCsv(locale: Locale, items: MerchantFeedItem[]): string {
+  const body = items.map((i) => catalogueItemCsv(locale, i)).filter(Boolean).join("\r\n");
+  return body ? `${CATALOGUE_CSV_HEADER.join(",")}\r\n${body}\r\n` : `${CATALOGUE_CSV_HEADER.join(",")}\r\n`;
+}

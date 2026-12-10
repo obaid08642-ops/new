@@ -1252,9 +1252,9 @@ export class SeoSearchController {
   @Get('seo/site/organization')
   organization(): any {
     return {
-      '@context': 'https://schema.org', '@type': 'Organization', name: 'نبض', url: SITE,
-      logo: `${SITE}/logo.png`,
-      sameAs: [SITE, `${SITE}/llms.txt`],
+      '@context': 'https://schema.org', '@type': 'Organization', name: 'نبض بلس', url: siteOrigin(),
+      logo: `${siteOrigin()}/icon.png`,
+      sameAs: [siteOrigin(), `${siteOrigin()}/llms.txt`],
       contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', availableLanguage: ['ar', 'en'] }],
     };
   }

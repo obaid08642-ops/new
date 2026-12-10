@@ -115,6 +115,7 @@ export default async function LandingPage({ params }: Props) {
             "@type": "MedicalOrganization",
             name: metadata("siteTitle"),
             url: siteOrigin(),
+            logo: `${siteOrigin()}/icon.png`,
           },
           {
             "@context": "https://schema.org",
