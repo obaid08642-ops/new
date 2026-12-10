@@ -265,3 +265,46 @@ keyword registry; competitor brand names are denylisted in registry phrases
 and are never placed in hidden metadata or irrelevant keyword lists.
 Comparison or alternative pages are created only when they provide a
 factual, fair and current comparison — no competitor logos or colours.
+
+## 12. App Store Optimization (ASO)
+
+Both apps keep their store copy in the repo as the source of truth —
+`patient-app/store-listing/` and `provider-app/store-listing/` (SA ×6 locales
++ EG ar/en drafts) — each guarded by a `store-listing.test.js` at the app root
+(inventory, self-naming, field limits, keyword format, status discipline,
+EG discipline, `app.json` ⇄ listing agreement). Console copy is pasted FROM
+these files, never the other way round; no listing is "submitted" until the
+owner submits it in App Store Connect / Play Console.
+
+Field limits were re-verified against the current store documentation on
+2026-12-09 (App Store Connect Help; Play Console Help): title/name 30,
+subtitle 30, short description 80, iOS keywords 100, descriptions 4,000 —
+unchanged from the values the listings were authored to. Apple's keyword
+limit is worded as 100 characters in its search guidance and up to 100 bytes
+in the App Store Connect version reference; the listings are authored and
+guarded on the character measure, and the byte measure of every non-Latin
+field is recorded in the Phase 12 execution record for the owner's
+console-side check.
+
+Store keyword fields are authored copy with recorded provenance, NOT
+registry output: the keyword registry proves satisfiability, not demand
+(§2/Phase 2 model), so its machine-candidate phrases cannot honestly
+generate a demand-driven store field. Every keyword token traces to a
+registry family or an app-evidenced feature; the patient guard asserts the
+authored locales' tokens stay inside that evidenced vocabulary. When
+validated demand evidence (console-query / observed-query) lands in the
+registry, the fields are re-derived from the validated records.
+
+Deep-link parity: the patient app's Android intent filters and the iOS AASA
+patterns derive from the same public-path set (`patient-web/lib/app-links.ts`,
+guarded by the discoverability contract); the provider app's Android intent
+filters declare its AASA prefixes (`/provider/*` × locales × hosts). The
+provider app's iOS `associatedDomains` ships only when the owner confirms the
+Apple Team ID the provider app is signed under — the AASA route already
+serves both apps' entries from that one ID and fails closed (503) without
+it; no placeholder is ever shipped. The same fail-closed rule covers the
+Android signing fingerprint behind `assetlinks.json`.
+
+Claims discipline: listing copy is built only from the apps' own shipped
+strings and verified features; ratings/reviews are never bought or
+incentivised; screenshots and previews show the app as it is.
