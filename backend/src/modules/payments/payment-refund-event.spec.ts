@@ -6,7 +6,16 @@ describe('every card refund announces itself so the credit note follows', () => 
     const emit = jest.fn();
     const svc = Object.create(PaymentsService.prototype) as Record<string, unknown>;
     Object.assign(svc, {
-      txns: { findOne: jest.fn(async () => t) },
+      txns: {
+        findOne: jest.fn(async () => t),
+        // SEC-4: the refund cap is reserved in one conditional update; the fake applies it to the row.
+        findOneAndUpdate: jest.fn(async (_f: any, _u: any) => {
+          t.refunded_amount = (t.refunded_amount || 0) + 40;
+          t.status = t.refunded_amount >= t.amount ? 'refunded' : 'partially_refunded';
+          return t;
+        }),
+        updateOne: jest.fn(async () => ({})),
+      },
       adapter: { name: 'moyasar', refund: jest.fn(async () => ({ refunded: true, raw: { id: 'rf_9' } })) },
       events: { emit }, realtime: { emitToUser: jest.fn() },
       modelFor: jest.fn(() => ({ updateOne: jest.fn() })),

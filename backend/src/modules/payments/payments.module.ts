@@ -38,6 +38,7 @@ import {
 } from './payment-gateway';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { paymentCompletedKey } from '../durable-events/payment-events.reconciler';
 import { ScheduledOnce } from '../../common/scheduled-once';
@@ -693,7 +694,8 @@ export class PaymentsService {
     // Any provider/pharmacy/doctor could previously refund ANY transaction id —
     // a sabotage vector (griefing patients' paid bookings). Providers escalate
     // to admin; patients use the approval flow (/refunds/request).
-    if (user.role !== 'admin') throw new BadRequestException('not_authorized');
+    // SEC-4: the controller permission admits super_admin/owner too; the service check must not exclude them.
+    if (user.role !== 'admin' && user.role !== 'super_admin') throw new BadRequestException('not_authorized');
     const { txn } = await this.refundTransactionAsSystem(transactionId, amount, reason);
     return this.publicTxn(txn);
   }
@@ -704,20 +706,62 @@ export class PaymentsService {
    * which before this only wrote a ledger row for card payments kept in `transactions`.
    */
   async refundTransactionAsSystem(transactionId: string, amount?: number, reason?: string, opts: { skipGateway?: boolean } = {}): Promise<{ txn: any; gateway_refund_id?: string }> {
-    const t = await this.txns.findOne({ id: transactionId });
-    if (!t) throw new NotFoundException();
-    if (t.status !== 'paid' && t.status !== 'partially_refunded') throw new BadRequestException('cannot_refund');
-    const refundable = Math.max(0, Number(t.amount || 0) - Number(t.refunded_amount || 0));
-    const value = amount === undefined ? refundable : Math.round(Number(amount) * 100) / 100;
+    const existing = await this.txns.findOne({ id: transactionId });
+    if (!existing) throw new NotFoundException();
+    if (existing.status !== 'paid' && existing.status !== 'partially_refunded') throw new BadRequestException('cannot_refund');
+    const refundable = Math.max(0, Number(existing.amount || 0) - Number(existing.refunded_amount || 0));
+    const value = amount === undefined ? Math.round(refundable * 100) / 100 : Math.round(Number(amount) * 100) / 100;
     if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
-    // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
-    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value);
-    if (!r.refunded) throw new BadRequestException('refund_failed');
-    t.refunded_amount = Math.round((Number(t.refunded_amount || 0) + value) * 100) / 100;
-    t.status = t.refunded_amount >= Number(t.amount || 0) - 0.001 ? 'refunded' : 'partially_refunded';
-    t.refunded_at = new Date();
-    t.refund_reason = reason;
-    await t.save();
+    // SEC-4 atomic reservation: the cumulative cap is claimed in ONE conditional update BEFORE the gateway
+    // call, so two concurrent partial refunds cannot both pass the cap (the old read-then-gateway-then-save
+    // lost updates and relied on the gateway as the only backstop). A gateway failure rolls the claim back.
+    const t: any = await this.txns.findOneAndUpdate(
+      {
+        id: transactionId,
+        status: { $in: ['paid', 'partially_refunded'] },
+        $expr: { $lte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $add: ['$amount', 0.001] }] },
+      },
+      [{
+        $set: {
+          refunded_amount: { $round: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 2] },
+          status: {
+            $cond: [
+              { $gte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $subtract: ['$amount', 0.001] }] },
+              'refunded', 'partially_refunded',
+            ],
+          },
+          refunded_at: new Date(),
+          refund_reason: reason,
+        },
+      }],
+      { new: true },
+    );
+    if (!t) throw new BadRequestException('refund_exceeds_paid');
+    const rollback = async () => {
+      await this.txns.updateOne({ id: transactionId }, [{
+        $set: {
+          refunded_amount: { $round: [{ $max: [0, { $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }] }, 2] },
+          status: {
+            $cond: [
+              { $lte: [{ $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 0.001] },
+              'paid', 'partially_refunded',
+            ],
+          },
+        },
+      }]).catch(() => undefined);
+    };
+    let r: any;
+    try {
+      // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
+      r = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value);
+    } catch (e) {
+      await rollback();
+      throw e;
+    }
+    if (!r.refunded) {
+      await rollback();
+      throw new BadRequestException('refund_failed');
+    }
     if (t.status === 'refunded') await this.modelFor(t.booking_kind).updateOne({ id: { $eq: t.booking_id } }, { $set: { payment_status: 'refunded' } });
     this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: t.status });
     const raw: any = (r as any).raw || {};
@@ -732,7 +776,7 @@ export class PaymentsService {
    * Moyasar: POST /payments/:id/capture. Admin/provider initiated.
    */
   async capturePayment(user: any, transactionId: string) {
-    if (user.role !== 'admin') throw new BadRequestException('not_authorized');
+    if (user.role !== 'admin' && user.role !== 'super_admin') throw new BadRequestException('not_authorized');
     const t = await this.txns.findOne({ id: transactionId });
     if (!t) throw new NotFoundException('txn_not_found');
     if (t.status !== 'authorized') throw new BadRequestException(`cannot_capture_status_${t.status}`);
@@ -844,9 +888,11 @@ export class PaymentsController {
   retry(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Headers('idempotency-key') key: string) { return this.svc.retryPayment(u, t, id, key); }
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.ORDER_REFUND)
+  @StepUp()
   @Post('refund/:txn') refund(@CurrentUser() u: any, @Param('txn') txn: string, @Body() b: RefundPaymentDto) { return this.svc.refundPayment(u, txn, b.amount, b.reason); }
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
+  @StepUp()
   @Post('capture/:txn') capture(@CurrentUser() u: any, @Param('txn') txn: string) { return this.svc.capturePayment(u, txn); }
   @Get('pharmacy/:orderId/capabilities') pharmacyCapabilities(@CurrentUser() u: any, @Param('orderId') orderId: string) { return this.svc.getPharmacyCapabilities(u, orderId); }
   @Get('consultation/:id/capabilities') consultationCapabilities(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.getConsultationCapabilities(u, id); }

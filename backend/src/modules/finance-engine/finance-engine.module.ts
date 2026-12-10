@@ -570,10 +570,28 @@ export class LoyaltyRedeemService {
   async refundRedemption(userId: string, orderId: string) {
     const tx: any = await this.conn.collection('loyalty_transactions').findOne({ order_id: orderId, kind: 'redeem' } as any);
     if (!tx) return null;
-    const already: any = await this.conn.collection('loyalty_transactions').findOne({ order_id: orderId, kind: 'redeem_refund' } as any);
-    if (already) return null;
     const pts = Math.abs(tx.points_delta ?? tx.points ?? 0);
     if (!(pts > 0)) return null;
+    // SEC-4: claim the re-credit FIRST, atomically. The claim row carries a deterministic _id, so two
+    // concurrent cancel/refund paths cannot both insert it (duplicate _id) and double-credit the points;
+    // the loser returns null. A pre-existing redeem_refund row (legacy random id) also blocks the claim
+    // through the upsert filter match.
+    const claim: any = await this.conn.collection('loyalty_transactions').updateOne(
+      { order_id: orderId, kind: 'redeem_refund' } as any,
+      {
+        $setOnInsert: {
+          _id: `redeem_refund:${orderId}`,
+          id: `lt_${uuid()}`, user_id: userId, points_delta: pts, points: pts,
+          kind: 'redeem_refund', reason: 'order_cancelled_recredit', order_id: orderId,
+          ref_type: 'order', ref_id: orderId, createdAt: new Date(), ...stampMarketFields({}),
+        },
+      } as any,
+      { upsert: true } as any,
+    ).catch((e: any) => {
+      if (e?.code === 11000) return null; // another path claimed it first
+      throw e;
+    });
+    if (!claim || !((claim.upsertedCount ?? 0) > 0 || claim.upsertedId)) return null;
     const acc: any = await this.conn.collection('loyalty_accounts').findOne({ user_id: userId } as any);
     const balField = acc?.points != null ? 'points' : 'balance';
     await this.conn.collection('loyalty_accounts').updateOne(
@@ -581,11 +599,6 @@ export class LoyaltyRedeemService {
       { $inc: { [balField]: pts }, $set: { updatedAt: new Date() }, $setOnInsert: { ...stampMarketFields({}) } },
       { upsert: true } as any,
     );
-    await this.conn.collection('loyalty_transactions').insertOne({ ...stampMarketFields({}),
-      id: `lt_${uuid()}`, user_id: userId, points_delta: pts, points: pts,
-      kind: 'redeem_refund', reason: 'order_cancelled_recredit', order_id: orderId,
-      ref_type: 'order', ref_id: orderId, createdAt: new Date(),
-    } as any);
     return { points_recredited: pts };
   }
 }
