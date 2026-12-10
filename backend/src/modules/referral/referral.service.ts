@@ -40,7 +40,8 @@ export class ReferralService implements OnModuleInit {
 
   /** 16.12: a keyed hash, so the raw phone number or device id is never stored in the referral data. */
   static identityHash(kind: 'phone' | 'device', value: string): string {
-    const key = process.env.REFERRAL_HASH_KEY || process.env.JWT_SECRET || 'referral';
+    const key = process.env.REFERRAL_HASH_KEY || process.env.JWT_SECRET;
+    if (!key) throw new Error('JWT_SECRET is not configured');
     return createHmac('sha256', key).update(`${kind}:${String(value).trim().toLowerCase()}`).digest('hex').slice(0, 40);
   }
 

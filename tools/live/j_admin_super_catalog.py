@@ -7,7 +7,7 @@ import os
 from lib import journey, step
 
 OWNER_EMAIL = os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test')
-OWNER_PASSWORD = os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass')
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 CATALOGUES = ['/labs/admin/catalog', '/radiology/admin/catalog', '/nursing/admin/catalog']
 
 

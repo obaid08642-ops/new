@@ -27,6 +27,12 @@
 const fs = require('fs');
 const auth = require('./webauthn_authenticator');
 
+// SEC-2: no committed fallback passwords/gate token — env or explicit failure.
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set (SEC-2: no fallback secret; export it before running)`);
+  return value;
+}
 const API = (process.env.NABD_API || 'http://127.0.0.1:8002/api/v1').replace(/\/$/, '');
 const MAIL = process.env.NABD_MAIL || '/tmp/nabd-mail.jsonl';
 // v4 — 7C-C2/C3: JwtAuthGuard rejects an admin JWT on ANY non-public route
@@ -38,12 +44,13 @@ const MAIL = process.env.NABD_MAIL || '/tmp/nabd-mail.jsonl';
 // the v3 proof run (annotation: "/auth/me returned no user id (403)") and the
 // gate died at setup. Same env names and defaults as lib.py — run_gate.sh
 // exports them before the setup seeds.
-const GATE_TOKEN = process.env.ADMIN_GATE_TOKEN || process.env.NABD_ADMIN_GATE_TOKEN || 'live-gate-token';
+const GATE_TOKEN = process.env.ADMIN_GATE_TOKEN || process.env.NABD_ADMIN_GATE_TOKEN;
+if (!GATE_TOKEN) throw new Error('NABD_ADMIN_GATE_TOKEN/ADMIN_GATE_TOKEN is not set (SEC-2: no fallback gate token; export it before running)');
 const DEVICE_ID = process.env.NABD_ADMIN_DEVICE || 'live-gate-owner-macbook-01';
 const ACCOUNTS = [
-  // Passwords: the seed's own env/defaults (tools/live/seed_admin.js) — test accounts on a test stack.
-  { email: (process.env.LIVE_ADMIN_EMAIL || 'admin@nabd.test').toLowerCase(), password: process.env.LIVE_ADMIN_PASSWORD || 'Adm1n!Live-Pass' },
-  { email: (process.env.LIVE_OWNER_EMAIL || 'owner@nabd.test').toLowerCase(), password: process.env.LIVE_OWNER_PASSWORD || 'Own3r!Live-Pass' },
+  // Passwords: the seed's own env values (tools/live/seed_admin.js) — required, no fallback (SEC-2).
+  { email: (process.env.LIVE_ADMIN_EMAIL || 'admin@nabd.test').toLowerCase(), password: requiredEnv('LIVE_ADMIN_PASSWORD') },
+  { email: (process.env.LIVE_OWNER_EMAIL || 'owner@nabd.test').toLowerCase(), password: requiredEnv('LIVE_OWNER_PASSWORD') },
 ];
 
 async function api(method, p, { token, body } = {}) {

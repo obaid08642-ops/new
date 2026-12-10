@@ -90,6 +90,13 @@ ensure_backend() {
 # to masquerade as dozens of journey failures (on the #2946 proof run a failed
 # legal seed became 39 journeys failing with policy_not_found).
 ensure_backend || { echo "backend NOT RUNNING at setup — stopping the gate"; annotate_setup_fail backend "backend did not answer /api/v1/health/liveness at setup (restart attempted, see /tmp/gate-backend.log)"; exit 1; }
+# SEC-2: no fallback live passwords — CI generates ephemeral values per run
+# (live-gate.yml); a local run must export the same values the stack was seeded with.
+if [[ -z "${LIVE_ADMIN_PASSWORD:-}" || -z "${LIVE_OWNER_PASSWORD:-}" ]]; then
+  echo "LIVE_ADMIN_PASSWORD and LIVE_OWNER_PASSWORD must be exported before the gate (SEC-2: no fallback passwords)" >&2
+  annotate_setup_fail live-passwords "LIVE_ADMIN_PASSWORD/LIVE_OWNER_PASSWORD not set"
+  exit 1
+fi
 setup_step admin-seed node "$ROOT/tools/live/seed_admin.js" || { echo "admin seed FAILED — stopping the gate at setup"; exit 1; }
 # Passkeys for the gate admins (audit5 S1 made @StepUp() fail closed for accounts with none, and an
 # enrolled admin's login itself requires the passkey): seed the gate's software-authenticator

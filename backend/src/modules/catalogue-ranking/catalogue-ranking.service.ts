@@ -42,7 +42,9 @@ export class CatalogueRankingService {
       // The visitor is the client address (as the trusted proxy chain resolves it) and the browser; the session id is the caller's own choice, so it only
       // stands in when no address is known. Rotating session ids therefore does not make one visitor count twice.
       const who = ctx.ip ? `ip:${ctx.ip}` : `session:${ctx.sessionId ?? ''}`;
-      const visitor = createHash('sha256').update(`${process.env.JWT_SECRET ?? 'catalogue-ranking'}|${who}|${ctx.userAgent ?? ''}`).digest('hex').slice(0, 24);
+      const secret = process.env.JWT_SECRET;
+      if (!secret) throw new Error('JWT_SECRET is not configured');
+      const visitor = createHash('sha256').update(`${secret}|${who}|${ctx.userAgent ?? ''}`).digest('hex').slice(0, 24);
       const key = `crk:${vertical}:${serviceId}:${signal}:${visitor}`;
       if (await this.redis.exists(key)) return { counted: false, reason: 'duplicate' };
       await this.redis.set(key, '1', DEDUPE_SECONDS[signal]);

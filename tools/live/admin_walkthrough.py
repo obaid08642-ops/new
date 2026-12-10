@@ -22,7 +22,7 @@ from lib import mail_code  # noqa: E402
 ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
 ACCOUNTS = [
     ('admin', 'admin@nabd.test', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass')),
-    ('super_admin', 'owner@nabd.test', os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass')),
+    ('super_admin', 'owner@nabd.test', os.environ['LIVE_OWNER_PASSWORD']),
 ]
 PAGES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'admin', 'src', 'pages')
 DESTRUCTIVE = re.compile(r'حذف|تعليق|إيقاف|أوقف|خروج|logout|إلغاء الجهاز|revoke|إبطال|حظر|ban|delete|suspend|remove|إزالة|طوارئ|صيانة|kill|maintenance|emergency|انتحال|impersonat|مسح|purge|erase|محو', re.I)

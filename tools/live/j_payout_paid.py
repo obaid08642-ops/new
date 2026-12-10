@@ -4,11 +4,12 @@ PAID, and the doctor sees PAID. A second execution is refused. If j_payouts left
   - admin: POST /admin/admin/finance/payouts/:id/approve {reason}; POST .../execute {reason}
   - doctor: GET /provider/payouts/mine (state)
 """
+import os
 from lib import Client, journey, step, summary
 
 IBAN = 'SA0380000000608010167519'
 OWNER_EMAIL = 'owner@nabd.test'
-OWNER_PASSWORD = 'Own3r!Live-Pass'
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 OPEN = ('PENDING_ADMIN_APPROVAL', 'AWAITING_SECOND_APPROVAL', 'APPROVED_FOR_PAYOUT')
 REASON = 'مراجعة المبلغ والحساب البنكي مكتملة'
 

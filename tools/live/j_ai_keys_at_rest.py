@@ -18,7 +18,7 @@ from lib import Client, step, journey
 from health_db import find_raw, BACKEND, MONGO, DB
 
 OWNER_EMAIL = os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test')
-OWNER_PASSWORD = os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass')
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 # test values are made up per run, so no key-shaped literal sits in the repository
 KEY = 'k-' + secrets.token_hex(12) + '-' + secrets.token_hex(2).upper()
 LEGACY = 'p-' + secrets.token_hex(12) + '-' + secrets.token_hex(2).upper()
