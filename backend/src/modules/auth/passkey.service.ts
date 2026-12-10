@@ -65,7 +65,10 @@ export class PasskeyService {
    */
   async assertEnrollmentAllowed(user: any, requireExisting = false) {
     const dbUser: any = await this.userModel.findOne({ id: user?.id }).lean();
-    const role = dbUser?.role || user?.role;
+    // SEC-1: fail closed on the fresh record — a deleted/disabled admin must
+    // not enrol on the JWT's stale role claim.
+    if (!dbUser || dbUser.active === false) throw new ForbiddenException('admin_only');
+    const role = dbUser.role;
     if (role !== 'admin' && role !== 'super_admin') throw new ForbiddenException('admin_only');
     if (requireExisting) {
       const count = await this.countCredentials(user.id);
@@ -78,7 +81,8 @@ export class PasskeyService {
   async isEligible(user: any): Promise<{ eligible: boolean }> {
     try {
       const dbUser: any = await this.userModel.findOne({ id: user?.id }).lean();
-      const role = dbUser?.role || user?.role;
+      if (!dbUser || dbUser.active === false) return { eligible: false };
+      const role = dbUser.role;
       if (role !== 'admin' && role !== 'super_admin') return { eligible: false };
       return { eligible: true };
     } catch {

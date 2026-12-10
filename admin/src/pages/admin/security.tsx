@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
 import { startRegistration } from '@simplewebauthn/browser';
 import { apiFetch } from '../../utils/api';
+import { adminFetch } from '../../lib/admin-client';
 
 interface SecurityTunable {
   key: string;
@@ -132,10 +133,12 @@ export default function AdminSecurity() {
     setBusy(true);
     setMessage(null);
     try {
-      const options = await apiFetch('/auth/passkey/enroll/options', { method: 'POST' });
+      // SEC-1: enrol/remove demand a fresh passkey step-up once a credential
+      // exists; adminFetch runs that ceremony on the 403 and retries once.
+      const options = await adminFetch('/auth/passkey/enroll/options', { method: 'POST' });
       // Opens Face ID / Touch ID / passcode — or QR for cross-device enrollment
       const attestation = await startRegistration({ optionsJSON: options });
-      await apiFetch('/auth/passkey/enroll/verify', {
+      await adminFetch('/auth/passkey/enroll/verify', {
         method: 'POST',
         body: JSON.stringify({ response: attestation, device_name: deviceName.trim() || 'جهاز جديد' }),
       });
@@ -156,7 +159,7 @@ export default function AdminSecurity() {
     if (!window.confirm('حذف هذا المفتاح؟ لن يتمكن هذا الجهاز من الدخول بعد الآن.')) return;
     setBusy(true);
     try {
-      await apiFetch(`/auth/passkey/devices/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
+      await adminFetch(`/auth/passkey/devices/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
       setMessage({ type: 'ok', text: 'تم حذف المفتاح.' });
       await load();
     } catch (e: any) {
