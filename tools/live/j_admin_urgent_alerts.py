@@ -65,7 +65,7 @@ def run(admin, admin_email):
     journey('urgent alerts: the admin sets a rule (alerts.tsx rules section)')
     r = admin.get('/admin/admin/urgent-alerts/rules')
     original = r.body.get('rules') if isinstance(r.body, dict) else None
-    step('rules load with defaults from the business rules', r.ok and isinstance(original, list) and len(original) == 4, r)
+    step('rules load with defaults from the business rules', r.ok and isinstance(original, list) and len(original) == 5, r)
     if not isinstance(original, list):
         return
     bad = admin.put('/admin/admin/urgent-alerts/rules', {'rules': [{'kind': 'fraud_high', 'threshold': 500, 'enabled': True, 'notify_email': True}]})
