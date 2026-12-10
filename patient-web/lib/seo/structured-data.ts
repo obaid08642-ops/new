@@ -122,7 +122,9 @@ export function labTest(input: {
     url: `${siteOrigin()}/${input.locale}${input.path}`,
     inLanguage: input.locale,
     ...(input.description ? { description: input.description } : {}),
-    ...(input.sampleType ? { relevantSpecialty: "MedicalPathology" } : {}),
+    // MedicalSpecialty enumeration value for laboratory medicine (schema.org/MedicalSpecialty;
+    // "MedicalPathology" is not a member of that enumeration).
+    ...(input.sampleType ? { relevantSpecialty: "LaboratoryScience" } : {}),
   };
 }
 
@@ -149,6 +151,31 @@ export function nursingService(input: {
     url: `${siteOrigin()}/${input.locale}${input.path}`,
     inLanguage: input.locale,
     ...(input.description ? { description: input.description } : {}),
+  };
+}
+
+/** The public medicines/products catalogue as a schema.org Dataset (seo.md 6.3).
+ *  Only properties the platform's real feeds support are emitted: the catalogue
+ *  is genuinely distributed (merchant feed + public AI-catalog API), so
+ *  `distribution` names those real endpoints. No datePublished/dateModified
+ *  (the catalogue is live and event-driven — no single honest date exists),
+ *  no license (none is published), no temporalCoverage. */
+export function catalogueDataset(input: {
+  name: string; description: string; locale: Locale; path: string;
+  distributions: Array<{ format: string; url: string }>;
+}): Record<string, unknown> {
+  const publisher = { "@type": "Organization", name: "Nabd Plus", url: siteOrigin() };
+  return {
+    "@context": "https://schema.org", "@type": "Dataset",
+    name: input.name,
+    description: input.description,
+    url: `${siteOrigin()}/${input.locale}${input.path}`,
+    inLanguage: input.locale,
+    creator: publisher,
+    provider: publisher,
+    spatialCoverage: { "@type": "Country", name: "Saudi Arabia" },
+    variableMeasured: ["Medicine name", "Official price", "Availability", "Active ingredient", "GTIN"],
+    distribution: input.distributions.map((d) => ({ "@type": "DataDownload", encodingFormat: d.format, contentUrl: d.url })),
   };
 }
 

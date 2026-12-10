@@ -272,6 +272,8 @@
   "Metadata": {
     "siteTitle": "Nabd Plus",
     "siteDescription": "Digital na portal ng pasyente ng Nabd Plus.",
+    "catalogueDatasetName": "Katalogo ng mga gamot ng Nabd Plus",
+    "catalogueDatasetDescription": "Ang pampublikong katalogo ng Nabd Plus ng mga gamot at produkto ng parmasya sa Saudi Arabia: mga pangalan, aktibong sangkap, opisyal na presyo at availability, inilathala bilang mga live na machine-readable feed.",
     "publicDescription": "Pampublikong portal ng pasyente at katalogo ng impormasyon ng gamot ng Nabd Plus.",
     "portalTitle": "Portal ng pasyente",
     "loginTitle": "Mag-sign in ang pasyente",
