@@ -77,6 +77,12 @@ describe("apple-app-site-association", () => {
     const detail = (await (await aasaRoute()).json()).applinks.details[1];
     expect(detail.paths.filter((p: string) => !p.startsWith("NOT "))).toEqual(["/provider/*", ...["ar", "en", "ur", "hi", "bn", "fil"].map((l) => `/${l}/provider/*`)]);
   });
+
+  it("the provider app declares the same applinks hosts as the patient app", () => {
+    const hosts = (p: string) => ((json(p).expo.ios.associatedDomains ?? []) as string[]).map((d) => d.replace(/^applinks:/, "")).sort();
+    expect(hosts("provider-app/app.json")).toEqual(["app.nabd.plus", "app.nabdahplus.com", "nabd.plus", "www.nabd.plus"]);
+    expect(hosts("provider-app/app.json")).toEqual(hosts("patient-app/app.json"));
+  });
 });
 
 describe("assetlinks.json", () => {

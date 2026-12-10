@@ -10,6 +10,12 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nabd.provider",
+      "associatedDomains": [
+        "applinks:app.nabd.plus",
+        "applinks:nabd.plus",
+        "applinks:www.nabd.plus",
+        "applinks:app.nabdahplus.com"
+      ],
       "infoPlist": {
         "NSCameraUsageDescription": "نحتاج الكاميرا لرفع مستندات المزوّد والتحقق من الهوية.",
         "NSMicrophoneUsageDescription": "نحتاج الميكروفون للمكالمات الصوتية والمرئية.",
