@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Head from 'next/head';
-import { startRegistration } from '@simplewebauthn/browser';
+import { startRegistration, type PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { apiFetch } from '../../utils/api';
 import { adminFetch } from '../../lib/admin-client';
 
@@ -135,7 +135,7 @@ export default function AdminSecurity() {
     try {
       // SEC-1: enrol/remove demand a fresh passkey step-up once a credential
       // exists; adminFetch runs that ceremony on the 403 and retries once.
-      const options = await adminFetch('/auth/passkey/enroll/options', { method: 'POST' });
+      const options = await adminFetch<PublicKeyCredentialCreationOptionsJSON>('/auth/passkey/enroll/options', { method: 'POST' });
       // Opens Face ID / Touch ID / passcode — or QR for cross-device enrollment
       const attestation = await startRegistration({ optionsJSON: options });
       await adminFetch('/auth/passkey/enroll/verify', {
