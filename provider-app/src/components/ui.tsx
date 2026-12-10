@@ -13,6 +13,7 @@ import { useTheme, useLang, useToast } from '../context';
 import { tokens } from '../theme/tokens';
 import { SP, R, FS, FW, SH_MD, C } from '../constants';
 import { I, hasIcon, type IconName } from './icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import client from '../api/client';
@@ -40,9 +41,8 @@ export const BOTTOM_NAV_MIN = 56;
 export function NLogo({ size = 56 }: { size?: number }) {
  const { theme } = useTheme();
  return (
- <View style={{ width:size, height:size, borderRadius:size*0.26,
- backgroundColor:theme.primaryLight, alignItems:'center', justifyContent:'center', ...SH_MD }}>
- <I name="heart" size={size*0.52} color={theme.primary} />
+ <View style={{ width:size, height:size, alignItems:'center', justifyContent:'center' }}>
+ <I name="heart" size={size*0.92} color={theme.primary} />
  </View>
  );
 }
@@ -95,9 +95,18 @@ export function NBtn({
  const fs = { xs:FS.xs, sm:FS.sm, md:FS.base, lg:FS.lg }[size];
  const px = { xs:SP.md, sm:SP.lg, md:SP.xl, lg:SP.xxl }[size];
 
- const bg = disabled ? theme.surface2 : { primary:theme.primary, secondary:theme.surface2, danger:theme.danger, outline:'transparent', ghost:'transparent' }[variant];
- const fg = disabled ? theme.textOff : { primary:'#FFF', secondary:theme.text, danger:'#FFF', outline:theme.primary, ghost:theme.primary }[variant];
- const bd = disabled ? theme.border : { primary:'transparent', secondary:theme.border, danger:'transparent', outline:theme.primary, ghost:'transparent' }[variant];
+ // v7 frameless button language (owner 2026-12-10): no border frame on any
+ // variant; depth from layered colour (gradient within the frozen provider
+ // palette) and a soft radius, matching the frameless artwork. The old
+ // 'outline' variant becomes a tinted frameless fill; API/layout unchanged.
+ const grad: [string, string] = disabled ? [theme.surface2, theme.surface3] : {
+  primary: [theme.primary, theme.primaryDark],
+  secondary: [theme.surface2, theme.surface3],
+  danger: [theme.danger, tokens.error],
+  outline: [theme.primaryLight, theme.surface2],
+  ghost: ['transparent', 'transparent'],
+ }[variant] as [string, string];
+ const fg = disabled ? theme.textOff : { primary:tokens.primaryFg, secondary:theme.text, danger:tokens.primaryFg, outline:theme.primary, ghost:theme.primary }[variant];
 
  // A caller that passes `flex` (two buttons sharing a row) means the button's box, which is this wrapper: with the
  // flex on the inner touchable and the wrapper at width 100%, every button of the row was as wide as the whole row and
@@ -109,9 +118,11 @@ export function NBtn({
  <Animated.View style={[{ transform:[{scale:sc}] }, wrapperFlex ?? (full ? {width:'100%'} : {})]}>
  <TouchableOpacity testID={testID} onPress={press} activeOpacity={0.9} disabled={disabled||loading}
  hitSlop={size==='xs' ? { top:5, bottom:5 } : undefined}
- style={[{ minHeight:h, backgroundColor:bg, borderRadius:R.lg, borderWidth:1.5, borderColor:bd,
+ style={[{ minHeight:h, borderRadius:Math.min(R.xxl, h/2), overflow:'hidden',
  flexDirection:'row', alignItems:'center', justifyContent:'center', paddingHorizontal:px, gap:SP.sm,
  }, innerStyle]}>
+ <LinearGradient colors={grad} start={{ x:0, y:0 }} end={{ x:0.65, y:1 }}
+ style={{ position:'absolute', top:0, left:0, right:0, bottom:0 }} />
  {loading
  ? <ActivityIndicator color={fg} size="small" />
  : <>
@@ -426,7 +437,7 @@ export function NHeader({ title, sub, step, total, onBack, right, style }:
  {(onBack||step) && (
  <View testID="nheader-bar" style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', justifyContent:'space-between', marginBottom:SP.xs, minHeight:HEADER_BAR_MIN }}>
  {onBack
- ? <TouchableOpacity onPress={onBack} hitSlop={{ top:2, bottom:2, left:2, right:2 }} style={[s.backBtn, { backgroundColor:theme.surface2 }]}>
+ ? <TouchableOpacity onPress={onBack} hitSlop={{ top:2, bottom:2, left:2, right:2 }} style={[s.backBtn]}>
  <Text style={{ fontSize:FS.md, color:theme.text }}>{isRTL?'→':'←'}</Text>
  </TouchableOpacity>
  : <View style={{ width:40 }} />}

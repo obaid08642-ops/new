@@ -9,10 +9,23 @@
  * import { I } from '../components/icons';
  * <I name="lab" size={24} color={tokens.success} />
  * <IBg name="heart" size={20} color={tokens.error} />
+ *
+ * Two families, one system (icon rollout slice 1, owner-approved v7 frameless style, supersedes v5
+ * 2026-12-10):
+ *  - Medical/service names (30, see icons-artwork.ts) render as premium frameless
+ *    layered-colour artwork on a 96 grid: the drawing alone, with NO halo,
+ *    shadow, circle or light behind it, provider palette frozen exactly.
+ *  - Every other name is a line glyph on one grid/stroke system: 24x24
+ *    viewBox, 1.8 default stroke, round caps/joins, ~2 units of padding.
+ *  - The line glyph is also the fallback for an artwork name at small sizes
+ *    (<16) or in a monochrome/inverse context (explicit white / textInv),
+ *    where full-colour artwork would be illegible or invisible; the caller
+ *    API and every use site are unchanged.
  */
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import Svg, { Path, Circle, Rect, Line, Polyline, G } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Ellipse, G, Defs, LinearGradient, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
+import { ARTWORK, ART_GRADIENTS, type ArtElement } from './icons-artwork';
 import { useTheme } from '../context';
 import { tokens } from '../theme/tokens';
 
@@ -48,25 +61,25 @@ const PATHS = {
  refresh: ['M23 4v6h-6','M1 20v-6h6','M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15'],
  // Medical
  heart: ['M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z'],
- stethoscope: ['M12 12a4 4 0 100-8 4 4 0 000 8z','M12 12v4','M8 16a4 4 0 008 0'],
- pill: ['M10.5 1.5l-8 8a4.95 4.95 0 007 7l8-8a4.95 4.95 0 00-7-7z','M6.5 10.5l7-7'],
- syringe: ['M18 2l4 4','M7.5 20.5L2 22l1.5-5.5','M15 4l-8.5 8.5a2.12 2.12 0 000 3l2 2a2.12 2.12 0 003 0L20 9'],
+ stethoscope: ['M5 3v5a4 4 0 008 0V3','M5 3H3.5M13 3h1.5','M9 12v3a5 5 0 005 5h1','M18.5 20.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'],
+ pill: ['M10.5 3.5l7 7a4.95 4.95 0 01-7 7l-7-7a4.95 4.95 0 017-7z','M7 7l7 7'],
+ syringe: ['M18 2l4 4','M17 7l-9.5 9.5a2.12 2.12 0 01-3 0L3 15a2.12 2.12 0 010-3L12.5 2.5','M14 5l5 5','M5 19l-2.5 2.5'],
  testTube: ['M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5S9.5 20.9 9.5 19.5V2','M8 2h8','M9.5 8h5','M9.5 12h5'],
- scan: ['M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z','M12 18c3.314 0 6-2.686 6-6s-2.686-6-6-6-6 2.686-6 6 2.686 6 6 6z','M12 14a2 2 0 100-4 2 2 0 000 4z'],
- prescription:['M4 2v20','M4 6h8a4 4 0 010 8H4','M14 14l6 8'],
- bandage: ['M18 8V6a2 2 0 00-2-2H8a2 2 0 00-2 2v2','M6 8v10a2 2 0 002 2h8a2 2 0 002-2V8','M10 12h4','M12 10v4'],
+ scan: ['M3 7V5a2 2 0 012-2h2','M17 3h2a2 2 0 012 2v2','M21 17v2a2 2 0 01-2 2h-2','M7 21H5a2 2 0 01-2-2v-2','M3 12h18'],
+ prescription:['M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z','M14 2v6h6','M12 11v6','M9 14h6'],
+ bandage: ['M17.5 3.5l3 3L9 18a2.12 2.12 0 01-3 0l-2.5-2.5a2.12 2.12 0 010-3L15 1a2.12 2.12 0 012.5 2.5z','M8.5 8.5l7 7','M11 11h.01','M13.5 13.5h.01'],
  blood: ['M12 2l-5.5 9A6.5 6.5 0 0012 22a6.5 6.5 0 005.5-11L12 2z'],
- bone: ['M18.37 4.63a3.5 3.5 0 01-4.95 4.95','M5.63 19.37a3.5 3.5 0 014.95-4.95','M8.13 8.13l7.74 7.74'],
- brain: ['M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2z','M12 2v20','M2 12h20','M12 2c3 4 3 8 0 12s-3 8 0 12','M12 2c-3 4-3 8 0 12s3 8 0 12'],
- tooth: ['M12 2C9 2 7 4 7 7c0 2 .5 3 1 4.5S9 14 9 17c0 2 1 5 3 5s3-3 3-5c0-3 .5-4 1-5.5S17 9 17 7c0-3-2-5-5-5z'],
+ bone: ['M17 10c.7-.7 1.7-1 2.7-.7A3.5 3.5 0 1020 15c.3 1 0 2-.7 2.7a3.5 3.5 0 11-5-5L7 20.4a3.5 3.5 0 11-5-5C2.3 14.7 2 13.7 2.3 12.7A3.5 3.5 0 104 9c-.3-1 0-2 .7-2.7a3.5 3.5 0 115 5z'],
+ brain: ['M9.5 3A3.5 3.5 0 006 6.5c-2 .5-3.5 2.3-3.5 4.5 0 1.5.7 2.8 1.8 3.6A4.5 4.5 0 006 21c2 0 3.5-1.6 3.5-3.5v-11A3.5 3.5 0 009.5 3z','M14.5 3A3.5 3.5 0 0118 6.5c2 .5 3.5 2.3 3.5 4.5 0 1.5-.7 2.8-1.8 3.6A4.5 4.5 0 0118 21c-2 0-3.5-1.6-3.5-3.5v-11A3.5 3.5 0 0114.5 3z'],
+ tooth: ['M12 5.5C10 3.8 7 3.5 5.2 5.2 3.4 7 3.8 10 4.6 12.8c.7 2.4 1 5 1.6 7.4.3 1.3 2 1.5 2.6.3.8-1.7 1.2-3.5 3.2-3.5s2.4 1.8 3.2 3.5c.6 1.2 2.3 1 2.6-.3.6-2.4.9-5 1.6-7.4.8-2.8 1.2-5.8-.6-7.6C17 3.5 14 3.8 12 5.5z'],
  eye: ['M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z','M12 15a3 3 0 100-6 3 3 0 000 6z'],
- ear: ['M6 8.5a6.5 6.5 0 1113 0c0 6-6 6-6 12a3.5 3.5 0 11-7 0','M15 8.5a2.5 2.5 0 00-5 0v1a2 2 0 004 0'],
+ ear: ['M7 10a5.5 5.5 0 1111 0c0 4.5-4.5 5-4.5 9a3 3 0 11-6 0','M14.5 10a2.5 2.5 0 00-5 0c0 2 2 2.5 2 4.5'],
  // Documents
  document: ['M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z','M14 2v6h6','M16 13H8','M16 17H8','M10 9H8'],
  upload: ['M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4','M17 8l-5-5-5 5','M12 3v12'],
  download: ['M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4','M7 10l5 5 5-5','M12 15V3'],
  camera: ['M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2v11z','M12 17a4 4 0 100-8 4 4 0 000 8z'],
- qr: ['M3 3h7v7H3V3z','M14 3h7v7h-7V3z','M3 14h7v7H3v-7z','M17 17h3v3h-3v-3z','M14 14h3v3h-3v-3z'],
+ qr: ['M3 3h7v7H3z','M14 3h7v7h-7z','M3 14h7v7H3z','M14 14h3v3h-3z','M21 14v.01','M14 21v.01','M21 21v.01','M6.5 6.5h.01','M17.5 6.5h.01','M6.5 17.5h.01'],
  // Financial
  money: ['M12 2v20','M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6'],
  chart: ['M18 20V10','M12 20V4','M6 20v-6'],
@@ -75,19 +88,19 @@ const PATHS = {
  // Location
  pin: ['M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z','M12 13a3 3 0 100-6 3 3 0 000 6z'],
  map: ['M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z','M8 2v16','M16 6v16'],
- delivery: ['M16 16h6v-6h-4l-2-3H1v9h3','M6 19.5A2.5 2.5 0 108.5 17 2.5 2.5 0 006 19.5z','M18 19.5a2.5 2.5 0 102.5-2.5 2.5 2.5 0 00-2.5 2.5z'],
+ delivery: ['M2 17V6a1 1 0 011-1h10v12','M13 10h4l4 4v3h-2','M2 17h2','M9 17h6','M6.5 19.5a2 2 0 100-4 2 2 0 000 4z','M17.5 19.5a2 2 0 100-4 2 2 0 000 4z'],
  // Security
  lock: ['M19 11H5a2 2 0 00-2 2v7a2 2 0 002 2h14a2 2 0 002-2v-7a2 2 0 00-2-2z','M7 11V7a5 5 0 0110 0v4'],
- shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'],
- fingerprint: ['M2 12C2 6.477 6.477 2 12 2s10 4.477 10 10','M12 12a4 4 0 100-8','M12 22a10 10 0 006.32-2.26','M12 18a6 6 0 006-6'],
+ shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z','M12 8v7','M8.5 11.5h7'],
+ fingerprint: ['M12 11a3 3 0 013 3c0 2.5-.5 5-1.5 7','M9 14c0 3-.5 5.5-1.5 7.5','M12 8a6 6 0 016 6c0 2-.3 4-.8 6','M6.2 20A10 10 0 012 12a10 10 0 0120 0c0 1.5-.2 3-.5 4.5','M12 14v3'],
  // Misc
  star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
  user: ['M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2','M12 11a4 4 0 100-8 4 4 0 000 8z'],
  users: ['M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2','M9 11a4 4 0 100-8 4 4 0 000 8z','M23 21v-2a4 4 0 00-3-3.87','M16 3.13a4 4 0 010 7.75'],
- bed: ['M2 4v16','M22 20V12a2 2 0 00-2-2H6','M2 14h20','M2 8h6a2 2 0 012 2v4'],
- ambulance: ['M10 17h4','M3 17V6h12v5h4l3 3v3h-2','M6 17a2 2 0 100 4 2 2 0 000-4z','M18 17a2 2 0 100 4 2 2 0 000-4z','M12 6v5','M9.5 8.5h5'],
- surgery: ['M6 3v18','M18 3v18','M6 9h12','M6 15h12'],
- emergency: ['M12 9v4','M12 17h.01','M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'],
+ bed: ['M2 5v14','M2 15h20v4','M22 15v-2a3 3 0 00-3-3H9v5','M2 11h4a3 3 0 013 3v1'],
+ ambulance: ['M2 17V7a2 2 0 012-2h9v12','M13 10h4l4 4v3h-2','M2 17h2','M9 17h6','M6.5 19.5a2 2 0 100-4 2 2 0 000 4z','M17.5 19.5a2 2 0 100-4 2 2 0 000 4z','M7.5 8v5','M5 10.5h5'],
+ surgery: ['M20 4c.5 5-2 10-7 13l-6 4','M20 4l-9 9','M7 17l-3.5 3.5a2.12 2.12 0 003 3L10 20'],
+ emergency: ['M6 17a6 6 0 0112 0z','M4 20h16','M12 4V2','M4.9 6.9L3.5 5.5','M19.1 6.9l1.4-1.4','M12 11v3','M10.5 12.5h3'],
  logout: ['M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4','M16 17l5-5-5-5','M21 12H9'],
  power: ['M18.36 6.64a9 9 0 11-12.73 0','M12 2v10'],
  info: ['M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z','M12 16v-4','M12 8h.01'],
@@ -99,18 +112,18 @@ const PATHS = {
  video: ['M23 7l-7 5 7 5V7z','M14 5H3a2 2 0 00-2 2v10a2 2 0 002 2h11a2 2 0 002-2V7a2 2 0 00-2-2z'],
  mic: ['M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z','M19 10v2a7 7 0 01-14 0v-2','M12 19v4','M8 23h8'],
  // Provider types
- doctor: ['M12 11a4 4 0 100-8 4 4 0 000 8z','M6 21v-2a4 4 0 018 0v2','M15 7a3 3 0 11-6 0'],
- facility: ['M3 21h18','M3 7v14','M21 7v14','M5 7h14l-7-5-7 5z','M9 21v-4h6v4','M9 14h.01','M15 14h.01','M9 10h.01','M15 10h.01'],
- pharmacy: ['M12 2L4 6v4c0 5.55 3.41 10.74 8 12 4.59-1.26 8-6.45 8-12V6l-8-4z','M8 12h8','M12 8v8'],
+ doctor: ['M12 11a4 4 0 100-8 4 4 0 000 8z','M5 21v-1a7 7 0 0114 0v1','M9.5 15.5a2.5 2.5 0 005 0','M12 18v3'],
+ facility: ['M4 21V5a2 2 0 012-2h8a2 2 0 012 2v16','M16 9h3a2 2 0 012 2v10','M2 21h20','M10 6v6','M7 9h6','M10 21v-3h2v3'],
+ pharmacy: ['M4 21V10l8-6 8 6v11','M2 21h20','M12 10v7','M8.5 13.5h7'],
  lab: ['M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5S9.5 20.9 9.5 19.5V2','M8 2h8','M9.5 8h5','M9.5 12h5'],
- radiology: ['M12 2a10 10 0 100 20 10 10 0 000-20z','M12 6a6 6 0 100 12 6 6 0 000-12z','M12 10a2 2 0 100 4 2 2 0 000-4z'],
- nursing: ['M8 2v4','M16 2v4','M3 10h18','M3 6h18v16H3V6z','M12 14v4','M10 16h4'],
+ radiology: ['M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z','M12 7v10','M12 9c-3 0-5 1.5-5 4M12 9c3 0 5 1.5 5 4','M12 14c-3 0-5 1.5-5 4M12 14c3 0 5 1.5 5 4'],
+ nursing: ['M3 11l9-8 9 8','M5 9.5V21h14V9.5','M12 12v6','M9 15h6'],
  // Extra
  copy: ['M20 9h-7a2 2 0 00-2 2v7a2 2 0 002 2h7a2 2 0 002-2v-7a2 2 0 00-2-2z','M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1'],
  link: ['M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71','M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71'],
  sort: ['M11 5h10','M11 9h7','M11 13h4','M3 17l3 3 3-3','M6 18V4'],
  sun: ['M12 12m-4 0a4 4 0 108 0 4 4 0 10-8 0','M12 2v2','M12 20v2','M4.93 4.93l1.41 1.41','M17.66 17.66l1.41 1.41','M2 12h2','M20 12h2','M6.34 17.66l-1.41 1.41','M19.07 4.93l-1.41 1.41'],
- moon: ['M12 3a6 6 0 009 9 9 9 0 11-9-9z'],
+ moon: ['M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
  globe: ['M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z','M2 12h20','M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z'],
  briefcase: ['M16 20V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v16','M2 6h20v14a2 2 0 01-2 2H4a2 2 0 01-2-2V6z'],
  bookOpen: ['M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z','M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z'],
@@ -119,16 +132,16 @@ const PATHS = {
  alert: ['M12 9v4','M12 17h.01','M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'],
  robot: ['M12 8V4H8','M4 8h16a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2v-8a2 2 0 012-2z','M8 14h.01','M16 14h.01','M9 18h6'],
  hourglass: ['M6 2h12','M6 22h12','M8 2v4l4 4 4-4V2','M8 22v-4l4-4 4 4v4'],
- pregnancy: ['M12 21c4.97 0 9-4.03 9-9 0-3.31-2.69-6-6-6-2.21 0-4 1.79-4 4 0 1.5.83 2.61 2 3.5V21','M9 3C7 3 5.5 4.5 5.5 6.5S7 10 9 10'],
+ pregnancy: ['M10 3a2.5 2.5 0 100 5 2.5 2.5 0 000-5z','M9 9c-2 3-2.5 7-2 12h7l-1.5-7c2.5-1 4-3.5 3.5-6C15.5 5.5 12 4.5 9 9z'],
  wrench: ['M14.7 6.3a4.5 4.5 0 00-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 006-6L14 13l-3-3 3.7-3.7z'],
- xRay: ['M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z','M8 7h.01','M16 7h.01','M8 17h.01','M16 17h.01','M12 9v6','M9 12h6'],
+ xRay: ['M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z','M12 6v12','M12 9c-3 0-5 1.5-5 4M12 9c3 0 5 1.5 5 4','M12 14c-3 0-5 1.5-5 4M12 14c3 0 5 1.5 5 4'],
  receipt: ['M4 2h16v20l-2-1-2 1-2-1-2 1-2-1-2 1-2-1-2 1z','M8 7h8','M8 11h8','M8 15h5'],
- baby: ['M12 8a3.5 3.5 0 100-7 3.5 3.5 0 000 7z','M12 12c-4 0-7 2.5-7 6 0 2 1.5 3 3.5 3h7c2 0 3.5-1 3.5-3 0-3.5-3-6-7-6z','M9.5 15h.01','M14.5 15h.01'],
+ baby: ['M12 10a4.5 4.5 0 100-9 4.5 4.5 0 000 9z','M12 1.5c.5-1 2-1.2 2.5-.2','M5 21c1-4.5 3.5-7 7-7s6 2.5 7 7','M10 6h.01','M14 6h.01'],
  smartphone: ['M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2z','M12 18h.01'],
  play: ['M6 4l14 8-14 8z'],
- stop: ['M6 6h12v12H6z'],
+ stop: ['M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3z'],
  trash: ['M3 6h18','M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2','M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6','M10 11v6','M14 11v6'],
- lungs: ['M12 4v8','M12 12c-1-2-3-4-5-4-2.5 0-4 3-4 7 0 3 1 5 3 5 1.5 0 2-1 2-2.5V12','M12 12c1-2 3-4 5-4 2.5 0 4 3 4 7 0 3-1 5-3 5-1.5 0-2-1-2-2.5V12'],
+ lungs: ['M12 3v7','M12 10l-3 3M12 10l3 3','M8.5 12C6 13 4.5 16 4.5 19c0 1.7 1.3 2.5 3 2.5S10 20.5 10 19v-5.5c0-1-.5-1.7-1.5-1.5z','M15.5 12c2.5 1 4 4 4 7 0 1.7-1.3 2.5-3 2.5S14 20.5 14 19v-5.5c0-1 .5-1.7 1.5-1.5z'],
  // ─── Aliases & previously-missing names (were rendering as empty boxes) ────
  add: ['M12 5v14','M5 12h14'],
  addPhotoAlternate: ['M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2z','M8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z','M21 15l-5-5L5 21','M12 5v6','M9 8h6'],
@@ -185,12 +198,74 @@ const iconKey = (name: string): string => (ICON_ALIASES as Record<string, string
 /** Every icon name that resolves to a real vector glyph (PATHS keys + aliases). */
 export type IconName = keyof typeof PATHS | keyof typeof ICON_ALIASES;
 
+const ART_TAGS: Record<string, React.ComponentType<Record<string, unknown>>> = {
+ path: Path, circle: Circle, rect: Rect, ellipse: Ellipse, g: G, text: SvgText,
+};
+
+/** Render one artwork element; gradient refs are namespaced per icon so two
+ *  artwork icons on one screen never share a gradient id. */
+function artElement(el: ArtElement, icon: string, key: number): React.ReactNode {
+ const [tag, attrs, body] = el;
+ const Comp = ART_TAGS[tag];
+ if (!Comp) return null;
+ const props: Record<string, unknown> = { key };
+ for (const [k, v] of Object.entries(attrs)) {
+  const camel = k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+  props[camel] = typeof v === 'string' ? v.replace('url(#', `url(#${icon}-`) : v;
+ }
+ const children = Array.isArray(body)
+  ? body.map((c, i) => artElement(c, icon, i))
+  : body;
+ return React.createElement(Comp, props, children);
+}
+
+export function ArtworkIcon({ name, size, style }: { name: string; size: number; style?: any }) {
+ const elements = ARTWORK[name];
+ if (!elements) return <View style={{ width: size, height: size }} />;
+ return (
+ <View style={style}>
+ <Svg width={size} height={size} viewBox="0 0 96 96">
+ <Defs>
+ {ART_GRADIENTS.map(([kind, id, stops]) => {
+  const Grad = kind === 'radialGradient' ? RadialGradient : LinearGradient;
+  const geo = kind === 'radialGradient'
+   ? { cx: '30%', cy: '24%', r: '105%' }
+   : { x1: '0', y1: '0', x2: '0.65', y2: '1' };
+  return (
+  <Grad key={id} id={`${name}-${id}`} {...geo}>
+  {stops.map(([offset, colour]) => (
+  <Stop key={offset} offset={offset} stopColor={colour} />
+  ))}
+  </Grad>
+  );
+ })}
+ </Defs>
+ {elements.map((el, i) => artElement(el, name, i))}
+ </Svg>
+ </View>
+ );
+}
+
+/** True when `name` has premium artwork (medical/service set). */
+export function hasArtwork(name: string): boolean {
+ return !!ARTWORK[iconKey(name)];
+}
+
 export function I({ name, size = 22, color, strokeWidth = 1.8, style }: IconProps) {
  const { theme } = useTheme();
  const activeColor = color ?? theme.text;
 
  // Normalize icon names (aliases)
  const key = iconKey(name);
+
+ // Premium artwork for the medical/service set, except where it cannot read:
+ // tiny sizes, or a monochrome/inverse surface (explicit white / textInv),
+ // which keeps the cleaned line glyph in the caller's colour.
+ const bare = color?.replace('#', '').toLowerCase();
+ const inverse = !!color && (color === theme.textInv || bare === 'fff' || bare === 'ffffff');
+ if (ARTWORK[key] && size >= 16 && !inverse) {
+  return <ArtworkIcon name={key} size={size} style={style} />;
+ }
 
  const paths = (PATHS as Record<string, string[]>)[key];
  if (!paths) return <View style={{ width: size, height: size }} />;
@@ -211,7 +286,7 @@ export function I({ name, size = 22, color, strokeWidth = 1.8, style }: IconProp
 export function hasIcon(name: string): boolean {
  if (!name) return false;
  const key = iconKey(name);
- return !!(PATHS as Record<string, string[]>)[key];
+ return !!(PATHS as Record<string, string[]>)[key] || !!ARTWORK[key];
 }
 
 // ─── Icon with Background Circle ──────────────────────────────────────────────
@@ -220,6 +295,13 @@ export function IBg({
 }: IconProps & { bg?: string; style?: object }) {
  const { theme } = useTheme();
  const c = color ?? theme.primary;
+ if (hasArtwork(name)) {
+  return (
+  <View style={[{ width: size * 2, height: size * 2, alignItems: 'center', justifyContent: 'center' }, style]}>
+  <ArtworkIcon name={iconKey(name)} size={size * 1.7} />
+  </View>
+  );
+ }
  return (
  <View style={[{
  width: size * 2,
@@ -241,7 +323,14 @@ const PROV_COLORS: Record<string, string> = {
 };
 
 export function ProviderIcon({ type, size = 24, style }: { type: string; size?: number; style?: object }) {
- const c = PROV_COLORS[type] ?? '#999';
+ const c = PROV_COLORS[type] ?? tokens.textTertiary;
+ if (hasArtwork(type)) {
+  return (
+  <View style={[{ width: size * 2, height: size * 2, alignItems: 'center', justifyContent: 'center' }, style]}>
+  <ArtworkIcon name={iconKey(type)} size={size * 1.7} />
+  </View>
+  );
+ }
  return (
  <View style={[{
  width: size * 2, height: size * 2,
@@ -257,7 +346,7 @@ export function ProviderIcon({ type, size = 24, style }: { type: string; size?: 
 
 // ─── Nav Tab Icon ─────────────────────────────────────────────────────────────
 export function NavIcon({
- name, active, activeColor = tokens.success, inactiveColor = '#A0A0A0', size = 22,
+ name, active, activeColor = tokens.success, inactiveColor = tokens.textTertiary, size = 22,
 }: { name: string; active: boolean; activeColor?: string; inactiveColor?: string; size?: number }) {
  return <I name={name} size={size} color={active ? activeColor : inactiveColor} strokeWidth={active ? 2.2 : 1.6} />;
 }
@@ -270,7 +359,7 @@ export function StatusDot({ status, size = 10 }: { status: 'online'|'offline'|'b
 
 // ─── Rating Stars (SVG) ──────────────────────────────────────────────────────
 export function RatingStars({
- rating, max = 5, size = 16, color = tokens.warning, emptyColor = '#E0E0E0',
+ rating, max = 5, size = 16, color = tokens.warning, emptyColor = tokens.border,
 }: { rating: number; max?: number; size?: number; color?: string; emptyColor?: string }) {
  return (
  <View style={{ flexDirection: 'row', gap: 2 }}>
