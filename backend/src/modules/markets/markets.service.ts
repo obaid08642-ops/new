@@ -6,6 +6,8 @@ import { MarketConfig, MarketInfo } from './market-config.types';
 import { validateMarketConfig } from './market-config.validate';
 import { SA_CONFIG_V1, SA_MARKET, SA_MARKET_ID, SA_OPERATOR } from './sa-market.seed';
 import { BH_CONFIG_V1, BH_MARKET, BH_MARKET_ID, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
+import { EG_CONFIG_V1, EG_MARKET, EG_OPERATOR } from './eg-market.seed';
+import { registerEgyptMarketData } from './eg-market.data';
 import { applyRegistrationBackfill } from './catalogue/catalogue-backfill';
 
 /** Run id of the BH catalogue-registration seed: its rows carry `created_by: backfill:<this id>`, so the ops rollback removes exactly them. */
@@ -38,6 +40,7 @@ export class MarketsService implements OnModuleInit {
   /** Idempotent: inserts the SA operator, market and config v1 only when missing. Never overwrites. */
   async onModuleInit(): Promise<void> {
     try { await this.seedSaudi(); } catch (err) { this.log.warn(`SA market seed skipped: ${(err as Error).message}`); }
+    try { await this.seedEgyptDraft(); } catch (err) { this.log.warn(`EG draft market seed skipped: ${(err as Error).message}`); }
     if (process.env.MARKETS_INTERNAL_TEST === 'yes') {
       try { await this.seedInternalTestMarkets(); } catch (err) { this.log.warn(`internal test market seed skipped: ${(err as Error).message}`); }
     }
@@ -69,6 +72,18 @@ export class MarketsService implements OnModuleInit {
     await applyRegistrationBackfill(db, BH_MARKET_ID, { runId: BH_REGISTRATION_SEED_RUN });
   }
 
+  /** Egypt as a DRAFT market (owner 2026-12-10): row/config/plugins seeded idempotently; middleware refuses draft, so no Egypt traffic until the governed pilot flip. Never overwrites an existing row/config (activation edits are ops acts). */
+  async seedEgyptDraft(): Promise<void> {
+    registerEgyptMarketData();
+    await this.operators.updateOne({ id: EG_OPERATOR.id }, { $setOnInsert: EG_OPERATOR }, { upsert: true });
+    await this.markets.updateOne({ id: EG_MARKET.id }, { $setOnInsert: EG_MARKET }, { upsert: true });
+    await this.configs.updateOne(
+      { market_id: EG_MARKET.id, version: 1 },
+      { $setOnInsert: { market_id: EG_MARKET.id, version: 1, effective_from: new Date(0), status: 'active', config: EG_CONFIG_V1, created_by: 'seed' } },
+      { upsert: true },
+    );
+  }
+
   async seedSaudi(): Promise<void> {
     await this.operators.updateOne({ id: SA_OPERATOR.id }, { $setOnInsert: SA_OPERATOR }, { upsert: true });
     await this.markets.updateOne({ id: SA_MARKET.id }, { $setOnInsert: SA_MARKET }, { upsert: true });
@@ -93,6 +108,17 @@ export class MarketsService implements OnModuleInit {
     const out = rows.map((m) => ({ id: m.id, country: m.country, operator_id: m.operator_id, status: m.status }));
     if (!out.some((m) => m.id === SA_MARKET_ID)) out.push({ ...SA_MARKET });
     return out.sort((a, b) => (a.id === SA_MARKET_ID ? -1 : b.id === SA_MARKET_ID ? 1 : a.id.localeCompare(b.id)));
+  }
+
+  private servedCache: { at: number; value: ReadonlySet<string> } | null = null;
+
+  /** Ids of markets currently served (pilot/live/internal_test), cached 60 s for the request path. SA is always served. */
+  async servedMarketIds(): Promise<ReadonlySet<string>> {
+    if (this.servedCache && Date.now() - this.servedCache.at < TTL_MS) return this.servedCache.value;
+    const rows = await this.listMarkets();
+    const value: ReadonlySet<string> = new Set(rows.filter((m) => m.status === 'pilot' || m.status === 'live' || m.status === 'internal_test').map((m) => m.id));
+    this.servedCache = { at: Date.now(), value };
+    return value;
   }
 
   /** Hot path (the middleware calls it per request): positive and not-found answers are both cached for 60 s, so N requests = 1 read. */

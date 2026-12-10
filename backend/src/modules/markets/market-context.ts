@@ -9,8 +9,8 @@ export interface MarketContext {
   currency: string;
   timezone: string;
   config_version: number;
-  /** How it was resolved: 'default' (no hint) or 'header' (a validated X-Market hint). */
-  source: 'default' | 'header';
+  /** How it was resolved (market-resolution.ts precedence: choice > account > ip > default; 'header' is the legacy explicit-hint label). */
+  source: 'default' | 'header' | 'choice' | 'account' | 'ip';
   config: MarketConfig;
 }
 
