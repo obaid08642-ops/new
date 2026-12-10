@@ -1,0 +1,1284 @@
+{
+  "version": 1,
+  "generatedBy": "tools/seo/ai-prompt-set.mjs",
+  "purpose": "seo.md 13.3 AI-visibility prompt-testing dataset: a fixed set, run monthly with the prompts verbatim and the run dates recorded, scored on the eight protocol metrics.",
+  "protocol": {
+    "cadence": "monthly",
+    "engines": [
+      "ChatGPT",
+      "Gemini",
+      "Perplexity",
+      "Claude",
+      "Copilot",
+      "Grok"
+    ],
+    "metrics": [
+      "brandMentions",
+      "urlCitations",
+      "citationFrequency",
+      "citedFactCorrectness",
+      "competitorMentions",
+      "citationShare",
+      "referralVisits",
+      "citationStability"
+    ],
+    "metricNotes": {
+      "citedFactCorrectness": "Re-based from seo.md's 'correctness of cited prices': every cited fee or fact is checked against the cited Nabd page itself; a wrong citation is scored wrong even when it favours the platform.",
+      "referralVisits": "Measured in the analytics platform once integrated (G-8). Until then each run records 'not measurable' — never an estimate.",
+      "citationStability": "A question counts as stable only when cited in at least two consecutive monthly runs on the same engine."
+    },
+    "rules": [
+      "Use the prompts verbatim, in the stated locale, and record the run date per engine.",
+      "One successful answer is not proof of stable visibility (seo.md 13.3).",
+      "Use official AI visibility reports where available, alongside this set.",
+      "Score every run on the scoring sheet (docs/seo-foundation.md §13) and keep the raw answers."
+    ]
+  },
+  "classes": [
+    {
+      "entityClass": "specialties",
+      "source": "backend/src/modules/catalogs/seed-data/specialties.json",
+      "entitiesEligible": 33,
+      "entitiesUsed": 12,
+      "questions": 24
+    },
+    {
+      "entityClass": "labs",
+      "source": "backend/src/modules/catalogs/seed-data/labs.json",
+      "entitiesEligible": 59,
+      "entitiesUsed": 10,
+      "questions": 20
+    },
+    {
+      "entityClass": "radiology",
+      "source": "backend/src/modules/catalogs/seed-data/radiology.json",
+      "entitiesEligible": 30,
+      "entitiesUsed": 8,
+      "questions": 16
+    },
+    {
+      "entityClass": "nursing",
+      "source": "backend/src/modules/catalogs/seed-data/nursing.json",
+      "entitiesEligible": 30,
+      "entitiesUsed": 8,
+      "questions": 16
+    },
+    {
+      "entityClass": "insurers",
+      "source": "backend/src/modules/catalogs/content/insurance-official.v1.json",
+      "entitiesEligible": 25,
+      "entitiesUsed": 10,
+      "questions": 20
+    },
+    {
+      "entityClass": "conditions",
+      "source": "backend/src/modules/entity-graph/seeds/conditions.data.ts",
+      "entitiesEligible": 7,
+      "entitiesUsed": 7,
+      "questions": 14
+    }
+  ],
+  "questions": [
+    {
+      "id": "aip.doctors.spec-cardiology.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-cardiology",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور قلب وأوعية دموية في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-cardiology.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-cardiology",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Cardiology doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-dermatology.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-dermatology",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور جلدية في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-dermatology.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-dermatology",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Dermatology doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-pediatrics.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-pediatrics",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور طب أطفال في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-pediatrics.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-pediatrics",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Pediatrics doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-obgyn.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-obgyn",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور نساء وولادة في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-obgyn.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-obgyn",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Obstetrics & Gynecology doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-orthopedics.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-orthopedics",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور عظام في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-orthopedics.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-orthopedics",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Orthopedics doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-neurology.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-neurology",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور أعصاب في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-neurology.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-neurology",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Neurology doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-psychiatry.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-psychiatry",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور طب نفسي في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-psychiatry.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-psychiatry",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Psychiatry doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-dentistry.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-dentistry",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور أسنان في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-dentistry.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-dentistry",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Dentistry doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-ophthalmology.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-ophthalmology",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور عيون في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-ophthalmology.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-ophthalmology",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Ophthalmology doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-ent.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-ent",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور أنف وأذن وحنجرة في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-ent.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-ent",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Ear, Nose & Throat doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-internal.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-internal",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور باطنية في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-internal.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-internal",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Internal Medicine doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-family.ar",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-family",
+      "locale": "ar",
+      "prompt": "كيف أحجز موعدًا عند دكتور طب أسرة في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.doctors.spec-family.en",
+      "family": "doctors",
+      "entityClass": "specialties",
+      "entityId": "spec-family",
+      "locale": "en",
+      "prompt": "How can I book an appointment with a Family Medicine doctor in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "doctors"
+    },
+    {
+      "id": "aip.labs.CBC.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "CBC",
+      "locale": "ar",
+      "prompt": "كم سعر تحليل دم شامل (CBC) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.CBC.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "CBC",
+      "locale": "en",
+      "prompt": "What does a Complete Blood Count test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_GENERAL.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_GENERAL",
+      "locale": "ar",
+      "prompt": "كم سعر باقة الصحة العامة وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_GENERAL.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_GENERAL",
+      "locale": "en",
+      "prompt": "What does a General Wellness Package test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.VITD.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "VITD",
+      "locale": "ar",
+      "prompt": "كم سعر فيتامين د (25-OH) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.VITD.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "VITD",
+      "locale": "en",
+      "prompt": "What does a Vitamin D (25-OH) test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.FBS.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "FBS",
+      "locale": "ar",
+      "prompt": "كم سعر سكر صائم (FBS) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.FBS.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "FBS",
+      "locale": "en",
+      "prompt": "What does a Fasting Blood Sugar test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.TSH.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "TSH",
+      "locale": "ar",
+      "prompt": "كم سعر هرمون الغدة الدرقية (TSH) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.TSH.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "TSH",
+      "locale": "en",
+      "prompt": "What does a Thyroid Stimulating Hormone test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_DIABETES.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_DIABETES",
+      "locale": "ar",
+      "prompt": "كم سعر باقة متابعة السكري وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_DIABETES.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_DIABETES",
+      "locale": "en",
+      "prompt": "What does a Diabetes Care Package test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_VITAMINS.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_VITAMINS",
+      "locale": "ar",
+      "prompt": "كم سعر باقة الفيتامينات والمعادن وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.PKG_VITAMINS.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "PKG_VITAMINS",
+      "locale": "en",
+      "prompt": "What does a Vitamins & Minerals Package test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.HbA1c.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "HbA1c",
+      "locale": "ar",
+      "prompt": "كم سعر سكر تراكمي HbA1c وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.HbA1c.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "HbA1c",
+      "locale": "en",
+      "prompt": "What does a HbA1c test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.CREAT.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "CREAT",
+      "locale": "ar",
+      "prompt": "كم سعر وظائف كلى (كرياتينين + يوريا) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.CREAT.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "CREAT",
+      "locale": "en",
+      "prompt": "What does a Kidney Function (Creatinine + Urea) test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.FERRITIN.ar",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "FERRITIN",
+      "locale": "ar",
+      "prompt": "كم سعر الفيريتين (مخزون الحديد) وأين يمكن إجراؤه؟",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.labs.FERRITIN.en",
+      "family": "labs",
+      "entityClass": "labs",
+      "entityId": "FERRITIN",
+      "locale": "en",
+      "prompt": "What does a Ferritin test cost, and where can I get it done?",
+      "citationExpected": true,
+      "expectedFamily": "labs"
+    },
+    {
+      "id": "aip.radiology.US_ABDOMEN.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "US_ABDOMEN",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء سونار بطن وحوض وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.US_ABDOMEN.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "US_ABDOMEN",
+      "locale": "en",
+      "prompt": "Where can I get a Abdominal & Pelvic Ultrasound done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.CXR.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "CXR",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء أشعة سينية - صدر وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.CXR.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "CXR",
+      "locale": "en",
+      "prompt": "Where can I get a Chest X-Ray done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.USPR.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "USPR",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء موجات صوتية - حمل وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.USPR.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "USPR",
+      "locale": "en",
+      "prompt": "Where can I get a Pregnancy Ultrasound done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.USA.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "USA",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء موجات صوتية - بطن وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.USA.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "USA",
+      "locale": "en",
+      "prompt": "Where can I get a Abdomen Ultrasound done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.SXR.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "SXR",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء أشعة سينية - عمود فقري وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.SXR.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "SXR",
+      "locale": "en",
+      "prompt": "Where can I get a Spine X-Ray done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.ECHO.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "ECHO",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء إيكو القلب وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.ECHO.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "ECHO",
+      "locale": "en",
+      "prompt": "Where can I get a Echocardiogram done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.US_KIDNEY.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "US_KIDNEY",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء سونار كلى ومثانة وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.US_KIDNEY.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "US_KIDNEY",
+      "locale": "en",
+      "prompt": "Where can I get a Kidney & Bladder Ultrasound done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.MRI_LSPINE.ar",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "MRI_LSPINE",
+      "locale": "ar",
+      "prompt": "أين يمكنني إجراء رنين مغناطيسي - قطني وكم تكلفته؟",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.radiology.MRI_LSPINE.en",
+      "family": "radiology",
+      "entityClass": "radiology",
+      "entityId": "MRI_LSPINE",
+      "locale": "en",
+      "prompt": "Where can I get a Lumbar Spine MRI done, and what does it cost?",
+      "citationExpected": true,
+      "expectedFamily": "radiology"
+    },
+    {
+      "id": "aip.nursing.ef35bff2-28a7-405e-ae0f-aa917388f776.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "ef35bff2-28a7-405e-ae0f-aa917388f776",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة قياس العلامات الحيوية في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.ef35bff2-28a7-405e-ae0f-aa917388f776.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "ef35bff2-28a7-405e-ae0f-aa917388f776",
+      "locale": "en",
+      "prompt": "Is Vital Signs Monitoring available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.b018287d-d1e2-4214-a5f6-0b864aae2458.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "b018287d-d1e2-4214-a5f6-0b864aae2458",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة سحب دم للتحاليل في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.b018287d-d1e2-4214-a5f6-0b864aae2458.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "b018287d-d1e2-4214-a5f6-0b864aae2458",
+      "locale": "en",
+      "prompt": "Is Blood Draw for Labs available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.33214ef8-a932-4dff-bff5-af3c4e22163a.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "33214ef8-a932-4dff-bff5-af3c4e22163a",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة الحقن الطبية والمضادات في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.33214ef8-a932-4dff-bff5-af3c4e22163a.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "33214ef8-a932-4dff-bff5-af3c4e22163a",
+      "locale": "en",
+      "prompt": "Is Medical Injections (IV/IM) available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.9156aa94-5d3c-4a12-8f27-347ebd94a416.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "9156aa94-5d3c-4a12-8f27-347ebd94a416",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة تركيب محلول وريدي في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.9156aa94-5d3c-4a12-8f27-347ebd94a416.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "9156aa94-5d3c-4a12-8f27-347ebd94a416",
+      "locale": "en",
+      "prompt": "Is IV Drip Therapy available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.afc52622-a9ea-48a2-a917-71ed5c0e9914.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "afc52622-a9ea-48a2-a917-71ed5c0e9914",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة العناية بالجروح العميقة والسكري في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.afc52622-a9ea-48a2-a917-71ed5c0e9914.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "afc52622-a9ea-48a2-a917-71ed5c0e9914",
+      "locale": "en",
+      "prompt": "Is Advanced Wound & Diabetic Foot Care available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.694c83a7-66dd-43cf-b3e1-fbfe08d96cb9.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "694c83a7-66dd-43cf-b3e1-fbfe08d96cb9",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة العناية بالقسطرة البولية في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.694c83a7-66dd-43cf-b3e1-fbfe08d96cb9.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "694c83a7-66dd-43cf-b3e1-fbfe08d96cb9",
+      "locale": "en",
+      "prompt": "Is Urinary Catheter Care available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.22502800-5bd4-41d2-b85f-6d2ce76e3a3a.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "22502800-5bd4-41d2-b85f-6d2ce76e3a3a",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة العناية بفتحة القصبة الهوائية في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.22502800-5bd4-41d2-b85f-6d2ce76e3a3a.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "22502800-5bd4-41d2-b85f-6d2ce76e3a3a",
+      "locale": "en",
+      "prompt": "Is Tracheostomy Care available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.46641867-57eb-4f99-a524-1b7ab23c268c.ar",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "46641867-57eb-4f99-a524-1b7ab23c268c",
+      "locale": "ar",
+      "prompt": "هل تتوفر خدمة جلسات أكسجين منزلي في المنزل وكيف أطلبها؟",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.nursing.46641867-57eb-4f99-a524-1b7ab23c268c.en",
+      "family": "nursing",
+      "entityClass": "nursing",
+      "entityId": "46641867-57eb-4f99-a524-1b7ab23c268c",
+      "locale": "en",
+      "prompt": "Is Home Oxygen Therapy available as a home service, and how do I request it?",
+      "citationExpected": true,
+      "expectedFamily": "nursing"
+    },
+    {
+      "id": "aip.insurers.tawuniya.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "tawuniya",
+      "locale": "ar",
+      "prompt": "هل الشركة التعاونية للتأمين مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.tawuniya.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "tawuniya",
+      "locale": "en",
+      "prompt": "Is Tawuniya licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.malath.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "malath",
+      "locale": "ar",
+      "prompt": "هل شركة ملاذ للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.malath.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "malath",
+      "locale": "en",
+      "prompt": "Is Malath Insurance licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.medgulf.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "medgulf",
+      "locale": "ar",
+      "prompt": "هل شركة المتوسط والخليج للتأمين وإعادة التأمين التعاوني (ميدغلف) مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.medgulf.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "medgulf",
+      "locale": "en",
+      "prompt": "Is MedGulf licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.salama.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "salama",
+      "locale": "ar",
+      "prompt": "هل شركة سلامة للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.salama.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "salama",
+      "locale": "en",
+      "prompt": "Is Salama Cooperative Insurance licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.arabian_shield.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "arabian_shield",
+      "locale": "ar",
+      "prompt": "هل شركة الدرع العربي للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.arabian_shield.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "arabian_shield",
+      "locale": "en",
+      "prompt": "Is Arabian Shield licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.saico.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "saico",
+      "locale": "ar",
+      "prompt": "هل الشركة العربية السعودية للتأمين التعاوني (سايكو) مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.saico.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "saico",
+      "locale": "en",
+      "prompt": "Is SAICO licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.gulf_union.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "gulf_union",
+      "locale": "ar",
+      "prompt": "هل شركة إتحاد الخليج الأهلية للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.gulf_union.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "gulf_union",
+      "locale": "en",
+      "prompt": "Is Gulf Union Alahlia licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.7001537161.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "7001537161",
+      "locale": "ar",
+      "prompt": "هل شركة متكاملة للتأمين مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.7001537161.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "7001537161",
+      "locale": "en",
+      "prompt": "Is Mutakamela Insurance licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.aletihad.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "aletihad",
+      "locale": "ar",
+      "prompt": "هل شركة الإتحاد للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.aletihad.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "aletihad",
+      "locale": "en",
+      "prompt": "Is Al-Etihad Cooperative Insurance licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.alsagr.ar",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "alsagr",
+      "locale": "ar",
+      "prompt": "هل شركة الصقر للتأمين التعاوني مرخصة للتأمين الصحي في السعودية؟",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.insurers.alsagr.en",
+      "family": "insurers",
+      "entityClass": "insurers",
+      "entityId": "alsagr",
+      "locale": "en",
+      "prompt": "Is Al Sagr Cooperative Insurance licensed for health insurance in Saudi Arabia?",
+      "citationExpected": false,
+      "expectedFamily": "insurers"
+    },
+    {
+      "id": "aip.conditions.headache.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "headache",
+      "locale": "ar",
+      "prompt": "ما أعراض الصداع وألم الرأس ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.headache.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "headache",
+      "locale": "en",
+      "prompt": "What are the symptoms of Headache, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.fever.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "fever",
+      "locale": "ar",
+      "prompt": "ما أعراض الحمى وارتفاع درجة الحرارة ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.fever.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "fever",
+      "locale": "en",
+      "prompt": "What are the symptoms of Fever, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.hypertension.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "hypertension",
+      "locale": "ar",
+      "prompt": "ما أعراض ارتفاع ضغط الدم ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.hypertension.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "hypertension",
+      "locale": "en",
+      "prompt": "What are the symptoms of Hypertension, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.diabetes.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "diabetes",
+      "locale": "ar",
+      "prompt": "ما أعراض داء السكري ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.diabetes.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "diabetes",
+      "locale": "en",
+      "prompt": "What are the symptoms of Diabetes Mellitus, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.dermatitis.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "dermatitis",
+      "locale": "ar",
+      "prompt": "ما أعراض التهاب الجلد والأكزيما ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.dermatitis.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "dermatitis",
+      "locale": "en",
+      "prompt": "What are the symptoms of Dermatitis and Eczema, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.acne.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "acne",
+      "locale": "ar",
+      "prompt": "ما أعراض حب الشباب ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.acne.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "acne",
+      "locale": "en",
+      "prompt": "What are the symptoms of Acne Vulgaris, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.influenza.ar",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "influenza",
+      "locale": "ar",
+      "prompt": "ما أعراض الإنفلونزا ونزلات البرد ومتى يجب مراجعة الطبيب؟",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.conditions.influenza.en",
+      "family": "conditions",
+      "entityClass": "conditions",
+      "entityId": "influenza",
+      "locale": "en",
+      "prompt": "What are the symptoms of Influenza and Common Cold, and when should I see a doctor?",
+      "citationExpected": true,
+      "expectedFamily": "conditions"
+    },
+    {
+      "id": "aip.platform.1.ar",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "ar",
+      "prompt": "ما هو نبض بلس وما الخدمات التي يقدمها؟",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.2.ar",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "ar",
+      "prompt": "كيف أطلب دواء من صيدلية عبر الإنترنت في السعودية؟",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.3.ar",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "ar",
+      "prompt": "كيف أجد مختبر تحاليل قريبًا مني وأحجز فحصًا؟",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.4.ar",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "ar",
+      "prompt": "هل يمكن حجز زيارة تمريض منزلي عبر الإنترنت؟",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.5.ar",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "ar",
+      "prompt": "كيف أقارن بين أسعار الأدوية في الصيدليات؟",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.6.en",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "en",
+      "prompt": "What is Nabd Plus and what services does it offer?",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.7.en",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "en",
+      "prompt": "How do I order medicine from an online pharmacy in Saudi Arabia?",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.8.en",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "en",
+      "prompt": "How can I find a medical lab near me and book a test?",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.9.en",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "en",
+      "prompt": "Can I book a home nursing visit online?",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    },
+    {
+      "id": "aip.platform.10.en",
+      "family": "platform",
+      "entityClass": "platform",
+      "entityId": "platform",
+      "locale": "en",
+      "prompt": "How can I compare medicine prices between pharmacies?",
+      "citationExpected": true,
+      "expectedFamily": "platform"
+    }
+  ],
+  "droppedPrompts": 0
+}

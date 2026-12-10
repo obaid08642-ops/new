@@ -89,3 +89,24 @@ node --test tools/seo/bot-fetch-audit.test.mjs
 Asserts sitemap-driven sampling, per-bot block detection (403 for one bot
 fails that bot only), noindex-header detection, and that a failing sitemap
 is an error entry — never a pass.
+
+## AI prompt set (Phase 13.3)
+
+`ai-prompt-set.mjs` generates the fixed AI-visibility prompt-testing dataset
+(`ai-prompt-set.json`, committed): natural questions derived from the
+catalogue entities themselves — the same sources, governance eligibility and
+denylist as `derive-keywords.mjs` — in Arabic and English, plus a fixed
+platform set. The dataset carries its run protocol (monthly cadence, the six
+engines, the eight scoring metrics). Regenerate after any catalogue change:
+
+```sh
+node tools/seo/ai-prompt-set.mjs
+node --test tools/seo/ai-prompt-set.test.mjs
+```
+
+The contract test asserts determinism (regeneration reproduces the committed
+file byte for byte), the 50–200 question band, that every entity asked about
+also exists in the Phase 2 derived registry, and that no prompt carries a
+denylisted claim or a competitor name. Running the set on the engines and
+scoring the answers is the owner/agent programme leg (see
+`docs/seo-foundation.md` §13).

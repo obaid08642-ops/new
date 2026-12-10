@@ -351,12 +351,242 @@ Deep-link parity: the patient app's Android intent filters and the iOS AASA
 patterns derive from the same public-path set (`patient-web/lib/app-links.ts`,
 guarded by the discoverability contract); the provider app's Android intent
 filters declare its AASA prefixes (`/provider/*` × locales × hosts). The
-provider app's iOS `associatedDomains` ships only when the owner confirms the
-Apple Team ID the provider app is signed under — the AASA route already
+provider app's iOS `associatedDomains` now ships in the app-links slice
+(#2995, merged) using the owner-confirmed Apple Team ID — the AASA route
 serves both apps' entries from that one ID and fails closed (503) without
-it; no placeholder is ever shipped. The same fail-closed rule covers the
+the production env value; no placeholder is ever shipped. The same fail-closed rule covers the
 Android signing fingerprint behind `assetlinks.json`.
 
 Claims discipline: listing copy is built only from the apps' own shipped
 strings and verified features; ratings/reviews are never bought or
 incentivised; screenshots and previews show the app as it is.
+
+## 13. Analytics, monitoring & AI citation measurement (Phase 13)
+
+What measures what — every line below is verified in code; anything that
+needs an owner's account is named as such and never reported from here.
+
+**13.1 Core analytics.** Search Console and Bing Webmaster are the owner's
+console accounts (no verification artifact exists in code; verification and
+the first pulls are owner steps — Phase 0 checklist §§1–2). No third-party
+analytics tag exists in the web app (G-8, re-verified this phase by grep
+over app/lib/components) — the CSP even refuses the edge-injected
+Cloudflare Web Analytics beacon, pinned by `csp-analytics.test.ts`: the
+product's own web-vitals beacon is the chosen measurement and any external
+beacon is an owner decision, recorded as pending in that test. The measurement that exists in-house is
+first-party and privacy-bounded: the RUM reporter posts web-vitals once per
+page view to `/api/v1/rum/vitals` (public, rate-limited, **no user data
+stored**) and the admin "Web vitals" page reads p75 per page type against
+the plan's budgets — that is the field CWV collection; the lab leg is the
+Lighthouse CI pipeline, and the CrUX panel remains the owner's (Phase 0
+checklist §3). Server logs live in the backend logs module (app-logs store +
+admin log views); CDN/edge logs are the owner's Cloudflare account (Phase 0
+checklist §5). Uptime is the external 5-minute monitor with owner mail
+(`uptime-alert`), the status worker, `ops-monitor` and `mongo-healthcheck`.
+Indexing and sitemap reports are console-side readings over the Phase 7
+sitemap machinery. Integrating an analytics platform (13.1's remaining leg)
+is an owner decision — account plus consent posture — not a code task; when
+it lands, the referral measurement below is what it must report.
+
+**13.2 Search performance.** Console pulls are sliced on the registry's own
+dimensions so they join up with the rest of the programme: market (country),
+locale (language), entity, category, page family (page type), device, query,
+search engine; tracking impressions, clicks, CTR, average position, indexed
+and excluded pages, crawl errors, organic landing pages and returning users.
+The slicing is specified here; the data itself exists only in the owner's
+consoles.
+
+**13.3 AI visibility.** The fixed prompt-testing dataset is
+`tools/seo/ai-prompt-set.json`, generated from the catalogue entities by
+`tools/seo/ai-prompt-set.mjs` under the same derivation and denylist rules
+as the keyword registry (contract: `ai-prompt-set.test.mjs`). Run it
+monthly, prompts verbatim, per engine (ChatGPT, Gemini, Perplexity, Claude,
+Copilot, Grok), recording the run date per engine. Score each answer:
+brand mentioned? Nabd URL cited? cited fee/fact correct against the cited
+page itself? competitor mentions? Roll up per run: citation frequency per
+engine, Nabd's share of all citations, and stability (cited in at least two
+consecutive runs). One successful answer is not proof of stable visibility.
+Referral visits are scored only once an analytics platform exists (G-8);
+until then the sheet records "not measurable" — never an estimate. Use
+official AI visibility reports where available, alongside this set.
+
+Scoring sheet (one row per question per engine; keep the raw answers):
+
+| Run date | Engine | Question id | Brand mentioned | Nabd URL cited | Cited fact correct | Competitor mentions | Notes |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+
+**13.4 Crawler logs.** Identifiable-crawler analysis runs on the server
+logs (backend logs module) and the owner's edge logs; a crawler identity is
+trusted only after verification against the operator's official IP ranges —
+a User-Agent string alone proves nothing, and no repo mechanism claims
+otherwise. The fetched-evidence loop (would a named AI crawler actually
+receive the page?) is the bot-fetch audit built in Phase 8.
+
+**13.5 User behaviour.** Behaviour measurement is the backend's internal
+analytics module, computed from real collections (search queries — written
+by medicine search itself — orders, appointments, push engagements, chat
+messages, users): search-to-book conversion is a product metric owned by
+the product track. Landing-page engagement by page type comes from the RUM
+summary. Campaign attribution is stored server-side on orders and bookings
+(the five known UTM keys, `backend/src/common/attribution.ts`; the social
+UTM convention of §11 writes on those keys) — converting that stored
+attribution into referral-traffic reports is the analytics-platform leg
+above.
+
+**Catalogue-staleness alert (the §E 5.6 obligation, built this phase).**
+The urgent-alerts evaluator (`AdminUrgentAlertsService`, every 5 minutes)
+gained the `catalogue_stale` kind (threshold in days, default 90,
+admin-editable like every kind; visible to `catalog.read` holders). It
+fires when catalogue source data itself ages: (a) the official insurers
+list passes its recorded retrieval date by more than the threshold; (b) a
+health insurer's licence is expired or expires within the threshold; (c)
+medicines carrying an official SFDA price have price records older than
+the threshold (one platform alert per oldest stale batch). Dates that do
+not parse are skipped, never guessed — the one official-list row whose
+expiry is printed in Hijri is excluded from the date check by that rule.
+
+
+## 14. Automated quality gates (seo.md Phase 14)
+
+Every defect class the programme guards against has a named automated gate
+that fails CI; a claim without a gate is a wish, not a rule. The gates run in
+the `patient-web` and `backend` jobs of `patient-production-ci.yml` on every
+pull request (full vitest suite + type check + build; backend jest), with the
+live gate and the Lighthouse lab gate alongside.
+
+| Defect (seo.md 14.1) | Gate |
+|---|---|
+| Missing / duplicate title | Per-page metadata suites + `entity-pages-seo`; duplicates: `public-title-uniqueness` (real `generateMetadata` × real message files, every enumerable public page, per locale) |
+| Missing H1 | Render suites (`feature-pages` asserts the rendered `<h1>` is the page title; screen suites assert `<h1>` presence) |
+| Missing / invalid canonical | Exact-URL canonical assertions in the metadata suites and `entity-pages-seo` |
+| Broken hreflang | `lib/seo.hreflang.test` + per-page alternates in `entity-pages-seo` + sitemap alternates in `sitemaps-llms-locales` |
+| Missing required metadata | Metadata suites (description non-empty, OG/Twitter shape) |
+| Broken internal links | `ai-discovery-contract` resolves every discovery-document link to a real route; sitemap/llms suites resolve their URLs; links are built from route helpers (`client-paths`, `locale-path`) |
+| Incorrect status codes | `entity-pages-seo` (404 for unreviewed/unknown entities), `sitemaps-llms-locales` (404 unknown language file, 503 on outage — never an invented list) |
+| noindex conflicts | The single public registry (`public-indexable.ts`) + `metadata-indexing` + the discoverability contract's non-public legs |
+| Sitemap inconsistencies | `sitemap-paging` (nothing lost, nothing twice, protocol limits), backend sitemap specs |
+| Invalid JSON-LD | `structured-data` builders + per-page type assertions in `entity-pages-seo` (schema.org validity itself is re-verified per Phase 6) |
+| Missing essential HTML | `entity-pages-seo` direct-answer assertions on the server-rendered page |
+
+Keyword gates (14.2) live in `keyword-registry`: cluster→family mapping,
+one owner per intent+scope+market+locale (no cannibalization), evidence
+classification on every record, unsupported combinations rejected (denylist,
+phantom locales, governance coverage), machine candidates never published,
+and the stuffing discipline — no slot or word repeated inside a template, no
+duplicate templates, no comma-list templates. Data gates (14.3) are the
+backend catalogue/medicines/market specs (publication governance, official
+sources, strength parsing, price/fee correctness, market time and currency).
+International gates (14.5) are the hreflang, locale-formatting, market-config
+and message-parity suites. The release gate (14.6) is the composition: no
+page batch ships unless the registry guard, the discoverability contract's
+five legs and the per-page suites are green in CI.
+
+
+## 15. Priority, rollout and new-market expansion (seo.md Phase 15)
+
+Phase 15 publishes nothing new by itself: it fixes the order in which the
+programme's work rolls out, records where every priority actually stands, and
+defines the gate a new market must pass before it is SEO-live. The rule from
+the spec — *do not attempt to publish every possible page immediately* — is
+the programme's standing rule: a surface ships only when its phase's gate is
+green, and a market is SEO-live only when every FP-6 item below is green.
+
+### 15.1 The rollout ledger (priorities P1–P6, state verified 2026-12-09)
+
+| Priority | Delivered by | State |
+|---|---|---|
+| P1 Critical foundation — audit, route verification, rendering/indexing/canonical/hreflang/robots/sitemap fixes, data freshness + source transparency, Core Web Vitals, monitoring | Phases 0, 1, 4, 5, 6, 7, 13 | Complete as builds across the closed phases — the foundation itself is merged (audit, discoverability contract, registry); the later fix slices (accidental-noindex, structured-data honesty, sitemap lastmod, monitoring) sit in open PRs at the time of writing. Field CWV and console baselines are the owner's legs (Phase 0 checklist §§1–5) |
+| P2 High-value coverage — valuable entities identified, real keywords, priority markets/languages, category + core entity + localized pages, interactive tools, internal links | Phases 2, 3, 10 | Complete: the keyword registry is derived from the catalogue entities themselves (merged); category/entity/localized pages are the registry families; the spec's calculators/converters are re-based (§A) onto the booking, catalogue-search and pharmacy-comparison surfaces that exist as product |
+| P3 Keyword intelligence expansion — all real entities × markets, evidence-led, not uniform depth | Phase 2 + the Phase 13 measurement loop | The derivation covers every governance-cleared catalogue entity automatically; expansion beyond the seed families is evidence-led by rule [FIX-8]: top families in full × SA first, the long tail from Search Console evidence after launch — never by generating every combination |
+| P4 AI search readiness — crawler accessibility, initial HTML, source attribution, structured data, answer clarity, citation monitoring, public API + MCP evaluation | Phases 6, 8, 9, 13 | Complete as builds: crawler policy (merged), SSR direct answers (merged), attribution surfaces (merged); the bot-fetch audit tool and the structured-data honesty fixes are in open PRs and the 120-question citation dataset is staged, at the time of writing. Live runs are owner/ops-side (Phases 8/13 checklists) |
+| P5 Authority & distribution — original research, external references, brand presence, social content, genuine comparisons, repeat-user value | Phases 10, 11 | Repo-side complete: citable surfaces (feeds, CSV extract, public API/MCP, Dataset markup), the governed catalogue + publication report as the original-research asset, the medicine comparison surface, the distribution strategy (§11). Execution — outreach, social accounts/posting, profiles — is the owner's programme (Phases 10/11 checklists) |
+| P6 Continuous optimization — measured performance decides what expands, what localizes, what improves, what is blocking discovery, which sources need reliability work | Phase 13 machinery + §15.5 | The decision inputs are built (first-party RUM, citation prompt set, count-pull, catalogue-staleness alert, the Phase 14 release gate). Operating the loop is the standing owner/reviewer programme; no metric is claimed in this repo |
+
+### 15.2 The 90-day shape [FIX-5] — milestones with verified states
+
+Dates are planning shape, not promises; the expectation timings of §D govern
+(AI visibility in weeks, classic search in 2–4 months, authority in 12–24).
+
+| Window | Milestone | State (2026-12-09) |
+|---|---|---|
+| Days 0–30 | Foundation + registry seed + provider ASO | **Done** — Phases 0–2 closed and merged; provider store-listing source of truth merged |
+| Days 30–60 | Insurers decision executed | **Open — owner/reviewer decision** (§H-1, recommendation recorded: public entity surface, account flows stay private). Until it is taken, insurers stay non-indexable and no insurer page is claimed anywhere |
+| Days 30–60 | Doctor grading | **Built and merged, ships disabled** — activation is a separate reviewed step after the §H-4 threshold sign-off and the production completeness distribution (Phase 0 checklist §4) |
+| Days 30–60 | FAQ completion | **Built** — FAQ coverage on the eight entity families (PR open at the time of writing) |
+| Days 60–90 | Verification loop | **Built** — the bot-fetch audit; its live run is owner/ops-side (Phase 8 checklist §1) |
+| Days 60–90 | Prompt-set first run | **Dataset built** (120 questions, §13); the first run is the owner's (Phase 13 checklist §3) |
+| Days 60–90 | EG checklist dry-run | **Done** — §15.4 below |
+
+### 15.3 The FP-6 new-market discoverability checklist
+
+Generated from the Phase 0 rules (foundation plan, Phase 6). A country is
+SEO-live only when **every** item is green; until then the market carries no
+public surface and nothing about it is claimed.
+
+1. **Market config** — the market exists in code (currency, timezone, units)
+   via the market machinery, not as a data-only pack.
+2. **Locale set** — the market's locales are declared in the registry's
+   market-locale map; a new market launches ar/en only unless full
+   translations genuinely exist (never claim a locale the content does not
+   carry).
+3. **Currency in Offer schema** — offers on the market's pages carry its own
+   currency from the market config.
+4. **Official-price field for the local regulator** — the market's medicines
+   carry the local regulator's official price field (SFDA for SA, EDA for EG),
+   scoped per §6, from an official source [FIX-11].
+5. **Insurer set** — the market's insurers are staged from the official
+   register with licence values present; no licence claim publishes while a
+   licence field is empty.
+6. **Locations tree** — governorates/cities/districts/areas staged and
+   QA-checked, measured counts recorded (never the pack header's claim).
+7. **Store-listing locales** — both apps carry the market's listing locales
+   as drafts until launch, within the store limits (§12).
+8. **Deep-link hosts** — the origin decision for the market is taken and the
+   app-link/AASA surfaces serve it (fail-closed until then).
+9. **Sitemap/llms registration** — the market's families appear in the
+   sitemap index and the llms files only when the market is live; hreflang
+   declares exactly the market's locales (+ x-default).
+10. **Keyword registry per language** — the derivation generator has been run
+    over the market's catalogues and the guard's coverage test passes for
+    them (an underived cleared entity fails the build).
+
+### 15.4 EG dry-run against the FP-6 checklist (2026-12-09)
+
+EG is the first candidate market (data pack staged; not a market in code).
+The dry-run evaluates the staged pack and the repo — it activates nothing.
+
+| # | Item | Dry-run result |
+|---|---|---|
+| 1 | Market config | **Not green** — EG exists only as the staged data pack + market seed files; no live market config. Blocked on market-chain activation |
+| 2 | Locale set | **Green (definition)** — EG is declared ar/en in the registry's market-locale map; the derivation emitted ar/en only |
+| 3 | Currency in Offer schema | **Not green** — no EG surface exists to carry an EGP offer; follows item 1 |
+| 4 | Official-price field (EDA) | **Not green** — the EG medicines spine is not imported; blocked on the EG-MED-DECIDE decision |
+| 5 | Insurer set | **Not green** — 29 rows staged from the official file (16 insurers + 13 TPAs), **zero rows carry a licence number value**; blocked on the FRA register pull (owner-side ops) |
+| 6 | Locations tree | **Green (data)** — the tree is staged (27 governorates; 258 city codes measured in the pack file) |
+| 7 | Store-listing locales | **Green (draft)** — EG ar/en drafts exist for both apps, labelled draft, no non-ar/en EG files |
+| 8 | Deep-link hosts | **Not green** — the origin decision (§H-2, recommendation recorded: same host + market-scoped paths) is not yet taken |
+| 9 | Sitemap/llms registration | **Not green** — correctly absent: no EG URL is listed anywhere while EG is not a market |
+| 10 | Keyword registry per language | **Green (mechanism proven)** — the derivation ran over the staged EG pack with zero hand edits: 572 records (insurers 32 + locations 540), ar/en only; the records ship when the market activates |
+
+Verdict: EG is **not SEO-live** — 4 of 10 items green, each with its qualifier above (a definition, staged data, drafts, a proven mechanism — none of them a live surface), and 6 blocked on named
+gates (market-chain activation, EG-MED-DECIDE, the FRA licence pull, the
+origin decision). BH stays an internal test market; a BH launch would have
+to pass this same checklist end to end (§H-6).
+
+### 15.5 Continuous optimization — the decision loop (P6)
+
+Measured performance decides, through the Phase 13 machinery:
+
+| Question (seo.md P6) | Signal | Source |
+|---|---|---|
+| Which entities deserve more pages | Coverage vs demand | Count-pull counts × console impressions (owner pull) |
+| Which languages need expansion | Per-locale impressions + RUM | Console slicing on registry dimensions (§13.2) + first-party RUM |
+| Which markets deserve localization | The FP-6 checklist state | §15.3/§15.4 — a market advances only through the checklist |
+| Which content needs improvement | Citation + answer quality | The 120-question prompt set, run monthly (§13.3) |
+| Which technical issues limit discovery | Crawl/index state | Bot-fetch audit runs + console crawl data (owner) |
+| Which sources need better reliability | Freshness | The catalogue-staleness alert (§13) + the publication report |
+
+No decision in this loop is taken on an invented number: a signal that
+cannot be measured yet (AI referrals under G-8, field CWV before the owner's
+CrUX access) is recorded as not measurable, never estimated.
