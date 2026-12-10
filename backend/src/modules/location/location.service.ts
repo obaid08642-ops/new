@@ -56,7 +56,8 @@ export class LocationService implements OnModuleInit {
       }
       // Deactivate anything Saudi not in the central seed (old duplicate IDs with
       // spaces/-x/-new suffixes + 3 legacy admin regions) so the API exposes
-      // exactly the 5 macro regions / 150 cities / 2000 districts.
+      // exactly the seed's 5 macro regions / 125 cities / 797 districts (the legacy
+      // saudi-geo.json 150/2000 figures are not the seed; locations audit 2026-12-10).
       const seedCodes = new Set(SAUDI_LOCATIONS_SEED.map((l) => l.code));
       const seedCityCodes = new Set(
         SAUDI_LOCATIONS_SEED.filter((l) => l.type === 'city').map((l) => l.code),

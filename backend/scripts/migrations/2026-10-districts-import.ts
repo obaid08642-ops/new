@@ -1,6 +1,6 @@
 /**
  * Districts (أحياء) for every city: name_ar, name_en, city, a centroid point and the SOURCE of each row (owner item, 2026-10-25).
- * The seed has 2000 districts under 150 cities and NO coordinates on any row (cities included), so a map point cannot be matched
+ * The seed has 797 districts under 125 cities and NO coordinates on any row (cities included), so a map point cannot be matched
  * to a district. This fills them from an extract file; it never invents a name or a point.
  *
  * Input (`--file=<path>`, JSON): { "cities": [{ "code", "lat", "lng", "source" }], "districts": [{ "city_code", "name_ar", "name_en", "lat", "lng", "source", "source_url"? }] }.
