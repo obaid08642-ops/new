@@ -58,9 +58,12 @@ export function validateMarketConfig(c: MarketConfig): string[] {
   // a half-written gateway list would silently change which processor a market charges through.
   const pay = (c as MarketConfig | undefined)?.payments;
   if (pay !== undefined) {
-    if (!pay || !Array.isArray(pay.gateways) || pay.gateways.length === 0 || pay.gateways.some((g) => typeof g !== 'string' || !g.trim())) e.push('payments.gateways must list gateway ids');
+    // Offline-only markets (Egypt launch: cash on service first) may list zero gateways,
+    // but only when every method is offline — an online method with no gateway would strand checkout.
+    const offlineOnly = Array.isArray(pay?.methods) && pay.methods.length > 0 && pay.methods.every((m) => m?.kind === 'offline');
+    if (!pay || !Array.isArray(pay.gateways) || (pay.gateways.length === 0 && !offlineOnly) || pay.gateways.some((g) => typeof g !== 'string' || !g.trim())) e.push('payments.gateways must list gateway ids');
     else if (new Set(pay.gateways).size !== pay.gateways.length) e.push('payments.gateways must not repeat a gateway');
-    if (!pay || !Array.isArray(pay.methods) || pay.methods.some((m) => !m || typeof m.id !== 'string' || !m.id.trim() || typeof m.kind !== 'string' || !m.kind.trim())) e.push('payments.methods must list {id, kind}');
+    if (!pay || !Array.isArray(pay.methods) || pay.methods.length === 0 || pay.methods.some((m) => !m || typeof m.id !== 'string' || !m.id.trim() || typeof m.kind !== 'string' || !m.kind.trim())) e.push('payments.methods must list {id, kind}');
     if (!pay || typeof pay.settlement_currency !== 'string' || !/^[A-Z]{3}$/.test(pay.settlement_currency) || CURRENCY_EXPONENTS[pay.settlement_currency] === undefined) e.push('payments.settlement_currency must be an ISO 4217 code in the exponent table');
   }
   return e;

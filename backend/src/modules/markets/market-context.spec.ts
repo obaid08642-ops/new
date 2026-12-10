@@ -9,6 +9,7 @@ function mw(markets: Record<string, { id: string; country: string; operator_id: 
   const svc = {
     getMarket: jest.fn(async (id: string) => { if (dbDown) throw new Error('db down'); const m = markets[id]; if (!m) { const { NotFoundException } = await import('@nestjs/common'); throw new NotFoundException('market_not_found'); } return m; }),
     getConfig: jest.fn(async () => ({ market_id: 'x', version: 1, config: SA_CONFIG_V1 })),
+    servedMarketIds: jest.fn(async () => { if (dbDown) throw new Error('db down'); return new Set(Object.values(markets).filter((m) => ['pilot', 'live', 'internal_test'].includes(m.status)).map((m) => m.id)); }),
   };
   return new MarketContextMiddleware(svc as never);
 }
@@ -40,6 +41,11 @@ describe('MarketContextMiddleware', () => {
     const { ctx, err } = await run(mw({}, true));
     expect(err).toBeUndefined();
     expect(ctx).toMatchObject({ market_id: 'SA', currency: 'SAR' });
+  });
+  it('no hint defaults to Egypt once Egypt is served; Saudi IP still resolves Saudi', async () => {
+    const eg = { id: 'EG', country: 'EG', operator_id: 'op-eg', status: 'pilot' };
+    const { ctx } = await run(mw({ SA, EG: eg }));
+    expect(ctx).toMatchObject({ market_id: 'EG', source: 'default' });
   });
   it('a hint with the database down is refused, not defaulted', async () => {
     const { err } = await run(mw({}, true), { 'x-market': 'SA' });
