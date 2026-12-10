@@ -122,7 +122,7 @@ export function NBtn({
  flexDirection:'row', alignItems:'center', justifyContent:'center', paddingHorizontal:px, gap:SP.sm,
  }, innerStyle]}>
  <LinearGradient colors={grad} start={{ x:0, y:0 }} end={{ x:0.65, y:1 }}
- style={{ position:'absolute', top:0, left:0, right:0, bottom:0 }} />
+ style={{ position:'absolute', top:0, start:0, end:0, bottom:0 }} />
  {loading
  ? <ActivityIndicator color={fg} size="small" />
  : <>
