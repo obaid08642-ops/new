@@ -1,5 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { PROVIDER_PAGES_TAG } from "@/lib/api/doctors-server";
 import { pharmacy, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";

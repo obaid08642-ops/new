@@ -9,7 +9,7 @@ import { getDiagnosticBookings } from "@/lib/api/diagnostics-server";
 import { extractLabServices, insuranceOffered } from "@/lib/api/labs";
 import { extractLabProviders } from "@/lib/api/lab-providers";
 import { requirePatientAccess } from "@/lib/auth/session";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { ItemActions } from "@/components-next/ordering/add-to-basket";
 import { BasketBar } from "@/components-next/ordering/basket-bar";
 import { isLocale, locales } from "@/lib/i18n";

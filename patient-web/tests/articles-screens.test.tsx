@@ -31,6 +31,8 @@ vi.mock("@/lib/api/articles-server", () => ({
   getPublicArticles: server.list,
   getPublicArticleCategories: server.categories,
   getPublicArticle: server.article,
+}));
+vi.mock("@/lib/api/articles-bookmarks-server", () => ({
   getPatientArticleBookmarks: server.bookmarks,
 }));
 

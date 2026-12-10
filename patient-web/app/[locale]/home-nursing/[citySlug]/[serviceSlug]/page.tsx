@@ -12,7 +12,7 @@ import { money } from "@/components-next/diagnostics/diag-parts";
 import { extractHomeCareService, type HomeCareService } from "@/lib/api/home-care-services";
 import { readSegment } from "@/lib/api/entity-explore";
 import { readPublicEntity } from "@/lib/api/public-read";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { pickName, pickTexts } from "@/lib/i18n/localized";
 import { citiesOf, cityName, priceRange, publicNursingServices, serviceForToken, serviceTokens } from "@/lib/nursing/service-pages";

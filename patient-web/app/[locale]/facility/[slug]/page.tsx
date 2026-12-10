@@ -7,7 +7,7 @@ import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { CONSULT, ActionLinks, Facts, RowCard, SectionCard, type FactRow } from "@/components-next/consult/consult-parts";
 import { ChipSet, FaqList, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";

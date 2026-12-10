@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { parseDisabled, type DisabledModules, NONE_DISABLED } from "@/lib/modules";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { resolveSocial, type SocialButtons } from "@/lib/auth/social-config";

@@ -1,4 +1,4 @@
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { publicListRead } from "@/lib/api/last-good";
 

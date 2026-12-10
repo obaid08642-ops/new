@@ -95,6 +95,10 @@ const SKIP_PATH_PREFIXES: Record<string, string> = {
     'owner-approved v7 frameless icon artwork (2026-12-10): layered-gradient illustration ' +
     'data with the provider palette frozen exactly as approved, not UI colour; ' +
     'source assets in provider-app/assets/icons/*.svg carry the same values',
+  'admin/src/components/EmptyIcon.tsx':
+    'owner-approved v7 frameless icon artwork (2026-12-10, icons-3): layered-gradient ' +
+    'illustration data with the admin palette frozen exactly as approved, not UI colour; ' +
+    'same exemption as provider-app/src/components/icons-artwork.ts above',
 };
 
 const isSkippedPath = (file: string) =>

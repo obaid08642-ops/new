@@ -1,18 +1,7 @@
 import { headers as requestHeaders } from "next/headers";
 import { MAX_RETRIES, pause, planRetries, retryAfterTooLong, retryDelayMs, shouldRetryStatus, timeoutFor } from "./request-policy";
 import { clientIpHeaders } from "./client-ip";
-
-const API_BASE_URL = (
-  process.env.NABD_API_BASE_URL ||
-  process.env.INTERNAL_API_BASE_URL ||
-  process.env.BACKEND_INTERNAL_URL ||
-  (process.env.NODE_ENV === "production" ? "http://nabdah-backend:8002/api/v1" : "http://localhost:8002/api/v1")
-).replace(/\/$/, "");
-
-export function patientApiUrl(path: string) {
-  if (!path.startsWith("/") || path.includes("..")) throw new Error("invalid_patient_api_path");
-  return `${API_BASE_URL}${path}`;
-}
+import { patientApiUrl } from "./patient-api-url";
 
 /** `timeoutMs` overrides the default for one call (15 s; 60 s for an upload; 45 s for the AI routes). */
 export type PatientApiInit = RequestInit & { timeoutMs?: number };

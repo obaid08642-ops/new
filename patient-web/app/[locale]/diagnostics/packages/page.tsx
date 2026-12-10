@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { isLabCategory } from "@/lib/lab-categories";
 import { extractLabServices } from "@/lib/api/labs";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { isLocale } from "@/lib/i18n";
 import { hubMetadata } from "@/lib/seo";

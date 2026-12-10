@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { parseMedicineId } from "@/lib/api/medicines";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { isLocale } from "@/lib/i18n";
 import { localizedUrl } from "@/lib/seo";
 import { publicReadSignal } from "@/lib/api/public-timeout";
