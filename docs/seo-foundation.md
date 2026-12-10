@@ -351,10 +351,10 @@ Deep-link parity: the patient app's Android intent filters and the iOS AASA
 patterns derive from the same public-path set (`patient-web/lib/app-links.ts`,
 guarded by the discoverability contract); the provider app's Android intent
 filters declare its AASA prefixes (`/provider/*` × locales × hosts). The
-provider app's iOS `associatedDomains` ships only when the owner confirms the
-Apple Team ID the provider app is signed under — the AASA route already
+provider app's iOS `associatedDomains` now ships in the app-links slice
+(#2995, merged) using the owner-confirmed Apple Team ID — the AASA route
 serves both apps' entries from that one ID and fails closed (503) without
-it; no placeholder is ever shipped. The same fail-closed rule covers the
+the production env value; no placeholder is ever shipped. The same fail-closed rule covers the
 Android signing fingerprint behind `assetlinks.json`.
 
 Claims discipline: listing copy is built only from the apps' own shipped
@@ -562,8 +562,8 @@ The dry-run evaluates the staged pack and the repo — it activates nothing.
 | 2 | Locale set | **Green (definition)** — EG is declared ar/en in the registry's market-locale map; the derivation emitted ar/en only |
 | 3 | Currency in Offer schema | **Not green** — no EG surface exists to carry an EGP offer; follows item 1 |
 | 4 | Official-price field (EDA) | **Not green** — the EG medicines spine is not imported; blocked on the EG-MED-DECIDE decision |
-| 5 | Insurer set | **Not green** — 29 rows staged from the official file, 16 health-insurance-licensed, **zero rows carry a licence number value**; blocked on the FRA register pull (owner-side ops) |
-| 6 | Locations tree | **Green (data)** — the tree is staged (27 governorates; 243 city codes measured in the pack file — the header's 258 is a claim, the measured 243 is what is recorded) |
+| 5 | Insurer set | **Not green** — 29 rows staged from the official file (16 insurers + 13 TPAs), **zero rows carry a licence number value**; blocked on the FRA register pull (owner-side ops) |
+| 6 | Locations tree | **Green (data)** — the tree is staged (27 governorates; 258 city codes measured in the pack file) |
 | 7 | Store-listing locales | **Green (draft)** — EG ar/en drafts exist for both apps, labelled draft, no non-ar/en EG files |
 | 8 | Deep-link hosts | **Not green** — the origin decision (§H-2, recommendation recorded: same host + market-scoped paths) is not yet taken |
 | 9 | Sitemap/llms registration | **Not green** — correctly absent: no EG URL is listed anywhere while EG is not a market |
