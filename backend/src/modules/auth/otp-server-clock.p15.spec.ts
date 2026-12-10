@@ -54,7 +54,8 @@ function ttlRedis() {
 const build = () => {
   const redis = ttlRedis();
   const service = new AuthService(
-    { findOne: jest.fn() } as any,
+    // SEC-1: verifyPatientOtp re-checks the account is a patient.
+    { findOne: jest.fn(async () => ({ id: 'patient-1', role: 'patient', active: true })) } as any,
     {} as any,
     { sign: jest.fn() } as any,
     { emit: jest.fn() } as any,
@@ -121,7 +122,7 @@ describe('15.9 OTP expiry follows the server clock (mocked Redis EX TTL)', () =>
   });
 
   it('issues patient OTPs with a 300 s server-side TTL', async () => {
-    const userModel = { findOne: jest.fn(async () => ({ id: 'patient-1', email: 'patient@example.test', active: true })) };
+    const userModel = { findOne: jest.fn(async () => ({ id: 'patient-1', email: 'patient@example.test', role: 'patient', active: true })) };
     const redis = ttlRedis();
     const service = new AuthService(
       userModel as any, {} as any, { sign: jest.fn() } as any, { emit: jest.fn() } as any,

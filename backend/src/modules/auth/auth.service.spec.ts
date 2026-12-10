@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { AuthService } from './auth.service';
+import { PasskeyService } from './passkey.service';
 import { JwtService } from '@nestjs/jwt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { RedisService } from '../redis/redis.service';
@@ -55,6 +56,8 @@ describe('AuthService', () => {
         // F34: OTP delivery needs at least one working channel; the mail
         // channel stands in here so storage assertions stay delivery-agnostic.
         { provide: MailService, useValue: { sendOtp: jest.fn(async () => ({ ok: true, provider: 'resend', fallback_used: false })) } },
+        // SEC-1: verify2fa is bootstrap-only — no enrolled passkey in these tests.
+        { provide: PasskeyService, useValue: { countCredentials: jest.fn(async () => 0) } },
       ],
     }).compile();
 
@@ -191,6 +194,9 @@ describe('AuthService', () => {
         save: jest.fn().mockResolvedValue(true),
       };
       userModel.findOne.mockResolvedValueOnce(mockAdmin);
+      // SEC-1: the password proof login() leaves for a bootstrap admin.
+      redisService.getJson.mockImplementation(async (key: string) =>
+        key.includes('password-proof') ? { user_id: 'admin1', identifier: 'admin@nabd.plus', ip: null } : null);
       const verifyOtpSpy = jest.spyOn(service, 'verifyOtp').mockResolvedValueOnce({ ok: true });
 
       const res = await service.verify2fa('admin@nabd.plus', '123456');
@@ -211,6 +217,8 @@ describe('AuthService', () => {
         save: jest.fn().mockResolvedValue(true),
       };
       userModel.findOne.mockResolvedValueOnce(mockAdmin);
+      redisService.getJson.mockImplementation(async (key: string) =>
+        key.includes('password-proof') ? { user_id: 'admin1', identifier: '+966500000999', ip: null } : null);
       const verifyOtpSpy = jest.spyOn(service, 'verifyOtp').mockResolvedValueOnce({ ok: true });
 
       const res = await service.verify2fa('+966500000999', '123456');

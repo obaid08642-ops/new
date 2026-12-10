@@ -195,8 +195,10 @@ export class StepUpGuard implements CanActivate {
     // check for non-enrolled accounts (the previous behaviour) left every
     // sensitive action protected by the base session alone for exactly the
     // accounts that never enrolled. Enrolment itself stays reachable — the
-    // PasskeyController enroll endpoints are not @StepUp()-gated — so a
-    // non-enrolled account enrols first, then re-presents the factor here.
+    // PasskeyController enroll endpoints are not @StepUp()-gated (SEC-1 gates
+    // them conditionally instead: step-up once a credential exists, the
+    // bootstrap login proof for the first one) — so a non-enrolled account
+    // enrols first, then re-presents the factor here.
     // A failed lookup also denies (catch -> null): a security guard must not
     // fail open on a database error.
     const hasFactor = await this.passkeyModel.findOne({ user_id: user.id || user.sub }).lean().catch(() => null);

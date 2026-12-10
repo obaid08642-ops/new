@@ -484,6 +484,44 @@ export class AuthService {
     return `auth:otp:verified:${this.normalizeOtpIdentifier(identifier)}`;
   }
 
+  /** SEC-1: short-lived server-side proof that login() verified this admin's password. */
+  private passwordProofKey(userId: string) {
+    return `auth:2fa:password-proof:${userId}`;
+  }
+
+  /** SEC-1: proof that this session was minted by the bootstrap password+OTP (or password+trusted-device) path, for first passkey enrolment. */
+  private passkeyBootstrapProofKey(userId: string) {
+    return `auth:passkey:bootstrap-proof:${userId}`;
+  }
+
+  private async issuePasswordProof(userId: string, identifier: string, ip?: string) {
+    await this.redisService.setJson(
+      this.passwordProofKey(userId),
+      { user_id: userId, identifier: this.normalizeOtpIdentifier(identifier), ip: ip || null, at: Date.now() },
+      this.OTP_TTL_SECONDS,
+    );
+  }
+
+  private async issuePasskeyBootstrapProof(userId: string) {
+    await this.redisService.setJson(
+      this.passkeyBootstrapProofKey(userId),
+      { user_id: userId, at: Date.now() },
+      15 * 60,
+    ).catch(() => { /* enrolment will ask for a fresh bootstrap login instead */ });
+  }
+
+  /** First passkey enrolment requires the bootstrap proof, never the session alone. */
+  async assertPasskeyBootstrapProof(userId: string) {
+    const proof = await this.redisService.getJson<{ user_id?: string }>(this.passkeyBootstrapProofKey(userId)).catch(() => null);
+    if (!proof || proof.user_id !== userId) {
+      throw new ForbiddenException('passkey_bootstrap_proof_required');
+    }
+  }
+
+  async consumePasskeyBootstrapProof(userId: string) {
+    await this.redisService.del(this.passkeyBootstrapProofKey(userId)).catch(() => {});
+  }
+
   private patientOtpKey(identifier: string) {
     return `auth:otp:patient:${this.normalizeOtpIdentifier(identifier)}`;
   }
@@ -549,7 +587,10 @@ export class AuthService {
     }
 
     const user = await this.userModel.findOne(normalized.includes('@') ? { email: normalized } : { phone: normalized });
-    if (!user || user.active === false) return this.opaqueOtpResponse(normalized);
+    // SEC-1: this bridge is patient-only (mirroring socialLogin). A staff/admin
+    // identifier gets the same opaque answer as an unknown one and no code is
+    // stored or sent, so an e-mailed code can never become an admin session.
+    if (!user || user.active === false || user.role !== UserRole.PATIENT) return this.opaqueOtpResponse(normalized);
 
     this.events.emit('auth.otp_requested', { user_id: user.id, purpose: 'login', channel: normalized.includes('@') ? 'email' : 'phone' });
     const code = require('crypto').randomInt(100000, 1000000).toString();
@@ -611,6 +652,13 @@ export class AuthService {
 
     await this.redisService.del(key);
     await this.redisService.del(`ratelimit:${this.patientOtpVerifyRateKey(normalized)}`);
+    // SEC-1: defence in depth at the mint point — even a live entry naming a
+    // non-patient account (issued before this guard, or by another path) must
+    // not become an exchange token. The answer stays the opaque otp_invalid.
+    const account = await this.userModel.findOne({ id: entry.user_id });
+    if (!account || account.active === false || account.role !== UserRole.PATIENT) {
+      throw new UnauthorizedException({ message: 'otp_invalid', code: 'otp_invalid', statusCode: HttpStatus.UNAUTHORIZED });
+    }
     const exchangeToken = require('crypto').randomBytes(32).toString('base64url');
     await this.redisService.setJson(
       this.patientExchangeKey(exchangeToken),
@@ -639,7 +687,8 @@ export class AuthService {
     }
     await this.redisService.del(key);
     const user = await this.userModel.findOne({ id: entry.user_id });
-    if (!user || user.active === false) {
+    // SEC-1: patient-only bridge — a non-patient account never gets a session here.
+    if (!user || user.active === false || user.role !== UserRole.PATIENT) {
       throw new UnauthorizedException({ message: 'exchange_token_invalid', code: 'exchange_token_invalid', statusCode: HttpStatus.UNAUTHORIZED });
     }
     const tokens = await this.signToken(user, entry.device_id || undefined);
@@ -978,6 +1027,11 @@ export class AuthService {
       if (this.deviceTrust && ctx?.deviceToken) {
         const trusted = await this.deviceTrust.validate(u.id, ctx.deviceToken, ctx.ip);
         if (trusted) {
+          // SEC-1: password + trusted device is a bootstrap-grade proof for
+          // first passkey enrolment when no credential exists yet.
+          if (this.passkeys && (await this.passkeys.countCredentials(u.id).catch(() => -1)) === 0) {
+            await this.issuePasskeyBootstrapProof(u.id);
+          }
           u.last_login_at = new Date();
           await u.save();
           this.events.emit(EVENTS.USER_LOGGED_IN, { user_id: u.id, role: u.role, method: 'trusted_device' });
@@ -1003,6 +1057,10 @@ export class AuthService {
           // After the first key exists, OTP is never offered again.
           const contact = this.otpContact(u, identifier);
           await this.sendOtp(contact);
+          // SEC-1: verify2fa must prove the password step happened in THIS
+          // login attempt — a code requested through the public send-otp
+          // route alone can no longer complete admin sign-in.
+          await this.issuePasswordProof(u.id, contact, ctx?.ip);
           return {
             requires_2fa: true,
             identifier: contact,
@@ -1041,7 +1099,35 @@ export class AuthService {
     const isEmail = identifier.includes('@');
     const query = isEmail ? { email: identifier.trim().toLowerCase() } : { phone: identifier };
     const u = await this.userModel.findOne(query);
-    if (!u) throw new UnauthorizedException('User not found');
+    if (!u) throw new UnauthorizedException('Invalid credentials');
+    if (u.active === false) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('Account disabled');
+    }
+    // SEC-1: this door exists only for the admin bootstrap. An enrolled admin
+    // must use the passkey (login() never offers OTP again once a key exists),
+    // and a bootstrap admin must present the password proof login() left —
+    // an OTP code by itself, however obtained, mints no admin session.
+    if (u.role !== UserRole.SUPER_ADMIN && u.role !== UserRole.ADMIN) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (!this.passkeys) throw new UnauthorizedException('passkey_not_available');
+    if ((await this.passkeys.countCredentials(u.id)) > 0) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('passkey_required');
+    }
+    const proof = await this.redisService.getJson<{ user_id?: string; identifier?: string; ip?: string | null }>(
+      this.passwordProofKey(u.id),
+    ).catch(() => null);
+    const contact = this.otpContact(u, identifier);
+    const identifierMatches = !!proof?.identifier
+      && (proof.identifier === this.normalizeOtpIdentifier(identifier)
+        || proof.identifier === this.normalizeOtpIdentifier(contact));
+    const ipMatches = !proof?.ip || proof.ip === (ctx?.ip || null);
+    if (!proof || proof.user_id !== u.id || !identifierMatches || !ipMatches) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('password_proof_required');
+    }
 
     // Verify using the same identifier that received the OTP during login.
     // Login may be initiated with email while the OTP is sent to the user's phone
@@ -1052,6 +1138,10 @@ export class AuthService {
       await this.adminLoginAlert(u, false, ctx); // C5: failed OTP (admin only alerts)
       throw e;
     }
+    // The password proof is single-use, and this bootstrap session may enrol
+    // the first passkey for the next 15 minutes (SEC-1).
+    await this.redisService.del(this.passwordProofKey(u.id)).catch(() => {});
+    await this.issuePasskeyBootstrapProof(u.id);
     await this.adminSession?.touch(u.id); // C5
     await this.adminLoginAlert(u, true, ctx); // C5
 
