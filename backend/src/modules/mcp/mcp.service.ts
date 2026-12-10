@@ -7,6 +7,77 @@ import { LocationService } from '../location/location.service';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { AGENT_TOOL_SCOPES, issuer, mcpHost } from '../agent-oauth/agent-oauth.constants';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { resolveMedicinePublicDto, productLocaleToDb, textLanguage, PUBLIC_CATALOG_LOCALES } from '../medicines/med-i18n';
+
+/** The six product locales the public catalogue is published in (Filipino is stored as `tl`). */
+export const MCP_LOCALES = PUBLIC_CATALOG_LOCALES;
+export type McpLocale = (typeof MCP_LOCALES)[number];
+
+/** A caller locale we actually publish in; anything else (or a missing value) keeps the historical Arabic default. */
+export function normalizeMcpLocale(value: unknown): McpLocale {
+  return (MCP_LOCALES as readonly string[]).includes(String(value)) ? (String(value) as McpLocale) : 'ar';
+}
+
+const LOCALE_ARG = {
+  type: 'string', enum: [...MCP_LOCALES], default: 'ar',
+  description: "Language for names, leaflet text and the canonical URL. Leaflet sections (uses, warnings, side effects, contraindications) are returned only when they exist in this language — never translated or borrowed from another language; absent text is null.",
+};
+
+/**
+ * Contraindications, strict per language (owner rule: leaflets exist in Arabic and English; text is
+ * returned only in the requested language when it exists there, else null — never a fabricated
+ * translation). The public DTO does not carry this field yet (a sibling slice surfaces it there), so
+ * MCP reads the schema columns read-only: `contraindications_ar`/`contraindications_en`, plus a
+ * `translations[lang].contraindications` entry when the catalogue really has one. The ar/en slots are
+ * letter-checked like the DTO's strict sections, so an English leaflet filed in the Arabic column is
+ * not passed off as Arabic.
+ */
+export function strictContraindications(med: Record<string, any>, locale: McpLocale): string[] | null {
+  const db = productLocaleToDb(locale);
+  const raw = db === 'ar' || db === 'en'
+    ? (med?.[`contraindications_${db}`] ?? med?.translations?.[db]?.contraindications)
+    : med?.translations?.[db]?.contraindications;
+  const items = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/\n|•/) : [])
+    .map((v: unknown) => String(v ?? '').replace(/^[\s\-–—*·]+/, '').trim())
+    .filter(Boolean);
+  if (!items.length) return null;
+  if ((locale === 'ar' || locale === 'en') && textLanguage(items.join(' '), locale) !== locale) return null;
+  return items;
+}
+
+/**
+ * One medicine as an anonymous agent may cite it, in one locale. Name, image, price, ingredient and
+ * the leaflet sections come from the same strict per-locale public DTO the product page uses
+ * (resolveMedicinePublicDto): names fall back with `fallback_langs` marking the real language,
+ * leaflet text is present only in the requested language. Anything the record does not have is
+ * null, never invented. The canonical URL is the real product page, `/{locale}/p/{slug}`.
+ */
+export function mcpMedicineView(med: Record<string, any>, locale: McpLocale) {
+  const dto = resolveMedicinePublicDto(med, locale);
+  const slug = dto.slug || med?.slug || med?.id;
+  const listOrNull = (v: string[]) => (v.length ? v : null);
+  return {
+    id: med?.id ?? dto.id ?? null,
+    slug,
+    name: dto.name || med?.name_ar || med?.name_en || null,
+    ...(Object.keys(dto.fallback_langs).length ? { fallback_langs: dto.fallback_langs } : {}),
+    image: dto.image,
+    price: typeof med?.price === 'number' && Number.isFinite(med.price) ? med.price : null,
+    currency: DEFAULT_CURRENCY,
+    requires_prescription: !!med?.requires_prescription,
+    active_ingredient: dto.active_ingredient,
+    form: dto.form,
+    strength: dto.strength,
+    indications: listOrNull(dto.indications),
+    uses: listOrNull(dto.indications),
+    warnings: listOrNull(dto.warnings),
+    side_effects: listOrNull(dto.side_effects),
+    contraindications: strictContraindications(med, locale),
+    last_reviewed: dto.last_reviewed,
+    canonical_url: `https://nabd.plus/${locale}/p/${encodeURIComponent(String(slug))}`,
+    deep_link: `nabdplus://p/${encodeURIComponent(String(slug))}`,
+  };
+}
 
 export interface McpToolDefinition {
   name: string;
@@ -110,7 +181,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'search_entities',
     description:
-      'Search verified healthcare entities (doctors, medicines, clinics, hospitals, medical conditions) in Saudi Arabia with canonical URLs and deep links.',
+      'Search verified healthcare entities (doctors, medicines, clinics, hospitals, labs, radiology, nursing) in Saudi Arabia with canonical URLs and deep links. Medicine results carry image, price, active ingredient and the leaflet sections (uses, warnings, side effects, contraindications) when they exist in the requested locale; absent leaflet text is null, never translated.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -119,20 +190,20 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         location: { type: 'string', description: 'City or district (e.g. Riyadh, Jeddah, Al Olaya)' },
         insurance: { type: 'string', description: 'Insurance provider name (e.g. Bupa, Tawuniya, Medgulf)' },
         service_mode: { type: 'string', enum: ['clinic', 'home', 'video', 'delivery'], description: 'Service mode' },
-        locale: { type: 'string', enum: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'], default: 'ar' },
+        locale: LOCALE_ARG,
       },
       required: ['query'],
     },
   },
   {
     name: 'get_entity_detail',
-    description: 'Get verified healthcare entity details including relationships, pricing, and accepted insurance.',
+    description: 'Get verified healthcare entity details including relationships and pricing. For a medicine: localized name (fallback_langs marks a name shown in another language), image, price, active ingredient, form, strength, uses, warnings, side effects, contraindications and last_reviewed — leaflet text only in the requested locale, null when the record has none there — plus alternatives and the canonical product page /{locale}/p/{slug}.',
     inputSchema: {
       type: 'object',
       properties: {
         entity_type: { type: 'string', enum: ['medicine', 'doctor', 'facility', 'condition', 'lab', 'nursing', 'radiology'], description: 'Entity type' },
         slug_or_id: { type: 'string', description: 'Slug or unique identifier of the entity' },
-        locale: { type: 'string', enum: ['ar', 'en'], default: 'ar' },
+        locale: LOCALE_ARG,
       },
       required: ['entity_type', 'slug_or_id'],
     },
@@ -145,7 +216,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       type: 'object',
       properties: {
         medicine_slug_or_id: { type: 'string', description: 'Medicine slug, SKU, or ID' },
-        locale: { type: 'string', enum: ['ar', 'en'], default: 'ar' },
+        locale: LOCALE_ARG,
       },
       required: ['medicine_slug_or_id'],
     },
@@ -198,12 +269,13 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'search_medicines',
-    description: 'Search official pharmacy catalog for medicines by name, brand, or active ingredient.',
+    description: 'Search the official pharmacy catalogue (public, indexable, medically approved medicines only) by name, brand, or active ingredient. Each result carries the localized name, image, price, active ingredient, prescription flag, last_reviewed and the leaflet sections (uses, warnings, side effects, contraindications) when they exist in the requested locale — absent leaflet text is null, never translated — with the canonical product page /{locale}/p/{slug}. Omitting locale keeps the historical Arabic name and /ar/ URL.',
     inputSchema: {
       type: 'object',
       properties: {
         query: { type: 'string', description: 'Medicine name or active ingredient' },
-        limit: { type: 'number', default: 10 },
+        limit: { type: 'number', default: 10, description: 'Maximum results (1-50)' },
+        locale: LOCALE_ARG,
       },
       required: ['query'],
     },
@@ -531,30 +603,39 @@ export class McpService {
     };
   }
 
-  private async toolSearchMedicines(args: Record<string, any>) {
-    const { query, limit = 10 } = args;
+  /** Governance gate every anonymous medicine read shares: public + indexable + medically approved, never deleted or inactive. */
+  private static readonly PUBLIC_MEDICINE_GATE = {
+    is_deleted: { $ne: true },
+    active: { $ne: false },
+    public_eligibility: true,
+    indexing_eligibility: true,
+    medical_review_status: 'approved',
+  };
+
+  /** Approved catalogue medicines matching a text (name in any published language, or active ingredient). */
+  private async searchMedicineRows(query: string, limit: number) {
     const regex = new RegExp(String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const meds = await this.connection.collection(CATALOG_COLLECTIONS.medicines).find({
-      $or: [{ name_ar: regex }, { name_en: regex }, { active_ingredient: regex }],
-      is_deleted: { $ne: true },
-      active: { $ne: false },
-      public_eligibility: true,
-      indexing_eligibility: true,
-      medical_review_status: 'approved',
+    return this.connection.collection(CATALOG_COLLECTIONS.medicines).find({
+      $or: [
+        { name_ar: regex }, { name_en: regex }, { active_ingredient: regex },
+        { 'translations.ur.name': regex }, { 'translations.hi.name': regex },
+        { 'translations.bn.name': regex }, { 'translations.tl.name': regex },
+      ],
+      ...McpService.PUBLIC_MEDICINE_GATE,
     }).limit(limit).toArray();
+  }
+
+  private async toolSearchMedicines(args: Record<string, any>) {
+    const { query } = args;
+    // Backward compatible: no locale = the historical Arabic name and /ar/ canonical URL.
+    const locale = normalizeMcpLocale(args.locale);
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(args.limit)) || 10));
+    const meds = await this.searchMedicineRows(String(query ?? ''), limit);
 
     return {
       total: meds.length,
-      items: meds.map((m: any) => ({
-        id: m.id,
-        name: m.name_ar || m.name_en,
-        price: m.price,
-        currency: DEFAULT_CURRENCY,
-        requires_prescription: !!m.requires_prescription,
-        active_ingredient: m.active_ingredient,
-        canonical_url: `https://nabd.plus/ar/p/${m.slug || m.id}`,
-        deep_link: `nabdplus://p/${m.slug || m.id}`,
-      })),
+      locale,
+      items: meds.map((m: any) => mcpMedicineView(m, locale)),
     };
   }
 
@@ -670,7 +751,8 @@ export class McpService {
   }
 
   private async toolSearchEntities(args: Record<string, any>) {
-    const { query, entity_type, location, insurance, service_mode, locale = 'ar' } = args;
+    const { query, entity_type, location, insurance, service_mode } = args;
+    const locale = normalizeMcpLocale(args.locale);
 
     // 1. Extract intent using Batch 1 SearchIntentService
     const intent = await this.searchIntentService.extractIntent(query, locale);
@@ -681,7 +763,8 @@ export class McpService {
     const resolvedInsurance = insurance || intent.insurance;
 
     const serviceKind = (['lab', 'radiology', 'nursing'] as const).find((k) => k === entity_type);
-    const exploreResult = serviceKind
+    const medicineOnly = entity_type === 'medicine';
+    const exploreResult = serviceKind || medicineOnly
       ? { doctors: [], facilities: [] }
       : await this.entityGraphService.explore({
         specialty: resolvedSpecialty,
@@ -719,6 +802,13 @@ export class McpService {
       });
     }
 
+    // Medicines of the approved catalogue, under the same governance gate as search_medicines.
+    // entity_type=medicine returns medicines only; an unfiltered search adds a few after doctors/facilities.
+    if (medicineOnly || !entity_type || entity_type === 'all') {
+      const meds = await this.searchMedicineRows(String(query || ''), medicineOnly ? 20 : 3);
+      for (const m of meds) results.push({ entity_type: 'medicine', ...mcpMedicineView(m, locale) });
+    }
+
     // Lab tests, radiology scans and nursing services of the approved catalogue (also the ones no provider offers yet: the page offers "notify me").
     const kinds = serviceKind ? [serviceKind] : (!entity_type || entity_type === 'all' ? (['lab', 'radiology', 'nursing'] as const) : []);
     const citySlug = /^[a-z][a-z-]*$/i.test(String(location || '')) ? String(location).toLowerCase() : 'riyadh';
@@ -738,18 +828,40 @@ export class McpService {
   }
 
   private async toolGetEntityDetail(args: Record<string, any>) {
-    const { entity_type, slug_or_id, locale = 'ar' } = args;
+    const { entity_type, slug_or_id } = args;
+    const locale = normalizeMcpLocale(args.locale);
     const related = await this.entityGraphService.getRelated(entity_type, slug_or_id);
+
+    if (entity_type === 'medicine') {
+      // The product page is /{locale}/p/{slug} (never /medicine/{slug}). Enrich the graph entity
+      // with the citable medicine fields from the governed catalogue row; when that row is not
+      // indexable the graph entity still answers, with the corrected canonical URL.
+      const med: any = await this.connection.collection(CATALOG_COLLECTIONS.medicines).findOne({
+        $or: [{ slug: slug_or_id }, { id: slug_or_id }, { sku: Number(slug_or_id) || -1 }],
+        ...McpService.PUBLIC_MEDICINE_GATE,
+      });
+      const slug = related.entity?.slug || med?.slug || slug_or_id;
+      const view = med ? mcpMedicineView(med, locale) : null;
+      return {
+        ...related,
+        entity: { ...related.entity, ...(view ?? {}), slug },
+        locale,
+        canonical_url: view?.canonical_url ?? `https://nabd.plus/${locale}/p/${encodeURIComponent(String(slug))}`,
+        deep_link: view?.deep_link ?? `nabdplus://p/${encodeURIComponent(String(slug))}`,
+      };
+    }
 
     return {
       ...related,
+      locale,
       canonical_url: `https://nabd.plus/${locale}/${entity_type}/${slug_or_id}`,
       deep_link: `nabdplus://${entity_type}/${slug_or_id}`,
     };
   }
 
   private async toolFindAlternatives(args: Record<string, any>) {
-    const { medicine_slug_or_id, locale = 'ar' } = args;
+    const { medicine_slug_or_id } = args;
+    const locale = normalizeMcpLocale(args.locale);
     const related = await this.entityGraphService.getRelated('medicine', medicine_slug_or_id);
 
     return {
@@ -758,6 +870,8 @@ export class McpService {
       alternatives_count: related.relationships?.alternatives?.length || 0,
       alternatives: (related.relationships?.alternatives || []).map((alt: any) => ({
         ...alt,
+        name: locale === 'ar' ? (alt.name_ar || alt.name_en) : (alt.name_en || alt.name_ar),
+        image: alt.image ?? null,
         canonical_url: `https://nabd.plus/${locale}/p/${alt.slug}`,
         deep_link: `nabdplus://p/${alt.slug}`,
       })),
