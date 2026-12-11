@@ -45,6 +45,15 @@ export function planImport(existing: ExistingRow[], extract: Extract): Plan {
   const regions = new Set(existing.filter((r) => r.type === 'region').map((r) => r.code));
   const taken = new Set(existing.map((r) => r.code));
   for (const n of extract.new_cities ?? []) {
+    // Idempotent re-plan: a new city that is already there under the same
+    // names is the applied result of this extract, not a rejection. A taken
+    // code under different names is still refused below.
+    const already = cities.get(n.code);
+    if (
+      already &&
+      normalizeDistrictName(already.name_ar) === normalizeDistrictName(n.name_ar ?? '') &&
+      normalizeDistrictName(already.name_en) === normalizeDistrictName(n.name_en ?? '')
+    ) continue;
     const bad = !/^sa-[a-z0-9]+(-[a-z0-9]+)*$/.test(n.code ?? '') || taken.has(n.code) ? 'new_city_code'
       : !n.name_ar?.trim() || !n.name_en?.trim() ? 'name_required'
       : !regions.has(n.region_code) ? 'unknown_region'

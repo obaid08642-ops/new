@@ -345,12 +345,12 @@ export default function ProviderModeration() {
           <h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
           <p className="text-gray-500 mt-1">مركز التحقق من الوثائق ومعاينة التعديلات الحيوية</p>
         </div>
-        <a href="/api/admin/admin/providers/export?status=pending" className="self-center rounded-lg border border-teal-700 px-4 py-2 font-bold text-teal-800 bg-white">تصدير CSV</a>
+        <a href="/api/admin/admin/providers/export?status=pending" className="nabd-btn-outline self-center px-4 py-2 font-bold">تصدير CSV</a>
         <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">
-          <button className={`px-6 py-2 font-bold ${activeTab === 'onboarding' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => { setActiveTab('onboarding'); setSelectedDelta(null); }}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'onboarding' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => { setActiveTab('onboarding'); setSelectedDelta(null); }}>
             توثيق التسجيل (Onboarding)
           </button>
-          <button className={`px-6 py-2 font-bold ${activeTab === 'deltas' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => { setActiveTab('deltas'); setSelectedProvider(null); }}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'deltas' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => { setActiveTab('deltas'); setSelectedProvider(null); }}>
             تعديلات الحسابات (Delta Mutations)
           </button>
         </div>
@@ -414,35 +414,35 @@ export default function ProviderModeration() {
               </div>
 
               <div className="p-6 border-t border-gray-200 bg-slate-50 flex flex-wrap gap-4">
-                <button onClick={() => openApprove(selectedProvider)} className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                <button onClick={() => openApprove(selectedProvider)} className="nabd-btn-primary flex-1 font-bold py-3 text-lg">
                   Approve Provider (اعتماد)
                 </button>
-                <button onClick={() => handleDecision(selectedProvider.id, 'request-changes')} className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-3 rounded-lg shadow-sm border border-amber-200 transition text-lg">
+                <button onClick={() => handleDecision(selectedProvider.id, 'request-changes')} className="nabd-btn-warning-outline flex-1 font-bold py-3 text-lg">
                   Request changes (طلب تعديلات)
                 </button>
-                <button onClick={() => handleDecision(selectedProvider.id, 'reject')} className="flex-1 bg-white hover:bg-red-50 text-red-700 font-bold py-3 rounded-lg shadow-sm border border-red-300 transition text-lg">
+                <button onClick={() => handleDecision(selectedProvider.id, 'reject')} className="nabd-btn-danger-outline flex-1 font-bold py-3 text-lg">
                   Reject (رفض)
                 </button>
-                <button onClick={() => handleReactivate(selectedProvider.id)} className="flex-1 bg-green-100 hover:bg-green-200 text-green-700 font-bold py-3 rounded-lg shadow-sm border border-green-200 transition text-lg">
+                <button onClick={() => handleReactivate(selectedProvider.id)} className="nabd-btn-success-outline flex-1 font-bold py-3 text-lg">
                   Reactivate (إعادة تفعيل)
                 </button>
-                <button onClick={() => handleSuspend(selectedProvider.id)} className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                <button onClick={() => handleSuspend(selectedProvider.id)} className="nabd-btn-danger flex-1 font-bold py-3 text-lg">
                   Suspend (إيقاف)
                 </button>
                 {['pending', 'under_review'].includes(String(providerDetail?.bank?.review_status)) && (
-                  <button onClick={() => handleApproveBank(selectedProvider.id)} disabled={bankBusy} className="flex-1 bg-white hover:bg-slate-100 text-slate-700 font-bold py-3 rounded-lg shadow-sm border border-slate-300 transition text-lg disabled:opacity-50">
+                  <button onClick={() => handleApproveBank(selectedProvider.id)} disabled={bankBusy} className="nabd-btn-secondary flex-1 font-bold py-3 text-lg disabled:opacity-50">
                     Approve bank account (اعتماد الحساب البنكي)
                   </button>
                 )}
                 {['pending', 'under_review'].includes(String(providerDetail?.bank?.review_status)) && (
-                  <button onClick={() => setBankRejectOpen((v) => !v)} disabled={bankBusy} className="flex-1 bg-white hover:bg-red-50 text-red-700 font-bold py-3 rounded-lg shadow-sm border border-red-300 transition text-lg disabled:opacity-50">
+                  <button onClick={() => setBankRejectOpen((v) => !v)} disabled={bankBusy} className="nabd-btn-danger-outline flex-1 font-bold py-3 text-lg disabled:opacity-50">
                     Reject bank account (رفض الحساب البنكي)
                   </button>
                 )}
                 {bankRejectOpen && (
                   <div className="w-full flex flex-col gap-2">
                     <textarea value={bankReason} onChange={(e) => setBankReason(e.target.value)} maxLength={500} rows={2} placeholder="سبب الرفض (يظهر لمقدم الخدمة)" className="w-full border rounded-lg p-2" />
-                    <button onClick={() => handleRejectBank(selectedProvider.id)} disabled={bankBusy || !bankReason.trim()} className="bg-red-600 text-white font-bold py-2 rounded-lg disabled:opacity-50">تأكيد الرفض</button>
+                    <button onClick={() => handleRejectBank(selectedProvider.id)} disabled={bankBusy || !bankReason.trim()} className="nabd-btn-danger font-bold py-2 disabled:opacity-50">تأكيد الرفض</button>
                   </div>
                 )}
               </div>
@@ -498,10 +498,10 @@ export default function ProviderModeration() {
               </div>
 
               <div className="p-6 border-t border-gray-200 bg-white flex gap-4">
-                <button onClick={() => handleCommitDelta(selectedDelta.id)} className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                <button onClick={() => handleCommitDelta(selectedDelta.id)} className="nabd-btn-warning flex-1 font-bold py-3 text-lg">
                   تأكيد واعتماد التعديلات
                 </button>
-                <button onClick={() => handleRejectDelta(selectedDelta.id)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-lg shadow-sm border border-gray-300 transition text-lg">
+                <button onClick={() => handleRejectDelta(selectedDelta.id)} className="nabd-btn-secondary flex-1 font-bold py-3 text-lg">
                   رفض التعديلات
                 </button>
               </div>

@@ -11,7 +11,7 @@ import { JwtAuthGuard, SelfService } from '../../common/auth.guard';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { HomeCareSvc } from './home-care.service';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
-import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { nearestFirst } from '../provider/services/nearest-first';
 
@@ -64,6 +64,7 @@ export class PatientHomeCareController {
     @Query('limit') limit?: string,
     @Query('page') page?: string,
     @Query('sort') sort?: string,
+    @Query('market') market?: string,
   ) {
     const filter: Record<string, any> = { is_active: { $ne: false }, kind: { $ne: 'package' } };
     const text = (q || '').trim().slice(0, 100);
@@ -84,7 +85,11 @@ export class PatientHomeCareController {
       if (Number.isFinite(min)) filter.price.$gte = min;
       if (Number.isFinite(max)) filter.price.$lte = max;
     }
-    applyCatalogueMarketScope(filter, await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service'));
+    const gate = await catalogueListGate(this.conn.db as never, market);
+    if (gate.state === 'closed') return { data: [], page: 1, limit: 50, total: 0 };
+    applyCatalogueMarketScope(filter, gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'nursing_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service'));
     const pageNum = Math.max(parseInt(page || '1', 10) || 1, 1);
     const limitNum = Math.min(Math.max(parseInt(limit || '50', 10) || 50, 1), 200);
 

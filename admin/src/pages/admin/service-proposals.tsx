@@ -106,7 +106,7 @@ export default function ServiceProposalsPage() {
             <h1 className="text-2xl font-bold md:text-3xl">اقتراحات المزودين</h1>
             <p className="mt-1 text-sm text-slate-500">تحاليل وأشعة وحزم جديدة، وتعديلات الأسعار، وأصناف الصيدليات الجديدة.</p>
           </div>
-          <button onClick={() => void load()} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold">تحديث</button>
+          <button onClick={() => void load()} className="nabd-btn-secondary px-4 py-2 text-sm font-bold">تحديث</button>
         </header>
         {error ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">{error}</p> : null}
         <datalist id="lab-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
@@ -135,8 +135,8 @@ export default function ServiceProposalsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <input aria-label="سبب الرفض أو ملاحظة" placeholder="سبب الرفض أو ملاحظة" value={notes[p.id] || ''} maxLength={500}
                     onChange={(e) => setNotes((n) => ({ ...n, [p.id]: e.target.value }))} className="min-h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm" />
-                  <button onClick={() => void decide(p, 'approved')} disabled={busy === p.id} className="min-h-11 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white disabled:opacity-50">اعتماد</button>
-                  <button onClick={() => void decide(p, 'rejected')} disabled={busy === p.id} className="min-h-11 rounded-lg border border-rose-300 px-4 text-sm font-bold text-rose-700 disabled:opacity-50">رفض</button>
+                  <button onClick={() => void decide(p, 'approved')} disabled={busy === p.id} className="nabd-btn-success min-h-11 px-4 text-sm font-bold disabled:opacity-50">اعتماد</button>
+                  <button onClick={() => void decide(p, 'rejected')} disabled={busy === p.id} className="nabd-btn-danger-outline min-h-11 px-4 text-sm font-bold disabled:opacity-50">رفض</button>
                 </div>
                 ) : null}
               </li>

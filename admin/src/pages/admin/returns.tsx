@@ -90,7 +90,7 @@ export default function ReturnsAdminPage() {
           <div className="flex gap-2" role="group" aria-label="تصفية الطلبات">
             {['processing', 'completed', 'rejected'].map((value) => (
               <button key={value} type="button" onClick={() => setStatus(value)} aria-pressed={status === value}
-                className={`rounded-lg border px-3 py-2 text-sm ${status === value ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+                className={`px-3 py-2 text-sm ${status === value ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
                 {statusLabels[value]}
               </button>
             ))}
@@ -124,9 +124,9 @@ export default function ReturnsAdminPage() {
                   </div>
                   {status === 'processing' && canDecide && <div className="mt-4 flex gap-2 border-t pt-3">
                     <button type="button" disabled={workingId === row.id} onClick={() => void decide(row, 'approved')}
-                      className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">اعتماد الاسترداد</button>
+                      className="nabd-btn-primary px-4 py-2 text-sm font-semibold disabled:opacity-50">اعتماد الاسترداد</button>
                     <button type="button" disabled={workingId === row.id} onClick={() => void decide(row, 'rejected')}
-                      className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-50">رفض الطلب</button>
+                      className="nabd-btn-danger-outline px-4 py-2 text-sm font-semibold disabled:opacity-50">رفض الطلب</button>
                   </div>}
                 </article>
               ))}

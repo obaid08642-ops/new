@@ -31,8 +31,10 @@ export class LabsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('sort') sort?: string,
+    @Query('market') market?: string,
   ) {
     return this.svc.list({
+      market,
       sort,
       // with `page` the answer is { data, total, page, limit, total_pages }; without it, the array as before
       page: page !== undefined ? Number(page) : undefined,
@@ -51,11 +53,11 @@ export class LabsController {
 
   @PublicCache(120, ['catalog', 'labs'])
   @Public() @Get('packages')
-  packages() { return this.svc.list({ packages_only: true }); }
+  packages(@Query('market') market?: string) { return this.svc.list({ packages_only: true, market }); }
 
   @PublicCache(120, ['catalog', 'labs'])
   @Public() @Get('categories')
-  categories() { return this.svc.categoryCounts(); }
+  categories(@Query('market') market?: string) { return this.svc.categoryCounts(market); }
 
   @PublicCache(120, ['catalog', 'labs'])
   @Public() @Get('services/:id')
@@ -176,7 +178,6 @@ export class LabsController {
     return this.svc.reassign(id, user);
   }
 
-  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -212,7 +213,6 @@ export class LabsController {
   }
 
   // --- Admin Catalog CRUD ---
-  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')

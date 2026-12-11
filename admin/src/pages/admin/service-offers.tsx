@@ -34,7 +34,7 @@ export default function ServiceOffersPage() {
       <p className="text-sm opacity-70 mb-4">ما يعرضه كل مزود من الخدمات المعتمدة، وأين يقدمها، وهل يقبل التأمين، وبأي سعر. المزود يضبط عروضه بنفسه من تطبيقه.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="نوع الخدمة">
         {OFFER_VERTICALS.map((v) => (
-          <button key={v.key} onClick={() => setVertical(v.key)} aria-pressed={vertical === v.key} className={`px-3 py-1 rounded-lg border ${vertical === v.key ? 'border-4 font-bold' : ''}`}>{v.label}</button>
+          <button key={v.key} onClick={() => setVertical(v.key)} aria-pressed={vertical === v.key} className={`px-3 py-1 ${vertical === v.key ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>{v.label}</button>
         ))}
       </div>
       <div className="flex flex-wrap gap-3 items-center mb-4">
@@ -43,7 +43,7 @@ export default function ServiceOffersPage() {
         <label className="flex items-center gap-2"><input type="checkbox" checked={offeredOnly} onChange={(e) => setOfferedOnly(e.target.checked)} />المعروضة فقط</label>
       </div>
       {failed ? (
-        <div><p className="mb-2">تعذر تحميل العروض</p><button onClick={() => load(vertical, providerId)} className="px-4 py-2 rounded-lg border font-bold">إعادة المحاولة</button></div>
+        <div><p className="mb-2">تعذر تحميل العروض</p><button onClick={() => load(vertical, providerId)} className="nabd-btn-secondary px-4 py-2 font-bold">إعادة المحاولة</button></div>
       ) : view === null ? (
         <p>جارٍ التحميل…</p>
       ) : rows.length === 0 ? (

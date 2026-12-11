@@ -274,7 +274,7 @@ export default function UsersManagementPage() {
           </select>
           <a
             href={(() => { const params = new URLSearchParams(); if (roleFilter) params.set('role', roleFilter); if (searchTerm.trim()) params.set('q', searchTerm.trim()); const qs = params.toString(); return `/api/admin/admin/users/export${qs ? `?${qs}` : ''}`; })()}
-            className="border border-teal-700 text-teal-800 rounded px-4 py-2 bg-white font-bold"
+            className="nabd-btn-outline px-4 py-2 font-bold"
           >
             تصدير CSV
           </a>
@@ -409,8 +409,8 @@ export default function UsersManagementPage() {
                 <span className="ms-3 text-xs bg-slate-700 px-2 py-1 rounded">{ROLE_LABELS[String(viewUser.role || 'patient').toLowerCase()] || viewUser.role}</span>
               </h2>
               <div className="flex items-center gap-2">
-                <button onClick={() => setViewUser(null)} className="bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold px-4 py-2 rounded-lg">← عودة لإدارة المستخدمين</button>
-                <button onClick={() => setViewUser(null)} className="bg-red-600 hover:bg-red-500 text-white text-sm font-bold px-4 py-2 rounded-lg">× خروج</button>
+                <button onClick={() => setViewUser(null)} className="nabd-btn-ink text-sm font-bold px-4 py-2">← عودة لإدارة المستخدمين</button>
+                <button onClick={() => setViewUser(null)} className="nabd-btn-danger text-sm font-bold px-4 py-2">× خروج</button>
               </div>
             </div>
             <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -424,7 +424,7 @@ export default function UsersManagementPage() {
                     <div className="flex gap-1">
                       {[{ d: 7, l: '٧ أيام' }, { d: 30, l: '٣٠ يوم' }, { d: 90, l: '٩٠ يوم' }, { d: 0, l: 'كل الفترات' }].map(p => (
                         <button key={p.d} onClick={() => reloadActivity(p.d)}
-                          className={`text-xs px-2 py-1 rounded font-bold ${activityDays === p.d ? 'bg-teal-500 text-white' : 'bg-slate-600 text-slate-200 hover:bg-slate-500'}`}>
+                          className={`text-xs px-2 py-1 font-bold ${activityDays === p.d ? 'nabd-btn-primary' : 'nabd-btn-ink'}`}>
                           {p.l}
                         </button>
                       ))}
@@ -529,14 +529,14 @@ export default function UsersManagementPage() {
                   <div className="sticky top-[72px] z-10 flex flex-wrap items-center gap-2 bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
                     <span className="text-sm font-bold text-gray-500 me-2">إجراءات الاعتماد:</span>
                     <button onClick={() => handleProviderAction('approve')} disabled={!!actionBusy}
-                      className="bg-green-600 hover:bg-green-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">✓ اعتماد</button>
+                      className="nabd-btn-success text-sm font-bold px-5 py-2 disabled:opacity-50">✓ اعتماد</button>
                     <button onClick={() => handleProviderAction('reject')} disabled={!!actionBusy}
-                      className="bg-red-600 hover:bg-red-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">× رفض</button>
+                      className="nabd-btn-danger text-sm font-bold px-5 py-2 disabled:opacity-50">× رفض</button>
                     <button onClick={() => handleProviderAction('suspend')} disabled={!!actionBusy}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">⏸ إيقاف / تعليق</button>
+                      className="nabd-btn-warning text-sm font-bold px-5 py-2 disabled:opacity-50">⏸ إيقاف / تعليق</button>
                     {String(providerFile?.account?.status || '').toLowerCase() === 'suspended' && (
                       <button onClick={() => handleProviderAction('reactivate')} disabled={!!actionBusy}
-                        className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">↩ إعادة تفعيل</button>
+                        className="nabd-btn-primary text-sm font-bold px-5 py-2 disabled:opacity-50">↩ إعادة تفعيل</button>
                     )}
                   </div>
                   <ProviderFullDetail detail={providerFile} accountId={providerFile.account?.id || providerFile.onboarding?.account_id} />

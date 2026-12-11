@@ -17,6 +17,7 @@ import { CreateHomeCareCatalogDto, UpdateHomeCareCatalogDto, ApproveCatalogDto, 
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { PublicCache } from '../../common/public-cache.decorator';
+import { applyCatalogueMarketScope, catalogueListGate, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
 @UseGuards(JwtAuthGuard)
 @Controller('nursing')
 @UseInterceptors(StripInternalReviewFieldsInterceptor)
@@ -106,12 +107,19 @@ export class NursingController {
   // 1. SERVICES CATALOG (Pillar 2)
   @PublicCache(120, ['catalog', 'nursing'])
   @Public() @Get('catalog')
-  async getCatalog(@Query('sort') sort?: string) {
-    return this.serviceModel.find({ active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }).sort(catalogueSortSpec(sort)).lean();
+  async getCatalog(@Query('sort') sort?: string, @Query('market') market?: string) {
+    // Same market scope as /home-care/services (was unscoped): ?market= selector, else request
+    // market; an unserved/unknown selector closes the list empty.
+    const gate = await catalogueListGate(this.serviceModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const filter: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(filter, gate.state === 'market'
+      ? await resolveCatalogueSelectorScopeFromDb(this.serviceModel.db as never, 'nursing_service', gate.market_id)
+      : await resolveCatalogueContextScopeFromDb(this.serviceModel.db as never, 'nursing_service'));
+    return this.serviceModel.find(filter).sort(catalogueSortSpec(sort)).lean();
   }
 
   // --- Admin Catalog CRUD (nursing/home-care services) ---
-  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')
   @UseGuards(JwtAuthGuard)

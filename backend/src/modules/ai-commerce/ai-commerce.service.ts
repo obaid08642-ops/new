@@ -8,6 +8,8 @@ import { publicMedicineFilter } from '../medicines/public-medicine-filter';
 import { readQuoteVatRate } from '../../common/quote';
 import { platformVatOf } from '../../common/tax-registration';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 
 export interface ProductFeedQuery {
   page?: number;
@@ -24,6 +26,8 @@ export interface ServiceFeedQuery {
   city?: string;
   insurance?: string;
   locale?: string;
+  /** Explicit market selector (?market=EG): served markets only, else an empty feed. */
+  market?: string;
 }
 
 export interface CheckoutSessionItem {
@@ -123,6 +127,21 @@ export class AiCommerceService {
   async getServiceFeed(query: ServiceFeedQuery) {
     const locale = query.locale || 'ar';
     const city = query.city || 'الرياض';
+    // Market selector (was unscoped: Saudi doctors/facilities answered every
+    // market): explicit ?market=, else the request market; an unserved or
+    // unknown selector closes the feed empty — never the launch catalogue.
+    const gate = await catalogueListGate(this.connection as never, query.market);
+    if (gate.state === 'closed') {
+      return { feed_type: 'ai_service_catalog', spec_version: '1.0.0', total_items: 0, city, items: [] };
+    }
+    const listMarket = catalogueListMarketId(gate);
+    const ctx = currentMarketContext();
+    // Price currency is only claimed when it is known: the launch market's
+    // SAR, or the request context's currency when the selector names the
+    // context market. A SAR price is never relabelled for another market.
+    const priceCurrency = listMarket === CATALOGUE_LAUNCH_MARKET
+      ? DEFAULT_CURRENCY
+      : ctx && ctx.market_id === listMarket ? ctx.currency : null;
 
     const [docCol, facCol] = [
       this.connection.collection('provider_profiles'),
@@ -131,11 +150,11 @@ export class AiCommerceService {
 
     // Only providers the public pages show (entity-graph PUBLIC_DOCTOR / PUBLIC_FACILITY): an unreviewed,
     // suspended or hidden provider is never listed (13-web#6, issue 791).
-    const docFilter: Record<string, any> = { type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } };
+    const docFilter: Record<string, any> = applyStampedMarketFilter({ type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } }, listMarket);
     if (query.specialty) docFilter.specialty = { $eq: String(query.specialty) };
     if (query.city) docFilter.city = { $regex: escapeRegex(String(query.city)), $options: 'i' };
 
-    const facFilter: Record<string, any> = { is_active: true, public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } };
+    const facFilter: Record<string, any> = applyStampedMarketFilter({ is_active: true, public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } }, listMarket);
     if (query.city) facFilter.city = { $regex: escapeRegex(String(query.city)), $options: 'i' };
 
     const [doctors, facilities] = await Promise.all([
@@ -160,9 +179,9 @@ export class AiCommerceService {
         name: locale === 'en' ? (doc.name_en || doc.name_ar) : (doc.name_ar || doc.name_en),
         specialty: doc.specialty,
         city: doc.city,
-        ...(price !== undefined ? { priceRange: `${price} SAR`, price_sar: price } : {}),
+        ...(price !== undefined && priceCurrency ? { priceRange: `${price} ${priceCurrency}`, ...(priceCurrency === 'SAR' ? { price_sar: price } : { price_amount: price, price_currency: priceCurrency }) } : {}),
         acceptedInsurance: insurance(doc.accepted_insurance),
-        url: `https://nabd.plus/${locale}/doctor/${slug}`,
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/doctor/${slug}` } : {}),
         deepLink: `nabdplus://doctor/${slug}`,
       });
     }
@@ -181,7 +200,7 @@ export class AiCommerceService {
         city: fac.city,
         district: fac.district,
         acceptedInsurance: insurance(fac.accepted_insurance),
-        url: `https://nabd.plus/${locale}/facility/${slug}`,
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/facility/${slug}` } : {}),
         deepLink: `nabdplus://facility/${slug}`,
       });
     }

@@ -7,6 +7,7 @@ import { buildSlug } from '../../common/slug.util';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { expectedPublication, CatalogEntityType } from './catalog-publication.service';
+import { resolveProjectionMarketStamp } from '../markets/catalogue/projection-market-stamp';
 
 export type PipelineEntityType =
   | 'doctor'
@@ -515,9 +516,12 @@ export class AutoEntitySeoPipelineService {
     const titleAr = doc.name_ar || doc.name || doc.full_name || 'نبض بلس';
     const titleEn = doc.name_en || doc.name || doc.full_name || 'Nabd Plus';
 
+    const marketStamp = await resolveProjectionMarketStamp(this.conn as never, input.entityType, doc, String(doc.id || doc._id));
     const projection = {
       entity_type: input.entityType,
       entity_id: doc.id || String(doc._id),
+      market_id: marketStamp.market_id,
+      market_ids: marketStamp.market_ids,
       slug,
       source_collection: collection,
       source_updated_at: doc.updatedAt || now,

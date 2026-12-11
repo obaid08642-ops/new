@@ -1,4 +1,6 @@
 import { DEFAULT_CURRENCY } from './market-defaults';
+import { currentMarketContext } from '../modules/markets/market-context';
+import { applyStampedMarketFilter, CATALOGUE_LAUNCH_MARKET } from '../modules/markets/catalogue/catalogue-market-scope';
 /**
  * What providers offer for each catalogue service (owner, 2026-10-28: the patient lists read the CATALOGUE, and every item carries its offers).
  * One reader for the three diagnostics/care verticals, so the lists, the detail pages and the filters agree:
@@ -80,13 +82,21 @@ export const registeredPrice = (map: unknown, ...keys: Array<string | undefined>
 };
 
 /** service id -> its offers (one per provider, the cheapest priced one when a provider holds several rows), cheapest first, unpriced last. */
-export async function loadOffers(db: DbHandle, vertical: Vertical, services: any[]): Promise<Map<string, ServiceOffer[]>> {
+export async function loadOffers(db: DbHandle, vertical: Vertical, services: any[], marketId?: string): Promise<Map<string, ServiceOffer[]>> {
+  // Offers belong to the list's market: another market's providers must not
+  // inflate this market's providers_count/from_price (EG catalogue isolation).
+  // Default is the request market (launch market for context-less reads);
+  // launch-market reads keep unstamped legacy providers, non-launch reads
+  // match the stamp exactly.
+  const market = marketId ?? currentMarketContext()?.market_id ?? CATALOGUE_LAUNCH_MARKET;
   const out = new Map<string, ServiceOffer[]>();
   for (const s of services) out.set(s.id, []);
   if (!services.length) return out;
-  const profiles: any[] = await db.collection('provider_profiles').find({
+  const profileFilter: Record<string, any> = {
     type: { $in: PROVIDER_TYPES[vertical] }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null },
-  }, { projection: { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, home_visit_supported: 1, test_categories: 1, equipment_list: 1, nursing_services: 1, test_home_map: 1, test_insurance_map: 1, scan_insurance_map: 1, test_prices: 1, scan_prices: 1 } }).toArray();
+  };
+  applyStampedMarketFilter(profileFilter, market);
+  const profiles: any[] = await db.collection('provider_profiles').find(profileFilter, { projection: { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, home_visit_supported: 1, test_categories: 1, equipment_list: 1, nursing_services: 1, test_home_map: 1, test_insurance_map: 1, scan_insurance_map: 1, test_prices: 1, scan_prices: 1 } }).toArray();
   if (!profiles.length) return out;
   const accounts = profiles.map((p) => p.account_id);
   const capsColl = CAPABILITY[vertical];
@@ -148,11 +158,11 @@ export function summarize(offers: ServiceOffer[]): OfferSummary {
   };
 }
 
-export interface OfferFilters { home_only?: boolean; insurance?: boolean }
+export interface OfferFilters { home_only?: boolean; insurance?: boolean; market_id?: string }
 
 /** The rows with their offer summary (never the offers themselves: the list stays small), filtered by what providers actually offer. */
 export async function withOfferSummary<T extends { id: string }>(db: DbHandle, vertical: Vertical, rows: T[], filters: OfferFilters = {}): Promise<Array<T & OfferSummary>> {
-  const offers = await loadOffers(db, vertical, rows);
+  const offers = await loadOffers(db, vertical, rows, filters.market_id);
   let out = rows.map((r) => ({ ...r, ...summarize(offers.get(r.id) ?? []) }));
   if (filters.home_only) out = out.filter((r) => r.home_available);
   if (filters.insurance) out = out.filter((r) => r.insurance_accepted);
@@ -160,8 +170,8 @@ export async function withOfferSummary<T extends { id: string }>(db: DbHandle, v
 }
 
 /** One service with its full offers (provider card, price, where, insurance) and the summary. */
-export async function withOffers<T extends { id: string }>(db: DbHandle, vertical: Vertical, row: T): Promise<T & OfferSummary & { offers: ServiceOffer[] }> {
-  const offers = (await loadOffers(db, vertical, [row])).get(row.id) ?? [];
+export async function withOffers<T extends { id: string }>(db: DbHandle, vertical: Vertical, row: T, marketId?: string): Promise<T & OfferSummary & { offers: ServiceOffer[] }> {
+  const offers = (await loadOffers(db, vertical, [row], marketId)).get(row.id) ?? [];
   return { ...row, ...summarize(offers), offers };
 }
 

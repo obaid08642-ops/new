@@ -42,9 +42,12 @@ body {
  * Admin primary stays its teal family (service-teal tokens); danger uses the
  * action gradient tokens. Sizes/padding stay with the caller's utilities —
  * no layout change. Adopted on the shared ConfirmDialog and the two
- * EmptyIcon pages in this slice; remaining inline Tailwind buttons migrate
- * onto these classes in a follow-up sweep. */
-.nabd-btn-primary, .nabd-btn-secondary, .nabd-btn-danger, .nabd-btn-outline, .nabd-btn-ghost {
+ * EmptyIcon pages in icons-3; the inline-button sweep migrated the remaining
+ * inline Tailwind buttons onto these classes. */
+.nabd-btn-primary, .nabd-btn-secondary, .nabd-btn-danger, .nabd-btn-outline, .nabd-btn-ghost,
+.nabd-btn-success, .nabd-btn-info, .nabd-btn-violet, .nabd-btn-warning, .nabd-btn-ink,
+.nabd-btn-danger-outline, .nabd-btn-success-outline, .nabd-btn-info-outline,
+.nabd-btn-warning-outline, .nabd-btn-violet-outline {
   border: 0;
   border-radius: 18px;
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nabd-color-action-primary-fg) 22%, transparent);
@@ -68,8 +71,64 @@ body {
   box-shadow: none;
 }
 .nabd-btn-ghost { background: transparent; color: var(--nabd-color-service-teal-fg); box-shadow: none; }
-.nabd-btn-primary:hover, .nabd-btn-secondary:hover, .nabd-btn-danger:hover, .nabd-btn-outline:hover { filter: brightness(1.06); }
-.nabd-btn-primary:active, .nabd-btn-secondary:active, .nabd-btn-danger:active, .nabd-btn-outline:active { filter: brightness(0.97); }
+/* Semantic variants (inline-button sweep): same frameless layered-gradient
+   language, colours from the existing service/status tokens so an approve
+   stays green, a warning stays amber, an ink action stays ink — no raw
+   Tailwind palette, no new tokens. Outline variants are the outline tint
+   pattern in the semantic colour, frameless. */
+.nabd-btn-success {
+  background: linear-gradient(180deg, var(--nabd-color-service-mint-solid-from) 0%, var(--nabd-color-service-mint-solid-to) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-info {
+  background: linear-gradient(180deg, var(--nabd-color-service-blue-solid-from) 0%, var(--nabd-color-service-blue-solid-to) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-violet {
+  background: linear-gradient(180deg, var(--nabd-color-service-violet-solid-from) 0%, var(--nabd-color-service-violet-solid-to) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-warning {
+  background: linear-gradient(180deg, var(--nabd-color-service-amber-solid-from) 0%, var(--nabd-color-service-amber-solid-to) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-ink {
+  background: linear-gradient(180deg, var(--nabd-color-service-ink-solid-from) 0%, var(--nabd-color-service-ink-solid-to) 100%);
+  color: var(--nabd-color-action-primary-fg);
+}
+.nabd-btn-danger-outline {
+  background: linear-gradient(180deg, var(--nabd-color-status-danger-bg) 0%, color-mix(in srgb, var(--nabd-color-status-danger-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-status-danger-fg);
+  box-shadow: none;
+}
+.nabd-btn-success-outline {
+  background: linear-gradient(180deg, var(--nabd-color-status-success-bg) 0%, color-mix(in srgb, var(--nabd-color-status-success-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-status-success-fg);
+  box-shadow: none;
+}
+.nabd-btn-info-outline {
+  background: linear-gradient(180deg, var(--nabd-color-status-info-bg) 0%, color-mix(in srgb, var(--nabd-color-status-info-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-status-info-fg);
+  box-shadow: none;
+}
+.nabd-btn-warning-outline {
+  background: linear-gradient(180deg, var(--nabd-color-status-warning-bg) 0%, color-mix(in srgb, var(--nabd-color-status-warning-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-status-warning-fg);
+  box-shadow: none;
+}
+.nabd-btn-violet-outline {
+  background: linear-gradient(180deg, var(--nabd-color-service-violet-bg) 0%, color-mix(in srgb, var(--nabd-color-service-violet-fg) 16%, var(--nabd-color-bg-surface)) 100%);
+  color: var(--nabd-color-service-violet-fg);
+  box-shadow: none;
+}
+.nabd-btn-primary:hover, .nabd-btn-secondary:hover, .nabd-btn-danger:hover, .nabd-btn-outline:hover,
+.nabd-btn-success:hover, .nabd-btn-info:hover, .nabd-btn-violet:hover, .nabd-btn-warning:hover,
+.nabd-btn-ink:hover, .nabd-btn-danger-outline:hover, .nabd-btn-success-outline:hover,
+.nabd-btn-info-outline:hover, .nabd-btn-warning-outline:hover, .nabd-btn-violet-outline:hover { filter: brightness(1.06); }
+.nabd-btn-primary:active, .nabd-btn-secondary:active, .nabd-btn-danger:active, .nabd-btn-outline:active,
+.nabd-btn-success:active, .nabd-btn-info:active, .nabd-btn-violet:active, .nabd-btn-warning:active,
+.nabd-btn-ink:active, .nabd-btn-danger-outline:active, .nabd-btn-success-outline:active,
+.nabd-btn-info-outline:active, .nabd-btn-warning-outline:active, .nabd-btn-violet-outline:active { filter: brightness(0.97); }
 
 /* ---- Mobile (device standard 1/3): no horizontal page scroll, 44px targets, 16px inputs ---- */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
