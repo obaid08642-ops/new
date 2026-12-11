@@ -1141,9 +1141,9 @@
     "pushTurnOn": "اطلاعات آن کریں",
     "pushBlocked": "اس براؤزر میں اطلاعات بند ہیں۔ الرٹس حاصل کرنے کے لیے براؤزر کی سائٹ سیٹنگز میں انہیں آن کریں۔",
     "pushFailed": "اطلاعات آن نہیں ہو سکیں۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔",
-    "country": "Country",
-    "countryAutomatic": "Automatic",
-    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
+    "country": "ملک",
+    "countryAutomatic": "خودکار",
+    "countryHint": "«خودکار» آپ کے اکاؤنٹ یا مقام کی پیروی کرتا ہے۔ ملک منتخب کرنے سے وہ اس ڈیوائس اور آپ کے اکاؤنٹ پر مقرر ہو جاتا ہے۔"
   },
   "Articles": {
     "title": "صحت کے مضامین",

@@ -1141,9 +1141,9 @@
     "pushTurnOn": "বিজ্ঞপ্তি চালু করুন",
     "pushBlocked": "এই ব্রাউজারে বিজ্ঞপ্তি বন্ধ আছে। অ্যালার্ট পেতে ব্রাউজারের সাইট সেটিংসে সেগুলো চালু করুন।",
     "pushFailed": "বিজ্ঞপ্তি চালু করা যায়নি। আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
-    "country": "Country",
-    "countryAutomatic": "Automatic",
-    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
+    "country": "দেশ",
+    "countryAutomatic": "স্বয়ংক্রিয়",
+    "countryHint": "“স্বয়ংক্রিয়” আপনার অ্যাকাউন্ট বা অবস্থান অনুসরণ করে। দেশ বেছে নিলে তা এই ডিভাইসে এবং আপনার অ্যাকাউন্টে স্থির হয়ে যায়।"
   },
   "Articles": {
     "title": "স্বাস্থ্য বিষয়ক নিবন্ধ",
