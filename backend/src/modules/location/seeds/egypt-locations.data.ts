@@ -215,7 +215,7 @@ export const EGYPT_LOCATIONS_SEED: SeedLocation[] = [
   { code: 'eg-cai-01-34-02', name_ar: 'منطقة 15 مايو الثانية', name_en: '15 May Second Area', type: 'sub_area', parent_code: 'eg-cai-01-34', aliases: [], is_active: true },
   { code: 'eg-cai-01-34-03', name_ar: 'منطقة 15 مايو الصناعية', name_en: '15 May Industrial', type: 'sub_area', parent_code: 'eg-cai-01-34', aliases: [], is_active: true },
   { code: 'eg-cai-01-35', name_ar: 'حلوان', name_en: 'Helwan', type: 'district', parent_code: 'eg-cai-01', aliases: [], is_active: true },
-  { code: 'eg-cai-02', name_ar: 'العاصمة الإدارية الجديدة', name_en: 'New Administrative Capital', type: 'city', parent_code: 'eg-cai', aliases: [], coordinates: { lat: 30.02194, lng: 31.755 }, is_active: true },
+  { code: 'eg-cai-02', name_ar: 'العاصمة الإدارية الجديدة', name_en: 'New Administrative Capital', type: 'city', parent_code: 'eg-cai', aliases: ['العاصمة الجديدة', 'The New Capital'], coordinates: { lat: 30.02194, lng: 31.755 }, is_active: true },
   { code: 'eg-giz', name_ar: 'الجيزة', name_en: 'Giza', type: 'region', parent_code: 'eg', aliases: [], coordinates: { lat: 30.00944, lng: 31.20861 }, is_active: true },
   { code: 'eg-giz-01', name_ar: 'مدينة الجيزة', name_en: 'Giza City', type: 'city', parent_code: 'eg-giz', aliases: [], coordinates: { lat: 30.00944, lng: 31.20861 }, is_active: true },
   { code: 'eg-giz-01-01', name_ar: 'العمرانية', name_en: 'El-Omrania', type: 'district', parent_code: 'eg-giz-01', aliases: [], is_active: true },
