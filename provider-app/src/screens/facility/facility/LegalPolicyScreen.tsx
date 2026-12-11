@@ -61,7 +61,7 @@ export function AboutAppScreen({ onBack }: { onBack: () => void }) {
   const { theme } = useTheme();
   const { lang, t: tt } = useLang();
   const AR = lang === 'ar';
-  const name = Constants.expoConfig?.name || 'Nabd Plus Provider';
+  const name = Constants.expoConfig?.name || 'Nabd Doctor';
   const version = Constants.expoConfig?.version || '—';
   const build = (Constants as any).nativeBuildVersion || '—';
   const row = (label: string, value: string) => (
