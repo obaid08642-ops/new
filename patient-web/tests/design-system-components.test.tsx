@@ -198,6 +198,8 @@ describe("handoff §1 — FIcon", () => {
     expect(solid).toContain("stop-color:var(--nabd-color-service-teal-solid-from)");
     expect(solid).toContain("stop-color:var(--nabd-color-service-teal-solid-to)");
     expect(solid).toContain("fill:var(--nabd-color-icon-onSolid)");
+    // v7 frameless: the solid tile casts no drop shadow/halo
+    expect(COMPONENT_CSS).not.toContain("var(--nabd-shadow-tile)");
     const none = markup(FIcon, { icon: "pill", tone: "teal", chip: "none", size: 24 });
     expect(none).toContain('width="24"');
     expect(none).not.toContain("<rect");

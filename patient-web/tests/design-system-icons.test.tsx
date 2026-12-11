@@ -20,6 +20,9 @@ import {
   type IllustrationName,
 } from "@nabd/ui/icons/illustrations";
 import { Icon, Illustration, LINE_ICON_NAMES } from "@nabd/ui";
+import { CATEGORY_ART } from "@nabd/ui/icons/category-art";
+import { DIAG_ART } from "@nabd/ui/icons/diag-art";
+import { NAV_ART, NAV_FAB_ART } from "@nabd/ui/icons/nav-art";
 
 /**
  * 12.A6 — the icon and illustration set.
@@ -233,5 +236,47 @@ describe("12.A6 — the line set stays curated", () => {
       );
       expect(html, `${name} rendered nothing`).toMatch(/--nabd-color-iconArt-/);
     }
+  });
+});
+
+describe("v7 frameless generalisation (icons-5 follow-up)", () => {
+  it("role art carries no ink outline: category/diag/nav strokes are tone or accent", () => {
+    for (const [family, art] of Object.entries({ CATEGORY_ART, DIAG_ART, NAV_ART, NAV_FAB_ART })) {
+      for (const [name, shapes] of Object.entries(art as Record<string, readonly { stroke?: string }[]>)) {
+        for (const shape of shapes) {
+          expect(shape.stroke, `${family}.${name}`).not.toBe("ink");
+        }
+      }
+    }
+  });
+
+  it("illustrated ink is only hair/eyes/smile: no ink outline on any filled shape", () => {
+    for (const [name, prims] of Object.entries(ILLUSTRATED)) {
+      for (const { slot, value, where } of paints(prims)) {
+        if (slot === "stroke" && value === "ink") {
+          // the three smiles (family x2, doctor); anything else is an outline returning
+          expect(where, `${name}: ${where}`).toMatch(/q[\d.]+ [\d.]+/);
+        }
+      }
+    }
+  });
+
+  it("scenes have no halo and no ink outline: ink stroke is low-opacity detail or the lime check", () => {
+    const walk = (prims: readonly unknown[], scene: string) => {
+      for (const prim of prims as Array<Record<string, unknown>>) {
+        if (prim.el === "g") { walk(prim.children as unknown[], scene); continue; }
+        if (prim.stroke === "ink") {
+          const detail = typeof prim.opacity === "number" && (prim.opacity as number) <= 0.5;
+          const limeCheck = scene === "successPayment" && prim.d === "M42.5 43 l3 3 l6-6.5";
+          expect(detail || limeCheck, `${scene}: ${JSON.stringify(prim)}`).toBe(true);
+        }
+        // no halo disc behind a scene
+        expect(
+          !(prim.el === "circle" && (prim.r as number) >= 26 && typeof prim.opacity === "number"),
+          `${scene}: halo disc returned`,
+        ).toBe(true);
+      }
+    };
+    for (const [name, prims] of Object.entries(ILLUSTRATIONS)) walk(prims, name);
   });
 });
