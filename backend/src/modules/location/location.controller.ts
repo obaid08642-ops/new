@@ -3,6 +3,7 @@ import { LocationService } from './location.service';
 import { ResolveLocationDto } from './location.dto';
 import { Public } from '../../common/auth.guard';
 import { PublicCache } from '../../common/public-cache.decorator';
+import { LOCATION_LAYER_PROVENANCE } from './derivation/location-attribution';
 
 @Controller('locations')
 export class LocationController {
@@ -33,6 +34,16 @@ export class LocationController {
   @Post('resolve')
   async resolve(@Body() body: ResolveLocationDto) {
     return this.locationService.resolveFromText(body.text);
+  }
+
+  // EG-6 licence duty: attribution for every derived layer (GeoNames
+  // CC BY 4.0, OpenStreetMap ODbL) served from the same constants the
+  // backend stamps on the rows, so pickers render identical text.
+  @PublicCache(3600, ['locations'])
+  @Public()
+  @Get('attribution')
+  async getAttribution() {
+    return { layers: LOCATION_LAYER_PROVENANCE };
   }
 
   @Public()
