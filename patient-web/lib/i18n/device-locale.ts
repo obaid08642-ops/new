@@ -54,3 +54,34 @@ export function chooseLocale(cookieLocale: string | undefined, acceptLanguage: s
   if (cookieLocale && isSiteLocale(cookieLocale)) return cookieLocale;
   return deviceLocale(acceptLanguage) ?? DEFAULT_LOCALE;
 }
+
+/**
+ * EG-4: locales a market serves (owner decision 2026-12-10: Egypt is ar/en only -
+ * no ur/hi/bn/fil claim for Egypt). Markets not listed serve every site locale.
+ * The backend market config carries the same list (locales.enabled); this copy is
+ * only for the edge redirect, which cannot fetch config per request.
+ */
+export const MARKET_LOCALES: Record<string, readonly SiteLocale[]> = { EG: ["ar", "en"] };
+
+/**
+ * Device/manual language inside a market's locales: a remembered choice inside the
+ * market wins, else the first device language the market serves, else the market
+ * default (ar). A manual URL locale still wins over all of this (proxy rule).
+ */
+export function chooseLocaleForMarket(
+  market: string | null | undefined,
+  cookieLocale: string | undefined,
+  acceptLanguage: string | null,
+): SiteLocale {
+  const enabled = market ? MARKET_LOCALES[market.toUpperCase()] : undefined;
+  if (!enabled) return chooseLocale(cookieLocale, acceptLanguage);
+  if (cookieLocale && isSiteLocale(cookieLocale) && enabled.includes(cookieLocale)) return cookieLocale;
+  if (acceptLanguage) {
+    for (const tag of rankedTags(acceptLanguage)) {
+      const locale = toSiteLocale(tag);
+      if (locale && enabled.includes(locale)) return locale;
+    }
+    return enabled.includes(UNSUPPORTED_DEVICE_LOCALE) ? UNSUPPORTED_DEVICE_LOCALE : enabled[0];
+  }
+  return enabled[0];
+}

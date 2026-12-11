@@ -59,15 +59,15 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
   blood: [
     { d: 'M32 6C32 6 46 22 46 34A14 14 0 0 1 18 34C18 22 32 6 32 6Z', fill: 'coral' },
     { d: 'M25 36a7 7 0 0 0 6 7', stroke: 'surface', sw: 2 },
-    { d: rr(40, 38, 12, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(40, 38, 12, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M40 46h12v7a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5z', fill: 'fg' },
   ],
   // a molecule: three linked atoms
   hormones: [
-    { d: 'M20 44L32 20L46 42', stroke: 'ink', sw: 2.5 },
+    { d: 'M20 44L32 20L46 42', stroke: 'fg', sw: 2.5 },
     { d: circle(32, 18, 9), fill: 'fg' },
     { d: circle(18, 46, 8), fill: 'coral' },
-    { d: circle(47, 44, 7), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: circle(47, 44, 7), fill: 'surface', stroke: 'fg', sw: 2 },
   ],
   // the pharmacy vitamins art: a supplement bottle
   vitamins: CATEGORY_ART.vitamins,
@@ -76,15 +76,15 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
     { d: rr(8, 18, 32, 42, 7), fill: 'fg' },
     { d: rr(13, 24, 22, 14, 3), fill: 'surface' },
     { d: circle(24, 49, 5), fill: 'surface' },
-    { d: rr(20, 6, 8, 14, 2), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(20, 6, 8, 14, 2), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M47 20C47 20 58 32 58 40A11 11 0 0 1 36 40C36 32 47 20 47 20Z', fill: 'coral', stroke: 'surface', sw: 2.5 },
   ],
   // a specimen cup
   urine: [
     { d: rr(15, 8, 34, 8, 3), fill: 'fg' },
-    { d: 'M18 16h28l-3 40H21z', fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: 'M18 16h28l-3 40H21z', fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M19.5 34h25l-1.5 22H21z', fill: 'fg' },
-    { d: 'M26 26h8', stroke: 'ink', sw: 2 },
+    { d: 'M26 26h8', stroke: 'fg', sw: 2 },
   ],
   // a liver in profile: big right lobe tapering to the left lobe, the
   // falciform line, and the gallbladder tucked under the right lobe.
@@ -99,7 +99,7 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
   ],
   // a chest film: a frame with a spine and three pairs of ribs
   xray: [
-    { d: rr(8, 6, 48, 52, 6), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(8, 6, 48, 52, 6), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M32 13V51', stroke: 'fg', sw: 5 },
     { d: 'M32 21C24 19 18 23 16 29M32 31C23 29 16 33 14 40M32 41C25 40 20 43 19 48', stroke: 'fg', sw: 3.5 },
     { d: 'M32 21C40 19 46 23 48 29M32 31C41 29 48 33 50 40M32 41C39 40 44 43 45 48', stroke: 'fg', sw: 3.5 },
@@ -108,16 +108,16 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
   // a ring scanner seen from the front, on a bed
   ct: [
     { d: circle(32, 28, 21), fill: 'fg' },
-    { d: circle(32, 28, 12), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: circle(32, 28, 12), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(10, 52, 44, 6, 3), fill: 'coral' },
-    { d: 'M44 10l5 -4', stroke: 'ink', sw: 2 },
+    { d: 'M44 10l5 -4', stroke: 'fg', sw: 2 },
   ],
   // a tunnel scanner from the side, with the bed sliding in
   mri: [
     { d: rr(14, 10, 36, 34, 14), fill: 'fg' },
-    { d: rr(24, 20, 16, 14, 7), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(24, 20, 16, 14, 7), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(4, 47, 56, 7, 3), fill: 'coral' },
-    { d: 'M20 54v4M44 54v4', stroke: 'ink', sw: 2 },
+    { d: 'M20 54v4M44 54v4', stroke: 'fg', sw: 2 },
   ],
   // a probe pressed to the skin line, sound waves travelling down into the
   // tissue (the arcs used to sit above the probe and read as wifi)
