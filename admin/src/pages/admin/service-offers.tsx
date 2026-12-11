@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { OFFER_VERTICALS, filterOffers, priceText, whereText, type OfferVertical, type ServiceOfferAdminRow } from '@/lib/service-offers';
@@ -30,7 +31,7 @@ export default function ServiceOffersPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">خدمات المزودين وأسعارها</h1>
+      <Head><title>خدمات المزودين وأسعارها | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">خدمات المزودين وأسعارها</h1>
       <p className="text-sm opacity-70 mb-4">ما يعرضه كل مزود من الخدمات المعتمدة، وأين يقدمها، وهل يقبل التأمين، وبأي سعر. المزود يضبط عروضه بنفسه من تطبيقه.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="نوع الخدمة">
         {OFFER_VERTICALS.map((v) => (

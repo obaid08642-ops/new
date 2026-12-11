@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
@@ -193,7 +194,7 @@ export default function NotificationCenterPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-6">مركز الإشعارات والحملات</h1>
+      <Head><title>مركز الإشعارات والحملات | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-6">مركز الإشعارات والحملات</h1>
 
       {/* ── Stats ─────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">

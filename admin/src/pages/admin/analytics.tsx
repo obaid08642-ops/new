@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
@@ -40,7 +41,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-6">التحليلات الداخلية</h1>
+      <Head><title>التحليلات الداخلية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-6">التحليلات الداخلية</h1>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         {stat('المستخدمون', overview?.totals?.users)}

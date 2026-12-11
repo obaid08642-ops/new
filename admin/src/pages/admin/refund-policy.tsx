@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { useCan } from '@/components/AdminGuard';
@@ -41,7 +42,7 @@ export default function RefundPolicyPage() {
 
   return (
     <div className="p-8 max-w-3xl" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">سياسة الإلغاء والاسترداد</h1>
+      <Head><title>سياسة الإلغاء والاسترداد | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">سياسة الإلغاء والاسترداد</h1>
       <p className="text-sm opacity-70 mb-6">تُطبَّق القيم على الإلغاءات الجديدة فور الحفظ، وتعود المبالغ إلى وسيلة الدفع الأصلية.</p>
       <p className="text-xs text-amber-700 mb-6">تنبيه: قيمتا «نسبة غياب المريض في الزيارة المنزلية» و«استرداد رسوم التوصيل قبل الشحن» تُحفظان لكن لا يقرؤهما النظام بعد، فلا أثر لتغييرهما حالياً. وطلبات الاسترداد التي يرفعها المريض من التطبيق تستخدم نوافذ ثابتة (24 ساعة = 100%، 4 ساعات = 50%).</p>
       <section className="mb-6 border rounded-lg p-4" aria-label="الجدول المعمول به الآن">

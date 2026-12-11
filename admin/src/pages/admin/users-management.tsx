@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '../../utils/api';
 import ProviderFullDetail from '../../components/ProviderFullDetail';
@@ -257,7 +258,7 @@ export default function UsersManagementPage() {
   return (
     <div className="p-8">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">إدارة المستخدمين ({total})</h1>
+        <Head><title>إدارة المستخدمين | نبض بلس</title></Head><h1 className="text-2xl font-bold">إدارة المستخدمين ({total})</h1>
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
