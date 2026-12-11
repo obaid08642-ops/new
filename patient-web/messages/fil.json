@@ -6035,7 +6035,7 @@
     "availableLoading": "Nilo-load ang mga doktor na available ngayon…",
     "availableEmpty": "Walang doktor na available ngayon sa specialty na ito. Subukan ang ibang specialty o mag-book ng appointment.",
     "availableNow": "Available ngayon",
-    "rating": "Rating {rating}",
+    "rating": "Marka {rating}",
     "startChosen": "Hilingin ang doktor na ito",
     "errDoctorGone": "Hindi na available ang doktor na ito. Pumili ng iba mula sa listahan.",
     "errConsent": "Kailangang tanggapin ang telehealth consent bago magsimula.",
