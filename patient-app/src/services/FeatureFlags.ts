@@ -2,6 +2,12 @@
  * Feature Flags — Remote config-driven feature toggling.
  * Supports percentage rollout, country/platform targeting, A/B prep.
  * Falls back to static defaults when remote is unavailable.
+ *
+ * Only flags a screen actually checks belong here. The ai/loyalty/articles/…
+ * modules are governed by the server module switches (src/utils/moduleSwitches.ts,
+ * GET /modules), not by this file: the old ai_assistant/loyalty_program/
+ * prescription_renewal defaults said "off" while those screens were shown,
+ * and no code ever read them, so they were removed (audit P2, 2026-12-11).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
@@ -10,28 +16,8 @@ import { Platform } from 'react-native';
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 export type FlagKey =
-  // Product Discovery Platform
-  | 'guided_tours'
-  | 'whats_new'
-  | 'contextual_tips'
-  | 'feature_badges'
-  | 'ai_hints'
-  | 'interactive_steps'
-  | 'success_celebration'
-  | 'resume_prompt'
-  // App Features
-  | 'pharmacy_scanner'
-  | 'voice_search'
-  | 'ai_assistant'
-  | 'loyalty_program'
-  | 'video_consultations'
-  | 'prescription_renewal'
-  | 'health_monitoring'
   // F20: smartwatch pairing (HealthKit/Health Connect) — off until real integration
-  | 'wearables_enabled'
-  // Development
-  | 'debug_overlay'
-  | 'analytics_verbose';
+  'wearables_enabled';
 
 export interface FeatureFlag {
   key: FlagKey;
@@ -58,24 +44,7 @@ export interface FlagEvaluationContext {
 // Static defaults — shipped with the bundle
 // ─────────────────────────────────────────────────────────────────────────────
 const STATIC_DEFAULTS: Record<FlagKey, boolean> = {
-  guided_tours:          true,
-  whats_new:             true,
-  contextual_tips:       true,
-  feature_badges:        true,
-  ai_hints:              false,   // Phase 4
-  interactive_steps:     true,
-  success_celebration:   true,
-  resume_prompt:         true,
-  pharmacy_scanner:      true,
-  voice_search:          true,
-  ai_assistant:          false,   // Phase 4
-  loyalty_program:       false,   // coming soon
-  video_consultations:   true,
-  prescription_renewal:  false,
-  health_monitoring:     true,
-  wearables_enabled:    false,   // F20: no HealthKit/Health Connect yet
-  debug_overlay:         false,
-  analytics_verbose:     false,
+  wearables_enabled: false, // F20: no HealthKit/Health Connect yet
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

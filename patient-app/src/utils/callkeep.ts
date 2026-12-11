@@ -60,7 +60,7 @@ export const initCallKeep = async () => {
 
   const callKeepInstance = getCallKeep();
   if (!callKeepInstance) {
-    console.log('[CallKeep] CallKeep native module not available or running in Expo Go.');
+    if (__DEV__) console.log('[CallKeep] CallKeep native module not available or running in Expo Go.');
     return;
   }
 
@@ -68,11 +68,11 @@ export const initCallKeep = async () => {
     await callKeepInstance.setup(options);
     callKeepInstance.setAvailable(true);
     isCallKeepInitialized = true;
-    console.log('[CallKeep] Initialized successfully');
+    if (__DEV__) console.log('[CallKeep] Initialized successfully');
 
     // Register CallKeep listeners
     callKeepInstance.addEventListener('answerCall', async ({ callUUID }: { callUUID: string }) => {
-      console.log('[CallKeep] Answer call event received:', callUUID);
+      if (__DEV__) console.log('[CallKeep] Answer call event received:', callUUID);
       callKeepInstance.backToForeground();
       // a voice call opens as voice (no camera), a video call as video
       router.push({
@@ -85,7 +85,7 @@ export const initCallKeep = async () => {
     callKeepInstance.addEventListener('didToggleHoldCallAction', ({ hold }: { hold: boolean }) => emitCallHold(!!hold));
 
     callKeepInstance.addEventListener('endCall', async ({ callUUID }: { callUUID: string }) => {
-      console.log('[CallKeep] End/Reject call event received:', callUUID);
+      if (__DEV__) console.log('[CallKeep] End/Reject call event received:', callUUID);
       // an answered call that ends is a hang-up (the call screen ends the session); only an unanswered one is a decline
       if (endedAs(callUUID) === 'hangup') {
         emitRingingCallOver(callUUID);
@@ -118,7 +118,7 @@ export const displayNativeIncomingCall = async (sessionId: string, callerName: s
   
   const callKeepInstance = getCallKeep();
   if (!isCallKeepInitialized || !callKeepInstance) {
-    console.log('[CallKeep] CallKeep not initialized, falling back to React Native overlay screen');
+    if (__DEV__) console.log('[CallKeep] CallKeep not initialized, falling back to React Native overlay screen');
     router.push({
       pathname: '/consultations/incoming-call' as any,
       params: {

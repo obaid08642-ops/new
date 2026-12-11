@@ -376,7 +376,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
         >
           <span aria-hidden="true" className="flex flex-col gap-1.5"><i className="block h-0.5 w-5 bg-current" /><i className="block h-0.5 w-5 bg-current" /><i className="block h-0.5 w-5 bg-current" /></span>
         </button>
-        <span className="py-3 text-lg font-bold text-teal-300">نبض</span>
+        <span className="py-3 text-lg font-bold text-teal-300">نبض بلس</span>
         {canSeeAlerts ? <AlertsBell className="ms-auto" /> : null}
       </header>
       {drawerOpen ? <div className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden" aria-hidden="true" data-testid="nav-backdrop" onClick={closeNav} /> : null}
@@ -394,7 +394,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
       >
         <div className="flex items-start justify-between border-b border-slate-800 px-6 pb-6 pt-[max(24px,env(safe-area-inset-top))]">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-wide text-teal-300">نبض</h1>
+            <h1 className="text-2xl font-bold tracking-wide text-teal-300">نبض بلس</h1>
             <p className="mt-1 text-sm text-slate-400">مركز التحكم المؤسسي</p>
             <p className="mt-3 truncate text-xs text-slate-500">{session.user.full_name || session.user.email || session.user.id}</p>
           </div>
