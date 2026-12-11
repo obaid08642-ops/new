@@ -33,7 +33,10 @@ import { findCopayTransaction } from '../../common/copay-transaction';
 import { renderInvoicePdf } from './invoice-pdf';
 import { MailModule, MailService } from '../mail/mail.module';
 import { readInvoiceConfig, documentKindOf, platformVatOf, deliveryModeOf, deliveryFeeLineKey, type DocumentKind } from '../../common/tax-registration';
-import { DEFAULT_VAT_RATE } from '../../common/market-defaults';
+import { DEFAULT_CURRENCY, DEFAULT_VAT_RATE } from '../../common/market-defaults';
+import { marketVatRate, marketVatRateOverride } from '../../common/market-tax';
+import { currentMarketContext, runWithoutMarketContext } from '../markets/market-context';
+import { runWithPaymentEventMarket, validMarketId } from '../markets/payment-event-market';
 
 const VAT_RATE = DEFAULT_VAT_RATE;
 
@@ -46,7 +49,10 @@ export class EInvoice {
   @Prop({ index: true }) booking_id: string;
   @Prop({ index: true }) patient_id: string;
   @Prop({ default: 0 }) subtotal: number;
-  @Prop({ default: VAT_RATE }) vat_rate: number;
+  /** Market-aware default (EG-7): SA/no context keeps the Saudi default; a non-SA document never defaults to Saudi VAT (unconfirmed scheme = 0). */
+  @Prop({ default: () => marketVatRateOverride() ?? (currentMarketContext() && currentMarketContext()?.market_id !== 'SA' ? 0 : VAT_RATE) }) vat_rate: number;
+  /** Market the document was issued in (EG-7). Absent on Saudi/legacy documents; a non-SA value bars Saudi seller/VAT backfill (seal/credit-note/email). */
+  @Prop({ index: true }) market_id?: string;
   @Prop({ default: 0 }) vat_amount: number;
   @Prop({ default: 0 }) total: number;
   @Prop({ default: () => resolveWriteCurrency() }) currency: string;
@@ -249,11 +255,17 @@ export class BillingService {
     return this.conn.collection('pharmacy_orders').findOne({ id: bookingId });
   }
 
-  /** The VAT rate of the finance config (the one the provider settlement uses), 15% when none is set. */
+  /**
+   * The VAT rate for a new document. SA/no context: the finance config rate (the one the provider
+   * settlement uses), 15% when none is set — unchanged. Non-SA (EG-7, money): the market's own
+   * confirmed rate, or 0 while its scheme is unconfirmed — never Saudi VAT.
+   */
   private async vatRate(): Promise<number> {
-    const cfg: any = await this.conn.collection('finance_config').findOne({ key: 'commissions' }).catch(() => null);
-    const pct = Number(cfg?.tax?.vat_percent);
-    return Number.isFinite(pct) && pct >= 0 && pct <= 50 ? pct / 100 : VAT_RATE;
+    return marketVatRate(async () => {
+      const cfg: any = await this.conn.collection('finance_config').findOne({ key: 'commissions' }).catch(() => null);
+      const pct = Number(cfg?.tax?.vat_percent);
+      return Number.isFinite(pct) && pct >= 0 && pct <= 50 ? pct / 100 : VAT_RATE;
+    });
   }
 
   /** What the patient actually paid: the settled card payments of the booking, else the cash the provider recorded as collected. 0 = nothing paid. */
@@ -361,6 +373,7 @@ export class BillingService {
    */
   private async sealIfPossible(doc: any): Promise<any> {
     if (!doc || documentKindOf(doc) !== 'receipt') return doc;
+    if (doc.market_id && doc.market_id !== 'SA') return doc; // EG-7: never seal a non-SA receipt with the Saudi seller identity
     if (doc.seller_name && doc.seller_cr_number && doc.seller_address) return doc;
     const c = await readInvoiceConfig(this.conn);
     const fill: Record<string, unknown> = {};
@@ -426,7 +439,7 @@ export class BillingService {
       vat_amount: receipt ? null : doc.vat_amount,
       subtotal: receipt ? doc.total : doc.subtotal,
       insured: ins ? { ...ins, insurer_share: ins.covered, patient_share: ins.copay } : null,
-      seller: { legal_name: doc.seller_name ?? null, vat_number: doc.vat_number ?? null, cr_number: doc.seller_cr_number ?? null, address: doc.seller_address ?? null, configured: !receipt },
+      seller: { legal_name: doc.seller_name ?? null, vat_number: doc.vat_number ?? null, cr_number: doc.seller_cr_number ?? null, address: doc.seller_address ?? null, configured: !receipt && !(doc.market_id && doc.market_id !== 'SA') }, // EG-7: a non-SA tax document has no configured Saudi seller
       provider: doc.provider ?? null,
       patient_name: doc.patient_name ?? null,
       booking_ref: doc.booking_ref ?? null,
@@ -444,7 +457,7 @@ export class BillingService {
    * cash collected, so an insured booking is invoiced at the co-pay, not at its price), VAT is taken out of it at the configured rate.
    * `user` null = the system, on `payment.completed`.
    */
-  async issue(user: any | null, kind: string, bookingId: string) {
+  async issue(user: any | null, kind: string, bookingId: string, marketResolved = false) {
     kind = billingKindOf(kind);
     const existing: any = await this.invoices.findOne({ booking_kind: kind, booking_id: bookingId, status: 'ISSUED', type: { $ne: 'credit_note' } }, { _id: 0, __v: 0 }).lean();
     if (existing) {
@@ -457,12 +470,40 @@ export class BillingService {
     const owner = booking.patient_id || booking.patient_account_id || booking.user_id;
     if (user && owner !== user.id && booking.user_id !== user.id && user.role !== 'admin') throw new BadRequestException('not your booking');
 
+    // EG-10 (money): the BOOKING's market decides the tax treatment, not the
+    // request/event that happens to trigger issuance. A non-SA booking reached
+    // without its market context (payment.completed webhook/worker, a legacy
+    // event with no stamp, another market's request) is re-decided inside its
+    // own market's context — fail-closed if that context cannot be loaded, so
+    // it can never fall through to a Saudi VAT/ZATCA document. A Saudi booking
+    // reached from a non-SA request runs the legacy path context-less, exactly
+    // as today. No booking market stamp = today's behaviour, unchanged
+    // (request context if any, else legacy); a market is never guessed.
+    if (!marketResolved) {
+      const bookingMarket = validMarketId(booking?.market_id);
+      const contextMarket = currentMarketContext()?.market_id;
+      if (bookingMarket && bookingMarket !== 'SA' && contextMarket !== bookingMarket) {
+        return runWithPaymentEventMarket(this.conn as never, bookingMarket, () => this.issue(user, kind, bookingId, true));
+      }
+      if (bookingMarket === 'SA' && contextMarket && contextMarket !== 'SA') {
+        return runWithoutMarketContext(() => this.issue(user, kind, bookingId, true));
+      }
+    }
+
     const total = await this.paidTotal(kind, booking, bookingId);
     if (!(total > 0)) throw new BadRequestException('booking_not_paid');
     // ONE switch (common/tax-registration.ts): a VAT number on file = a tax invoice (VAT taken out of the total, ZATCA QR); none = a
     // payment receipt for exactly what was paid (no VAT line, no rate, no QR). The kind is stored and never changes afterwards.
     const seller = await this.seller();
-    const documentKind: DocumentKind = seller.configured ? 'tax_invoice' : 'receipt';
+    // EG-7 (money): a non-SA market never issues a Saudi tax invoice. Unconfirmed scheme (Egypt today)
+    // = payment receipt, no VAT line, no ZATCA QR, no Saudi seller/VAT number — even when the Saudi
+    // seller is configured. A confirmed non-SA scheme = tax invoice at the market's OWN rate, still
+    // with no ZATCA QR and no Saudi seller identity (that market's e-invoice integration is separate).
+    // SA/no context (override undefined): the legacy decision below, byte-identical.
+    const override = marketVatRateOverride();
+    const marketId = currentMarketContext()?.market_id;
+    const nonSa = override !== undefined;
+    const documentKind: DocumentKind = nonSa ? (override === null ? 'receipt' : 'tax_invoice') : seller.configured ? 'tax_invoice' : 'receipt';
     const rate = documentKind === 'tax_invoice' ? await this.vatRate() : 0;
     const discount = this.discountOf(booking);
     const lines = this.buildLines(kind, booking, discount);
@@ -472,7 +513,7 @@ export class BillingService {
     const vat = platformVatOf(lines, rate, total);
     const subtotal = Math.round((total - vat) * 100) / 100;
     const issuedAt = new Date();
-    const qr = documentKind === 'tax_invoice' ? tlvQr(seller.name as string, seller.vatNumber as string, issuedAt.toISOString(), total, vat) : null;
+    const qr = documentKind === 'tax_invoice' && !nonSa ? tlvQr(seller.name as string, seller.vatNumber as string, issuedAt.toISOString(), total, vat) : null; // ZATCA QR is Saudi-only
 
     const bookingPrice = Math.round(Number(booking?.total_price ?? booking?.total ?? booking?.price ?? 0) * 100) / 100;
     const insured = String(booking?.payment_method || '').toLowerCase() === 'insurance' || Number(booking?.insurance_copay) > 0
@@ -492,7 +533,8 @@ export class BillingService {
         patient_id: owner,
         subtotal, vat_rate: rate, vat_amount: vat, vat_basis: documentKind === 'tax_invoice' ? 'delivery_fee' : undefined, total,
         qr_base64: qr, lines, payment, insured, discount, provider, patient_name: patientName, booking_ref: bookingRef,
-        seller_name: seller.name, vat_number: seller.vatNumber, seller_cr_number: seller.crNumber, seller_address: seller.address, seller_complete: documentKind === 'tax_invoice', issued_at: issuedAt,
+        ...(nonSa ? { market_id: marketId, currency: currentMarketContext()?.currency } : {}), // EG-10: the document states its own market currency explicitly (EGP), never a SAR default
+        seller_name: nonSa ? null : seller.name, vat_number: nonSa ? null : seller.vatNumber, seller_cr_number: nonSa ? null : seller.crNumber, seller_address: nonSa ? null : seller.address, seller_complete: documentKind === 'tax_invoice' && !nonSa, issued_at: issuedAt,
       }, documentKind === 'receipt' ? 'receipt' : 'invoice', issuedAt);
       await this.creditRefundsBeforeInvoice(kind, booking, bookingId, issued);
       return issued;
@@ -552,7 +594,8 @@ export class BillingService {
       const capped = Math.min(amount, remaining);
       // a refund document has the kind of the document it reverses: a tax invoice gets a credit note (negative VAT, QR), a receipt a refund receipt
       const docKind = documentKindOf(original);
-      const rate = docKind === 'tax_invoice' ? Number(original.vat_rate) || VAT_RATE : 0;
+      const originalNonSa = !!(original.market_id && original.market_id !== 'SA');
+      const rate = docKind === 'tax_invoice' ? Number(original.vat_rate) || (originalNonSa ? 0 : VAT_RATE) : 0; // EG-7: no Saudi fallback rate on a non-SA reversal
       // the VAT of a refund is its share of the VAT on the invoice it reverses (Model A: the VAT in the delivery fee; older invoices: of the whole total)
       const originalTotal = Math.round(Number(original.total) * 100) / 100;
       // the note that completes the reversal takes the VAT that is left, so the credit-note VATs add up to the invoice VAT to the halala (shares are rounded one by one)
@@ -561,7 +604,7 @@ export class BillingService {
         : -Math.round(Number(original.vat_amount || 0) * (capped / originalTotal) * 100) / 100;
       const total = -capped;
       const issuedAt = new Date();
-      const cfgSeller = original.seller_name && (docKind === 'receipt' || original.vat_number) ? null : await this.seller();
+      const cfgSeller = originalNonSa || (original.seller_name && (docKind === 'receipt' || original.vat_number)) ? null : await this.seller(); // EG-7: never pull the Saudi seller onto a non-SA credit note
       const seller = { name: original.seller_name || cfgSeller?.name || null, vatNumber: docKind === 'tax_invoice' ? original.vat_number || cfgSeller?.vatNumber || null : null };
       // inserted first, numbered only when the insert won (the unique refund_ref refuses a repeated refund event before any number is taken)
       return await this.insertNumbered({
@@ -572,7 +615,8 @@ export class BillingService {
         lines: [{ key: 'refund', name_ar: null, name_en: null, qty: 1, unit_price: total, amount: total }],
         payment: original.payment ?? null, insured: null,
         provider: original.provider ?? null, booking_ref: original.booking_ref, seller_cr_number: original.seller_cr_number ?? null, seller_address: original.seller_address ?? null,
-        seller_name: seller.name, vat_number: seller.vatNumber, seller_complete: docKind === 'tax_invoice', issued_at: issuedAt,
+        ...(originalNonSa ? { market_id: original.market_id } : {}),
+        seller_name: seller.name, vat_number: seller.vatNumber, seller_complete: docKind === 'tax_invoice' && !originalNonSa, issued_at: issuedAt,
       }, docKind === 'receipt' ? 'refundreceipt' : 'creditnote', issuedAt);
     } catch (err: any) {
       this.logger.warn(`credit note not issued for ${kind} ${e.booking_id}: ${err?.message}`);
@@ -597,13 +641,19 @@ export class BillingService {
   }
 
   @OnEvent('payment.completed')
-  async issueOnPayment(raw: { booking_kind?: string; booking_id?: string }) {
+  async issueOnPayment(raw: { booking_kind?: string; booking_id?: string; market_id?: string; currency?: string }) {
     const target = await this.resolveBooking(raw?.booking_kind, raw?.booking_id);
     if (!target) return;
     const event = { booking_kind: target.kind, booking_id: target.id };
     const kind = target.kind;
     try { this.bookingModelName(kind); } catch { return; } // kinds without an invoice (insurance, diagnostics parent) are skipped
-    try { await this.issue(null, kind, event.booking_id); } catch (e: any) { this.logger.warn(`invoice not issued for ${kind} ${event.booking_id}: ${e?.message}`); }
+    // EG-10: decide under the market the event carries (derived from the booking at emit time);
+    // issue() re-checks the booking's own stamp, so a stale/mismatched event stamp cannot win.
+    // A non-SA event whose market context cannot be loaded issues NOTHING (fail closed, warned
+    // here) rather than a Saudi document; the patient opening the receipt retries issuance.
+    try {
+      await runWithPaymentEventMarket(this.conn as never, raw?.market_id, () => this.issue(null, kind, event.booking_id));
+    } catch (e: any) { this.logger.warn(`invoice not issued for ${kind} ${event.booking_id}: ${e?.message}`); }
   }
 
   myInvoices(user: any) {
@@ -650,21 +700,24 @@ export class BillingService {
     const email = u?.email;
     if (!email) throw new BadRequestException('no_email_on_profile');
     const receipt = documentKindOf(inv) === 'receipt';
+    // EG-7: the document's own currency (EGP = ج.م), never a hardcoded Saudi riyal; VAT % from the document, no Saudi fallback.
+    const cur = String(inv.currency || DEFAULT_CURRENCY);
+    const curAr = cur === DEFAULT_CURRENCY ? 'ر.س' : cur === 'EGP' ? 'ج.م' : cur;
     const html = receipt ? `
       <div dir="rtl" style="font-family:Arial">
         <h2>إيصال الدفع من نبض</h2>
         <p>رقم الإيصال: <b>${inv.invoice_no}</b></p>
-        <p>المبلغ المدفوع: <b>${Number(inv.total).toFixed(2)} ر.س</b></p>
+        <p>المبلغ المدفوع: <b>${Number(inv.total).toFixed(2)} ${curAr}</b></p>
         <p>يمكنك تحميل الإيصال PDF من التطبيق.</p>
       </div>` : `
       <div dir="rtl" style="font-family:Arial">
         <h2>فاتورتك من نبض</h2>
         <p>رقم الفاتورة: <b>${inv.invoice_no}</b></p>
-        <p>الإجمالي (شامل الضريبة): <b>${Number(inv.total).toFixed(2)} ر.س</b></p>
-        <p>الضريبة (${Math.round((Number(inv.vat_rate) || VAT_RATE) * 100)}%): ${Number(inv.vat_amount).toFixed(2)} ر.س</p>
+        <p>الإجمالي (شامل الضريبة): <b>${Number(inv.total).toFixed(2)} ${curAr}</b></p>
+        <p>الضريبة (${Math.round((Number(inv.vat_rate) || 0) * 100)}%): ${Number(inv.vat_amount).toFixed(2)} ${curAr}</p>
         <p>يمكنك تحميل الفاتورة PDF من التطبيق.</p>
       </div>`;
-    await mail.send(email, receipt ? `إيصال نبض ${inv.invoice_no}` : `فاتورة نبض ${inv.invoice_no}`, html, receipt ? `Payment receipt ${inv.invoice_no} — paid ${inv.total} SAR` : `Invoice ${inv.invoice_no} — total ${inv.total} SAR`);
+    await mail.send(email, receipt ? `إيصال نبض ${inv.invoice_no}` : `فاتورة نبض ${inv.invoice_no}`, html, receipt ? `Payment receipt ${inv.invoice_no} — paid ${inv.total} ${cur}` : `Invoice ${inv.invoice_no} — total ${inv.total} ${cur}`);
     return { ok: true, emailed_to: email.replace(/(.{2}).*(@.*)/, '$1***$2') };
   }
 }

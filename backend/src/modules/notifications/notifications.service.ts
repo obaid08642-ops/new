@@ -1492,7 +1492,7 @@ export class NotificationsService {
       user_id: p.patient_id,
       title_key: 'notif.payment_received.title',
       body_key: 'notif.payment_received.body',
-      params: p.amount != null ? { amount: p.amount } : {},
+      params: p.amount != null ? { amount: p.amount, ...(p.currency ? { currency: p.currency } : {}) } : {}, // EG-10: currency rides along for the template; legacy events unchanged
       type: NotificationType.INFO,
       // 416: the patient has no wallet; the row opens what was paid for (the apps translate these tracking routes).
       action: paidForRoute(p.booking_kind || p.kind, p.booking_id || p.id),

@@ -26,6 +26,7 @@ import { RegisterDto, TrackDto, UnregisterPushDto, WebSubscribeDto, WebUnsubscri
 import { NotificationTemplate, NotificationTemplateDocument, NotificationTemplateSchema } from '../../schemas/notification-template.schema';
 import { I18nService } from '../i18n/i18n.service';
 import { runsBackgroundWork } from '../../common/process-role';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 
 import { Permission, RequirePermissions } from '../../common/permissions';
@@ -852,7 +853,9 @@ export class PushService implements OnModuleInit {
   @OnEvent('payment.completed')
   async onPaymentCompleted(evt: any) {
     if (!evt?.patient_id) return;
-    await this.queueNotification(evt.patient_id, 'تم الدفع بنجاح', `تم تأكيد دفع ${evt.amount} ريال`, { type: 'payment', booking_id: evt.booking_id });
+    // EG-10: the event's currency names the money (EGP = جنيه); a legacy event without one keeps today's ريال wording byte-identical.
+    const currencyAr = evt.currency === 'EGP' ? 'جنيه' : evt.currency && evt.currency !== DEFAULT_CURRENCY ? String(evt.currency) : 'ريال';
+    await this.queueNotification(evt.patient_id, 'تم الدفع بنجاح', `تم تأكيد دفع ${evt.amount} ${currencyAr}`, { type: 'payment', booking_id: evt.booking_id });
   }
 
   @OnEvent('payment.failed')
