@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { BadRequestException, Body, Controller, Get, Post, Param, Query, Patch, Put, Delete, UseGuards, ServiceUnavailableException } from '@nestjs/common';
@@ -145,7 +144,9 @@ export class RadiologyController {
     return this.svc.updateInsuranceStatus(id, user, body.status, body.reason);
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: the imaging inbox belongs to radiology (and a hospital's imaging
+  // department) only — not to every provider role.
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('provider/inbox')
   providerInbox(@Query('status') st: string | undefined, @CurrentUser() user: any) {
     return this.svc.listForProvider(user, st);

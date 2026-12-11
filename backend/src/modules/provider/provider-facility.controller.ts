@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -39,7 +38,10 @@ export class ProviderFacilityController {
     return out;
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('audit-logs')
   async auditLogs(@CurrentUser() user: any, @Query('limit') limit = '100') {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -60,7 +62,10 @@ export class ProviderFacilityController {
     }));
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('calendar')
   async calendar(@CurrentUser() user: any, @Query('days') days = '30') {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -93,7 +98,10 @@ export class ProviderFacilityController {
     });
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('patients/active')
   async activePatients(@CurrentUser() user: any) {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -150,7 +158,10 @@ export class ProviderFacilityController {
     });
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('subaccounts')
   async subaccounts(@CurrentUser() user: any) {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -164,6 +175,7 @@ export class ProviderFacilityController {
     }));
   }
 
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('shifts')
   async shifts(@CurrentUser() user: any, @Query('days') days = '14') {
     const fid = await facilityIdOf(this.conn, uid(user));

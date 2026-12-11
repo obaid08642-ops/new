@@ -308,6 +308,11 @@ export class ProviderRequestsController {
   }
 
   // --- V3.0 DOCTOR PLATFORM ENDPOINTS ---
+  // Owner rule 2026-12-11: ending a consultation (SOAP + prescriptions + lab orders), issuing a
+  // sick leave and issuing a medical report are doctor functions. The class admits every provider
+  // role for its own requests, so these three carry their own doctor/facility gate — a lab,
+  // radiology, pharmacy or nursing account must not write prescriptions or medical reports.
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/end')
   async endConsultation(@CurrentUser() u: any, @Param('id') id: string, @Body() body: EndConsultationDto) {
     const request = await this.svc.detail(u, id);
@@ -419,12 +424,14 @@ export class ProviderRequestsController {
   }
 
   /** Issue a sick-leave certificate on a consultation of this doctor (owner decision PT-08): the rules, the serial and the verify code are in SickLeaveService. */
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/sick-leave')
   async issueSickLeave(@CurrentUser() u: any, @Param('id') id: string, @Body() body: IssueSickLeaveDto) {
     if (!this.sickLeave) throw new ServiceUnavailableException('sick_leave_unavailable');
     return this.sickLeave.issue(u, id, body);
   }
 
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/medical-report')
   async issueMedicalReport(@CurrentUser() u: any, @Param('id') id: string, @Body() body: IssueMedicalReportDto) {
     if (!body?.findings?.trim() && !body?.summary?.trim()) throw new BadRequestException('findings required');
@@ -541,25 +548,43 @@ export class ProviderDashboardController {
 @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
 export class ProviderCapabilitiesController {
   constructor(private readonly svc: ServiceCapabilityService) {}
+  // Owner rule 2026-12-11: each provider role manages ONLY its own catalogue. The class gate admits
+  // every provider role, so each vertical carries its own gate (a hospital/clinic runs these
+  // departments itself); ServiceCapabilityService re-checks the same rule.
   // Pharmacy inventory
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('pharmacy') listPharma(@CurrentUser() u: any) { return this.svc.listPharmacy(u); }
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('pharmacy') upsertPharma(@CurrentUser() u: any, @Body() body: UpsertPharmaDto) { return this.svc.upsertPharmacy(u, body); }
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('pharmacy/:id') delPharma(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deletePharmacy(u, id); }
   // Lab tests
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('lab') listLab(@CurrentUser() u: any) { return this.svc.listLab(u); }
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('lab') upsertLab(@CurrentUser() u: any, @Body() body: UpsertLabDto) { return this.svc.upsertLab(u, body); }
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('lab/:id') delLab(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteLab(u, id); }
   // Radiology
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('radiology') listRad(@CurrentUser() u: any) { return this.svc.listRadiology(u); }
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('radiology') upsertRad(@CurrentUser() u: any, @Body() body: UpsertRadDto) { return this.svc.upsertRadiology(u, body); }
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('radiology/:id') delRad(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteRadiology(u, id); }
   // Doctor session types
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('doctor-sessions') listDoc(@CurrentUser() u: any) { return this.svc.listDoctorSessions(u); }
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('doctor-sessions') upsertDoc(@CurrentUser() u: any, @Body() body: UpsertDocDto) { return this.svc.upsertDoctorSession(u, body); }
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('doctor-sessions/:id') delDoc(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteDoctorSession(u, id); }
   // Home care
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('home-care') listHc(@CurrentUser() u: any) { return this.svc.listHomeCare(u); }
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('home-care') upsertHc(@CurrentUser() u: any, @Body() body: UpsertHcDto) { return this.svc.upsertHomeCare(u, body); }
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('home-care/:id') delHc(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteHomeCare(u, id); }
 }
 
