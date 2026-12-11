@@ -142,9 +142,9 @@ export default function SubAdminsPage() {
         {
           key: 'actions', header: 'إجراءات', render: (a) => a.is_owner ? <span className="text-xs text-slate-400">حساب المالك محمي</span> : (
             <span className="flex gap-2">
-              <button type="button" className="rounded bg-slate-100 px-2 py-1 text-xs" onClick={() => startEdit(a)}>الصلاحيات</button>
-              <button type="button" className="rounded bg-slate-100 px-2 py-1 text-xs" onClick={() => void toggleActive(a)}>{a.active ? 'تعطيل' : 'تفعيل'}</button>
-              <button type="button" className="rounded bg-rose-100 px-2 py-1 text-xs text-rose-700" onClick={() => void remove(a)}>حذف</button>
+              <button type="button" className="nabd-btn-secondary px-2 py-1 text-xs" onClick={() => startEdit(a)}>الصلاحيات</button>
+              <button type="button" className="nabd-btn-secondary px-2 py-1 text-xs" onClick={() => void toggleActive(a)}>{a.active ? 'تعطيل' : 'تفعيل'}</button>
+              <button type="button" className="nabd-btn-danger-outline px-2 py-1 text-xs" onClick={() => void remove(a)}>حذف</button>
             </span>
           ),
         },
@@ -156,8 +156,8 @@ export default function SubAdminsPage() {
         <h2 className="font-bold">صلاحيات «{editing.full_name || editing.email}»</h2>
         {permissionChecks(editPermissions, (key) => setEditPermissions((cur) => toggle(cur, key)))}
         <div className="flex gap-2">
-          <button type="submit" disabled={saving} className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50">{saving ? 'جارٍ الحفظ…' : 'حفظ الصلاحيات'}</button>
-          <button type="button" className="rounded bg-slate-100 px-4 py-2 text-sm" onClick={() => setEditing(null)}>إلغاء</button>
+          <button type="submit" disabled={saving} className="nabd-btn-ink px-4 py-2 text-sm disabled:opacity-50">{saving ? 'جارٍ الحفظ…' : 'حفظ الصلاحيات'}</button>
+          <button type="button" className="nabd-btn-secondary px-4 py-2 text-sm" onClick={() => setEditing(null)}>إلغاء</button>
         </div>
       </form>
     ) : null}
@@ -171,7 +171,7 @@ export default function SubAdminsPage() {
         <label className="text-sm">كلمة المرور (اختياري — تُولّد تلقائياً عند تركها)<input dir="ltr" type="password" className="mt-1 w-full rounded border border-slate-300 p-2" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
       </div>
       {permissionChecks(form.permissions, (key) => setForm((cur) => ({ ...cur, permissions: toggle(cur.permissions, key) })))}
-      <button type="submit" disabled={creating} className="rounded bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50">{creating ? 'جارٍ الإنشاء…' : 'إنشاء الحساب'}</button>
+      <button type="submit" disabled={creating} className="nabd-btn-ink px-4 py-2 text-sm disabled:opacity-50">{creating ? 'جارٍ الإنشاء…' : 'إنشاء الحساب'}</button>
     </form>
   </section></>;
 }

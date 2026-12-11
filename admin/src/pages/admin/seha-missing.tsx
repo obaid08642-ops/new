@@ -20,11 +20,11 @@ export default function SehaMissingPage() {
       <p className="text-sm opacity-70 mb-4">إجازات مرضية صدرت ولم يُسجَّل لها رقم في منصة صحة بعد المدة المختارة. تواصل مع الطبيب من صفحة تدقيق المزودين.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="المدة بالأيام">
         {SEHA_WINDOWS.map((w) => (
-          <button key={w} onClick={() => setDays(w)} aria-pressed={days === w} className={`px-3 py-1 rounded-lg border ${days === w ? 'border-4 font-bold' : ''}`}>{w} أيام</button>
+          <button key={w} onClick={() => setDays(w)} aria-pressed={days === w} className={`px-3 py-1 ${days === w ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>{w} أيام</button>
         ))}
       </div>
       {failed ? (
-        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={() => load(days)} className="px-4 py-2 rounded-lg border font-bold">إعادة المحاولة</button></div>
+        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={() => load(days)} className="nabd-btn-secondary px-4 py-2 font-bold">إعادة المحاولة</button></div>
       ) : data === null ? (
         <p>جارٍ التحميل…</p>
       ) : data.items.length === 0 ? (

@@ -9,6 +9,7 @@ import {
   CatalogEntityType,
 } from '../events/catalog-publication.service';
 import { ScheduledOnce } from '../../common/scheduled-once';
+import { projectionStampMatches, resolveProjectionMarketStamp } from '../markets/catalogue/projection-market-stamp';
 
 export interface ReconcileOptions {
   limit?: number;
@@ -88,7 +89,10 @@ export class ReconciliationService {
         continue;
       }
       const expected = expectedPublication(entityType, source);
-      if (row.published !== expected.published || row.indexable !== expected.indexable) {
+      // Market-stamp drift (incl. legacy unstamped projections) repairs through
+      // the same refresh, so the nightly sweep backfills market_id/market_ids.
+      const stamp = await resolveProjectionMarketStamp(this.conn as never, entityType, source, entityId);
+      if (row.published !== expected.published || row.indexable !== expected.indexable || !projectionStampMatches(row, stamp)) {
         drifted++;
         try {
           await this.publication.refresh({

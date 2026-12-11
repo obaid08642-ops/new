@@ -33,7 +33,7 @@ export default function RefundPolicyPage() {
     }
   };
 
-  if (failed) return <div className="p-8" dir="rtl"><p className="mb-3">تعذر تحميل السياسة</p><button onClick={load} className="px-4 py-2 rounded-lg border font-bold">إعادة المحاولة</button></div>;
+  if (failed) return <div className="p-8" dir="rtl"><p className="mb-3">تعذر تحميل السياسة</p><button onClick={load} className="nabd-btn-secondary px-4 py-2 font-bold">إعادة المحاولة</button></div>;
   if (!policy) return <div className="p-8" dir="rtl">جارٍ التحميل…</div>;
 
   const setNum = (group: 'consultation' | 'home_visit', key: string, raw: string) =>
@@ -79,7 +79,7 @@ export default function RefundPolicyPage() {
           استرداد رسوم التوصيل عند الإلغاء قبل خروج المندوب
         </label>
       </section>
-      {canEdit ? <button onClick={save} disabled={saving} className="px-5 py-2 rounded-lg border font-bold">{saving ? 'جارٍ الحفظ…' : 'حفظ'}</button> : <p className="text-sm opacity-70">لا تملك صلاحية التعديل (finance.config.edit)</p>}
+      {canEdit ? <button onClick={save} disabled={saving} className="nabd-btn-secondary px-5 py-2 font-bold">{saving ? 'جارٍ الحفظ…' : 'حفظ'}</button> : <p className="text-sm opacity-70">لا تملك صلاحية التعديل (finance.config.edit)</p>}
       {msg && <p className="mt-3 text-sm" role="status">{msg}</p>}
     </div>
   );

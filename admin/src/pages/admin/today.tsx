@@ -90,8 +90,8 @@ export default function TodayPage() {
             <p className="mt-1 text-xs text-slate-500">آخر تحديث: {snapshot?.ts ? new Date(snapshot.ts).toLocaleString('ar-SA-u-ca-gregory') : '—'} · يتجدد كل دقيقة</p>
           </div>
           <div className="flex gap-2">
-            <Link href="/admin/approvals" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold">بانتظار موافقتي</Link>
-            <button onClick={load} disabled={loading} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
+            <Link href="/admin/approvals" className="nabd-btn-secondary px-4 py-2 text-sm font-bold">بانتظار موافقتي</Link>
+            <button onClick={load} disabled={loading} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
           </div>
         </header>
 
@@ -101,7 +101,7 @@ export default function TodayPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="today-urgent" className="text-lg font-bold">تنبيهات عاجلة</h2>
             {/* issue 1235: the same findings are stored and e-mailed by rule while this screen is closed. */}
-            <Link href="/admin/alerts" className="inline-flex min-h-11 items-center rounded border px-3 text-xs font-bold text-teal-700">صندوق التنبيهات والقواعد</Link>
+            <Link href="/admin/alerts" className="nabd-btn-outline inline-flex min-h-11 items-center px-3 text-xs font-bold">صندوق التنبيهات والقواعد</Link>
           </div>
           {urgent.length ? (
             <ul className="mt-3 space-y-2">
@@ -153,7 +153,7 @@ export default function TodayPage() {
                 <div key={`${s.kind}:${s.id}`} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
                   <span className="min-w-0 truncate">{s.kind} · {String(s.id).slice(0, 8)} · {s.state}</span>
                   {s.kind && s.id
-                    ? <Link href={`/admin/orders/${encodeURIComponent(s.kind)}/${encodeURIComponent(s.id)}`} className="inline-flex min-h-11 shrink-0 items-center rounded border px-3 text-xs font-bold text-teal-700">فتح</Link>
+                    ? <Link href={`/admin/orders/${encodeURIComponent(s.kind)}/${encodeURIComponent(s.id)}`} className="nabd-btn-outline inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-bold">فتح</Link>
                     : null}
                 </div>
               ))}
@@ -164,7 +164,7 @@ export default function TodayPage() {
               {failed.slice(0, 20).map((f, index) => (
                 <div key={f.id ?? index} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
                   <span className="min-w-0 truncate">{f.booking_kind} · {Number(f.amount || 0)} ر.س · {f.status}</span>
-                  <Link href="/admin/finance-suite" className="inline-flex min-h-11 shrink-0 items-center rounded border px-3 text-xs font-bold text-teal-700">فتح</Link>
+                  <Link href="/admin/finance-suite" className="nabd-btn-outline inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-bold">فتح</Link>
                 </div>
               ))}
               {failed.length === 0 ? <p className="text-sm text-slate-400">لا مدفوعات فاشلة.</p> : null}

@@ -8,7 +8,7 @@ describe('P13-R13 failed propagation list and reconciliation', () => {
   function setup() {
     const projections = [
       { entity_type: 'provider', entity_id: 'p-drift', published: true, indexable: true },
-      { entity_type: 'provider', entity_id: 'p-clean', published: false, indexable: false },
+      { entity_type: 'provider', entity_id: 'p-clean', published: false, indexable: false, market_id: 'SA', market_ids: ['SA'] }, // clean incl. market stamp (unstamped legacy would drift for re-stamp)
       { entity_type: 'provider', entity_id: 'p-gone', published: true, indexable: true },
     ];
     const sources: any = {

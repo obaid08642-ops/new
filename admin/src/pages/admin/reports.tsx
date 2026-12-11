@@ -124,14 +124,14 @@ export default function ReportsPage() {
             <h1 className="text-3xl font-bold">التقارير التشغيلية</h1>
             <p className="mt-1 text-sm text-slate-500">تجميعات حية من قاعدة البيانات — بلا ثوابت.</p>
           </div>
-          <a href={csvHref} onClick={(e) => { e.preventDefault(); void download('csv'); }} aria-disabled={downloading === 'csv'} className={`rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white${downloading === 'csv' ? ' opacity-50' : ''}`}>تصدير CSV</a>
-          <a href={xlsxHref} onClick={(e) => { e.preventDefault(); void download('xlsx'); }} aria-disabled={downloading === 'xlsx'} className={`rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white${downloading === 'xlsx' ? ' opacity-50' : ''}`}>تصدير XLSX</a>
-          {CONSOLES[tab] ? <a href={CONSOLES[tab]!.href} className="rounded-lg border px-4 py-2 text-sm font-bold text-slate-700">{CONSOLES[tab]!.label}</a> : null}
+          <a href={csvHref} onClick={(e) => { e.preventDefault(); void download('csv'); }} aria-disabled={downloading === 'csv'} className={`nabd-btn-primary px-4 py-2 text-sm font-bold${downloading === 'csv' ? ' opacity-50' : ''}`}>تصدير CSV</a>
+          <a href={xlsxHref} onClick={(e) => { e.preventDefault(); void download('xlsx'); }} aria-disabled={downloading === 'xlsx'} className={`nabd-btn-success px-4 py-2 text-sm font-bold${downloading === 'xlsx' ? ' opacity-50' : ''}`}>تصدير XLSX</a>
+          {CONSOLES[tab] ? <a href={CONSOLES[tab]!.href} className="nabd-btn-secondary px-4 py-2 text-sm font-bold">{CONSOLES[tab]!.label}</a> : null}
         </header>
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === t.key ? 'bg-teal-700 text-white' : 'bg-white border'}`}>
+              className={`px-4 py-2 text-sm font-bold ${tab === t.key ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
               {t.label}
             </button>
           ))}
@@ -144,7 +144,7 @@ export default function ReportsPage() {
               {GROUPS[tab].map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </label>
-          <button onClick={() => void load()} className="self-end rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">تحديث</button>
+          <button onClick={() => void load()} className="nabd-btn-ink self-end px-4 py-2 text-sm font-bold">تحديث</button>
         </div>
         {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
         {loading ? <p className="rounded-2xl border bg-white p-10 text-center text-slate-500">جارٍ إنشاء التقرير…</p> : (

@@ -98,7 +98,7 @@ export default function SearchIntelligencePage() {
             </select>
             <button
               onClick={() => void loadData()}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 transition"
+              className="nabd-btn-primary px-4 py-2 text-sm font-bold"
             >
               تحديث البيانات
             </button>
@@ -152,7 +152,7 @@ export default function SearchIntelligencePage() {
             <button
               type="submit"
               disabled={testing}
-              className="rounded-lg bg-slate-900 px-5 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="nabd-btn-ink px-5 py-2 text-sm font-bold disabled:opacity-50"
             >
               {testing ? 'جارٍ التحليل…' : 'تحليل النية'}
             </button>

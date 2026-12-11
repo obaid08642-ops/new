@@ -134,6 +134,7 @@ import { PdplComplianceModule } from './common/pdpl-compliance.module';
 import { HealthController } from './health.controller';
 import { HealthDashboardController } from './modules/health/health-dashboard.controller';
 import { JwtAuthGuard } from './common/auth.guard';
+import { AccountMarketGuard } from './modules/markets/account-market.guard';
 import { AuditLogInterceptor } from './common/audit-log.interceptor';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { AdaptiveConcurrencyInterceptor } from './common/adaptive-concurrency.interceptor';
@@ -340,6 +341,7 @@ import { MongoSelfHealService } from './common/database/mongo-selfheal.service';
     ImpersonationSessionService,
     ...backgroundProviders([WorkerHeartbeatService]),
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: AccountMarketGuard }, // EG-4: after JwtAuthGuard - supplies the account market to the resolver (choice > account > IP > default); never authenticates, never throws
     { provide: APP_GUARD, useClass: GuestPolicyGuard },          // 21.3: the guest permission matrix, after the caller is known
     { provide: APP_GUARD, useClass: WriteGuard },
     { provide: APP_GUARD, useClass: ProviderAgreementGuard },    // a provider whose accepted contract has an older major version is refused until they accept the new one

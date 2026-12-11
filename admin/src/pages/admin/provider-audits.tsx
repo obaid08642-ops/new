@@ -125,14 +125,14 @@ export default function ProviderAuditsPage() {
                     <button
                       disabled={processingId === deltaId}
                       onClick={() => handleApprove(deltaId)}
-                      className="bg-emerald-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-emerald-700 disabled:opacity-50"
+                      className="nabd-btn-success px-5 py-2 text-sm font-bold disabled:opacity-50"
                     >
                       اعتماد التعديل وتطبيقه
                     </button>
                     <button
                       disabled={processingId === deltaId}
                       onClick={() => setRejectFor(deltaId)}
-                      className="bg-rose-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-rose-700 disabled:opacity-50"
+                      className="nabd-btn-danger px-5 py-2 text-sm font-bold disabled:opacity-50"
                     >
                       رفض التعديل
                     </button>

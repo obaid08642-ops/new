@@ -91,14 +91,14 @@ export default function SupportTicketsPage() {
               <button
                 key={s}
                 onClick={() => setFilter(s)}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${filter === s ? 'bg-teal-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                className={`px-4 py-2 text-sm font-bold ${filter === s ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
               >
                 {s === '' ? 'الكل' : STATUS_AR[s].ar}
               </button>
             ))}
             <button
               onClick={() => setBreachedOnly((v) => !v)}
-              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${breachedOnly ? 'bg-red-600 text-white' : 'bg-white border border-red-200 text-red-600 hover:bg-red-50'}`}
+              className={`px-4 py-2 text-sm font-bold ${breachedOnly ? 'nabd-btn-danger' : 'nabd-btn-danger-outline'}`}
             >
               متجاوزة SLA
             </button>
@@ -148,15 +148,15 @@ export default function SupportTicketsPage() {
                       </div>
                       <div className="flex gap-2">
                         {t.status !== 'IN_PROGRESS' && t.status !== 'RESOLVED' && t.status !== 'CLOSED' && (
-                          <button onClick={() => setStatus(t.id, 'IN_PROGRESS')} className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold">بدء المعالجة</button>
+                          <button onClick={() => setStatus(t.id, 'IN_PROGRESS')} className="nabd-btn-warning-outline px-3 py-1.5 text-xs font-bold">بدء المعالجة</button>
                         )}
                         {t.status !== 'RESOLVED' && t.status !== 'CLOSED' && (
-                          <button onClick={() => setStatus(t.id, 'RESOLVED')} className="px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-lg text-xs font-bold">حلّها</button>
+                          <button onClick={() => setStatus(t.id, 'RESOLVED')} className="nabd-btn-success-outline px-3 py-1.5 text-xs font-bold">حلّها</button>
                         )}
                         {t.status === 'RESOLVED' && (
-                          <button onClick={() => { if (window.confirm('إغلاق التذكرة نهائياً؟ لن يتمكن المريض من الرد بعد الإغلاق.')) void setStatus(t.id, 'CLOSED'); }} className="px-3 py-1.5 bg-slate-800 text-white rounded-lg text-xs font-bold">إغلاق</button>
+                          <button onClick={() => { if (window.confirm('إغلاق التذكرة نهائياً؟ لن يتمكن المريض من الرد بعد الإغلاق.')) void setStatus(t.id, 'CLOSED'); }} className="nabd-btn-ink px-3 py-1.5 text-xs font-bold">إغلاق</button>
                         )}
-                        <button onClick={() => setOpenId(isOpen ? null : t.id)} className="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-bold">
+                        <button onClick={() => setOpenId(isOpen ? null : t.id)} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold">
                           {isOpen ? 'إخفاء' : 'المحادثة والرد'}
                         </button>
                       </div>
@@ -175,7 +175,7 @@ export default function SupportTicketsPage() {
                             className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-56"
                           />
                           <button onClick={() => setAssignee(t.id, (assigneeDraft[t.id] ?? '').trim())} className="nabd-btn-primary px-3 py-1.5 text-xs font-bold">تعيين</button>
-                          {t.assigned_to ? <button onClick={() => { setAssigneeDraft((d) => ({ ...d, [t.id]: '' })); setAssignee(t.id, ''); }} className="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-bold">إلغاء التعيين</button> : null}
+                          {t.assigned_to ? <button onClick={() => { setAssigneeDraft((d) => ({ ...d, [t.id]: '' })); setAssignee(t.id, ''); }} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold">إلغاء التعيين</button> : null}
                         </div>
                         {(t.internal_notes || []).length ? (
                           <div className="space-y-2">
@@ -211,7 +211,7 @@ export default function SupportTicketsPage() {
                             className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"
                             onKeyDown={(e) => e.key === 'Enter' && sendReply(t.id)}
                           />
-                          <button onClick={() => sendReply(t.id)} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-bold">إرسال</button>
+                          <button onClick={() => sendReply(t.id)} className="nabd-btn-primary px-4 py-2 text-sm font-bold">إرسال</button>
                         </div>
                       </div>
                     )}

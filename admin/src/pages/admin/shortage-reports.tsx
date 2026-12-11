@@ -101,7 +101,7 @@ export default function ShortageReportsPage() {
           <button
             key={t.key}
             onClick={() => { setTab(t.key); setPage(1); }}
-            className={`px-4 py-2 rounded-lg font-bold text-sm ${tab === t.key ? 'bg-blue-600 text-white' : 'bg-white border text-gray-700'}`}
+            className={`px-4 py-2 font-bold text-sm ${tab === t.key ? 'nabd-btn-info' : 'nabd-btn-secondary'}`}
           >
             {t.label} {t.key !== 'all' && counts[t.key] != null ? `(${counts[t.key]})` : ''}
           </button>
@@ -143,14 +143,14 @@ export default function ShortageReportsPage() {
                       <button
                         onClick={() => act(r.id, 'approve')}
                         disabled={acting === r.id}
-                        className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700 disabled:opacity-50"
+                        className="nabd-btn-success px-3 py-1 text-xs disabled:opacity-50"
                       >
                         اعتماد (إظهار الشارة)
                       </button>
                       <button
                         onClick={() => act(r.id, 'reject')}
                         disabled={acting === r.id}
-                        className="bg-red-100 text-red-700 px-3 py-1 rounded text-xs hover:bg-red-200 disabled:opacity-50"
+                        className="nabd-btn-danger-outline px-3 py-1 text-xs disabled:opacity-50"
                       >
                         رفض
                       </button>
@@ -159,7 +159,7 @@ export default function ShortageReportsPage() {
                   {canDecide && r.status === 'approved' && r.medicine_id && (
                     <button
                       onClick={() => clearBadge(r.medicine_id)}
-                      className="bg-amber-100 text-amber-800 px-3 py-1 rounded text-xs hover:bg-amber-200"
+                      className="nabd-btn-warning-outline px-3 py-1 text-xs"
                     >
                       إزالة الشارة (توفر المخزون)
                     </button>
@@ -171,9 +171,9 @@ export default function ShortageReportsPage() {
         )}
         {total > 20 && (
           <div className="p-3 border-t flex justify-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1 border rounded">السابق</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="nabd-btn-secondary px-3 py-1">السابق</button>
             <span className="px-2 py-1 text-sm">{page}</span>
-            <button onClick={() => setPage(p => p + 1)} className="px-3 py-1 border rounded">التالي</button>
+            <button onClick={() => setPage(p => p + 1)} className="nabd-btn-secondary px-3 py-1">التالي</button>
           </div>
         )}
       </div>

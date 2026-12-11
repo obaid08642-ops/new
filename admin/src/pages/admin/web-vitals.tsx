@@ -46,7 +46,7 @@ export default function WebVitalsPage() {
         </header>
         <div className="flex flex-wrap gap-2">
           {([1, 7, 30] as const).map((d) => (
-            <button key={d} onClick={() => pick(d)} className={`rounded-lg px-4 py-2 text-sm font-bold ${days === d ? 'bg-teal-700 text-white' : 'border bg-white'}`}>
+            <button key={d} onClick={() => pick(d)} className={`px-4 py-2 text-sm font-bold ${days === d ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
               {d === 1 ? 'آخر 24 ساعة' : `آخر ${d} يوماً`}
             </button>
           ))}

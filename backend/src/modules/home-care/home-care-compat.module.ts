@@ -31,6 +31,7 @@ import { CreateBookingDto, RespondDto, AssignDto, CheckInDto, GpsDto, VisitRepor
 
 import { nurseFilterClauses, nearestOrigin, distanceKmTo, caseInsensitiveEq } from './nurse-list-filters';
 import { NAME_PROJECTION, withServiceNames } from '../../common/booking-names';
+import { applyCatalogueMarketScope, catalogueListGate, catalogueListMarketId, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
 
 const ACTIVE_STATES = ['NEW_REQUEST', 'PROVIDER_ASSIGNED', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'CARE_STARTED'];
 
@@ -62,6 +63,11 @@ export class HomeCareCompatController {
   @Public()
   @Get('services') async servicesList(@Query() q: any) {
     // Patients only see services that passed medical review (same rule as /nursing/catalog).
+    // Market scope (was missing here): explicit ?market= selector, else the request market;
+    // an unserved/unknown selector closes the list empty — never the launch catalogue.
+    const gate = await catalogueListGate(this.services.db as never, typeof q?.market === 'string' ? q.market : undefined);
+    if (gate.state === 'closed') return [];
+    const listMarket = catalogueListMarketId(gate);
     const filter: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
     if (q?.category) filter.category = { $eq: String(q.category) };
     // `search` uses the home search's engine (typo tolerance, ar/en synonyms); without a match it is a plain name match
@@ -71,10 +77,13 @@ export class HomeCareCompatController {
       if (matched) filter.id = { $in: matched };
       else { const re = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); filter.$or = [{ name_ar: re }, { name_en: re }]; }
     }
+    applyCatalogueMarketScope(filter, gate.state === 'market'
+      ? await resolveCatalogueSelectorScopeFromDb(this.services.db as never, 'nursing_service', gate.market_id)
+      : await resolveCatalogueContextScopeFromDb(this.services.db as never, 'nursing_service'));
     const found: any[] = await this.services.find(filter, { _id: 0, __v: 0 }).sort(catalogueSortSpec(q?.sort)).lean();
     const rows: any[] = matched ? byRelevance(found, matched) : found;
     // 2026-10-28: every catalogue service carries what nurses offer for it (providers_count, from_price, where, insurance); `insurance=1` keeps those some nurse offers with insurance.
-    return withOfferSummary(this.services.db as never, 'nursing', rows, { insurance: q?.insurance === '1' || q?.insurance === 'true' });
+    return withOfferSummary(this.services.db as never, 'nursing', rows, { insurance: q?.insurance === '1' || q?.insurance === 'true', market_id: listMarket });
   }
 
   @Public()
@@ -85,8 +94,14 @@ export class HomeCareCompatController {
   }
 
   @Public()
-  @Get('packages') async packagesList() {
-    return this.services.find({ ...{ active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, is_package: true }, { _id: 0, __v: 0 }).lean();
+  @Get('packages') async packagesList(@Query('market') market?: string) {
+    const gate = await catalogueListGate(this.services.db as never, market);
+    if (gate.state === 'closed') return [];
+    const filter: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: true };
+    applyCatalogueMarketScope(filter, gate.state === 'market'
+      ? await resolveCatalogueSelectorScopeFromDb(this.services.db as never, 'nursing_service', gate.market_id)
+      : await resolveCatalogueContextScopeFromDb(this.services.db as never, 'nursing_service'));
+    return this.services.find(filter, { _id: 0, __v: 0 }).lean();
   }
 
   @Public()

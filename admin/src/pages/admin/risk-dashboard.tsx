@@ -152,9 +152,9 @@ export default function RiskDashboard() {
       </div>
 
       <div className="flex items-center gap-3 text-sm">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 border rounded disabled:opacity-40">السابق</button>
+        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">السابق</button>
         <span>{page} / {pages}</span>
-        <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1 border rounded disabled:opacity-40">التالي</button>
+        <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">التالي</button>
       </div>
     </div>
   );

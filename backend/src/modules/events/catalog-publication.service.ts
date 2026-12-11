@@ -4,6 +4,7 @@ import { Connection } from 'mongoose';
 import { RedisService } from '../redis/redis.service';
 import { EventBusService } from './event-bus.service';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
+import { resolveProjectionMarketStamp } from '../markets/catalogue/projection-market-stamp';
 
 export type CatalogEntityType = 'medicine' | 'provider' | 'facility' | 'lab_service' | 'radiology_service' | 'home_care_service';
 
@@ -91,12 +92,15 @@ export class CatalogPublicationService {
     if (!source) throw new NotFoundException(`catalog_source_not_found:${input.entityType}:${input.entityId}`);
 
     const { published, indexable } = expectedPublication(input.entityType, source);
+    const marketStamp = await resolveProjectionMarketStamp(this.conn as never, input.entityType, source, String(source.id));
     const now = new Date();
     const canonicalPath = this.canonicalPath(input.entityType, source);
 
     const projection = {
       entity_type: input.entityType,
       entity_id: source.id,
+      market_id: marketStamp.market_id,
+      market_ids: marketStamp.market_ids,
       source_collection: SOURCE_COLLECTIONS[input.entityType],
       source_updated_at: source.updatedAt || now,
       public_eligibility: source.public_eligibility === true,

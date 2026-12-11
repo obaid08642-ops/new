@@ -11,7 +11,7 @@ import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { SearchService } from '../search/search.service';
 import { LAB_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
-import { applyCatalogueMarketScope, resolveCatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -95,7 +95,7 @@ export class LabsService {
     @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
-  async list(opts: { sort?: string; page?: number; limit?: number; category?: string; search?: string; home_only?: boolean; insurance?: boolean; packages_only?: boolean; highest_rated?: boolean; nearest?: boolean; lowest_price?: boolean; lat?: number; lng?: number }) {
+  async list(opts: { sort?: string; page?: number; limit?: number; category?: string; search?: string; home_only?: boolean; insurance?: boolean; packages_only?: boolean; highest_rated?: boolean; nearest?: boolean; lowest_price?: boolean; lat?: number; lng?: number; market?: string }) {
     const q: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
     if (opts.category) q.category = opts.category;
     if (opts.packages_only) q.is_package = true;
@@ -104,9 +104,19 @@ export class LabsService {
     // the search box uses the home search's engine (typo tolerance, ar/en synonyms); its own text match is the fallback
     const matched = opts.search ? await matchedIds(this.searchEngine, opts.search, LAB_TYPES) : null;
     if (opts.search) { if (matched) q.id = { $in: matched }; else q.$or = labSearchClause(opts.search); }
-    // M-02: the public catalogue list is scoped to the request's market (the registrations decide what a market
-    // offers); the scope merges with any search match set above by intersection, and joins the cache key.
-    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+    // M-02 + explicit ?market= selector: the public catalogue list is scoped to the selected/request
+    // market (the registrations decide what a market offers); the scope merges with any search match
+    // set above by intersection, and joins the cache key. A selector for an unserved/unknown market
+    // closes the list (empty, in shape) — never the launch catalogue.
+    const gate = await catalogueListGate(this.svcModel.db as never, opts.market);
+    const listMarket = catalogueListMarketId(gate);
+    if (gate.state === 'closed') {
+      const p = parsePage(opts.page, opts.limit);
+      return p ? paged([], p) : [];
+    }
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
     applyCatalogueMarketScope(q, marketScope);
     
     // default: the smart ranking (most visited, searched, added to a cart and ordered first), `sort=popularity` keeps the old editorial order
@@ -116,14 +126,14 @@ export class LabsService {
     // 2026-10-28: the list is the CATALOGUE; each test carries what providers offer for it (count, from-price, where, insurance). The home and insurance
     // filters read those offers, so a test nobody offers yet is still listed but never found by "at home" or "insurance".
     const finish = async <T extends { id: string }>(rows: T[]): Promise<Array<T & OfferSummary> | CataloguePage<T & OfferSummary>> => {
-      const enriched = await withOfferSummary(this.svcModel.db as never, 'lab', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance });
+      const enriched = await withOfferSummary(this.svcModel.db as never, 'lab', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance, market_id: listMarket });
       return page ? paged(enriched, page) : enriched;
     };
     // Ratings are on the labs, not on the tests: "highest rated" ranks a test by the labs that run it (compatibleProviders' rule).
     const labsRunning = async () => {
-      const labs: any[] = await this.providerProfiles.find({
+      const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
         type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
-      }, { _id: 0, test_categories: 1, rating_avg: 1, rating_count: 1 }).lean();
+      } as Record<string, any>, listMarket), { _id: 0, test_categories: 1, rating_avg: 1, rating_count: 1 }).lean();
       return labs;
     };
     const runs = (svc: any, lab: any) => {
@@ -136,10 +146,10 @@ export class LabsService {
     // location the normal order is kept.
     if (opts.nearest && Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
       const here = { lat: opts.lat as number, lng: opts.lng as number };
-      const labs: any[] = await this.providerProfiles.find({
+      const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
         type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
         'geo.lat': { $type: 'number' }, 'geo.lng': { $type: 'number' },
-      }, { _id: 0, geo: 1, test_categories: 1 }).lean();
+      } as Record<string, any>, listMarket), { _id: 0, geo: 1, test_categories: 1 }).lean();
       const services: any[] = await this.svcModel.find(q, { _id: 0, __v: 0 }).lean();
       return finish(nearestFirst(services, labs, here, runs).slice(0, 120));
     }
@@ -160,9 +170,17 @@ export class LabsService {
   }
 
 
-  async categoryCounts() {
+  async categoryCounts(market?: string) {
+    // A catalogue total read: same selector/scope as the list (closed selector = no counts).
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+    const match: Record<string, any> = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: false, category: { $ne: 'imaging' }, sample_type: { $ne: 'imaging' } };
+    applyCatalogueMarketScope(match, marketScope);
     const agg = await this.svcModel.aggregate([
-      { $match: { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: false, category: { $ne: 'imaging' }, sample_type: { $ne: 'imaging' } } },
+      { $match: match },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $project: { _id: 0, slug: '$_id', count: 1 } },
       { $sort: { count: -1 } },
