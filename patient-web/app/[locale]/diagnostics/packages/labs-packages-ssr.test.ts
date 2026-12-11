@@ -20,7 +20,8 @@ describe("Labs Packages SSR", () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify([{ id: "pkg-1", name_en: "Wellness panel", is_package: true, included_services: ["cbc"], category: "cardiac" }, { id: "pkg-2", name_en: "Bone panel", category: "bone" }]), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const html = renderToStaticMarkup((await LabsPackagesPage({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({}) })) as never);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("/labs/packages");
+    // the page resolves the market currency first, then reads the live packages
+    expect(fetchMock.mock.calls.map((call) => String(call[0]))).toEqual([expect.stringContaining("/config/market"), expect.stringContaining("/labs/packages")]);
     expect(html).toContain("Wellness panel");
     expect(html).toContain('href="/en/diagnostics/packages/pkg-1"');
     // the search and the category narrow the list in place
