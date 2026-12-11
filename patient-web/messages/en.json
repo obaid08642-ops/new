@@ -1140,7 +1140,10 @@
     "pushAsk": "Turn on notifications in this browser to get medicine and appointment reminders and order updates.",
     "pushTurnOn": "Turn on notifications",
     "pushBlocked": "Notifications are off in this browser. Turn them on in the browser’s site settings to receive alerts.",
-    "pushFailed": "Notifications could not be turned on. Check your connection and try again."
+    "pushFailed": "Notifications could not be turned on. Check your connection and try again.",
+    "country": "Country",
+    "countryAutomatic": "Automatic",
+    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
   },
   "Articles": {
     "title": "Health articles",
@@ -1946,11 +1949,10 @@
     "submit": "Confirm booking",
     "submitting": "Booking…",
     "currency": "SAR",
-    "doctorUnavailable": "Doctor unavailable",
+    "doctorUnavailable": "This doctor is not available for booking right now. Choose another doctor or try again later.",
     "doctorUnavailableBody": "We could not load this doctor right now. Try again or choose another doctor.",
     "backToDoctors": "Back to doctors",
     "bookingFailed": "Booking failed. Check the slot and the payment method.",
-    "doctorUnavailable": "This doctor is not available for booking right now. Choose another doctor or try again later.",
     "bookingDeclined": "The provider could not accept this booking. Choose another time or doctor.",
     "serviceUnavailable": "This service is temporarily unavailable. Please try again later.",
     "paymentMethodNotAllowed": "This payment method cannot be used for this visit. Choose another payment method.",
@@ -2365,27 +2367,26 @@
       "title": "Telehealth Consent",
       "description": "What you agree to before your first online consultation on Nabd Plus."
     },
-      "about": {
-        "title": "About Nabd Plus",
-        "description": "What Nabd Plus is, who provides its services, and who operates the platform."
-      },
-      "contact": {
-        "title": "Contact Us",
-        "description": "How to reach Nabd Plus support, send a complaint, or make a privacy request."
-      },
-      "data-sources": {
-        "title": "Data Sources",
-        "description": "Where the data on Nabd Plus comes from: medicines, insurers, providers and health content."
-      },
-      "methodology": {
-        "title": "Data and Price Methodology",
-        "description": "How Nabd Plus verifies data before publishing it, how fees and prices are set, and how updates happen."
-      },
-      "editorial-policy": {
-        "title": "Editorial and Corrections Policy",
-        "description": "Who writes the health content on Nabd Plus, how it is reviewed, and how errors are corrected."
-      }
-
+    "about": {
+      "title": "About Nabd Plus",
+      "description": "What Nabd Plus is, who provides its services, and who operates the platform."
+    },
+    "contact": {
+      "title": "Contact Us",
+      "description": "How to reach Nabd Plus support, send a complaint, or make a privacy request."
+    },
+    "data-sources": {
+      "title": "Data Sources",
+      "description": "Where the data on Nabd Plus comes from: medicines, insurers, providers and health content."
+    },
+    "methodology": {
+      "title": "Data and Price Methodology",
+      "description": "How Nabd Plus verifies data before publishing it, how fees and prices are set, and how updates happen."
+    },
+    "editorial-policy": {
+      "title": "Editorial and Corrections Policy",
+      "description": "Who writes the health content on Nabd Plus, how it is reviewed, and how errors are corrected."
+    }
   },
   "NursingVisits": {
     "eyebrow": "Home nursing",
@@ -2425,7 +2426,22 @@
     "errPasswordCompromised": "This password has appeared in a data breach. Please choose a different one.",
     "errMismatch": "The two passwords don't match.",
     "errAgree": "Agree to the terms and privacy policy to continue.",
-    "confirm": "Confirm password"
+    "confirm": "Confirm password",
+    "otpTitle": "Confirm your mobile number",
+    "otpBody": "We sent a 6-digit code to {phone}. Enter it to finish creating your account with your guest history.",
+    "otpCode": "Verification code",
+    "otpHint": "The code expires in 5 minutes.",
+    "otpSubmit": "Verify and create account",
+    "otpBusy": "Verifying…",
+    "otpSent": "A code is on its way.",
+    "otpResend": "Resend code",
+    "otpWait": "Resend available in {seconds} seconds",
+    "otpBack": "Change mobile number",
+    "otpInvalid": "Enter the 6-digit code.",
+    "otpWrong": "That code isn't right or has expired. Request a new code and try again.",
+    "otpSendFailed": "We couldn't send a code. Try again in a moment.",
+    "otpNoChannel": "We can't send a code to this mobile number. Register with your email address instead — your guest history will still be merged.",
+    "otpSessionExpired": "Your guest session has expired. Continue as a guest again, then register."
   },
   "Otp": {
     "title": "Enter the code",
@@ -3762,7 +3778,14 @@
     "rescheduleVisit": "Reschedule the visit",
     "rescheduleSubmitVisit": "Confirm the new time",
     "rescheduledVisit": "The visit was moved to the new time.",
-    "cancelReasons": { "emergency": "Something urgent came up", "better": "I feel better", "nurse": "I want a different nurse", "time": "The time does not suit me", "payment": "A payment problem", "other": "Another reason" },
+    "cancelReasons": {
+      "emergency": "Something urgent came up",
+      "better": "I feel better",
+      "nurse": "I want a different nurse",
+      "time": "The time does not suit me",
+      "payment": "A payment problem",
+      "other": "Another reason"
+    },
     "hubTitle": "Home care",
     "hubLinks": "Home care shortcuts",
     "browseServicesSub": "See the services and what each one includes",
@@ -4479,76 +4502,75 @@
       "relatedTitle": "More home nursing services in {city}",
       "allServices": "All home nursing services in {city}"
     },
-      "trust": {
-        "moreTitle": "More about Nabd Plus"
-      },
-      "about": {
-        "title": "About Nabd Plus",
-        "intro": "Nabd Plus is a Saudi healthcare platform. Patients find doctors and book consultations — in a clinic, by video, or as a home visit — send medicine requests that pharmacies answer with offers, and book lab tests, radiology and home nursing.",
-        "s1Title": "An intermediary platform, not a medical provider",
-        "s1Body": "Nabd Plus is an electronic intermediary. It does not provide any medical or pharmaceutical service itself, and none of its staff provides healthcare to users. The provider you choose is solely responsible for the medical or pharmaceutical service you receive.",
-        "s2Title": "Who provides the services",
-        "s2Body": "Services are provided by healthcare providers licensed in Saudi Arabia: pharmacies, doctors practising through licensed facilities, hospitals and clinics, laboratories and radiology centres, and licensed home-nursing providers. The platform verifies providers' licences when they register and periodically after that.",
-        "s3Title": "Who operates Nabd Plus",
-        "s3Body": "Nabd Plus is operated by Nabd Medical Platform, the operator named in the platform's terms of use and privacy policy. Its commercial registration, tax number and national address are as registered with the competent Saudi authorities.",
-        "s4Title": "Not for emergencies",
-        "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
-      },
-      "contact": {
-        "title": "Contact us",
-        "intro": "You can reach us through the platform itself: support questions, complaints and privacy requests each have their own route below.",
-        "s1Title": "Support and help",
-        "s1Body": "For help with an account, a booking or an order, use the support section on the website or in the app.",
-        "supportAction": "Open the support section",
-        "helpAction": "Help centre",
-        "s2Title": "Complaints",
-        "s2Body": "Complaints are received through the platform and answered within five working days.",
-        "s3Title": "Privacy requests",
-        "s3Body": "Requests about your personal data — access, correction or deletion — are made from Settings ← Privacy and data, and are answered within 30 days.",
-        "privacyAction": "Privacy and data settings",
-        "s4Title": "Emergencies",
-        "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
-      },
-      "dataSources": {
-        "title": "Data sources",
-        "intro": "Every kind of data shown on Nabd Plus has a named source. If a source does not state a value, we do not invent it: the field stays empty.",
-        "itemsTitle": "Where each kind of data comes from",
-        "item1Name": "Medicines",
-        "item1Body": "The medicine catalogue is built from the official registered medicine data in Saudi Arabia (Saudi Food and Drug Authority): the official name, active ingredient, strength, dosage form and the registered price. A medicine is published only after it passes the platform's medical review.",
-        "item2Name": "Health insurers",
-        "item2Body": "The insurer list comes from the official list of licensed health insurance companies published by the Insurance Authority (document dated 14 October 2026, retrieved on 16 October 2026). Insurance classes are shown only as the official source states them.",
-        "item3Name": "Doctors, facilities and pharmacies",
-        "item3Body": "Their data is what they register with the platform, checked against their licences, which the platform verifies at registration and periodically. A doctor's licence number from the Saudi Commission for Health Specialties is shown on his page, with the verified mark after the platform's approval.",
-        "item4Name": "Lab tests, radiology and home nursing",
-        "item4Body": "These services come from the platform's service catalogues, and a service is published only after it passes the platform's review. The prices and availability on a service page are set by the provider offering it.",
-        "item5Name": "Articles and condition pages",
-        "item5Body": "Medical articles are written by verified doctors and reviewed by the platform before they are published."
-      },
-      "methodology": {
-        "title": "Data and price methodology",
-        "intro": "How data earns its place on a public page, how the fees and prices you see are set, and how changes reach the site.",
-        "s1Title": "Nothing is published before it is checked",
-        "s1Body": "A medicine, doctor or service appears on a public page only after it passes the platform's checks: for medicines, publication eligibility and an approved medical review; for providers, a verified licence. What has not passed is not published, is not indexed for search, and is never presented as available.",
-        "s2Title": "How fees and prices are set",
-        "s2Body": "Consultation and service fees are set by the provider and shown before you book. Medicine prices shown are the catalogue's registered prices, and a pharmacy's offer may not exceed the catalogue price. Prices are in Saudi riyals and include value-added tax where it applies. The platform collects payment on the provider's behalf through a payment gateway licensed by the Saudi Central Bank, and does not store card data.",
-        "s3Title": "How updates happen",
-        "s3Body": "Catalogue changes are published as soon as they are approved, and the public pages and sitemaps are generated from the live catalogue, so a correction or a new listing does not wait for a site rebuild. Search engines are notified of catalogue changes. If data is delayed or unavailable, the site says so instead of presenting old data as current.",
-        "s4Title": "Corrections",
-        "s4Body": "If something on a page is wrong, the correction is made in the data itself, not just in the page text. The editorial and corrections policy describes how to report an error."
-      },
-      "editorial": {
-        "title": "Editorial and corrections policy",
-        "intro": "The health content on Nabd Plus — articles and condition pages — follows the rules on this page.",
-        "s1Title": "Who writes the content",
-        "s1Body": "Medical articles are written by verified doctors.",
-        "s2Title": "Review before publishing",
-        "s2Body": "The platform reviews medical articles before publishing them. The content is for general education only and is not a substitute for a consultation, and it never promotes medicines that require a prescription.",
-        "s3Title": "Reporting an error",
-        "s3Body": "If you find an error — in an article, a condition page, or any data on the site — tell us through the contact page. Reports are reviewed, and a confirmed error is corrected in the content and in the underlying data where that is where it came from.",
-        "s4Title": "How corrections appear",
-        "s4Body": "A correction is applied to the page itself, so every reader sees the corrected text; we do not leave a wrong version standing next to a corrected one."
-      }
-
+    "trust": {
+      "moreTitle": "More about Nabd Plus"
+    },
+    "about": {
+      "title": "About Nabd Plus",
+      "intro": "Nabd Plus is a Saudi healthcare platform. Patients find doctors and book consultations — in a clinic, by video, or as a home visit — send medicine requests that pharmacies answer with offers, and book lab tests, radiology and home nursing.",
+      "s1Title": "An intermediary platform, not a medical provider",
+      "s1Body": "Nabd Plus is an electronic intermediary. It does not provide any medical or pharmaceutical service itself, and none of its staff provides healthcare to users. The provider you choose is solely responsible for the medical or pharmaceutical service you receive.",
+      "s2Title": "Who provides the services",
+      "s2Body": "Services are provided by healthcare providers licensed in Saudi Arabia: pharmacies, doctors practising through licensed facilities, hospitals and clinics, laboratories and radiology centres, and licensed home-nursing providers. The platform verifies providers' licences when they register and periodically after that.",
+      "s3Title": "Who operates Nabd Plus",
+      "s3Body": "Nabd Plus is operated by Nabd Medical Platform, the operator named in the platform's terms of use and privacy policy. Its commercial registration, tax number and national address are as registered with the competent Saudi authorities.",
+      "s4Title": "Not for emergencies",
+      "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
+    },
+    "contact": {
+      "title": "Contact us",
+      "intro": "You can reach us through the platform itself: support questions, complaints and privacy requests each have their own route below.",
+      "s1Title": "Support and help",
+      "s1Body": "For help with an account, a booking or an order, use the support section on the website or in the app.",
+      "supportAction": "Open the support section",
+      "helpAction": "Help centre",
+      "s2Title": "Complaints",
+      "s2Body": "Complaints are received through the platform and answered within five working days.",
+      "s3Title": "Privacy requests",
+      "s3Body": "Requests about your personal data — access, correction or deletion — are made from Settings ← Privacy and data, and are answered within 30 days.",
+      "privacyAction": "Privacy and data settings",
+      "s4Title": "Emergencies",
+      "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
+    },
+    "dataSources": {
+      "title": "Data sources",
+      "intro": "Every kind of data shown on Nabd Plus has a named source. If a source does not state a value, we do not invent it: the field stays empty.",
+      "itemsTitle": "Where each kind of data comes from",
+      "item1Name": "Medicines",
+      "item1Body": "The medicine catalogue is built from the official registered medicine data in Saudi Arabia (Saudi Food and Drug Authority): the official name, active ingredient, strength, dosage form and the registered price. A medicine is published only after it passes the platform's medical review.",
+      "item2Name": "Health insurers",
+      "item2Body": "The insurer list comes from the official list of licensed health insurance companies published by the Insurance Authority (document dated 14 October 2026, retrieved on 16 October 2026). Insurance classes are shown only as the official source states them.",
+      "item3Name": "Doctors, facilities and pharmacies",
+      "item3Body": "Their data is what they register with the platform, checked against their licences, which the platform verifies at registration and periodically. A doctor's licence number from the Saudi Commission for Health Specialties is shown on his page, with the verified mark after the platform's approval.",
+      "item4Name": "Lab tests, radiology and home nursing",
+      "item4Body": "These services come from the platform's service catalogues, and a service is published only after it passes the platform's review. The prices and availability on a service page are set by the provider offering it.",
+      "item5Name": "Articles and condition pages",
+      "item5Body": "Medical articles are written by verified doctors and reviewed by the platform before they are published."
+    },
+    "methodology": {
+      "title": "Data and price methodology",
+      "intro": "How data earns its place on a public page, how the fees and prices you see are set, and how changes reach the site.",
+      "s1Title": "Nothing is published before it is checked",
+      "s1Body": "A medicine, doctor or service appears on a public page only after it passes the platform's checks: for medicines, publication eligibility and an approved medical review; for providers, a verified licence. What has not passed is not published, is not indexed for search, and is never presented as available.",
+      "s2Title": "How fees and prices are set",
+      "s2Body": "Consultation and service fees are set by the provider and shown before you book. Medicine prices shown are the catalogue's registered prices, and a pharmacy's offer may not exceed the catalogue price. Prices are in Saudi riyals and include value-added tax where it applies. The platform collects payment on the provider's behalf through a payment gateway licensed by the Saudi Central Bank, and does not store card data.",
+      "s3Title": "How updates happen",
+      "s3Body": "Catalogue changes are published as soon as they are approved, and the public pages and sitemaps are generated from the live catalogue, so a correction or a new listing does not wait for a site rebuild. Search engines are notified of catalogue changes. If data is delayed or unavailable, the site says so instead of presenting old data as current.",
+      "s4Title": "Corrections",
+      "s4Body": "If something on a page is wrong, the correction is made in the data itself, not just in the page text. The editorial and corrections policy describes how to report an error."
+    },
+    "editorial": {
+      "title": "Editorial and corrections policy",
+      "intro": "The health content on Nabd Plus — articles and condition pages — follows the rules on this page.",
+      "s1Title": "Who writes the content",
+      "s1Body": "Medical articles are written by verified doctors.",
+      "s2Title": "Review before publishing",
+      "s2Body": "The platform reviews medical articles before publishing them. The content is for general education only and is not a substitute for a consultation, and it never promotes medicines that require a prescription.",
+      "s3Title": "Reporting an error",
+      "s3Body": "If you find an error — in an article, a condition page, or any data on the site — tell us through the contact page. Reports are reviewed, and a confirmed error is corrected in the content and in the underlying data where that is where it came from.",
+      "s4Title": "How corrections appear",
+      "s4Body": "A correction is applied to the page itself, so every reader sees the corrected text; we do not leave a wrong version standing next to a corrected one."
+    }
   },
   "InsuranceWeb": {
     "title": "Health insurance",
