@@ -44,23 +44,23 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
  }, []);
 
  return (
- <View style={{ flex: 1, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
- <StatusBar barStyle="light-content" />
+ <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+ <StatusBar barStyle={theme.statusBar} />
  <Animated.View style={{ transform: [{ scale: sc }], opacity: op, alignItems: 'center' }}>
  <View style={{
- width: 100, height: 100, borderRadius: 32,
- backgroundColor: 'rgba(255,255,255,0.2)',
+ width: 88, height: 88, borderRadius: 21,
+ backgroundColor: theme.primary,
  alignItems: 'center', justifyContent: 'center',
  marginBottom: SP.xl,
  }}>
- <I name="heart" size={54} color={C.white} />
+ <I name="heart" size={48} color={theme.textInv} />
  </View>
  </Animated.View>
  <Animated.View style={{ opacity: op2, alignItems: 'center' }}>
- <Text style={{ fontSize: FS['4xl'], fontWeight: FW.xbold, color: C.white, letterSpacing: 1 }}>
+ <Text style={{ fontSize: FS['4xl'], fontWeight: FW.xbold, color: theme.text, letterSpacing: 1 }}>
  Nabd Plus
  </Text>
- <Text style={{ fontSize: FS.md, color: 'rgba(255,255,255,0.75)', marginTop: SP.xs }}>
+ <Text style={{ fontSize: FS.md, color: theme.textSub, marginTop: SP.xs }}>
  {tt('auth.brandTagline')}
  </Text>
  </Animated.View>
@@ -204,7 +204,7 @@ export function WelcomeScreen({
  minHeight: 140,
  }}>
  <View style={{
- width: 50, height: 50, borderRadius: 25,
+ width: 50, height: 50, borderRadius: 12,
  backgroundColor: `${pt.color}12`,
  alignItems: 'center', justifyContent: 'center',
  marginBottom: SP.sm,
@@ -283,7 +283,7 @@ export function WelcomeScreen({
  {[
  { icon: 'lock', color: theme.primary, ar: 'تشفير آمن', en: 'Secure Encryption' },
  { icon: 'shield', color: tokens.success, ar: 'معتمد MOH', en: 'MOH Certified' },
- { icon: 'check', color: tokens.mintDeep, ar: 'سعودي 100%', en: '100% Saudi' },
+ { icon: 'check', color: tokens.success, ar: 'سعودي 100%', en: '100% Saudi' },
  ].map((b, i) => (
  <View key={i} style={{ alignItems: 'center', gap: 4 }}>
  <I name={b.icon as any} size={20} color={b.color} />

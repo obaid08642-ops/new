@@ -3,48 +3,46 @@
  * Expo SDK 53 / React Native 0.76
  */
 import { Platform, StyleSheet } from 'react-native';
-import { dark } from './theme.generated';
+import { light, dark } from './theme.generated';
 
 
 // ─── Brand Colors ─────────────────────────────────────────────────────────────
+// Serious clinical identity (owner-approved provider design v2, 2026-12-11):
+// white/grey surfaces, frozen coral used sparingly, no cartoon/pastel scale.
+// Every value below is a frozen design token; keys are unchanged for callers.
 export const C = {
- green50: '#F1F8E9', green100: '#DCEDC8', green200: '#C5E1A5',
- green500: '#1F7A5C', green600: '#43A047', green700: '#388E3C',
- green800: '#2E7D32', greenNeon:'#69F0AE',
- blue500: '#1F5FA8', blueLight:'#E3E9FF',
+ green50: '#DDF4EC', green100: '#DDF4EC', green200: '#DDF4EC',
+ green500: '#1F7A5C', green600: '#1F7A5C', green700: '#1F7A5C',
+ green800: '#1F7A5C', greenNeon:'#3FBF9A',
+ blue500: '#3A56D4', blueLight:'#E3E9FF',
  orange500: '#8A5A00', orangeLight:'#FFF4D6',
  red500: '#B81E2B', redLight: '#FFE3E5',
- yellow500: '#FFC107', yellowLight:'#FFFDE7',
- purple500: '#7C3AED', purpleLight:'#EDE9FE',
- teal500: '#1F7A5C', tealLight: '#FFE3E5',
- pink500: '#F4B8E4', pinkLight: '#FFE3E5',
- white: '#FFFFFF', black: '#0D0D0D',
- g50: '#F8F9FA', g100: '#F1F3F5', g150: '#EAECEF', g200: '#E2E5E9',
- g300: '#CDD2D8', g400: '#A8B0BB', g500: '#7E8898', g600: '#56606E',
- g700: '#3B4452', g800: '#262D38', g900: '#161C24',
- d900: '#0A0A0A', d800: '#111111', d750: '#171717', d700: '#1C1C1C',
- d650: '#222222', d600: '#282828', d500: '#303030', dBdr: '#3A3A3A',
+ yellow500: '#8A5A00', yellowLight:'#FFF4D6',
+ purple500: '#3A56D4', purpleLight:'#E7ECFF',
+ teal500: '#1F7A5C', tealLight: '#DDF4EC',
+ pink500: '#D42A38', pinkLight: '#FFE3E5',
+ white: '#FFFFFF', black: '#0B1B2B',
+ g50: '#F5F5F7', g100: '#F5F5F7', g150: '#E8E8ED', g200: '#E5E5EA',
+ g300: '#E5E5EA', g400: '#6E6E73', g500: '#6E6E73', g600: '#5B6470',
+ g700: '#0B1B2B', g800: '#0B1B2B', g900: '#0B1B2B',
+ d900: '#0B1B2B', d800: '#0E1F31', d750: '#12263A', d700: '#12263A',
+ d650: '#1A3148', d600: '#1A3148', d500: '#1A3148', dBdr: '#E5E5EA',
 } as const;
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
+// Light wears the same generated frozen palette as dark. It used to be a
+// hand-written teal/iOS theme (primary #00BFA5) that no token check read, so
+// every provider screen in light mode wore a replaced brand. Only the modal
+// overlay alpha and the status-bar style are set here: the generated overlay
+// is a 6% tint (a surface wash, not a scrim) and its statusBar is a colour.
 export const LIGHT = {
- bg: '#F2F5F8', surface: C.white, surface2: '#E8EDF2', surface3: '#DFE5EC',
- card: C.white, inputBg: '#F8F9FA',
- border: '#D0D7DE', borderFocus: '#007AFF', borderErr: C.red500,
- text: '#1A1A1A', textSub: '#5A6370', textHint: '#8A94A3', textInv: C.white, textOff: '#8A94A3',
- primary: '#00BFA5', primaryDark: '#00897B', primaryLight: '#FFE3E5',
- secondary: '#007AFF', secondaryDark: '#005BB5', secondaryLight: '#E5F1FF',
- success: '#34C759', successBg: '#DDF4EC',
- warn: '#FF9500', warnBg: '#FFF4D6',
- danger: '#FF3B30', dangerBg: '#FFE3E5',
- info: '#5AC8FA', infoBg: '#E3E9FF',
- navBg: C.white, navActive: '#00BFA5', navOff: '#8A94A3',
- overlay: 'rgba(0,0,0,0.5)',
- shadow: 'rgba(0,0,0,0.08)', shadowMd: 'rgba(0,0,0,0.12)',
+ ...light,
+ overlay: 'rgba(11,27,43,0.45)',
  statusBar: 'dark-content' as const,
 } as const;
 
-export const DARK = dark as unknown as typeof LIGHT;
+// Same scrim/status-bar correction as LIGHT (generated dark overlay is an 8% wash).
+export const DARK = { ...dark, overlay: 'rgba(11,27,43,0.55)', statusBar: 'light-content' as const } as unknown as typeof LIGHT;
 
 export type Theme = {
  bg: string; surface: string; surface2: string; surface3: string;
@@ -67,22 +65,24 @@ export const getTheme = (m: ThemeMode): Theme => m === 'dark' ? (DARK as any) : 
 
 // ─── Spacing / Radius / Font ──────────────────────────────────────────────────
 export const SP = { xs:4, sm:8, md:12, lg:16, xl:20, xxl:24, xxxl:32, huge:48 } as const;
-export const R = { xs:4, sm:8, md:12, lg:16, xl:20, xxl:24, xxxl:32, full:9999 } as const;
+// Moderate clinical corners (approved v2: 9-12px cards/buttons, sheets 20).
+export const R = { xs:4, sm:6, md:10, lg:12, xl:12, xxl:16, xxxl:20, full:9999 } as const;
 export const FS = { xs:11, sm:13, md:15, base:16, lg:18, xl:20, '2xl':24, '3xl':28, '4xl':32, '5xl':40 } as const;
 export const FW = { reg:'400' as const, med:'500' as const, semi:'600' as const, bold:'700' as const, xbold:'800' as const };
 
-export const SH_SM = Platform.select({ ios:{shadowColor:'#000',shadowOffset:{width:0,height:2},shadowOpacity:0.06,shadowRadius:4}, android:{elevation:2} });
-export const SH_MD = Platform.select({ ios:{shadowColor:'#000',shadowOffset:{width:0,height:4},shadowOpacity:0.10,shadowRadius:8}, android:{elevation:4} });
-export const SH_LG = Platform.select({ ios:{shadowColor:'#000',shadowOffset:{width:0,height:8},shadowOpacity:0.15,shadowRadius:16}, android:{elevation:8} });
+// Flat clinical surfaces: hairline borders carry separation, shadows stay faint.
+export const SH_SM = Platform.select({ ios:{shadowColor:'#0B1B2B',shadowOffset:{width:0,height:1},shadowOpacity:0.04,shadowRadius:3}, android:{elevation:1} });
+export const SH_MD = Platform.select({ ios:{shadowColor:'#0B1B2B',shadowOffset:{width:0,height:2},shadowOpacity:0.05,shadowRadius:6}, android:{elevation:2} });
+export const SH_LG = Platform.select({ ios:{shadowColor:'#0B1B2B',shadowOffset:{width:0,height:4},shadowOpacity:0.08,shadowRadius:12}, android:{elevation:4} });
 
 // ─── Provider Types ───────────────────────────────────────────────────────────
 export const PROVIDER_TYPES = [
- { key:'doctor', icon:'doctor', color:'#1F7A5C', light:'#DDF4EC', arName:'طبيب مستقل', enName:'Independent Doctor', arDesc:'استشارات أونلاين، عيادة، زيارات منزلية', enDesc:'Online consults, clinic, home visits' },
- { key:'facility', icon:'facility', color:'#1F5FA8', light:'#E3E9FF', arName:'منشأة طبية', enName:'Medical Facility', arDesc:'مستشفى، مستوصف، مركز طبي', enDesc:'Hospital, clinic, medical center' },
- { key:'pharmacy', icon:'pharmacy', color:'#8A5A00', light:'#FFF4D6', arName:'صيدلية', enName:'Pharmacy', arDesc:'صرف أدوية، توصيل، وصفات طبية', enDesc:'Medications, delivery, prescriptions' },
- { key:'lab', icon:'lab', color:'#7A5AF0', light:'#EDEBFD', arName:'معمل تحاليل', enName:'Laboratory', arDesc:'تحاليل طبية، نتائج، سحب عينات', enDesc:'Lab tests, results, home collection' },
- { key:'radiology', icon:'radiology', color:'#1F7A5C', light:'#FFE3E5', arName:'مركز أشعة', enName:'Radiology Center', arDesc:'أشعة سينية، رنين، مقطعية', enDesc:'X-Ray, MRI, CT Scan, Ultrasound' },
- { key:'nursing', icon:'nursing', color:'#F4B8E4', light:'#FFE3E5', arName:'تمريض منزلي', enName:'Home Nursing', arDesc:'رعاية منزلية، تمريض، إجراءات طبية', enDesc:'Home care, nursing, procedures' },
+ { key:'doctor', icon:'doctor', color:'#D42A38', light:'#FFE3E5', arName:'طبيب مستقل', enName:'Independent Doctor', arDesc:'استشارات أونلاين، عيادة، زيارات منزلية', enDesc:'Online consults, clinic, home visits' },
+ { key:'facility', icon:'facility', color:'#D42A38', light:'#FFE3E5', arName:'منشأة طبية', enName:'Medical Facility', arDesc:'مستشفى، مستوصف، مركز طبي', enDesc:'Hospital, clinic, medical center' },
+ { key:'pharmacy', icon:'pharmacy', color:'#D42A38', light:'#FFE3E5', arName:'صيدلية', enName:'Pharmacy', arDesc:'صرف أدوية، توصيل، وصفات طبية', enDesc:'Medications, delivery, prescriptions' },
+ { key:'lab', icon:'lab', color:'#D42A38', light:'#FFE3E5', arName:'معمل تحاليل', enName:'Laboratory', arDesc:'تحاليل طبية، نتائج، سحب عينات', enDesc:'Lab tests, results, home collection' },
+ { key:'radiology', icon:'radiology', color:'#D42A38', light:'#FFE3E5', arName:'مركز أشعة', enName:'Radiology Center', arDesc:'أشعة سينية، رنين، مقطعية', enDesc:'X-Ray, MRI, CT Scan, Ultrasound' },
+ { key:'nursing', icon:'nursing', color:'#D42A38', light:'#FFE3E5', arName:'تمريض منزلي', enName:'Home Nursing', arDesc:'رعاية منزلية، تمريض، إجراءات طبية', enDesc:'Home care, nursing, procedures' },
 ] as const;
 export type ProviderKey = typeof PROVIDER_TYPES[number]['key'];
 
