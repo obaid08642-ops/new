@@ -25,6 +25,7 @@ import type { TelehealthConsentText } from "@/lib/legal/telehealth-consent";
 import { Hero, SectionCard } from "@/components-next/consult/consult-parts";
 import { carriedDayIndex, preselectedSlot } from "@/lib/consult/booking-params";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import rx from "@/components-next/pharmacy/rx.module.css";
 import styles from "@/components-next/consult/consult.module.css";
 
@@ -84,6 +85,7 @@ export function bookingRefusalMessage(t: Translate, data: unknown): string | nul
 export type HomeAddress = { id: string; label: string; line: string; lat: number; lng: number };
 
 export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddresses = [], consent = null, initialType, initialSlotStart, bookingFor = null, insurance = { ready: true } }: { doctorId: string; locale: string; doctor: DoctorRow | null; top?: ReactNode; policy?: { title: string; lines: string[] }; homeAddresses?: HomeAddress[]; consent?: TelehealthConsentText | null; /** The visit type the doctor page was on, when the doctor offers it. */ initialType?: string; /** The slot the doctor page carried (validated, future); preselected when still available. */ initialSlotStart?: string; /** The family member the visit is for (from the member page). */ bookingFor?: { id: string; name: string } | null; /** Whether the saved policy can back an insurance request. */ insurance?: { ready: boolean; memberId?: string; providerId?: string } }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("BookConsultation");
   const names = useTranslations("SpecialtyNames");
   const legal = useTranslations("LegalLinks");
@@ -265,7 +267,7 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
 
   // The fee of the visit type chosen, not one price whatever the visit type.
   const fee = doctor ? priceForVisit(doctor, visitType) : undefined;
-  const price = fee != null ? formatPrice(locale, fee) : null;
+  const price = fee != null ? formatPrice(locale, fee, currency) : null;
   const submitButton = (
     <Button fullWidth size="lg" label={submitting ? t("submitting") : t("submit")} loading={submitting} disabled={!selectedSlot || !refundAgreed || (paymentMethod === "insurance" && !insurance.ready)} onClick={() => void submit()} />
   );

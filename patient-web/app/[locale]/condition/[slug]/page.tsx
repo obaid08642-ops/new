@@ -10,6 +10,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CONSULT, ActionLinks } from "@/components-next/consult/consult-parts";
 import { DoctorListCard } from "@/components-next/consult/doctor-list-card";
 import { CardGrid, ChipSet, EntityRow, FaqList, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
@@ -58,6 +59,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const data = await getCondition(slug);
   if (!data?.entity) notFound();
   const t = await getTranslations("PublicLanding");
@@ -100,6 +102,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
               <li key={d.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/doctor/${d.slug || d.id}`}
                   name={pickText(locale, d.name_ar ?? undefined, d.name_en ?? undefined) ?? ""}
                   specialty={d.specialty ?? undefined}
@@ -123,7 +126,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
                   icon={SERVICE_ICONS.pharmacy.icon}
                   tone={SERVICE_ICONS.pharmacy.tone}
                   title={localizedText({ locale, ar: m.name_ar, en: m.name_en }) ?? ""}
-                  sub={[m.active_ingredient, m.price ? formatPrice(locale, m.price).text : ""].filter(Boolean).join(" · ") || undefined}
+                  sub={[m.active_ingredient, m.price ? formatPrice(locale, m.price, currency).text : ""].filter(Boolean).join(" · ") || undefined}
                 />
               </li>
             ))}

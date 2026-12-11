@@ -26,6 +26,7 @@ import { DoctorFiltersSheet } from "@/components-next/consult/doctor-filters-she
 import { VisitTypeCards } from "@/components-next/consult/visit-type-cards";
 import { effectiveType, filterPageParams, nearestApplies, parseDoctorFilters, type DoctorFilters, type VisitType } from "@/lib/consult/doctor-filters";
 import { formatPrice } from "@/lib/format-price";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { cardFacts } from "@/lib/consult/doctor-card-facts";
 import { SpecialtyRow } from "@/components-next/consult/specialty-tiles";
 import { orderSpecialties } from "@/components-next/ui-generated/icons/specialty-look";
@@ -66,6 +67,7 @@ export async function doctorsMetadata({ params }: Pick<Props, "params">): Promis
 /** Find a doctor (canvas/Consult): the search field, the sort choice and one card per doctor. */
 export async function DoctorsView({ params, searchParams }: Props) {
   const { locale } = await params; const sp = (await searchParams) ?? {}; if (!isLocale(locale)) notFound(); setRequestLocale(locale);
+  const currency = (await getSharedMarketConfig()).currency.code;
   const t = await getTranslations("Doctors");
   const c = await getTranslations("ConsultWeb");
   const names = await getTranslations("SpecialtyNames");
@@ -193,7 +195,7 @@ export async function DoctorsView({ params, searchParams }: Props) {
         <ul className={`${styles.list} ${styles.grid}`} aria-label={t("title")}>
           {doctors.map((doctor) => {
             const modes: Array<{ mode: ConsultMode; label: string }> = [];
-            const withFee = (label: string, fee: number | undefined) => (fee !== undefined ? `${label} · ${formatPrice(locale, fee).text}` : label);
+            const withFee = (label: string, fee: number | undefined) => (fee !== undefined ? `${label} · ${formatPrice(locale, fee, currency).text}` : label);
             if (doctor.clinic) modes.push({ mode: "clinic", label: withFee(t("service_clinic"), doctor.prices?.clinic) });
             if (doctor.home) modes.push({ mode: "home", label: withFee(t("service_home"), doctor.prices?.home) });
             if (doctor.online) modes.push({ mode: "online", label: withFee(t("service_video"), doctor.prices?.video) });
@@ -201,6 +203,7 @@ export async function DoctorsView({ params, searchParams }: Props) {
               <li key={doctor.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/consultations/doctors/${doctor.id}`}
                   name={doctorDisplayName(doctor, locale) ?? t("nameUnavailable")}
                   grade={doctor.degree}
