@@ -72,6 +72,16 @@ import type { FillIconName, ServiceName, ServiceTone } from '../icons/fill';
  */
 export type OnChange<T> = (value: T) => void;
 
+/**
+ * A semantic action with no value — confirm, cancel, close, back. Like
+ * `OnChange`, ONE name for both platforms: a `Modal` whose confirm button
+ * cannot be pressed, or a `NavBar` whose back arrow does nothing, is a dead
+ * button on every screen that renders it, so the callback is part of the
+ * contract rather than a platform extra (`onPress`/`onClick` stay renderer
+ * spellings for the primitive `Button`).
+ */
+export type OnAction = () => void;
+
 /** The three flags every interactive component understands. */
 export interface StateProps {
   loading?: boolean;
@@ -561,7 +571,9 @@ export interface NavBarProps extends A11yProps {
   /** A back affordance; its accessible name is required when present. */
   showBack?: boolean;
   backLabel?: string;
-  actions?: Array<{ name: IconName; label: string; disabled?: boolean }>;
+  /** Pressing the back affordance. Without it the arrow is decoration. */
+  onBack?: OnAction;
+  actions?: Array<{ name: IconName; label: string; disabled?: boolean; onAction?: OnAction }>;
 }
 
 /** One item of the main tab bar: a filled glyph of the handoff set (canvas/HomeApp). */
@@ -615,6 +627,8 @@ export interface MapPinCardProps extends StateProps, A11yProps {
   address?: string;
   distance?: string;
   actionLabel?: string;
+  /** Pressing the card (native) / its action button (web). */
+  onAction?: OnAction;
   startIcon?: IconName;
 }
 
@@ -663,6 +677,10 @@ export interface ToastProps extends A11yProps {
   dismissible?: boolean;
   dismissLabel?: string;
   actionLabel?: string;
+  /** Pressing the action (e.g. Undo). The label without this is a dead button. */
+  onAction?: OnAction;
+  /** Pressing the dismiss affordance. */
+  onDismiss?: OnAction;
   durationMs?: number;
 }
 
@@ -677,6 +695,12 @@ export interface ModalProps extends StateProps, A11yProps {
   /** A destructive confirm asks twice. */
   destructive?: boolean;
   closeLabel: string;
+  /** Pressing confirm. Without it the dialog can only be looked at. */
+  onConfirm?: OnAction;
+  /** Pressing cancel. */
+  onCancel?: OnAction;
+  /** Pressing the close affordance, Escape (web) or hardware back (native). */
+  onClose?: OnAction;
 }
 
 /** The loading placeholder. Never a spinner inside a list that already has one. */
