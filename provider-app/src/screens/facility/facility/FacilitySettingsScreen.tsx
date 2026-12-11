@@ -157,7 +157,7 @@ return (
  {[
  { tid: 'settings-promotions', icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNavigate('promotions') },
  { tid: 'settings-web-config', icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNavigate('web_config') },
- { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNavigate('subscriptions_ads') },
+ { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الإعلانات والترويج', en:'Ads & Promotion', action:()=>onNavigate('subscriptions_ads') },
  { tid: 'settings-reputation', icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNavigate('reputation') },
  { tid: 'settings-crm', icon:'chart', ar:'إدارة العملاء والأرباح', en:'CRM & Business Insights', action:()=>onNavigate('crm') },
  ].map((row, i) => (

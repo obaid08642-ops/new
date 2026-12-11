@@ -65,6 +65,10 @@ export function validateMarketConfig(c: MarketConfig): string[] {
     else if (new Set(pay.gateways).size !== pay.gateways.length) e.push('payments.gateways must not repeat a gateway');
     if (!pay || !Array.isArray(pay.methods) || pay.methods.length === 0 || pay.methods.some((m) => !m || typeof m.id !== 'string' || !m.id.trim() || typeof m.kind !== 'string' || !m.kind.trim())) e.push('payments.methods must list {id, kind}');
     if (!pay || typeof pay.settlement_currency !== 'string' || !/^[A-Z]{3}$/.test(pay.settlement_currency) || CURRENCY_EXPONENTS[pay.settlement_currency] === undefined) e.push('payments.settlement_currency must be an ISO 4217 code in the exponent table');
+    // v1 has no FX (see PaymentsConfig): settling in another currency than the market's own
+    // would silently re-denominate every charge, so it is refused, never converted.
+    else if (cur && pay.settlement_currency !== cur.code) e.push('payments.settlement_currency must equal currency.code (no FX in v1)');
+    if (pay && Array.isArray(pay.methods) && new Set(pay.methods.map((m) => m?.id)).size !== pay.methods.length) e.push('payments.methods must not repeat a method id');
   }
   return e;
 }

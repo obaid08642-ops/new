@@ -4,11 +4,14 @@ import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { MarketConfig, MarketInfo } from './market-config.types';
 import { MarketsService } from './markets.service';
+import { marketLaunchBlockers } from './market-launch-readiness';
 
 /** One market as the admin console shows it: the market row plus the config version in force (null until a first version exists). */
 export interface AdminMarketView extends MarketInfo {
   config_version: number | null;
   config: MarketConfig | null;
+  /** Why this market may not flip to pilot/live yet (stable codes; [] for a live market). */
+  launch_blockers: string[];
 }
 
 /**
@@ -42,13 +45,14 @@ export class AdminMarketsController {
   }
 
   private async view(info: MarketInfo): Promise<AdminMarketView> {
+    const operator = await this.markets.getOperator(info.operator_id).catch(() => null);
     try {
       const resolved = await this.markets.getConfig(info.id);
-      return { ...info, config_version: resolved.version, config: resolved.config };
+      return { ...info, config_version: resolved.version, config: resolved.config, launch_blockers: marketLaunchBlockers(info, operator, resolved.config) };
     } catch (err) {
       // A market row can exist before its first config version (a draft being prepared):
       // the market is still shown, with no config in force yet. Anything else is a real failure.
-      if (err instanceof NotFoundException) return { ...info, config_version: null, config: null };
+      if (err instanceof NotFoundException) return { ...info, config_version: null, config: null, launch_blockers: marketLaunchBlockers(info, operator, null) };
       throw err;
     }
   }
