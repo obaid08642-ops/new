@@ -12,8 +12,8 @@ export const URDU_RIYAL_SYMBOL = "ر.س";
 
 const isUrdu = (locale: string) => locale === "ur" || locale.startsWith("ur-");
 
-export function formatPrice(locale: string, value: number, currencyCode: string = SA_MARKET_DEFAULTS.currency.code): { amount: string; currency: string; text: string } {
-  const code = /^[A-Z]{3}$/.test(currencyCode) ? currencyCode : SA_MARKET_DEFAULTS.currency.code;
+export function formatPrice(locale: string, value: number, currencyCode: string | undefined = SA_MARKET_DEFAULTS.currency.code): { amount: string; currency: string; text: string } {
+  const code = currencyCode && /^[A-Z]{3}$/.test(currencyCode) ? currencyCode : SA_MARKET_DEFAULTS.currency.code;
   if (isUrdu(locale) && code === "SAR") {
     const amount = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
     return { amount, currency: URDU_RIYAL_SYMBOL, text: `${amount} ${URDU_RIYAL_SYMBOL}` };

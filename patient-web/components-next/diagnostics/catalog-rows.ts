@@ -41,6 +41,8 @@ export type OfferLines = {
 export type RowKey = "tagHome" | "tagFasting" | "noFasting" | "resultWithin" | "fromPrice" | "ratingLine" | "offerCount" | "offerNone" | "offerAtCentre" | "offerAtHome" | "offerInsurance";
 export type RowContext = {
   locale: string;
+  /** The resolved market's currency code (EGP in Egypt); unset = the launch market. */
+  currency?: string;
   tr: (key: RowKey, values?: Record<string, string | number>) => string;
   /** The item page for the patient's order context (place and payment). */
   itemHref: (id: string, kind: "lab" | "radiology", facilityOnly?: boolean) => string;
@@ -55,20 +57,20 @@ const titleOf = (locale: string, s: { names: Record<string, string | undefined> 
 const names = (s: { nameAr?: string; nameEn?: string; names: Record<string, string | undefined> }) => [s.nameAr, s.nameEn, ...Object.values(s.names)];
 
 /** The rating line of a card, or undefined: shown only for a rating above 0 with its count above 0. */
-export function ratingLine(ctx: Pick<RowContext, "locale" | "tr">, rating: number | undefined, count: number | undefined): string | undefined {
+export function ratingLine(ctx: Pick<RowContext, "locale" | "tr" | "currency">, rating: number | undefined, count: number | undefined): string | undefined {
   if (!(typeof rating === "number" && rating > 0) || !(typeof count === "number" && count > 0)) return undefined;
   return ctx.tr("ratingLine", { value: new Intl.NumberFormat(ctx.locale, { maximumFractionDigits: 1 }).format(rating), count: new Intl.NumberFormat(ctx.locale).format(count) });
 }
 
 /** The offer lines of a row from its summary (undefined when the payload has no summary: an older answer draws nothing). */
-export function offerLines(ctx: Pick<RowContext, "locale" | "tr">, offer: OfferSummary | undefined, cataloguePrice?: number): OfferLines | undefined {
+export function offerLines(ctx: Pick<RowContext, "locale" | "tr" | "currency">, offer: OfferSummary | undefined, cataloguePrice?: number): OfferLines | undefined {
   if (!offer) return undefined;
   const none = offer.providersCount === 0;
   return {
     providers: none ? ctx.tr("offerNone") : ctx.tr("offerCount", { count: offer.providersCount }),
     none,
     // nobody offers it: the catalogue price is an indicative "From" (never a provider's confirmed price)
-    from: none ? (cataloguePrice !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, cataloguePrice) }) : undefined) : offer.fromPrice !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, offer.fromPrice) }) : undefined,
+    from: none ? (cataloguePrice !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, cataloguePrice, ctx.currency) }) : undefined) : offer.fromPrice !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, offer.fromPrice, ctx.currency) }) : undefined,
     where: none ? [] : [
       ...(offer.premisesAvailable ? [ctx.tr("offerAtCentre")] : []),
       ...(offer.homeAvailable ? [ctx.tr("offerAtHome")] : []),
@@ -78,7 +80,7 @@ export function offerLines(ctx: Pick<RowContext, "locale" | "tr">, offer: OfferS
 }
 
 /** The fasting and result-time line of a card; each part only when the catalogue sent it (fasting_required, turnaround_hours). */
-export function metaLine(ctx: Pick<RowContext, "locale" | "tr">, fastingRequired: boolean | undefined, turnaroundHours: number | undefined): string | undefined {
+export function metaLine(ctx: Pick<RowContext, "locale" | "tr" | "currency">, fastingRequired: boolean | undefined, turnaroundHours: number | undefined): string | undefined {
   const parts = [
     fastingRequired === undefined ? undefined : ctx.tr(fastingRequired ? "tagFasting" : "noFasting"),
     turnaroundHours !== undefined ? ctx.tr("resultWithin", { time: hoursText(ctx.locale, turnaroundHours) }) : undefined,
@@ -98,7 +100,7 @@ export function labRow(s: LabService, ctx: RowContext): CatalogRow {
     ],
     meta: metaLine(ctx, s.fastingRequired, s.turnaroundHours),
     // with the offer summary the price is the providers' own "from" (in the offer lines); the catalogue's base price is the fallback of an older answer
-    price: (s.offer === undefined || (s.offer.fromPrice === undefined && s.offer.providersCount > 0)) && s.price !== undefined ? money(ctx.locale, s.price) : undefined,
+    price: (s.offer === undefined || (s.offer.fromPrice === undefined && s.offer.providersCount > 0)) && s.price !== undefined ? money(ctx.locale, s.price, ctx.currency) : undefined,
     rating: ratingLine(ctx, s.rating, s.ratingCount),
     imageUrl: s.imageUrl,
     offer: offerLines(ctx, s.offer, s.price),
@@ -113,7 +115,7 @@ export function scanRow(s: RadiologyService, ctx: RowContext): CatalogRow {
     href: ctx.itemHref(s.id, "radiology", s.homeVisitSupported !== true),
     ...titleOf(ctx.locale, s),
     meta: metaLine(ctx, s.fastingRequired, s.turnaroundHours),
-    note: (s.offer === undefined || (s.offer.fromPrice === undefined && s.offer.providersCount > 0)) && s.price !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, s.price) }) : undefined,
+    note: (s.offer === undefined || (s.offer.fromPrice === undefined && s.offer.providersCount > 0)) && s.price !== undefined ? ctx.tr("fromPrice", { price: money(ctx.locale, s.price, ctx.currency) }) : undefined,
     rating: ratingLine(ctx, s.rating, s.ratingCount),
     imageUrl: s.imageUrl,
     offer: offerLines(ctx, s.offer, s.price),

@@ -1,4 +1,5 @@
 import { FieldText, LocalizedField } from "@/components-next/ui/localized-field";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { SUGGEST_SCOPES } from "@/lib/search/suggest";
 import { StaleWhileRevalidate } from "@/components-next/nav/stale-while-revalidate";
 import Link from "next/link";
@@ -65,6 +66,7 @@ type Domain = { domain: "labs" | "radiology"; ok: boolean; bookings: DiagnosticB
 
 /** The hub (canvas/ServiceHub): search, the two kinds, the place and payment filters, the quick links, packages and tests or radiology scans, and the patient's own requests when signed in. */
 export default async function DiagnosticsPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -158,7 +160,7 @@ export default async function DiagnosticsPage({ params, searchParams }: Props) {
   const orderPay = pay === "insurance" ? "insurance" : "cash";
   const itemHref = (id: string, itemKind: "lab" | "radiology", facilityOnly = false) => `/${locale}/labs/${encodeURIComponent(id)}${contextQuery({ kind: itemKind, place: facilityOnly ? "facility" : orderPlace, pay: orderPay, who })}`;
   const orderHref = (itemKind: "lab" | "radiology") => `/${locale}/labs/basket${contextQuery({ kind: itemKind, place: orderPlace, pay: orderPay, who })}`;
-  const rowCtx = { locale, tr: (key: Parameters<typeof t>[0], values?: Record<string, string | number>) => t(key, values), itemHref };
+  const rowCtx = { locale, currency, tr: (key: Parameters<typeof t>[0], values?: Record<string, string | number>) => t(key, values), itemHref };
   const order = { place: orderPlace, pay: (pay === "insurance" ? "insurance" : "self_pay") as "insurance" | "self_pay" };
   // The "Packages" chip (labs) opens the packages as cards of the same kind; a chip while it is open is a full navigation back to the tests.
   const packagesOpen = listKind === "lab" && filter.show === "packages";
@@ -280,8 +282,8 @@ export default async function DiagnosticsPage({ params, searchParams }: Props) {
                       title={name}
                       sub={pickTexts(locale, pkg.descriptions) ? <LocalizedField locale={locale} ar={pkg.descriptions.ar} en={pkg.descriptions.en} perLocale={perLocaleOf(pkg.descriptions)} /> : undefined}
                       count={pkg.includedServices?.length ? t("packageCount", { count: pkg.includedServices.length }) : undefined}
-                      price={pkg.price !== undefined ? money(locale, pkg.price) : undefined}
-                      was={pkg.oldPrice !== undefined && pkg.price !== undefined && pkg.oldPrice > pkg.price ? money(locale, pkg.oldPrice) : undefined}
+                      price={pkg.price !== undefined ? money(locale, pkg.price, currency) : undefined}
+                      was={pkg.oldPrice !== undefined && pkg.price !== undefined && pkg.oldPrice > pkg.price ? money(locale, pkg.oldPrice, currency) : undefined}
                       cta={t("details")}
                     />
                   );
