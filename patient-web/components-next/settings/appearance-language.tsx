@@ -8,7 +8,7 @@ import { THEME_STORAGE_KEY, isTheme, saveThemeChoice, type Theme } from "@/app/t
 import { localeLabels, locales, type Locale } from "@/lib/i18n";
 import { syncProfileLocale } from "@/lib/i18n/sync-locale";
 import { readMarketChoice, saveMarketChoice, syncAccountMarket } from "@/lib/market/market-choice";
-import type { MarketClientConfig } from "@/lib/market/market-defaults";
+import type { MarketClientConfig } from "@/lib/market/market-defaults-data";
 import { FlushCard, Group } from "./settings-kit";
 import styles from "./settings.module.css";
 
