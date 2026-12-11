@@ -30,6 +30,9 @@ import { ConcurrencyGate } from '../../common/concurrency-gate';
 import { createHash } from 'crypto';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
 import { applyCatalogueMarketScope, resolveCatalogueMarketScope, type CatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
+import { indexingEligibilityOnReview, medicineIndexingGaps } from './medicine-indexing-eligibility';
+import { currentMarketContext } from '../markets/market-context';
+import { SA_MARKET_ID } from '../markets/sa-market.seed';
 import { ScheduledOnce } from '../../common/scheduled-once';
 
 /** A trending term needs at least this many searches in the week before it is shown to everyone. */
@@ -2221,13 +2224,47 @@ export class MedicinesService {
       await this.invalidateCache();
       return { ok: true, id: medicineId, revision: approve ? 'approved' : 'rejected', medical_review_status: med.medical_review_status };
     }
+    // S4: approval is the governed activation path for search visibility,
+    // the same shape as provider approval (which sets indexing_eligibility
+    // on approval). A medicine additionally has to be complete (slug, name,
+    // price — medicine-indexing-eligibility.ts): an approved-but-incomplete
+    // import stays public to patients but out of sitemaps/IndexNow/llms/
+    // merchant until it is completed and re-approved. Rejection deactivates
+    // indexing, as provider rejection does. Governance is unchanged:
+    // publication still requires public_eligibility + approved +
+    // indexing_eligibility everywhere it is read.
+    const indexing = indexingEligibilityOnReview(med, approve);
     await this.model.updateOne(
       { id: medicineId },
-      { $set: { medical_review_status: approve ? 'approved' : 'rejected', public_eligibility: !!approve, verified: approve ? true : med.verified, last_reviewed: new Date(), updated_by: adminId, updatedAt: new Date() } },
+      { $set: { medical_review_status: approve ? 'approved' : 'rejected', public_eligibility: !!approve, indexing_eligibility: indexing, verified: approve ? true : med.verified, last_reviewed: new Date(), updated_by: adminId, updatedAt: new Date() } },
     );
-    this.audit(approve ? 'medicine.admin_approved' : 'medicine.admin_rejected', medicineId, adminId, 'admin', {});
+    if (approve && this.catalogueRegs) {
+      // The approving market offers the concept: registration is what the
+      // market-scoped patient and SEO reads filter by, so an approved item
+      // must be registered in the market that approved it (the request's
+      // market, or the launch market for context-less admin tooling) or it
+      // would be approved yet invisible. Best-effort like the projection
+      // refresh below; the registration backfill is the repair path.
+      const marketId = currentMarketContext()?.market_id ?? SA_MARKET_ID;
+      await this.catalogueRegs.register('medicine', medicineId, marketId, { created_by: adminId }).catch(() => undefined);
+    }
+    this.audit(approve ? 'medicine.admin_approved' : 'medicine.admin_rejected', medicineId, adminId, 'admin', {
+      indexing_eligibility: indexing,
+      ...(approve && !indexing ? { indexing_gaps: medicineIndexingGaps(med) } : {}),
+    });
     await this.invalidateCache();
-    return { ok: true, id: medicineId, medical_review_status: approve ? 'approved' : 'rejected' };
+    // Governed projection refresh: emits catalog.publication.projected,
+    // which the IndexNow listener turns into the (coalesced) ping. Only on
+    // approval — a rejection's removal ping goes through the sweep, whose
+    // updatedAt window this update just entered.
+    if (approve) {
+      await this.refreshPublicProjection(
+        { ...med, medical_review_status: 'approved', public_eligibility: true, indexing_eligibility: indexing, last_reviewed: new Date() },
+        adminId,
+        'medicine_admin_approved',
+      ).catch(() => undefined);
+    }
+    return { ok: true, id: medicineId, medical_review_status: approve ? 'approved' : 'rejected', indexing_eligibility: indexing };
   }
 
   /** Admin reports: top-selling medicines + most-reported-unavailable. */
