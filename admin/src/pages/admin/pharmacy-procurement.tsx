@@ -4,6 +4,7 @@ import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
 import { useCan } from '@/components/AdminGuard';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Pharmacy → warehouse procurement (B2B):
@@ -160,7 +161,7 @@ export default function PharmacyProcurementPage() {
                               placeholder="1"
                             />
                           ) },
-                          { key: 'price', header: 'سعر الوحدة (ر.س)', render: ({ i }) => (
+                          { key: 'price', header: `سعر الوحدة (${marketCurrencyLabel()})`, render: ({ i }) => (
                             <input
                               value={itemPrices[i] || ''}
                               onChange={e => setItemPrices(prev => ({ ...prev, [i]: e.target.value.replace(/[^\d.]/g, '') }))}
@@ -189,7 +190,7 @@ export default function PharmacyProcurementPage() {
                       {canIssueQuote && r.status === 'PENDING_ADMIN_REVIEW' && (
                         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-lg p-3">
                           <div className="text-lg font-black text-slate-800">
-                            الإجمالي: <span dir="ltr">{totalOf(r).toFixed(2)}</span> ر.س
+                            الإجمالي: <span dir="ltr">{totalOf(r).toFixed(2)}</span> {marketCurrencyLabel()}
                           </div>
                           <button onClick={issueQuote} disabled={busy} className="nabd-btn-success font-bold px-6 py-2 disabled:opacity-50">
                             {busy ? '...' : 'إصدار عرض السعر للصيدلية'}

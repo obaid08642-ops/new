@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { apiFetch } from '../../utils/api';
 import { DataTable } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 type Status = 'open' | 'catalogue_updated' | 'pharmacy_actioned' | 'dismissed';
 type Review = {
@@ -15,7 +16,7 @@ type Page = { items: Review[]; total: number; page: number; limit: number };
 
 const STATUS: Record<Status, string> = { open: 'مفتوحة', catalogue_updated: 'حُدّث الكتالوج', pharmacy_actioned: 'إجراء على الصيدلية', dismissed: 'مرفوضة (السعر مبرَّر)' };
 const ACTION: Record<string, string> = { catalogue_updated: 'تحديث سعر الكتالوج', dismissed: 'رفض المراجعة', warning: 'تحذير', suspend_temporary: 'إيقاف مؤقت', block: 'حظر', penalty: 'غرامة' };
-const sar = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? `${n.toFixed(2)} ر.س` : '—');
+const sar = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? `${n.toFixed(2)} ${marketCurrencyLabel()}` : '—');
 const when = (v?: string | null) => (v ? new Date(v).toLocaleString('ar-SA-u-ca-gregory') : '—');
 
 /**

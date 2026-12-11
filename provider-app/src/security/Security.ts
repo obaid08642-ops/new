@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import * as LocalAuth from 'expo-local-authentication';
 import { Platform } from 'react-native';
+import { currentMarketView } from '../api/market';
 
 // ─── Secure Key Names ─────────────────────────────────────────────────────────
 export const SK = {
@@ -195,16 +196,25 @@ export const Validate = {
  },
 
  phone(v: string): boolean {
+ // The RESOLVED MARKET's national pattern (config phone.national_number_pattern; launch: 5 + 8 digits),
+ // with or without the market's trunk prefix — an Egyptian 01xxxxxxxxx is valid in Egypt, not rejected
+ // by a hard-coded Saudi shape.
+ const view = currentMarketView();
  const c = v.replace(/\D/g, '');
- return /^(05\d{8}|5\d{8})$/.test(c);
+ const trunk = view.trunk_prefix ?? '0';
+ const national = trunk && c.startsWith(trunk) ? c.slice(trunk.length) : c;
+ try { return new RegExp(view.phone_pattern ?? '^5\\d{8}$').test(national); } catch { return /^\d{9,11}$/.test(national); }
  },
 
  formatPhone(v: string): string {
+ const view = currentMarketView();
+ const dial = view.phone_dial;
+ const dialDigits = dial.replace(/\D/g, '');
  const c = v.replace(/\D/g, '');
- if (c.startsWith('966')) return `+${c}`;
- if (c.startsWith('05')) return `+966${c.slice(1)}`;
- if (c.startsWith('5')) return `+966${c}`;
- return `+966${c}`;
+ if (/^966\d{9}$/.test(c)) return `+${c}`;
+ if (dialDigits && c.startsWith(dialDigits) && c.length >= dialDigits.length + 9) return `+${c}`;
+ const trunk = view.trunk_prefix ?? '0';
+ return `${dial}${trunk && c.startsWith(trunk) ? c.slice(trunk.length) : c}`;
  },
 
  iban(v: string): boolean {

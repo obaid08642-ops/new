@@ -19,7 +19,7 @@ import styles from "./insurance.module.css";
 
 type Method = "card" | "apple-pay" | "google-pay";
 type Mode = "copay" | "self-pay";
-type Capabilities = { booking_id: string; amount: number; currency: "SAR"; purpose: "insurance_copay" | "insurance_self_pay"; methods: Array<{ id: Method; kind: "online" }> };
+type Capabilities = { booking_id: string; amount: number; currency: string; purpose: "insurance_copay" | "insurance_self_pay"; methods: Array<{ id: Method; kind: "online" }> };
 
 /** The server re-reads the request every 6 seconds while the provider has not decided (as the old approval-wait page did). */
 const POLL_MS = 6000;

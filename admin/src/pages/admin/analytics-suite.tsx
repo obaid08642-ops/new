@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { adminFetch, apiErrorMessage, toQuery } from '@/lib/admin-client';
 import { DataTable } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 const today = new Date().toISOString().slice(0, 10);
 const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -42,7 +43,7 @@ export default function AnalyticsSuitePage() {
     { key: 'd1', header: 'D1', render: (row) => `${row.d1}%` },
     { key: 'd7', header: 'D7', render: (row) => `${row.d7}%` },
     { key: 'd30', header: 'D30', render: (row) => `${row.d30}%` },
-    { key: 'ltv', header: 'LTV للدافعين', render: (row) => `${row.ltv_avg_payers} ر.س` },
+    { key: 'ltv', header: 'LTV للدافعين', render: (row) => `${row.ltv_avg_payers} ${marketCurrencyLabel()}` },
   ]}
 /></div></article><article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="text-xl font-bold">دوري المزودين</h2><div className="mt-4 overflow-x-auto"><DataTable
   bare
@@ -52,7 +53,7 @@ export default function AnalyticsSuitePage() {
   columns={[
     { key: 'provider', header: 'المزوّد', render: (row) => row.provider_name },
     { key: 'kind', header: 'العمودي', render: (row) => row.kind },
-    { key: 'gmv', header: 'GMV', render: (row) => `${row.gmv} ر.س` },
+    { key: 'gmv', header: 'GMV', render: (row) => `${row.gmv} ${marketCurrencyLabel()}` },
     { key: 'done', header: 'الإكمال', render: (row) => `${row.completion_rate_pct}%` },
     { key: 'cancel', header: 'الإلغاء', render: (row) => `${row.cancel_rate_pct}%` },
     { key: 'rating', header: 'التقييم', render: (row) => `${row.avg_rating ?? '—'} (${row.ratings_count})` },

@@ -4,6 +4,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { adminFetch, apiErrorMessage, toQuery } from '@/lib/admin-client';
 import { DataTable } from '@/components/DataTable';
+import { marketCurrencyLabel, getMarketCurrencyCode } from '../../../lib/market-switch';
 
 type Order = { id: string; kind: string; status: string; patient?: { id?: string; name?: string; phone?: string }; provider?: { id?: string; name?: string }; amount?: number; currency?: string; created_at?: string; sla_due_at?: string; is_delayed?: boolean };
 type OrdersResponse = { data: Order[]; total: number; page: number; pages: number };
@@ -69,7 +70,7 @@ export default function OrdersConsolePage() {
     ) },
     { key: 'patient', header: 'المريض', render: (order) => <>{order.patient?.name || order.patient?.id || '—'}<p className="text-xs text-slate-500">{order.patient?.phone || ''}</p></> },
     { key: 'provider', header: 'المزوّد', render: (order) => order.provider?.name || order.provider?.id || '—' },
-    { key: 'amount', header: 'المبلغ', className: 'font-bold', render: (order) => (typeof order.amount === 'number' ? `${order.amount.toLocaleString('ar-SA-u-ca-gregory')} ${order.currency || 'ر.س'}` : '—') },
+    { key: 'amount', header: 'المبلغ', className: 'font-bold', render: (order) => (typeof order.amount === 'number' ? `${order.amount.toLocaleString('ar-SA-u-ca-gregory')} ${marketCurrencyLabel(order.currency || getMarketCurrencyCode())}` : '—') },
     { key: 'sla', header: 'SLA', className: 'text-xs', render: (order) => (order.sla_due_at ? new Date(order.sla_due_at).toLocaleString('ar-SA-u-ca-gregory') : '—') },
     { key: 'actions', header: 'إجراء', actions: true, render: (order) => (
       <Link href={`/admin/orders/${encodeURIComponent(order.kind)}/${encodeURIComponent(order.id)}`} className="nabd-btn-ink px-3 py-1.5 text-xs font-bold">فتح التفاصيل</Link>

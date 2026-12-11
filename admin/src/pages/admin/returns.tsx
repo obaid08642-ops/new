@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { apiFetch } from '../../utils/api';
 import { useCan } from '@/components/AdminGuard';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 type ReturnRow = {
   id: string;
@@ -113,12 +114,12 @@ export default function ReturnsAdminPage() {
                       {row.attached_docs?.length ? <p className="text-sm">{row.attached_docs.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer" className="ml-3 text-teal-700 underline">مرفق {i + 1}</a>)}</p> : null}
                       {row.items?.length ? <ul className="list-inside list-disc text-sm text-slate-600">
                         {row.items.map((item, index) => <li key={`${item.medicine_id || 'item'}-${index}`}>
-                          {item.name_ar || item.medicine_id || 'عنصر'} · {item.qty || 1} × {item.price || 0} ر.س
+                          {item.name_ar || item.medicine_id || 'عنصر'} · {item.qty || 1} × {item.price || 0} {marketCurrencyLabel()}
                         </li>)}
                       </ul> : null}
                     </div>
                     <div className="shrink-0 text-left">
-                      <p className="text-lg font-bold text-emerald-700">{Number(row.amount || 0).toFixed(2)} ر.س</p>
+                      <p className="text-lg font-bold text-emerald-700">{Number(row.amount || 0).toFixed(2)} {marketCurrencyLabel()}</p>
                       <p className="text-xs text-slate-500">{row.booking_kind || labels[row.service_type] || row.service_type} · {statusLabels[row.status] ?? row.status}</p>
                     </div>
                   </div>

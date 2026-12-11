@@ -4,6 +4,7 @@ import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
 import { ProviderCommissionPanel } from '@/components/ProviderCommissionPanel';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * M5: platform commissions + ledger summary.
@@ -93,11 +94,11 @@ export default function CommissionsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div className="bg-gradient-to-l from-teal-600 to-teal-500 rounded-2xl p-6 text-white">
                   <div className="text-sm opacity-80">إجمالي عمولة المنصة (مستحقة)</div>
-                  <div className="text-3xl font-black mt-2">{summary?.total_commission ?? 0} ر.س</div>
+                  <div className="text-3xl font-black mt-2">{summary?.total_commission ?? 0} {marketCurrencyLabel()}</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-slate-200 p-6">
                   <div className="text-sm text-slate-500">إجمالي قيمة الخدمات (Gross)</div>
-                  <div className="text-3xl font-black mt-2 text-slate-900">{Math.round(totalGross * 100) / 100} ر.س</div>
+                  <div className="text-3xl font-black mt-2 text-slate-900">{Math.round(totalGross * 100) / 100} {marketCurrencyLabel()}</div>
                 </div>
                 <div className="bg-white rounded-2xl border border-slate-200 p-6">
                   <div className="text-sm text-slate-500">متوسط العمولة الفعلي</div>
@@ -125,9 +126,9 @@ export default function CommissionsPage() {
                     columns={[
                       { key: 'svc', header: 'نوع الخدمة', className: 'font-medium', render: (r: LooseRow) => SERVICE_AR[r._id] || r._id || 'أخرى' },
                       { key: 'count', header: 'عدد العمليات', render: (r: LooseRow) => r.count },
-                      { key: 'gross', header: 'إجمالي القيمة', render: (r: LooseRow) => `${Math.round(r.gross * 100) / 100} ر.س` },
+                      { key: 'gross', header: 'إجمالي القيمة', render: (r: LooseRow) => `${Math.round(r.gross * 100) / 100} ${marketCurrencyLabel()}` },
                       { key: 'rate', header: 'النسبة', render: (r: LooseRow) => <span className="px-2 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-bold">{r.gross > 0 ? `${Math.round((r.commission / r.gross) * 1000) / 10}%` : '—'}</span> },
-                      { key: 'comm', header: 'عمولة المنصة', className: 'font-bold text-emerald-600', render: (r: LooseRow) => `${Math.round(r.commission * 100) / 100} ر.س` },
+                      { key: 'comm', header: 'عمولة المنصة', className: 'font-bold text-emerald-600', render: (r: LooseRow) => `${Math.round(r.commission * 100) / 100} ${marketCurrencyLabel()}` },
                     ]}
                   />
                 )}

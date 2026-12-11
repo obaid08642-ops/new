@@ -321,6 +321,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
         const after = pruneMarketSelection(new Set(options.map((m) => m.id)));
         if (before && !after) { router.reload(); return; }
         setMarket(after);
+        if (after) setMarketSelection(after, options.find((m) => m.id === after)?.currencyCode);
       })
       .catch(() => {
         if (!mounted) return;
@@ -441,7 +442,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
               <select
                 aria-label="سوق العرض"
                 value={market ?? ''}
-                onChange={(e) => { const v = e.target.value || null; setMarketSelection(v); setMarket(v); router.reload(); }}
+                onChange={(e) => { const v = e.target.value || null; setMarketSelection(v, served.find((m) => m.id === v)?.currencyCode); setMarket(v); router.reload(); }}
                 className="min-h-11 max-w-40 rounded bg-slate-800 px-2 py-1 text-xs text-white"
               >
                 <option value="">الافتراضي</option>

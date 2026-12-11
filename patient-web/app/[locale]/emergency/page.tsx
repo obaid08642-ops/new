@@ -11,7 +11,8 @@ import { ConsultState } from "@/components-next/consult/consult-state";
 import { ActionLinks, Hero, Notice } from "@/components-next/consult/consult-parts";
 import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
 import { ShareLocation } from "@/components-next/emergency/share-location";
-import { CallLink, EMERGENCY_NUMBER } from "@/components-next/emergency/call-link";
+import { CallLink } from "@/components-next/emergency/call-link";
+import { getMarketConfig } from "@/lib/market/market-config";
 
 type Props = { params: Promise<{ locale: string }> };
 const URGENT = SERVICE_ICONS.emergency;
@@ -38,10 +39,11 @@ export default async function EmergencyPage({ params }: Props) {
   const response = await callPatientApi("/mental-health/urgent-help").catch(() => null);
   const help = response?.ok ? parseUrgentHelp(await response.json().catch(() => null)) : null;
   const failed = !response?.ok;
+  const emergencyNumber = (await getMarketConfig()).emergency_numbers.ambulance;
 
   return (
     <ConsultPage locale={locale} title={t("title")} backHref={signedIn ? `/${locale}/dashboard` : `/${locale}`}>
-      <CallLink dial={EMERGENCY_NUMBER} label={t("callEmergency", { number: EMERGENCY_NUMBER })} />
+      <CallLink dial={emergencyNumber} label={t("callEmergency", { number: emergencyNumber })} />
       <Hero icon={URGENT.icon} tone={URGENT.tone} title={t("title")} sub={t("intro")} />
       {failed ? (
         <ConsultState kind="error" title={t("loadError")} retryLabel={rs("retry")} />

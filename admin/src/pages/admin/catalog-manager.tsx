@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { useCan } from '@/components/AdminGuard';
 import { MODES, MODE_OPTIONS, OPTION_VALUES, cleanOptions, modeOf, optionsError, toggleOption, type OptionKey } from '@/lib/booking-modes';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Catalog Manager — الأدمن يضيف/يعدل/يحذف أصناف كتالوج الخدمات:
@@ -20,7 +21,7 @@ const F = {
   name_en: { key: 'name_en', label: 'الاسم (إنجليزي)', type: 'text' },
   short_code: { key: 'short_code', label: 'الكود المختصر', type: 'text' },
   category: { key: 'category', label: 'الفئة / التصنيف', type: 'text' },
-  price: { key: 'price', label: 'السعر (ر.س)', type: 'number' },
+  price: { key: 'price', label: `السعر (${marketCurrencyLabel()})`, type: 'number' },
   old_price: { key: 'old_price', label: 'السعر قبل الخصم', type: 'number' },
   description_ar: { key: 'description_ar', label: 'الوصف (عربي)', type: 'textarea' },
   description_en: { key: 'description_en', label: 'الوصف (إنجليزي)', type: 'textarea' },
@@ -322,7 +323,7 @@ export default function CatalogManagerPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 14 }}>{item.name_ar}</div>
               <div style={{ fontSize: 12, color: 'var(--nabd-color-text-secondary)' }}>{item.name_en} · {item.short_code || item.category || item.modality || item.body_part || ''}{tab === 'nursing' && item.duration ? ` · ${item.duration}` : ''}{tab === 'radiology' && item.modality ? ` · ${item.modality}${item.body_part ? `/${item.body_part}` : ''}` : ''}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--nabd-color-text-price)', marginTop: 4 }}>{item.price} ر.س</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--nabd-color-text-price)', marginTop: 4 }}>{item.price} {marketCurrencyLabel()}</div>
               {(() => { const r = REVIEW[item.medical_review_status || 'pending'] || REVIEW.pending; return <span style={{ display: 'inline-block', marginTop: 6, padding: '2px 8px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: r.color, background: r.bg }}>{r.label}</span>; })()}
             </div>
             {canEdit ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
