@@ -6,6 +6,7 @@ import { useCan } from '@/components/AdminGuard';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import EmptyIcon from '../../components/EmptyIcon';
 import { dateLocale } from '../../utils/dates';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Provider payouts: the one place a withdrawal request is handled, from request to money sent. The states are the server's
@@ -73,7 +74,7 @@ export default function PayoutsPage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold">دفعات المزودين</h1>
-            <p className="mt-1 text-sm text-slate-500">من طلب السحب إلى التحويل في مكان واحد. حد الاعتماد الثنائي: {queue?.dual_approval_threshold_sar ?? '—'} ر.س، ولا يسمح الخادم باعتماد ذاتي ولا باعتمادين من المدير نفسه.</p>
+            <p className="mt-1 text-sm text-slate-500">من طلب السحب إلى التحويل في مكان واحد. حد الاعتماد الثنائي: {queue?.dual_approval_threshold_sar ?? '—'} {marketCurrencyLabel()}، ولا يسمح الخادم باعتماد ذاتي ولا باعتمادين من المدير نفسه.</p>
           </div>
           <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button>
         </header>
@@ -98,7 +99,7 @@ export default function PayoutsPage() {
               columns={[
                 { key: 'ref', header: 'المرجع', className: 'font-mono text-xs', render: (row) => row.reference || row.id.slice(0, 12) },
                 { key: 'provider', header: 'المزوّد', render: (row) => providerLabel(row) },
-                { key: 'amount', header: 'المبلغ', className: 'font-bold', render: (row) => `${row.amount ?? '—'} ر.س` },
+                { key: 'amount', header: 'المبلغ', className: 'font-bold', render: (row) => `${row.amount ?? '—'} ${marketCurrencyLabel()}` },
                 { key: 'iban', header: 'الحساب البنكي', className: 'font-mono text-xs', render: (row) => <span dir="ltr">{[row.bank_name, row.iban].filter(Boolean).join(' · ') || '—'}</span> },
                 { key: 'who', header: 'القرارات', className: 'text-xs text-slate-600', render: (row) => [row.approved_stage_one_name && `اعتماد أول: ${row.approved_stage_one_name}`, row.approved_by_name && `معتمد: ${row.approved_by_name}`, row.paid_by_name && `حوّل: ${row.paid_by_name}`, row.rejection_reason && `سبب الرفض: ${row.rejection_reason}`].filter(Boolean).join(' · ') || '—' },
                 { key: 'date', header: 'تاريخ الطلب', className: 'text-xs text-slate-500', render: (row) => new Date(row.createdAt || Date.now()).toLocaleDateString(dateLocale()) },
@@ -125,7 +126,7 @@ export default function PayoutsPage() {
         >
           {pending ? (
             <>
-              <p>{pending.action === 'execute' ? `تأكيد أن ${pending.item.amount} ر.س حُوّلت إلى حساب ${providerLabel(pending.item)}؟ لا يمكن التراجع.` : 'هذا قرار مالي مسجل في التدقيق. متابعة؟'}</p>
+              <p>{pending.action === 'execute' ? `تأكيد أن ${pending.item.amount} ${marketCurrencyLabel()} حُوّلت إلى حساب ${providerLabel(pending.item)}؟ لا يمكن التراجع.` : 'هذا قرار مالي مسجل في التدقيق. متابعة؟'}</p>
               <label className="block text-xs font-bold text-slate-600" htmlFor="payout-reason">السبب (10 أحرف على الأقل)</label>
               <textarea id="payout-reason" value={reason} onChange={(event) => { setReason(event.target.value); setReasonError(''); }} rows={3} className="w-full rounded-lg border border-slate-300 p-2 text-sm" aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? 'payout-reason-error' : undefined} />
               {reasonError ? <p id="payout-reason-error" role="alert" className="text-xs font-bold text-red-700">{reasonError}</p> : null}

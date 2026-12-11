@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 const KIND_AR: Record<string, string> = { pharmacy: 'صيدلية', lab: 'تحاليل', radiology: 'أشعة', nursing: 'تمريض', consultation: 'استشارة' };
 const STATE_AR: Record<string, string> = { REQUESTED: 'مطلوب', MATCHING: 'جاري المطابقة', ASSIGNED: 'تم الإسناد', CONFIRMED: 'مؤكد', IN_PROGRESS: 'قيد التنفيذ', ESCALATED_TO_ADMIN: 'متأخر — تصعيد' };
@@ -188,7 +189,7 @@ export default function MasterDashboard() {
                   </span>
                 ) },
                 { key: 'elapsed', header: 'المنقضي', render: ({ isDelayed, elapsedLabel }) => <span className={`font-bold ${isDelayed ? 'text-red-600' : 'text-slate-500'}`}>{elapsedLabel}</span> },
-                { key: 'total', header: 'القيمة', className: 'font-bold', render: ({ o }) => `${Math.round(Number(o.total) || 0)} ر.س` },
+                { key: 'total', header: 'القيمة', className: 'font-bold', render: ({ o }) => `${Math.round(Number(o.total) || 0)} ${marketCurrencyLabel()}` },
                 { key: 'actions', header: 'تواصل', actions: true, render: ({ o }) => (
                   <div onClick={e => e.stopPropagation()}>
                     {o.provider_phone ? <a href={`tel:${o.provider_phone}`} className="nabd-btn-primary text-xs px-2 py-1">اتصال</a> : (o.kind && o.id ? <a href={`/admin/orders/${encodeURIComponent(o.kind)}/${encodeURIComponent(o.id)}`} className="nabd-btn-secondary text-xs px-2 py-1">تفاصيل</a> : null)}

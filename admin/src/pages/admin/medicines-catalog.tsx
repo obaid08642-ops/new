@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useCan } from '@/components/AdminGuard';
 import { MedicineQuickEdit, SensitiveChangeList, isPublished, sensitiveChanges, type SensitiveChange } from '@/components/MedicineQuickEdit';
 import { PriceReviewQueue, type PriceReviewLine } from '@/components/PriceReviewQueue';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Unified medicines catalog manager:
@@ -530,7 +531,7 @@ export default function MedicinesCatalogPage() {
                   {F('strength', 'التركيز (500mg...)', { ltr: true })}
                   {F('package_size', 'حجم العبوة')}
                   {F('barcode', 'الباركود', { ltr: true })}
-                  {F('price', 'السعر (ر.س)', { ltr: true })}
+                  {F('price', `السعر (${marketCurrencyLabel()})`, { ltr: true })}
                   <div className="flex items-end pb-1">
                     <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
                       <input type="checkbox" checked={!!form.requires_prescription} onChange={e => setForm({ ...form, requires_prescription: e.target.checked })} />
