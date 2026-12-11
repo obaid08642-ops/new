@@ -32,6 +32,15 @@ export class User {
   @Prop() district?: string;
   @Prop({ type: { lat: Number, lng: Number }, _id: false }) location?: { lat: number; lng: number };
   @Prop({ default: 'ar' }) preferred_lang: string;
+  /**
+   * EG-4: the account's market (ISO2 market id, e.g. 'SA'/'EG'), stamped when the
+   * signed-in user picks a country (PUT /config/market/choice) and read server-side
+   * by AccountMarketGuard as the resolver's `account` candidate
+   * (choice > account > trusted IP > Egypt default). NO default on purpose: legacy
+   * accounts stay `undefined` and fall through to IP/default exactly as before;
+   * inventing 'SA' here would pin every existing account against the Egypt default.
+   */
+  @Prop() market_id?: string;
   /** Immutable registration-consent evidence; policy id and version are contract fields.
    *  `accepted` is declared in BOTH the @Prop type and the TS type on purpose: Mongoose
    *  casts from the decorator, so a TS-only field is silently stripped on write and a

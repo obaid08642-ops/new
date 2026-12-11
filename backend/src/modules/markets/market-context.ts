@@ -20,6 +20,26 @@ export function runWithMarketContext<T>(ctx: MarketContext, fn: () => T): T {
   return storage.run(ctx, fn);
 }
 
+/**
+ * EG-4: replace the context for the REST of this request. Middleware resolves before
+ * auth runs, so it cannot see the account market; AccountMarketGuard (registered
+ * immediately after JwtAuthGuard, i.e. after the token is fully validated) re-resolves
+ * with the account candidate and applies the result here so every downstream guard,
+ * interceptor and handler sees one consistent market. Guard-only: handlers must never
+ * re-market a request mid-flight.
+ *
+ * In-place on purpose: AsyncLocalStorage.enterWith inside an async guard does NOT
+ * survive the await back into Nest's dispatch chain (the continuation was created
+ * before the guard ran), so a swapped store would silently revert for the handler.
+ * The middleware creates a fresh context object per request, so assigning onto it
+ * is request-local and every holder of the store sees the account market.
+ */
+export function applyMarketContext(ctx: MarketContext): void {
+  const current = storage.getStore();
+  if (current) Object.assign(current, ctx);
+  else storage.enterWith(ctx);
+}
+
 export function currentMarketContext(): MarketContext | undefined {
   return storage.getStore();
 }

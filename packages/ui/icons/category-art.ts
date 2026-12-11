@@ -76,21 +76,21 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
   // four tiles of a grid
   all: [
     { d: rr(10, 10, 20, 20, 5), fill: 'coral' },
-    { d: rr(34, 10, 20, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: rr(10, 34, 20, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(34, 10, 20, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: rr(10, 34, 20, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(34, 34, 20, 20, 5), fill: 'fg' },
   ],
   // a capsule on the diagonal and a round tablet
   medicines: [
-    { d: 'M12.34 40.34L36.34 16.34A8 8 0 0 1 47.66 27.66L23.66 51.66A8 8 0 0 1 12.34 40.34Z', fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: 'M12.34 40.34L36.34 16.34A8 8 0 0 1 47.66 27.66L23.66 51.66A8 8 0 0 1 12.34 40.34Z', fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M24.34 28.34L36.34 16.34A8 8 0 0 1 47.66 27.66L35.66 39.66Z', fill: 'coral' },
-    { d: circle(18, 17, 9), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M12 17h12', stroke: 'ink', sw: 2 },
+    { d: circle(18, 17, 9), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M12 17h12', stroke: 'fg', sw: 2 },
     { d: circle(47, 47, 7), fill: 'fg' },
   ],
   // a supplement bottle
   vitamins: [
-    { d: rr(20, 24, 24, 32, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(20, 24, 24, 32, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(22, 13, 20, 11, 3), fill: 'fg' },
     { d: rr(24, 33, 16, 14, 3), fill: 'coral' },
     { d: 'M32 36v8M28 40h8', stroke: 'surface', sw: 2 },
@@ -99,8 +99,8 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
   motherBaby: [
     { d: 'M26 24C26 10 38 10 38 24Z', fill: 'fg' },
     { d: rr(20, 24, 24, 6, 3), fill: 'coral' },
-    { d: rr(22, 30, 20, 26, 6), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M27 38h6M27 44h6M27 50h6', stroke: 'ink', sw: 2 },
+    { d: rr(22, 30, 20, 26, 6), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M27 38h6M27 44h6M27 50h6', stroke: 'fg', sw: 2 },
   ],
   // a cream jar under a drop, heart on the label
   skin: [
@@ -138,7 +138,7 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
   ],
   // a monitor with a pulse line
   devices: [
-    { d: rr(8, 12, 48, 34, 6), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(8, 12, 48, 34, 6), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M14 30h9l4-10 6 18 4-8h13', stroke: 'coral', sw: 3 },
     { d: rr(22, 50, 20, 5, 2.5), fill: 'fg' },
   ],

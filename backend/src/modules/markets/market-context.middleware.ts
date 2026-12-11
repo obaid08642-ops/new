@@ -18,7 +18,8 @@ export function skipsMarketContext(path: string | undefined): boolean {
 /**
  * Puts a MarketContext on every request. Precedence (owner 2026-12-10, market-resolution.ts):
  * explicit choice (`X-Market`, must exist and be served, otherwise 400 — never silently the default)
- * > account market (server-side auth layer; not read from any client header here)
+ * > account market (EG-4: AccountMarketGuard supplies it after JwtAuthGuard validates the token;
+ *   middleware runs before auth, so it resolves choice/IP/default and the guard re-resolves with the account)
  * > trusted-edge IP country (Cloudflare cf-ipcountry, only under TRUST_CF_IP_COUNTRY=yes)
  * > Egypt default once Egypt is served (Saudi fallback until then, protecting existing Saudi users).
  * If the market tables cannot be read, the SA built-in config is used so a database hiccup never

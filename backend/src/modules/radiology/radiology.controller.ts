@@ -33,8 +33,10 @@ export class RadiologyController {
     @Query('limit') limit?: string,
     @Query('category') category?: string,
     @Query('sort') sort?: string,
+    @Query('market') market?: string,
   ) {
     return this.svc.list({ 
+      market,
       sort,
       // with `page` the answer is { data, total, page, limit, total_pages }; without it, the array as before
       page: page !== undefined ? Number(page) : undefined,
@@ -54,8 +56,8 @@ export class RadiologyController {
   }
 
   @Public() @PublicCache(120, ['radiology', 'public-catalogue']) @Get('carousel')
-  carousel(@Query('modality') modality?: string, @Query('limit') limit?: string) {
-    return this.svc.getCarousel(modality, parseInt(limit || '20', 10));
+  carousel(@Query('modality') modality?: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    return this.svc.getCarousel(modality, parseInt(limit || '20', 10), market);
   }
 
   @Public() @Get('price-comparison')
@@ -96,7 +98,7 @@ export class RadiologyController {
 
   @PublicCache(120, ['catalog', 'radiology'])
   @Public() @Get('modalities')
-  modalities() { return this.svc.modalities(); }
+  modalities(@Query('market') market?: string) { return this.svc.modalities(market); }
 
   @PublicCache(120, ['catalog', 'radiology'])
   @Public() @Get('services/:id')
@@ -239,7 +241,6 @@ export class RadiologyController {
     return this.svc.confirmPreparation(id, user);
   }
 
-  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
@@ -255,7 +256,6 @@ export class RadiologyController {
   }
 
   // --- Admin Catalog CRUD ---
-  @RequirePermissions(Permission.CATALOG_READ)
   @Roles(UserRole.ADMIN)
   @Roles(UserRole.ADMIN)
   @Get('admin/catalog')
