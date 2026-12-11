@@ -160,20 +160,29 @@ export class JwtAuthGuard implements CanActivate {
     const subjectId = payload?.id || payload?.sub;
     if (subjectId && payload?.tv !== undefined && payload?.tv !== null) {
       // Throw-safe lookup: test doubles may return non-promises or throw
-      // synchronously; any lookup failure degrades to "unknown subject".
-      const lookup = async (fn: () => any) => {
-        try { return (await fn()) || null; } catch { return null; }
+      // synchronously. A lookup FAILURE degrades to "unknown subject" (the
+      // version check is skipped, as before); a lookup that succeeds and
+      // finds NO row is different — the account was deleted (admin permanent
+      // delete / users deleteUser hard-delete the row without a token_version
+      // bump to compare against), so its still-unexpired access token must
+      // die now, not at the 1 h expiry. The old `?? 0` default let a deleted
+      // account whose token carried tv 0 straight through. Same for a
+      // deactivated user (`active: false` toggled without a bump): login
+      // already refuses them, and now so does every authenticated request.
+      const lookup = async (fn: () => any): Promise<{ row: any; failed: boolean }> => {
+        try { return { row: (await fn()) || null, failed: false }; } catch { return { row: null, failed: true }; }
       };
-      const current: any = payload?.scope === 'provider'
+      const { row: current, failed: lookupFailed } = payload?.scope === 'provider'
         ? await lookup(() => this.connection.collection('provider_accounts').findOne(
           { id: subjectId }, { projection: { token_version: 1 } },
         ))
         : await lookup(() => this.connection.collection('users').findOne(
-          { id: subjectId }, { projection: { token_version: 1 } },
+          { id: subjectId }, { projection: { token_version: 1, active: 1 } },
         ));
       const currentTv = Number(current?.token_version ?? 0);
       const tokenTv = Number(payload.tv);
-      if (tokenTv !== currentTv) {
+      const subjectGone = !lookupFailed && (!current || (payload?.scope !== 'provider' && current.active === false));
+      if (subjectGone || tokenTv !== currentTv) {
         if (isPublic) {
           req.user = undefined;
           return true;

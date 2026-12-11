@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { StepUpService, StepUpGuard } from './step-up.guard';
+import { StepUpService, StepUpGuard, canonicalStepUpBody, stepUpActionCandidates } from './step-up.guard';
 
 // F-B2: token records live in the shared Redis store in production. Tests
 // substitute an in-memory store SHARED by every TestStepUp instance in this
@@ -38,8 +38,8 @@ describe('C4: Step-up re-authentication', () => {
     enrolledFactor = { credential_id: 'cred-1' };
   });
 
-  const ctx = (user: any, headers: Record<string, string> = {}, path = '/api/v1/admin/refunds') => ({
-    switchToHttp: () => ({ getRequest: () => ({ user, headers, path, method: 'POST' }) }),
+  const ctx = (user: any, headers: Record<string, string> = {}, path = '/api/v1/admin/refunds', body?: any) => ({
+    switchToHttp: () => ({ getRequest: () => ({ user, headers, path, method: 'POST', body }) }),
     getHandler: () => ({}),
     getClass: () => ({}),
   });
@@ -117,6 +117,28 @@ describe('C4: Step-up re-authentication', () => {
     reflector.getAllAndOverride.mockReturnValue(true);
     const token = await service.issue('u1', 'POST:/api/v1/admin/refunds');
     await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token }) as any)).rejects.toThrow('step_up_enrolment_required');
+  });
+
+  // Body binding: a token minted for one payload must not authorize the same
+  // route with a different payload; key order must not matter; the legacy
+  // body-less action still verifies (older clients / body-less calls).
+  it('guard binds the token to the request body when minted that way', async () => {
+    reflector.getAllAndOverride.mockReturnValue(true);
+    const body = { amount: 100, reason: 'duplicate', meta: { b: 2, a: 1 } };
+    const [, bound] = stepUpActionCandidates('POST', '/api/v1/admin/refunds', body);
+    expect(canonicalStepUpBody(body)).toBe('{"amount":100,"meta":{"a":1,"b":2},"reason":"duplicate"}');
+
+    const token = await service.issue('u1', bound);
+    const reordered = { meta: { a: 1, b: 2 }, reason: 'duplicate', amount: 100 };
+    await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token }, '/api/v1/admin/refunds', reordered) as any)).resolves.toBe(true);
+
+    const token2 = await service.issue('u1', bound);
+    await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token2 }, '/api/v1/admin/refunds', { ...body, amount: 99999 }) as any)).rejects.toThrow('step_up_invalid');
+    // …and the failed attempt burned it (single take across candidates).
+    await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': token2 }, '/api/v1/admin/refunds', body) as any)).rejects.toThrow('step_up_invalid');
+
+    const legacy = await service.issue('u1', 'POST:/api/v1/admin/refunds');
+    await expect(guard.canActivate(ctx({ id: 'u1' }, { 'x-step-up-token': legacy }, '/api/v1/admin/refunds', body) as any)).resolves.toBe(true);
   });
 
   it('guard skips non-step-up endpoints', async () => {

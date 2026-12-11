@@ -199,7 +199,13 @@ export class AgentToolsService {
     return { replayed: false, value };
   }
 
-  /** Every agent call leaves an audit entry with actor_type 'agent' and the client id (case 10; AC-6 admin view reads these). */
+  /**
+   * Every agent call leaves an audit entry with actor_type 'agent' and the client id (case 10; AC-6 admin view reads these).
+   * The entry carries tool + outcome only — never raw arguments or the result payload (either may
+   * contain patient PII, e.g. addresses or order contents). `ref` is a SHA-256 fingerprint of the
+   * payload/arguments so identical calls can still be correlated without storing their contents,
+   * matching the anonymous auditToolCall claim in mcp.service.ts.
+   */
   private async audit(
     requestId: string, tool: string, principal: AgentPrincipal, ok: boolean,
     errorCode: string | null, ref: unknown,
@@ -207,7 +213,7 @@ export class AgentToolsService {
     try {
       let refText = '';
       try {
-        refText = JSON.stringify(ref ?? '').slice(0, 2000);
+        refText = `sha256:${createHash('sha256').update(JSON.stringify(ref ?? '')).digest('hex')}`;
       } catch {
         refText = '';
       }

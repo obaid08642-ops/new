@@ -13,6 +13,39 @@ export const STEP_UP_KEY = 'stepUp';
 export const StepUp = () => SetMetadata(STEP_UP_KEY, true);
 
 export const STEP_UP_TTL = 120; // 2 minutes
+
+/**
+ * Body binding (security tail): a step-up token was bound to `METHOD:path`
+ * only, so a token minted for one payload could be replayed — within its
+ * 2 minutes, by whoever holds the session + token — against the same route
+ * with a different body (e.g. a different refund amount). The admin client
+ * now mints the action as `METHOD:path#body=<sha256>` over the canonical
+ * JSON body; the guard accepts that form AND the legacy body-less form
+ * (older clients, body-less calls like DELETE/export), so nothing that
+ * worked before breaks. Canonical = object keys sorted recursively, array
+ * order kept, `undefined` object values dropped (as JSON.stringify drops
+ * them): the BFF forwards the body without injecting fields, and canonical
+ * form makes key order / whitespace irrelevant on both sides.
+ */
+export function canonicalStepUpBody(body: unknown): string {
+  if (body === null || typeof body !== 'object') return JSON.stringify(body) ?? 'null';
+  if (Array.isArray(body)) return `[${body.map((v) => canonicalStepUpBody(v === undefined ? null : v)).join(',')}]`;
+  const entries = Object.entries(body as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalStepUpBody(v)}`).join(',')}}`;
+}
+
+export function stepUpBodyHash(body: unknown): string {
+  return createHash('sha256').update(canonicalStepUpBody(body)).digest('hex');
+}
+
+/** The action strings a token for this request may legitimately be bound to. */
+export function stepUpActionCandidates(method: string, path: string, body: unknown): string[] {
+  const legacy = `${method}:${path}`;
+  if (body === undefined) return [legacy];
+  return [legacy, `${legacy}#body=${stepUpBodyHash(body)}`];
+}
 /** Seconds a step-up WebAuthn challenge stays usable, in seconds. */
 export const STEP_UP_CHALLENGE_TTL_SECONDS = 300;
 
@@ -160,6 +193,15 @@ export class StepUpService {
   }
 
   async verify(userId: string, action: string, token: string): Promise<boolean> {
+    return this.verifyAny(userId, [action], token);
+  }
+
+  /**
+   * Verify against any of `actions` with ONE take: the token is burned on
+   * the attempt whichever candidate matches (trying candidates through
+   * repeated verify() calls would burn it on the first miss).
+   */
+  async verifyAny(userId: string, actions: string[], token: string): Promise<boolean> {
     const hash = createHash('sha256').update(token).digest('hex');
     let rec: StepUpRecord | null;
     try {
@@ -170,8 +212,10 @@ export class StepUpService {
     if (!rec) return false;
     if (rec.expires_at < Date.now()) return false;
     if (rec.user_id !== userId) return false;
-    const actionHash = createHash('sha256').update(action).digest('hex');
-    return timingSafeEqual(Buffer.from(rec.action_hash), Buffer.from(actionHash));
+    return actions.some((action) => {
+      const actionHash = createHash('sha256').update(action).digest('hex');
+      return timingSafeEqual(Buffer.from(rec.action_hash), Buffer.from(actionHash));
+    });
   }
 }
 
@@ -206,8 +250,8 @@ export class StepUpGuard implements CanActivate {
 
     const token = req.headers['x-step-up-token'];
     if (!token) throw new ForbiddenException('step_up_required');
-    const action = `${req.method}:${req.path}`;
-    if (!(await this.stepUp.verify(user.id || user.sub, action, String(token)))) {
+    const candidates = stepUpActionCandidates(req.method, req.path, req.body);
+    if (!(await this.stepUp.verifyAny(user.id || user.sub, candidates, String(token)))) {
       throw new ForbiddenException('step_up_invalid');
     }
     return true;

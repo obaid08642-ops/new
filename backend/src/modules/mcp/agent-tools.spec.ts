@@ -4,6 +4,7 @@ const PRINCIPAL = { patient_id: 'pat-a', client_id: 'client-1', session_id: 's1'
 
 function mocks() {
   const idem = new Map<string, any>();
+  const auditDocs: any[] = [];
   const conn: any = {
     collection: jest.fn((name: string) => {
       if (name === 'medicines') {
@@ -26,6 +27,9 @@ function mocks() {
             return {};
           }),
         };
+      }
+      if (name === 'mcp_audit_log') {
+        return { insertOne: jest.fn(async (d: any) => { auditDocs.push(d); return {}; }) };
       }
       return { findOne: jest.fn(async () => null), insertOne: jest.fn(async () => ({})), updateOne: jest.fn(async () => ({})) };
     }),
@@ -50,7 +54,7 @@ function mocks() {
     svc.pharmacyOrders as any, svc.pharmacyOffers as any, svc.care as any, svc.appts as any,
     svc.locks as any, svc.labs as any, svc.nursing as any, svc.users as any, svc.redis as any, conn, (svc as any).radiology as any,
   );
-  return { svc, service };
+  return { svc, service, auditDocs };
 }
 
 describe('AgentToolsService (AC-3)', () => {
@@ -135,5 +139,27 @@ describe('AgentToolsService (AC-3)', () => {
       'create_pharmacy_request', { idempotency_key: 'k-cart', items: [{ medicine_id: 'med-otc', qty: 3 }] }, PRINCIPAL as any, 1,
     );
     expect(out.result.structuredContent.checkout_url).toContain('/ar/pharmacy/broadcast-status?orderId=ord-1');
+  });
+
+  it('audit entries carry a payload fingerprint, never raw arguments or results', async () => {
+    const { service, auditDocs } = mocks();
+    const marker = 'PII-MARKER-0555000111';
+    // Success path: the result payload is what audit() receives.
+    await service.dispatch(
+      'create_pharmacy_request', { idempotency_key: 'k-audit', items: [{ medicine_id: 'med-otc', qty: 1 }] },
+      PRINCIPAL as any, 1,
+    );
+    // Failure path: the raw arguments are what audit() receives.
+    await service.dispatch('teleport', { note: marker }, PRINCIPAL as any, 2);
+    expect(auditDocs).toHaveLength(2);
+    for (const doc of auditDocs) {
+      expect(doc.actor_type).toBe('agent');
+      expect(doc.ref).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(JSON.stringify(doc)).not.toContain(marker);
+      expect(JSON.stringify(doc)).not.toContain('med-otc');
+      expect(JSON.stringify(doc)).not.toContain('ord-1');
+    }
+    expect(auditDocs[0].ok).toBe(true);
+    expect(auditDocs[1].ok).toBe(false);
   });
 });
