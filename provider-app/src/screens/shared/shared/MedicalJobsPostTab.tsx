@@ -114,7 +114,7 @@ export function MedicalJobsPostTab({ ctx }: any) {
           {/* Guest Forced WhatsApp constraint info */}
           {postType === 'request' && (
             <View style={{ backgroundColor: withAlpha(tokens.warning, 0.15), padding: SP.md, borderRadius: R.md, borderWidth: 1, borderColor: tokens.warning, marginTop: SP.sm }}>
-              <Text style={{ color: '#F57C00', fontSize: FS.xs, textAlign: AR ? 'right' : 'left', lineHeight: 18 }}>
+              <Text style={{ color: theme.warn, fontSize: FS.xs, textAlign: AR ? 'right' : 'left', lineHeight: 18 }}>
                 {tt('mjp.b554b8b2')}
               </Text>
             </View>

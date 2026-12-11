@@ -468,6 +468,7 @@ export function MapPinCard({
   address,
   distance,
   actionLabel,
+  onAction,
   startIcon = 'pin',
   loading = false,
   disabled = false,
@@ -480,6 +481,7 @@ export function MapPinCard({
       accessibilityRole="button"
       accessibilityLabel={[title, address, distance].filter(Boolean).join(', ')}
       disabled={disabled}
+      onPress={onAction}
       testID={testID}
       style={{
         flexDirection: 'row',
@@ -594,7 +596,7 @@ export function Tabs({ items, value, onChange, variant = 'line', fullWidth = fal
   );
 }
 
-export function NavBar({ title, showBack = false, backLabel = 'Back', actions = [], testID, theme = 'light' }: NavBarProps & { theme?: 'light' | 'dark' }) {
+export function NavBar({ title, showBack = false, backLabel = 'Back', onBack, actions = [], testID, theme = 'light' }: NavBarProps & { theme?: 'light' | 'dark' }) {
   const dark = theme === 'dark';
   return (
     <View
@@ -611,7 +613,7 @@ export function NavBar({ title, showBack = false, backLabel = 'Back', actions = 
       }}
     >
       {showBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           {/* The chevron points the way the reader travels, which in RTL is the
               opposite of the LTR glyph. */}
           <Icon name="caret-right" size={20} theme={dark ? 'dark' : 'light'} />
@@ -627,6 +629,7 @@ export function NavBar({ title, showBack = false, backLabel = 'Back', actions = 
           accessibilityLabel={a.label}
           accessibilityState={{ disabled: a.disabled }}
           disabled={a.disabled}
+          onPress={a.onAction}
           style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name={a.name} size={20} theme={dark ? 'dark' : 'light'} />

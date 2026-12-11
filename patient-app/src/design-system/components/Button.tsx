@@ -242,7 +242,7 @@ function getVariantStyles(
       };
     case 'success':
       return {
-        container: { backgroundColor: colors.success },
+        container: { backgroundColor: colors.primary }, /* brand identity: no green button */
         textColor: colors.textInverse,
       };
     case 'glass':

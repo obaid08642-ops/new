@@ -65,7 +65,7 @@ export function DocCard({ label, done, onPress, required, testID }: { label: str
   if (!uploadsOn && !done) return <View style={{ flex: 1, marginHorizontal: 2 }}><UploadsUnavailable /></View>;
   return (
     <TouchableOpacity testID={testID} onPress={onPress} style={{
-      flex: 1, minHeight: 90, borderRadius: R.xl, borderWidth: 2, padding: SP.lg, marginHorizontal: 2,
+      flex: 1, minHeight: 90, borderRadius: R.xl, borderWidth: 1, padding: SP.lg, marginHorizontal: 2,
       alignItems: 'center', justifyContent: 'center',
       backgroundColor: done ? theme.successBg : theme.surface2, borderColor: done ? theme.success : theme.border,
       borderStyle: done ? 'solid' : 'dashed',
@@ -88,7 +88,7 @@ export function DocBtn({ label, desc, done, onPress, testID }: { label: string; 
   if (!uploadsOn && !done) return <UploadsUnavailable style={{ marginBottom: SP.md }} />;
   return (
     <TouchableOpacity testID={testID} onPress={onPress} style={{
-      padding: SP.lg, borderWidth: 2, borderStyle: 'dashed', borderRadius: R.lg, alignItems: 'center', marginBottom: SP.md,
+      padding: SP.lg, borderWidth: 1, borderStyle: 'dashed', borderRadius: R.lg, alignItems: 'center', marginBottom: SP.md,
       borderColor: done ? theme.success : theme.border, backgroundColor: done ? theme.successBg : theme.surface2,
     }}>
       <I name={done ? 'checkCircle' : 'upload'} size={24} color={done ? theme.success : theme.primary} />

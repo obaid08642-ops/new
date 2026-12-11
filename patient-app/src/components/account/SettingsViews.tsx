@@ -57,12 +57,12 @@ export function SettingsHubView() {
         </View>
       </Card>
       <Panel testID="settings-sections">
-        <Row icon="receipt" tone="mint" title={k('set.receipts')} subtitle={k('set.receiptsHint')} onPress={go('/receipts')} testID="settings-receipts" />
+        <Row icon="receipt" tone={RX_TONE} title={k('set.receipts')} subtitle={k('set.receiptsHint')} onPress={go('/receipts')} testID="settings-receipts" />
         <Row icon="bell" tone={RX_TONE} title={k('set.notifications')} subtitle={k('set.notificationsHint')} onPress={go('/settings/notifications')} testID="settings-notifications" />
-        <Row icon="lock" tone="violet" title={k('set.privacy')} subtitle={k('set.privacyHint')} onPress={go('/settings/privacy')} testID="settings-privacy" />
+        <Row icon="lock" tone={RX_TONE} title={k('set.privacy')} subtitle={k('set.privacyHint')} onPress={go('/settings/privacy')} testID="settings-privacy" />
         <Row icon="shield-check" tone={CARE_TONE} title={k('set.security')} subtitle={k('set.securityHint')} onPress={go('/settings/security')} testID="settings-security" />
-        <Row icon="sparkle" tone="violet" title={k('set.connectedApps')} subtitle={k('set.connectedAppsHint')} onPress={go('/settings/connected-apps')} testID="settings-connected-apps" />
-        <Row icon="globe" tone="blue" title={k('set.language')} subtitle={k('set.languageHint')} onPress={go('/settings/language')} testID="settings-language" />
+        <Row icon="sparkle" tone={RX_TONE} title={k('set.connectedApps')} subtitle={k('set.connectedAppsHint')} onPress={go('/settings/connected-apps')} testID="settings-connected-apps" />
+        <Row icon="globe" tone={RX_TONE} title={k('set.language')} subtitle={k('set.languageHint')} onPress={go('/settings/language')} testID="settings-language" />
         <Row icon="headset" tone="ink" title={k('set.helpPolicies')} subtitle={k('set.helpPoliciesHint')} onPress={go('/settings/help')} last testID="settings-help" />
       </Panel>
       <Button label={k('set.signOut')} variant="outline" size="lg" fullWidth startIcon="sign-out" onPress={signOut} theme={theme} testID="settings-sign-out" />
@@ -248,7 +248,7 @@ export function SecuritySettingsView() {
       <Section title={k('set.security.signIn')}>
         <Panel testID="security-flags">
           <ToggleRow label={k('set.security.biometric')} hint={k('set.security.biometricHint')} value={flags.biometric !== false} onChange={(v) => void toggle('biometric', v)} testID="security-biometric" />
-          <Row icon="key" tone="amber" title={k('set.security.password')} subtitle={k('set.security.passwordHint')} onPress={() => { setSaved(false); setPasswordOpen(true); }} last testID="security-password" />
+          <Row icon="key" tone={RX_TONE} title={k('set.security.password')} subtitle={k('set.security.passwordHint')} onPress={() => { setSaved(false); setPasswordOpen(true); }} last testID="security-password" />
         </Panel>
       </Section>
       <Section title={k('set.security.sessions')}>
@@ -261,7 +261,7 @@ export function SecuritySettingsView() {
                 <Row
                   key={row.id}
                   icon="user-circle"
-                  tone={row.current ? 'mint' : 'blue'}
+                  tone={row.current ? RX_TONE : 'ink'}
                   title={row.device || k('set.security.thisDevice')}
                   subtitle={[row.location, row.time].filter(Boolean).join(' · ')}
                   caption={row.current ? k('set.security.current') : undefined}

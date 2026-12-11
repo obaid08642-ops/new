@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, Input, ProgressRing } from '../../../../packages/ui-native/src';
-import { Gate, InfoRow, Section, useConsultFormat } from '../consult/ConsultKit';
+import { Gate, InfoRow, RX_TONE, Section, useConsultFormat } from '../consult/ConsultKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { dateLocaleFor } from '../../utils/dates';
 import { apiFetch } from '../../utils/api';
@@ -58,12 +58,12 @@ export function SleepView() {
     >
       <Gate status={status} onRetry={() => void reload()}>
         {!last ? (
-          <EmptyState icon="moon" tone="violet" title={k('health.sleep.empty')} body={k('health.sleep.emptyBody')} actionLabel={k('health.sleep.add')} onAction={() => setSheet(true)} theme={theme} />
+          <EmptyState icon="moon" tone={RX_TONE} title={k('health.sleep.empty')} body={k('health.sleep.emptyBody')} actionLabel={k('health.sleep.add')} onAction={() => setSheet(true)} theme={theme} />
         ) : (
           <>
-            <Card theme={theme} tint="violet">
+            <Card theme={theme} tint={RX_TONE}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                {last.sleep_score != null ? <ProgressRing value={Math.min(1, Math.max(0, last.sleep_score / 100))} tone="violet" size={104} label={k('health.sleep.score')} valueText={fmt.num(last.sleep_score)} caption="/100" theme={theme} /> : null}
+                {last.sleep_score != null ? <ProgressRing value={Math.min(1, Math.max(0, last.sleep_score / 100))} tone={RX_TONE} size={104} label={k('health.sleep.score')} valueText={fmt.num(last.sleep_score)} caption="/100" theme={theme} /> : null}
                 <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
                   <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('health.sleep.lastNight')}</Text>
                   {typeof last.duration_hours === 'number' ? (
@@ -88,7 +88,7 @@ export function SleepView() {
                     {week.map((d, i) => (
                       <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
                         <Text style={{ ...scale(t, 'tag', 'bold'), color: c.text.secondary }}>{fmt.num(d.hours, { maximumFractionDigits: 1 })}</Text>
-                        <View accessibilityLabel={`${d.day}: ${fmt.num(d.hours, { maximumFractionDigits: 1 })} ${k('health.sleep.hours')}`} style={{ width: '70%', height: `${Math.max(6, (d.hours / maxHours) * 70)}%`, borderRadius: 6, backgroundColor: c.service.violet.fg }} />
+                        <View accessibilityLabel={`${d.day}: ${fmt.num(d.hours, { maximumFractionDigits: 1 })} ${k('health.sleep.hours')}`} style={{ width: '70%', height: `${Math.max(6, (d.hours / maxHours) * 70)}%`, borderRadius: 6, backgroundColor: c.service.coral.fg }} />
                         <Text style={{ ...scale(t, 'tag', 'regular'), color: c.text.tertiary }}>{d.day}</Text>
                       </View>
                     ))}

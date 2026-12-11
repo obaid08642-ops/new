@@ -45,7 +45,7 @@ import { MyServicesScreen } from '../shared/MyServicesScreen';
 const STAGES = [
   { key: 'PENDING', ar: 'قيد الانتظار', en: 'Pending', color: tokens.warning },
   { key: 'SAMPLE_COLLECTED', ar: 'تم سحب العينة', en: 'Sample Collected', color: tokens.info },
-  { key: 'PROCESSING', ar: 'قيد التحليل', en: 'Processing', color: tokens.purple },
+  { key: 'PROCESSING', ar: 'قيد التحليل', en: 'Processing', color: tokens.info },
   { key: 'RESULTS_READY', ar: 'النتائج جاهزة', en: 'Results Ready', color: tokens.success },
   { key: 'COMPLETED', ar: 'مكتمل', en: 'Completed', color: tokens.success },
   { key: 'SAMPLE_REJECTED', ar: 'عينة مرفوضة', en: 'Sample Rejected', color: tokens.error },
@@ -76,7 +76,7 @@ const BOOKING_STATES: Record<string, { ar: string; en: string; color: string }> 
   IN_TRANSIT: { ar: 'الفني في الطريق', en: 'In transit', color: tokens.info },
   IN_LAB: { ar: 'في المختبر', en: 'In lab', color: tokens.info },
   SAMPLE_COLLECTED: { ar: 'تم سحب العينة', en: 'Sample collected', color: tokens.info },
-  PROCESSING: { ar: 'قيد التحليل', en: 'Processing', color: tokens.purple },
+  PROCESSING: { ar: 'قيد التحليل', en: 'Processing', color: tokens.info },
   RESULT_UPLOADED: { ar: 'النتيجة جاهزة', en: 'Result ready', color: tokens.success },
   REPORTED: { ar: 'تم إرسال التقرير', en: 'Reported', color: tokens.success },
   SAMPLE_REJECTED: { ar: 'عينة مرفوضة', en: 'Sample rejected', color: tokens.error },
@@ -86,7 +86,7 @@ const BOOKING_STATES: Record<string, { ar: string; en: string; color: string }> 
 // Sample custody stages (labs.service updateSampleStage): received → analyzing → result_ready → sent.
 const SAMPLE_STAGES = [
   { key: 'received', ar: 'مستلمة', en: 'Received', color: tokens.info },
-  { key: 'analyzing', ar: 'قيد التحليل', en: 'Analyzing', color: tokens.purple },
+  { key: 'analyzing', ar: 'قيد التحليل', en: 'Analyzing', color: tokens.info },
   { key: 'result_ready', ar: 'النتيجة جاهزة', en: 'Result ready', color: tokens.success },
   { key: 'sent', ar: 'مُرسلة', en: 'Sent', color: tokens.success },
 ];
@@ -318,7 +318,7 @@ function LabHome({ onNav, onTriggerAlarm }:{ onNav:(s:string,p?:any)=>void; onTr
  <View style={{ flex:1, backgroundColor:theme.bg }}>
  <View style={[s.topBar,{backgroundColor:theme.surface, borderBottomColor:theme.border, flexDirection:AR?'row-reverse':'row', paddingTop: Math.max(insets.top, 16) }]}>
  <View style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md}}>
- <IBg name="lab" size={18} color={tokens.purple} bg={withAlpha(tokens.purple, 0.12)} />
+ <IBg name="lab" size={18} color={tokens.info} bg={withAlpha(tokens.info, 0.12)} />
  <View>
  <Text style={{fontSize:FS.sm,color:theme.textSub}}>{tt('labdash.72a3043a')}</Text>
  <Text style={{fontSize:FS.md,fontWeight:FW.bold,color:theme.text}}>{tt('labdash.2ba7ed9e')}</Text>
@@ -331,14 +331,14 @@ function LabHome({ onNav, onTriggerAlarm }:{ onNav:(s:string,p?:any)=>void; onTr
  </View>
  </View>
 
- <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.purple} />}
+ <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.info} />}
  contentContainerStyle={{padding:SP.xl,paddingBottom:100}} showsVerticalScrollIndicator={false}>
  {/* Stats */}
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:SP.md,marginBottom:SP.xl}}>
  <NStatCard icon="testTube" label={tt('labdash.42d2477b')} value={String(stats.todayCount)} color={tokens.info} style={{width:'47%'}} />
  <NStatCard icon="hourglass" label={tt('labdash.3b93ab46')} value={String(stats.analyzingCount)} color={tokens.warning} style={{width:'47%'}} />
  <NStatCard icon="money" label={tt('labdash.eea3276e')} value={String(stats.revenue)} unit={tt('labdash.a629499b')} color={tokens.success} style={{width:'47%'}} />
- <NStatCard icon="" label={tt('labdash.c513492d')} value={String(stats.readyCount)} color={tokens.purple} style={{width:'47%'}} />
+ <NStatCard icon="" label={tt('labdash.c513492d')} value={String(stats.readyCount)} color={tokens.info} style={{width:'47%'}} />
  </View>
 
  {/* Quick Actions */}
@@ -346,13 +346,13 @@ function LabHome({ onNav, onTriggerAlarm }:{ onNav:(s:string,p?:any)=>void; onTr
  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:SP.xl}}>
  <View style={{flexDirection:'row',gap:SP.md}}>
  {[
- {ar:'المحفظة والإيرادات',en:'Wallet & Revenue',screen:'wallet',color:tokens.purple},
+ {ar:'المحفظة والإيرادات',en:'Wallet & Revenue',screen:'wallet',color:theme.primary},
  {ar:'تتبع العينات',en:'Track Samples',screen:'sample_tracking',color:tokens.info},
  {ar:'إدخال نتائج',en:'Enter Results',screen:'sample_tracking',color:tokens.success},
  {ar:'وقت النتائج',en:'TAT Tracker',screen:'tat_tracker',color:tokens.warning},
- {ar:'سحب منزلي',en:'Home Collection',screen:'home_collection',color:tokens.pink},
- {ar:'ملصق QR',en:'QR Label',screen:'qr_label',color:tokens.purple},
- {ar:'إدارة الحزم',en:'Bundles',screen:'bundles',color:tokens.mintDeep},
+ {ar:'سحب منزلي',en:'Home Collection',screen:'home_collection',color:tokens.primary},
+ {ar:'ملصق QR',en:'QR Label',screen:'qr_label',color:theme.primary},
+ {ar:'إدارة الحزم',en:'Bundles',screen:'bundles',color:tokens.success},
  {ar:'فحص مخصص',en:'Custom Test',screen:'add_test',color:tokens.coral},
  {ar:'مطالبات تأمين',en:'Insurance',screen:'insurance',color:tokens.navy},
  ].map(qa=>(
@@ -573,7 +573,7 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
  const item=(order?.items||[]).find((i:any)=>i.service_id===tid);
  const t=lookupTest(tid) || (item ? { ar: item.name_ar || item.name_en, en: item.name_en || item.name_ar, fasting: !!item.fasting_required, hours: 24 } : null);
  return t ? <View key={tid} style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md,paddingVertical:SP.sm,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.border}}>
- <IBg name="testTube" size={12} color={tokens.purple} bg={withAlpha(tokens.purple, 0.12)} />
+ <IBg name="testTube" size={12} color={tokens.info} bg={withAlpha(tokens.info, 0.12)} />
  <View style={{flex:1}}>
  <Text style={{fontSize:FS.md,color:theme.text,textAlign:AR?'right':'left'}}>{AR?t.ar:t.en}</Text>
  <Text style={{fontSize:FS.xs,color:theme.textSub}}>{t.hours<1?`${t.hours*60}min`:`${t.hours}h`}{t.fasting?` | ${tt('labdash.83c51755')}`:''}</Text>
@@ -583,7 +583,7 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
  <NDivider style={{marginVertical:SP.lg}} />
         <View style={{flexDirection:AR?'row-reverse':'row',justifyContent:'space-between'}}>
           <Text style={{fontSize:FS.md,color:theme.textSub}}>{tt('labdash.e3959b9d')}</Text>
-          <Text style={{fontSize:FS.xl,fontWeight:FW.xbold,color:tokens.purple}}>{order?.total??0} {tt('labdash.0e39e6ca')}</Text>
+          <Text style={{fontSize:FS.xl,fontWeight:FW.xbold,color:theme.primary}}>{order?.total??0} {tt('labdash.0e39e6ca')}</Text>
         </View>
       </NCard>
 
@@ -719,7 +719,7 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
             barcodeScannerSettings={{ barcodeTypes: ['qr', 'code128', 'code39', 'code93', 'ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'pdf417', 'itf14'] }}
             onBarcodeScanned={({ data }: any) => { if (data) { setBarcode(String(data)); setShowCam(false); } }}
           />
-          <TouchableOpacity onPress={()=>setShowCam(false)} style={{ position: 'absolute', bottom: 60, alignSelf: 'center', backgroundColor: withAlpha(tokens.text, 0.6), paddingHorizontal: 32, paddingVertical: 14, borderRadius: 28 }}>
+          <TouchableOpacity onPress={()=>setShowCam(false)} style={{ position: 'absolute', bottom: 60, alignSelf: 'center', backgroundColor: withAlpha(tokens.text, 0.6), paddingHorizontal: 32, paddingVertical: 14, borderRadius: 12 }}>
             <Text style={{ color: theme.textInv, fontWeight: FW.bold, fontSize: FS.md }}>{tt('labdash.210b779f')}</Text>
           </TouchableOpacity>
         </View>
@@ -776,7 +776,7 @@ function SampleTracking({ onBack, onNav }:{ onBack:()=>void; onNav:(s:string,p?:
  </View>
  {/* Stage filter */}
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:SP.lg,paddingVertical:SP.md,gap:SP.sm}}>
- <TouchableOpacity onPress={()=>setFilter('all')} style={[s.chip,{backgroundColor:filter==='all'?tokens.purple:theme.surface2,borderColor:filter==='all'?tokens.purple:theme.border}]}>
+ <TouchableOpacity onPress={()=>setFilter('all')} style={[s.chip,{backgroundColor:filter==='all'?tokens.info:theme.surface2,borderColor:filter==='all'?tokens.info:theme.border}]}>
  <Text style={{color:filter==='all'?theme.textInv:theme.text,fontSize:FS.xs,fontWeight:FW.semi}}>{tt('labdash.eabe5f68')} ({samples.length})</Text>
  </TouchableOpacity>
  {SAMPLE_STAGES.map(st=>{
@@ -897,11 +897,11 @@ function ResultReview({ sample, onBack }:{ sample:any; onBack:()=>void }) {
  <NBtn label={tt('labdash.6f0e2c3e')} variant="outline" onPress={addResultRow} style={{ marginTop: SP.sm }} />
  </NCard>
  {/* Table header */}
- <View style={{flexDirection:'row',backgroundColor:withAlpha(tokens.purple, 0.10),borderRadius:R.sm,padding:SP.sm,marginBottom:SP.sm}}>
- <Text style={{flex:3,fontSize:FS.xs,fontWeight:FW.bold,color:tokens.purple}}>{tt('labdash.83750e7d')}</Text>
- <Text style={{flex:2,fontSize:FS.xs,fontWeight:FW.bold,color:tokens.purple}}>{tt('labdash.a0e33277')}</Text>
- <Text style={{flex:2,fontSize:FS.xs,fontWeight:FW.bold,color:tokens.purple}}>{tt('labdash.ebcd24c8')}</Text>
- <View style={{flex:1,alignItems:'center'}}><I name="alert" size={12} color={tokens.purple} /></View>
+ <View style={{flexDirection:'row',backgroundColor:theme.primaryLight,borderRadius:R.sm,padding:SP.sm,marginBottom:SP.sm}}>
+ <Text style={{flex:3,fontSize:FS.xs,fontWeight:FW.bold,color:theme.primary}}>{tt('labdash.83750e7d')}</Text>
+ <Text style={{flex:2,fontSize:FS.xs,fontWeight:FW.bold,color:theme.primary}}>{tt('labdash.a0e33277')}</Text>
+ <Text style={{flex:2,fontSize:FS.xs,fontWeight:FW.bold,color:theme.primary}}>{tt('labdash.ebcd24c8')}</Text>
+ <View style={{flex:1,alignItems:'center'}}><I name="alert" size={12} color={tokens.info} /></View>
  </View>
  {resultRows.length === 0 ? <NEmpty title={tt('labdash.b122cabf')} sub={tt('labdash.d7489391')} icon="flask" /> : resultRows.map((r,i)=>(
  <View key={`${r.analyte}-${i}`} style={{flexDirection:'row',paddingVertical:SP.sm,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.border,alignItems:'center'}}>
@@ -918,11 +918,11 @@ function ResultReview({ sample, onBack }:{ sample:any; onBack:()=>void }) {
  {([{v:'patient' as const,ar:'المريض فقط',en:'Patient Only'},{v:'both' as const,ar:'المريض + الطبيب',en:'Patient + Doctor'}]).map(opt=>(
  <TouchableOpacity key={opt.v} onPress={()=>setSendTo(opt.v)}
  style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md,paddingVertical:SP.md,paddingHorizontal:SP.lg,borderRadius:R.lg,borderWidth:1.5,
- backgroundColor:sendTo===opt.v?withAlpha(tokens.purple, 0.10):theme.surface2,borderColor:sendTo===opt.v?tokens.purple:theme.border,marginBottom:SP.sm}}>
- <View style={{width:20,height:20,borderRadius:10,borderWidth:2,borderColor:sendTo===opt.v?tokens.purple:theme.border,alignItems:'center',justifyContent:'center'}}>
- {sendTo===opt.v && <View style={{width:10,height:10,borderRadius:5,backgroundColor:tokens.purple}} />}
+ backgroundColor:sendTo===opt.v?theme.primaryLight:theme.surface2,borderColor:sendTo===opt.v?tokens.info:theme.border,marginBottom:SP.sm}}>
+ <View style={{width:20,height:20,borderRadius:10,borderWidth:2,borderColor:sendTo===opt.v?tokens.info:theme.border,alignItems:'center',justifyContent:'center'}}>
+ {sendTo===opt.v && <View style={{width:10,height:10,borderRadius:5,backgroundColor:tokens.info}} />}
  </View>
- <Text style={{fontSize:FS.md,color:sendTo===opt.v?tokens.purple:theme.text,fontWeight:sendTo===opt.v?FW.bold:FW.reg}}>{AR?opt.ar:opt.en}</Text>
+ <Text style={{fontSize:FS.md,color:sendTo===opt.v?tokens.info:theme.text,fontWeight:sendTo===opt.v?FW.bold:FW.reg}}>{AR?opt.ar:opt.en}</Text>
  </TouchableOpacity>
  ))}
  </NCard>
@@ -944,11 +944,11 @@ function BundleMgmt({ onBack }:{ onBack:()=>void }) {
  <NScroll>
  <NHeader title={tt('labdash.a111b6c7')} onBack={onBack} />
  <View style={{flexDirection:'row',gap:SP.md,marginBottom:SP.xl}}>
- <NStatCard icon="list" label={tt('labdash.e4927cc4')} value={String(bundlesList.length)} color={tokens.purple} style={{flex:1}} />
+ <NStatCard icon="list" label={tt('labdash.e4927cc4')} value={String(bundlesList.length)} color={tokens.info} style={{flex:1}} />
  <NStatCard icon="" label={tt('labdash.f9ffe17e')} value={String(bundlesList.filter(b=>b.active).length)} color={tokens.success} style={{flex:1}} />
  </View>
  {bundlesList.map(b=>(
- <NCard key={b.id} style={{marginBottom:SP.md}} accent={b.active?tokens.purple:undefined}>
+ <NCard key={b.id} style={{marginBottom:SP.md}} accent={b.active?tokens.info:undefined}>
  <View style={{flexDirection:AR?'row-reverse':'row',justifyContent:'space-between',marginBottom:SP.md}}>
  <Text style={{fontSize:FS.md,fontWeight:FW.bold,color:theme.text}}>{AR?b.nameAr:b.nameEn}</Text>
  <NBadge label={b.active ? (tt('labdash.f9ffe17e')) : (tt('labdash.04ef5401'))} variant={b.active ? 'success' : 'default'} size="sm" />
@@ -958,7 +958,7 @@ function BundleMgmt({ onBack }:{ onBack:()=>void }) {
  </View>
  <View style={{flexDirection:AR?'row-reverse':'row',justifyContent:'space-between',alignItems:'center'}}>
  <View style={{flexDirection:'row',alignItems:'baseline',gap:SP.sm}}>
- <Text style={{fontSize:FS.xl,fontWeight:FW.xbold,color:tokens.purple}}>{b.price}</Text>
+ <Text style={{fontSize:FS.xl,fontWeight:FW.xbold,color:theme.primary}}>{b.price}</Text>
  <Text style={{fontSize:FS.sm,color:theme.textSub,textDecorationLine:'line-through'}}>{b.orig}</Text>
  <Text style={{fontSize:FS.sm,color:theme.textSub}}>{tt('labdash.0e39e6ca')}</Text>
  </View>
@@ -1229,13 +1229,13 @@ function QRSampleLabel({ sample, onBack }:{ sample:any; onBack:()=>void }) {
  <NScroll>
  <NHeader title={tt('labdash.8269fa47')} onBack={onBack} />
  <NCard style={{alignItems:'center',padding:SP.xxl,marginBottom:SP.xl}}>
- <View style={{width:160,height:160,borderRadius:R.xl,borderWidth:3,borderColor:tokens.purple,alignItems:'center',justifyContent:'center'}}>
- <I name="qr" size={60} color={tokens.purple} />
+ <View style={{width:160,height:160,borderRadius:R.xl,borderWidth:3,borderColor:tokens.info,alignItems:'center',justifyContent:'center'}}>
+ <I name="qr" size={60} color={tokens.info} />
  </View>
  <Text style={{fontSize:FS.lg,fontWeight:FW.bold,color:theme.text,marginTop:SP.xl}}>{/* Needs-review issue 1187: no made-up sample number */}{sample?.barcode??'—'}</Text>
  <Text style={{fontSize:FS.sm,color:theme.textSub,marginTop:SP.xs}}>{sample?.patient??'—'}</Text>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:SP.xs,justifyContent:'center',marginTop:SP.md}}>
- {(sample?.tests??[]).map((tid:string)=>{const t=lookupTest(tid);return <View key={tid} style={{backgroundColor:withAlpha(tokens.purple, 0.10),paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:withAlpha(tokens.purple, 0.30)}}><Text style={{fontSize:FS.xs,color:tokens.purple}}>{t?(AR?t.ar:t.en):tid}</Text></View>;})}
+ {(sample?.tests??[]).map((tid:string)=>{const t=lookupTest(tid);return <View key={tid} style={{backgroundColor:theme.primaryLight,paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:theme.border}}><Text style={{fontSize:FS.xs,color:theme.primary}}>{t?(AR?t.ar:t.en):tid}</Text></View>;})}
  </View>
  </NCard>
  <View style={{gap:SP.md}}>
@@ -1461,7 +1461,7 @@ function LabSettings({ onLogout, onNavigate }:{ onLogout:()=>void; onNavigate:(s
  </View>
  <ScrollView contentContainerStyle={{padding:SP.xl,paddingBottom:100}}>
  <NCard style={{marginBottom:SP.xl,flexDirection:AR?'row-reverse':'row',gap:SP.lg,alignItems:'center'}}>
- <IBg name="lab" size={22} color={tokens.purple} bg={withAlpha(tokens.purple, 0.12)} />
+ <IBg name="lab" size={22} color={tokens.info} bg={withAlpha(tokens.info, 0.12)} />
  <View style={{flex:1}}>
  <Text style={{fontSize:FS.xl,fontWeight:FW.bold,color:theme.text,textAlign:AR?'right':'left'}}>{tt('labdash.2ba7ed9e')}</Text>
  <NBadge label={tt('labdash.03886b8f')} variant="success" size="xs" style={{marginTop:SP.xs}} />
@@ -1565,7 +1565,7 @@ const s = StyleSheet.create({
  topBar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:SP.xl,paddingVertical:SP.md,borderBottomWidth:StyleSheet.hairlineWidth},
  iconBtn:{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center',position:'relative'},
  quickAction:{width:76,alignItems:'center',justifyContent:'center',borderRadius:R.xl,borderWidth:1,padding:SP.md},
- chip:{paddingHorizontal:SP.lg,paddingVertical:SP.sm,borderRadius:R.full,borderWidth:1.5},
+ chip:{paddingHorizontal:SP.lg,paddingVertical:SP.sm,borderRadius:R.md,borderWidth:1},
  bottomNavWrap:{flexDirection:'row',borderTopWidth:StyleSheet.hairlineWidth,paddingBottom:28,paddingTop:SP.sm},
  navTab:{flex:1,alignItems:'center',gap:2},
  navIconWrap:{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',position:'relative'},

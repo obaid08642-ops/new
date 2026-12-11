@@ -87,7 +87,7 @@ export default function Header() {
         <View style={[styles.cluster, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
           {canGoBack && (
             <TouchableOpacity onPress={goBack} style={styles.iconButton}>
-              <Text style={{ fontFamily: 'MaterialSymbolsRounded', fontSize: 24, color: colors.n }}>
+              <Text style={{ fontFamily: 'MaterialSymbolsRounded', fontSize: 24, color: tk.text.primary }}>
                 {isRTL ? 'arrow_forward' : 'arrow_back'}
               </Text>
             </TouchableOpacity>
@@ -115,7 +115,7 @@ export default function Header() {
               minWidth: 42,
             }]}
           >
-            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.n }}>{getLangLabel()}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: tk.text.primary }}>{getLangLabel()}</Text>
           </TouchableOpacity>
         </View>
 
@@ -154,7 +154,7 @@ export default function Header() {
                 const label = l === 'ar' ? 'العربية' : l === 'en' ? 'English' : l === 'ur' ? 'اردو' : l === 'tl' ? 'Tagalog' : 'हिन्दी';
                 return (
                   <TouchableOpacity key={l} style={[styles.langItem, lang === l && { backgroundColor: colors.bg }]} onPress={() => handleLangChange(l)}>
-                    <Text style={{ fontSize: 14, fontWeight: lang === l ? '700' : '500', color: lang === l ? colors.p : colors.n, textAlign: isRTL ? 'right' : 'left' }}>
+                    <Text style={{ fontSize: 14, fontWeight: lang === l ? '700' : '500', color: lang === l ? colors.p : tk.text.primary, textAlign: isRTL ? 'right' : 'left' }}>
                       {label}
                     </Text>
                   </TouchableOpacity>

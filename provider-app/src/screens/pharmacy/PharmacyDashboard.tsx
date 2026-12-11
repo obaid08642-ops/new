@@ -970,7 +970,7 @@ function DispatchWorkflowScreen({ onBack, onNavigate, initialSection = 'new' }: 
           const on = section === t.key;
           return (
             <TouchableOpacity key={t.key} onPress={() => setSection(t.key)}
-              style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, backgroundColor: on ? theme.primary : theme.surface2, borderColor: on ? theme.primary : theme.border }}>
+              style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, backgroundColor: on ? theme.primary : theme.surface2, borderColor: on ? theme.primary : theme.border }}>
               <Text style={{ color: on ? theme.textInv : theme.text, fontWeight: '600', fontSize: 13 }}>{(AR ? t.ar : t.en) + (count ? ` (${count})` : '')}</Text>
             </TouchableOpacity>
           );
