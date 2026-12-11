@@ -13,7 +13,17 @@
  * below, which are exactly the values the app shipped with. A market fetch can never
  * break startup, and a malformed body can never patch a half-valid market into config.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { applyRemoteConfig, config } from './ConfigManager';
+
+export const MARKET_CHOICE_STORAGE_KEY = '@nabdah_market_choice';
+
+/** A stored choice is an ISO2 market id or nothing; anything else is ignored, never sent. */
+export function parseMarketChoice(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(v) ? v : null;
+}
 
 /** The market's emergency numbers, as the backend client view carries them. */
 export interface EmergencyNumbers {
@@ -31,6 +41,10 @@ export interface MarketView {
   phone_dial: string;
   timezone: string;
   emergency_numbers: EmergencyNumbers;
+  /** EG-4: served markets for the picker (launch market only until the backend answers). */
+  available_markets?: string[];
+  /** EG-4: locales the resolved market serves (Egypt: ar/en). */
+  locales?: string[];
 }
 
 /** The launch market, value-for-value what ConfigManager hard-coded before this module. */
@@ -41,6 +55,8 @@ export const SA_MARKET_VIEW: MarketView = {
   phone_dial: '+966',
   timezone: 'Asia/Riyadh',
   emergency_numbers: { ambulance: '997', police: '999', fire: '998', unified: '911' },
+  available_markets: ['SA'],
+  locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -85,7 +101,20 @@ export function parseMarketView(body: unknown): MarketView | null {
   if (!isNonEmptyString(code) || !/^[A-Z]{3}$/.test(code)) return null;
   if (!isNonEmptyString(dial) || !/^\+\d{1,4}$/.test(dial)) return null;
   if (!isNonEmptyString(timezone)) return null;
-  return { market_id, country, currency_code: code, phone_dial: dial, timezone, emergency_numbers: parseEmergencyNumbers(body.emergency_numbers) };
+  const available = Array.isArray(body.available_markets)
+    ? body.available_markets
+        .map((m) => (isRecord(m) ? parseMarketChoice(m.market_id) : null))
+        .filter((m): m is string => m !== null)
+    : [];
+  const localesRaw = isRecord(body.locales) && Array.isArray(body.locales.enabled)
+    ? body.locales.enabled.filter((l): l is string => isNonEmptyString(l))
+    : [];
+  return {
+    market_id, country, currency_code: code, phone_dial: dial, timezone,
+    emergency_numbers: parseEmergencyNumbers(body.emergency_numbers),
+    available_markets: available.length ? Array.from(new Set(available)) : [market_id],
+    locales: localesRaw.length ? localesRaw : ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
+  };
 }
 
 /** The emergency numbers in effect: the launch market's until a fetched view replaces them. */
@@ -106,6 +135,8 @@ export function applyMarketView(view: MarketView): MarketView {
     // M-08 (F-2): the supported list names only backend-served markets — the launch
     // market plus the market the server just resolved for this device.
     supportedCountries: Array.from(new Set([SA_MARKET_VIEW.country, view.country])),
+    availableMarkets: view.available_markets?.length ? view.available_markets : [view.market_id],
+    marketLocales: view.locales?.length ? view.locales : ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
   });
   activeEmergencyNumbers = { ...view.emergency_numbers };
   return view;
@@ -129,11 +160,22 @@ export async function loadMarketConfig(fetchImpl?: FetchLike): Promise<MarketVie
     phone_dial: config.defaultPhoneCode,
     timezone: config.defaultTimezone,
     emergency_numbers: currentEmergencyNumbers(),
+    available_markets: config.availableMarkets,
+    locales: config.marketLocales,
   };
   try {
+    // EG-4: restore the explicit choice before asking, so it rides as the hint and
+    // beats account/IP; with no choice no hint is sent and the server resolves
+    // account > trusted IP > Egypt default (Saudi fallback until Egypt is served).
+    if (config.marketChoice === null) {
+      const stored = parseMarketChoice(await AsyncStorage.getItem(MARKET_CHOICE_STORAGE_KEY).catch(() => null));
+      if (stored) applyRemoteConfig({ marketChoice: stored });
+    }
     const doFetch: FetchLike = fetchImpl ?? (globalThis.fetch as unknown as FetchLike);
     if (typeof doFetch !== 'function') return current;
-    const res = await doFetch(`${config.apiBaseUrl}/config/market`, { headers: { Accept: 'application/json' } });
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (config.marketChoice) headers['x-market'] = config.marketChoice;
+    const res = await doFetch(`${config.apiBaseUrl}/config/market`, { headers });
     if (!res.ok) return current;
     const view = parseMarketView(await res.json());
     if (!view) return current;
@@ -141,4 +183,20 @@ export async function loadMarketConfig(fetchImpl?: FetchLike): Promise<MarketVie
   } catch {
     return current;
   }
+}
+
+/**
+ * EG-4 country picker: persist an explicit choice (or null = automatic), apply it
+ * immediately by re-reading the server-resolved market, and return the view in
+ * effect. Account stamping is the caller's job (SettingsViews via apiFetch, which
+ * carries the session); this module stays session-free. Never throws.
+ */
+export async function setMarketChoice(choice: string | null, fetchImpl?: FetchLike): Promise<MarketView> {
+  const value = parseMarketChoice(choice);
+  applyRemoteConfig({ marketChoice: value });
+  try {
+    if (value) await AsyncStorage.setItem(MARKET_CHOICE_STORAGE_KEY, value);
+    else await AsyncStorage.removeItem(MARKET_CHOICE_STORAGE_KEY);
+  } catch { /* the in-memory choice still applies for this session */ }
+  return loadMarketConfig(fetchImpl);
 }

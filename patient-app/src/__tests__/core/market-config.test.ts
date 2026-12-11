@@ -41,6 +41,9 @@ describe('parseMarketView', () => {
       phone_dial: '+20',
       timezone: 'Africa/Cairo',
       emergency_numbers: { ambulance: '123', police: '122', fire: '180' },
+      // EG-4 additive fields: absent in an older answer -> resolved market only + launch locales.
+      available_markets: ['EG'],
+      locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
     });
   });
 
@@ -105,7 +108,7 @@ describe('market defaults in ConfigManager', () => {
   it('a successful fetch applies the server market', async () => {
     const fetchImpl = jest.fn(async () => ({ ok: true, json: async () => EG_BODY }));
     const view = await loadMarketConfig(fetchImpl as never);
-    expect(view).toEqual({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
+    expect(view).toEqual({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' }, available_markets: ['EG'], locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] });
     expect(currentEmergencyNumbers().ambulance).toBe('123');
     expect(fetchImpl).toHaveBeenCalledWith(
       `${config.apiBaseUrl}/config/market`,

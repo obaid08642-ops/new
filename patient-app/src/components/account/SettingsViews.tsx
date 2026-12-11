@@ -15,7 +15,9 @@ import { isValidNewPassword } from '../../utils/authSession';
 import { logout } from '../../store/slices/authSlice';
 import { fmtDate, getCalendarPref, onCalendarPrefChange, setCalendarPref, type CalendarPref } from '../../utils/dates';
 import { AGENT_SCOPE_KEYS, parseAgentConnections, type AgentConnection } from '../../utils/agentConnections';
-import { apiFetch } from '../../utils/api';
+import { apiFetch, hasSession } from '../../utils/api';
+import { config } from '../../core/config/ConfigManager';
+import { setMarketChoice } from '../../core/config/market';
 import { logError } from '../../utils/logger';
 import { AccountScreen, ToggleRow, useFlags } from './AccountKit';
 import { NotificationAsk } from '../NotificationAsk';
@@ -108,23 +110,55 @@ const THEME_MODES: ThemeMode[] = ['system', 'light', 'dark'];
 const THEME_KEY: Record<ThemeMode, string> = { system: 'common.themeAuto', light: 'common.themeLight', dark: 'common.themeDark' };
 const CALENDARS: CalendarPref[] = ['gregory', 'hijri', 'auto'];
 
-/** `/settings/language`: the six languages, the appearance (auto, light, dark) and the calendar, on the Settings board. */
+/** `/settings/language`: country (EG-4), the market's languages, the appearance (auto, light, dark) and the calendar. */
 export function LanguageSettingsView() {
   const { k, theme, t, c, dir, flow } = useScreenUi();
   const { lang, setLang, themeMode, setThemeMode } = useApp();
   const [calendar, setCalendar] = useState<CalendarPref>(getCalendarPref());
   useEffect(() => onCalendarPrefChange(() => setCalendar(getCalendarPref())), []);
+  const [countryChoice, setCountryChoiceState] = useState<string | null>(config.marketChoice);
+  const [availableMarkets] = useState<string[]>(config.availableMarkets);
+  const [marketLocales] = useState<string[]>(config.marketLocales);
+  const countryName = (code: string) => {
+    try { return new Intl.DisplayNames([lang], { type: 'region' }).of(code) ?? code; } catch { return code; }
+  };
+  const chooseCountry = (next: string | null) => {
+    setCountryChoiceState(next);
+    void setMarketChoice(next);
+    // Stamp the account too (fire-and-forget, like setLang's locale sync) so the
+    // choice follows the user to a new device as the resolver's account candidate.
+    void (async () => {
+      try {
+        if (await hasSession()) {
+          await apiFetch('/config/market/choice', { method: 'PATCH', body: JSON.stringify({ market_id: next }) });
+        }
+      } catch { /* the device choice already applies; the stamp catches up next pick */ }
+    })();
+  };
+  const languageOptions = LANGUAGES.filter((item) => marketLocales.includes(item.code));
+  const languages = languageOptions.length ? languageOptions : LANGUAGES;
   return (
     <AccountScreen title={k('set.languageTitle')} testID="language-settings-screen">
       <Section title={k('common.theme')}>
         <Segmented label={k('common.theme')} value={themeMode} onChange={(v) => setThemeMode(v as ThemeMode)} options={THEME_MODES.map((mode) => ({ value: mode, label: k(THEME_KEY[mode]) }))} theme={theme} testID="theme-mode" />
         <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('set.themeAutoHint')}</Text>
       </Section>
+      <Section title={k('set.country')}>
+        <Card theme={theme} padding="none">
+          <View accessibilityRole="radiogroup" accessibilityLabel={k('set.country')}>
+            <Radio label={k('common.themeAuto')} meta={countryName(config.defaultCountry)} selected={countryChoice === null} onChange={() => { if (countryChoice !== null) chooseCountry(null); }} divider direction={dir} theme={theme} testID="country-automatic" />
+            {availableMarkets.map((code, i) => (
+              <Radio key={code} label={countryName(code)} meta={code} selected={countryChoice === code} onChange={() => { if (countryChoice !== code) chooseCountry(code); }} divider={i < availableMarkets.length - 1} direction={dir} theme={theme} testID={`country-${code}`} />
+            ))}
+          </View>
+        </Card>
+        <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('set.countryHint')}</Text>
+      </Section>
       <Section title={k('common.language')}>
         <Card theme={theme} padding="none">
           <View accessibilityRole="radiogroup" accessibilityLabel={k('common.language')}>
-            {LANGUAGES.map((item, i) => (
-              <Radio key={item.code} label={item.native} meta={item.label} selected={lang === item.code} onChange={() => setLang(item.code)} divider={i < LANGUAGES.length - 1} direction={dir} theme={theme} testID={`language-${item.code}`} />
+            {languages.map((item, i) => (
+              <Radio key={item.code} label={item.native} meta={item.label} selected={lang === item.code} onChange={() => setLang(item.code)} divider={i < languages.length - 1} direction={dir} theme={theme} testID={`language-${item.code}`} />
             ))}
           </View>
         </Card>

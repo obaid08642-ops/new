@@ -20,10 +20,19 @@ export interface MarketClientConfig {
   address_template: AddressTemplate;
   /** Text for "operated by <name>"; null = no partner line. The logo and identity never vary. */
   operated_by: string | null;
+  /**
+   * EG-4: markets a client country picker may offer - SERVED markets only
+   * (pilot/live/internal_test), launch market first. A draft market (Egypt before
+   * the governed pilot flip) is never offered, so the picker can never send a
+   * choice the middleware would 400.
+   */
+  available_markets: { market_id: string; country: string }[];
+  /** EG-4: how this market was resolved (choice/account/ip/default; 'header' = legacy explicit-choice label). */
+  resolution_source: MarketContext['source'];
 }
 
-/** Pure: the client view of a resolved MarketContext. */
-export function marketClientConfig(ctx: MarketContext): MarketClientConfig {
+/** Pure: the client view of a resolved MarketContext. `available` = served markets for the picker (defaults to just this market). */
+export function marketClientConfig(ctx: MarketContext, available?: { market_id: string; country: string }[]): MarketClientConfig {
   const c = ctx.config;
   return {
     market_id: ctx.market_id,
@@ -38,5 +47,7 @@ export function marketClientConfig(ctx: MarketContext): MarketClientConfig {
     emergency_numbers: { ...c.emergency_numbers },
     address_template: pluginsFor(ctx.market_id, c).address,
     operated_by: c.branding.operated_by,
+    available_markets: available?.length ? available : [{ market_id: ctx.market_id, country: ctx.country }],
+    resolution_source: ctx.source,
   };
 }

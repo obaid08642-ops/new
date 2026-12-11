@@ -1,13 +1,11 @@
 /**
- * M-07 (patient-app header half): every API call carries the `x-market` hint naming the
- * market in effect — the SA launch market until a /config/market fetch applies the
- * server-resolved one — and the SA defaults stay intact when the fetch fails (offline).
- * Both API clients are pinned: the fetch client (utils/api) and the axios client
- * (services/HttpClient). The hint is ConfigManager's default country, read at the call
- * site; the state block below asserts the default country the hint reads, and the two
- * client blocks assert the header itself.
+ * EG-4 (supersedes M-07 always-hint): only an EXPLICIT country choice rides as the
+ * `x-market` hint, so choice beats account/IP and with no choice the server resolves
+ * account > trusted IP > Egypt default. Hinting the resolved market pinned every
+ * device to its first resolution. Both API clients are pinned; the SA defaults stay
+ * intact when the market fetch fails (offline).
  */
-import { config } from '../../core/config/ConfigManager';
+import { applyRemoteConfig, config } from '../../core/config/ConfigManager';
 import {
   SA_MARKET_VIEW,
   applyMarketView,
@@ -27,6 +25,7 @@ const EG_BODY = {
 
 afterEach(() => {
   applyMarketView(SA_MARKET_VIEW);
+  applyRemoteConfig({ marketChoice: null });
 });
 
 describe('x-market hint state', () => {
@@ -67,15 +66,22 @@ describe('apiFetch sends the hint', () => {
     return seen;
   };
 
-  it('sends x-market: SA with the launch defaults', async () => {
+  it('sends NO x-market with no explicit choice (server resolves account/IP/default)', async () => {
     const seen = stubFetch();
     await apiFetch('/ping');
     expect(seen).toHaveLength(1);
-    expect(seen[0].headers.get('x-market')).toBe('SA');
+    expect(seen[0].headers.get('x-market')).toBeNull();
   });
 
-  it('sends the applied market after a market fetch', async () => {
+  it('sends no hint for a merely resolved market either (no pinning)', async () => {
     applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo', emergency_numbers: { ambulance: '123', police: '122', fire: '180' } });
+    const seen = stubFetch();
+    await apiFetch('/ping');
+    expect(seen[0].headers.get('x-market')).toBeNull();
+  });
+
+  it('sends x-market only for the explicit choice', async () => {
+    applyRemoteConfig({ marketChoice: 'EG' });
     const seen = stubFetch();
     await apiFetch('/ping');
     expect(seen[0].headers.get('x-market')).toBe('EG');
@@ -83,13 +89,14 @@ describe('apiFetch sends the hint', () => {
 });
 
 describe('HttpClient sends the hint', () => {
-  it('the request interceptor stamps x-market with the market in effect', () => {
+  it('the request interceptor stamps x-market only for an explicit choice', () => {
+    applyRemoteConfig({ marketChoice: 'EG' });
     const handler = (HttpClient.interceptors.request as never as {
       handlers: Array<{ fulfilled: (req: unknown) => { timeout: number } }>;
     }).handlers[0].fulfilled;
     const set = jest.fn();
     const request = handler({ url: '/ping', headers: { set } });
-    expect(set).toHaveBeenCalledWith('x-market', 'SA');
+    expect(set).toHaveBeenCalledWith('x-market', 'EG');
     expect(request.timeout).toBeGreaterThan(0);
   });
 });
