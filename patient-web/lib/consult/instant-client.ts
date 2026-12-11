@@ -1,4 +1,4 @@
-import { parseEarliestSlot, parseInstant, type Instant } from "./instant";
+import { parseAvailableDoctors, parseEarliestSlot, parseInstant, type AvailableDoctor, type Instant } from "./instant";
 
 export class InstantApiError extends Error {
   constructor(public readonly code: string, public readonly status: number, public readonly earliestSlot: { doctorId: string | null; startsAt: string } | null = null) { super(code); }
@@ -26,8 +26,14 @@ async function instant(url: string, init?: RequestInit): Promise<Instant> {
   return i;
 }
 
-/** POST /consultations/instant. With a booking, the result is attached first (POST /ordering/bookings/:id/results/discuss). */
-export async function startInstant(body: { specialty: string; mode: "video" | "audio"; refund_policy_accepted: true; refund_policy_hash?: string }, bookingId?: string | null): Promise<Instant> {
+/** GET /consultations/instant/available: licensed/approved doctors online now in the patient's market. */
+export async function fetchAvailableDoctors(specialty: string, mode: "video" | "audio", signal?: AbortSignal): Promise<AvailableDoctor[]> {
+  const q = new URLSearchParams({ specialty, mode });
+  return parseAvailableDoctors(await call(`/api/consultations/instant/available?${q}`, { signal }));
+}
+
+/** POST /consultations/instant with the doctor the patient chose. With a booking, the result is attached first. */
+export async function startInstant(body: { specialty: string; mode: "video" | "audio"; doctor_id?: string; refund_policy_accepted: true; refund_policy_hash?: string }, bookingId?: string | null): Promise<Instant> {
   if (bookingId) await call(`/api/ordering/bookings/${encodeURIComponent(bookingId)}/discuss`, { method: "POST", body: "{}" });
   return instant("/api/consultations/instant", { method: "POST", body: JSON.stringify(body) });
 }

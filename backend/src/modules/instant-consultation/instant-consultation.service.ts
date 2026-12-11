@@ -10,11 +10,18 @@ import { recordAudit } from '../../common/audit-record';
 import { SlotService } from '../care/slot.service';
 import { InstantRequestDto } from './instant-consultation.dto';
 import { stampMarketFields } from '../markets/market-scope';
+import { currentMarketContext } from '../markets/market-context';
+import { isLicenceLapsed } from '../../common/provider-licence';
+import { assertTelehealthConsent } from '../legal/telehealth-consent';
 
-// M8 — instant consultation (docs/product/ORDERING_MODEL_2026-10-16.md phase M8). A patient broadcasts a request for a
-// specialty to the online doctors of that specialty. The first doctor to accept gets the visit (an atomic claim), the others
-// are told it is taken. Nothing is charged before a doctor accepts. If nobody accepts before the timeout the request expires
-// and the patient is offered the earliest slot or a refund.
+// M8 — instant consultation (docs/product/ORDERING_MODEL_2026-10-16.md phase M8). Owner decision 2026-12-11
+// ("استشر الآن", Vezeeta-style): a separate entry lists the doctors available NOW and the PATIENT chooses one —
+// no auto-assign. The chosen doctor still accepts or declines; only that doctor is notified. The legacy
+// broadcast (no doctor_id, e.g. discuss-a-result) stays for old clients. Either way only licensed/approved,
+// online doctors of the patient's OWN market are listed or notified. Nothing is charged before a doctor
+// accepts. If nobody accepts before the timeout the request expires and the patient is offered the earliest
+// slot or a refund. Telehealth consent (D-38) is asserted before the request is created, so no camera/mic/
+// call/download surface is ever reached without it (the call-token gate re-checks at join time).
 
 type Mode = 'video' | 'audio';
 type Status = 'broadcasting' | 'accepted' | 'expired' | 'cancelled';
@@ -29,6 +36,7 @@ interface InstantRequest {
   expires_at: Date;
   created_at: Date;
   notified_doctor_ids: string[];
+  chosen_doctor_id?: string;
   market_id?: string;
   operator_id?: string;
   declined_by: string[];
@@ -40,7 +48,13 @@ interface InstantRequest {
 export type FallbackChoice = 'earliest_slot' | 'refund';
 /** One doctor's earliest bookable slot, in the wire shape both clients already parse. */
 export interface EarliestSlot { doctor_id: string; starts_at: string }
-interface ProfileRow { id: string; specialty?: string; status?: string; price_video?: number; price_audio?: number }
+interface ProfileRow {
+  id: string; specialty?: string; status?: string; price_video?: number; price_audio?: number;
+  type?: string; public_eligibility?: boolean; medical_review_status?: string; license_verified?: boolean;
+  license_expiry_date?: unknown; market_id?: string; name_ar?: string; name_en?: string;
+  academic_degree?: string; degree?: string; years_experience?: number; rating_avg?: number; rating_count?: number;
+  price_online?: number;
+}
 
 const MODES: Mode[] = ['video', 'audio'];
 const DEFAULT_TIMEOUT_SECONDS = 180;
@@ -91,6 +105,75 @@ export class InstantConsultationService implements OnModuleInit {
   }
 
   /**
+   * Licensed/approved gate for instant consults — the same public-eligibility rule the doctor lists use
+   * (care/care.service.ts publicProviderFilter): active, publicly eligible, medical review approved and a
+   * verified, unlapsed licence. A doctor who fails any leg is never listed, notified or able to accept.
+   */
+  private isEligible(profile: ProfileRow | null | undefined): profile is ProfileRow {
+    if (!profile) return false;
+    if (profile.type !== undefined && profile.type !== 'doctor') return false;
+    if (profile.status !== 'active' || profile.public_eligibility !== true) return false;
+    if (profile.medical_review_status !== 'approved' || profile.license_verified !== true) return false;
+    return !isLicenceLapsed(profile.license_expiry_date, Date.now(), currentMarketContext()?.timezone);
+  }
+
+  /**
+   * Market isolation (EG/SA): a doctor serves only their own market. Legacy unstamped profiles belong to
+   * the launch market (SA) only, so an Egypt patient never sees an unstamped/Saudi doctor and a Saudi
+   * patient keeps seeing correct-market legacy doctors (a scoped read must not hide them).
+   */
+  private inMarket(profile: ProfileRow, marketId: string | undefined): boolean {
+    if (!marketId) return true;
+    if (profile.market_id) return profile.market_id === marketId;
+    return marketId === 'SA';
+  }
+
+  /** Eligible doctors of a specialty in the request market; onlineOnly narrows to those available now. */
+  private async eligibleDoctors(specialty: string | undefined, onlineOnly: boolean): Promise<ProfileRow[]> {
+    const filter: Record<string, unknown> = {
+      status: 'active', public_eligibility: true, medical_review_status: 'approved', license_verified: true,
+    };
+    if (specialty) filter.specialty = specialty;
+    if (onlineOnly) {
+      const online = await this.availability().find({ online: true }).toArray() as unknown as Array<{ doctor_id: string }>;
+      if (online.length === 0) return [];
+      filter.id = { $in: online.map((o) => o.doctor_id) };
+    }
+    const rows = await this.profiles().find(filter).toArray() as unknown as ProfileRow[];
+    const marketId = currentMarketContext()?.market_id;
+    return rows.filter((r) => this.isEligible(r) && this.inMarket(r, marketId));
+  }
+
+  /**
+   * "استشر الآن": the doctors available right now for the patient to choose from (owner 2026-12-11).
+   * Honest empty list when nobody eligible is online in this market — never padded with offline,
+   * unapproved or other-market doctors.
+   */
+  async availableNow(specialty?: string, mode?: string) {
+    const spec = typeof specialty === 'string' && specialty.trim() ? specialty.trim() : undefined;
+    const m: Mode = mode === 'audio' ? 'audio' : 'video';
+    const ctx = currentMarketContext();
+    const doctors = (await this.eligibleDoctors(spec, true)).map((d) => {
+      const price = m === 'video' ? (d.price_video ?? d.price_online) : (d.price_audio ?? d.price_online);
+      return {
+        doctor_id: d.id,
+        name_ar: d.name_ar ?? null,
+        name_en: d.name_en ?? null,
+        specialty: d.specialty ?? null,
+        degree: d.academic_degree ?? d.degree ?? null,
+        years_experience: typeof d.years_experience === 'number' ? d.years_experience : null,
+        rating_avg: typeof d.rating_avg === 'number' ? d.rating_avg : null,
+        rating_count: typeof d.rating_count === 'number' ? d.rating_count : null,
+        price: typeof price === 'number' ? price : null,
+        currency: ctx?.currency ?? null,
+        available: true,
+      };
+    });
+    doctors.sort((a, b) => (b.rating_avg ?? 0) - (a.rating_avg ?? 0));
+    return { doctors, market_id: ctx?.market_id ?? null, generated_at: new Date().toISOString() };
+  }
+
+  /**
    * The earliest bookable slot of one doctor for a remote (video/audio) consultation, from SlotService —
    * the same engine the booking path lists slots with (approved weekly schedule, leave and booked-slot
    * rules included). Instant modes are both remote, so both ride the 'video' schedule. Fourteen days is
@@ -107,10 +190,10 @@ export class InstantConsultationService implements OnModuleInit {
     return null;
   }
 
-  /** Every active doctor of the specialty with their earliest slot, soonest first (the fallback offer). */
+  /** Every eligible doctor of the specialty in this market with their earliest slot, soonest first (the fallback offer). */
   private async earliestSlots(specialty: string): Promise<EarliestSlot[]> {
     if (!this.slots) return [];
-    const doctors = await this.profiles().find({ specialty, status: 'active' }).toArray() as unknown as Array<Record<string, unknown> & { id: string }>;
+    const doctors = await this.eligibleDoctors(specialty, false) as unknown as Array<Record<string, unknown> & { id: string }>;
     const out: EarliestSlot[] = [];
     for (const d of doctors) {
       const start = await this.firstSlotStart(d);
@@ -136,6 +219,10 @@ export class InstantConsultationService implements OnModuleInit {
   async setAvailability(user: { id: string }, available: boolean) {
     const profile = await this.profileOf(user.id);
     if (!profile) throw new ForbiddenException('doctor_profile_required');
+    // Only a licensed/approved doctor of this market may present as available now.
+    if (available && (!this.isEligible(profile) || !this.inMarket(profile, currentMarketContext()?.market_id))) {
+      throw new ForbiddenException('doctor_not_approved');
+    }
     await this.availability().updateOne(
       { doctor_id: user.id },
       { $set: { online: available, updated_at: new Date() }, $setOnInsert: { doctor_id: user.id } },
@@ -152,6 +239,9 @@ export class InstantConsultationService implements OnModuleInit {
     if (!specialty) throw bad('instant_specialty_required');
     if (!MODES.includes(body.mode as Mode)) throw bad('instant_mode_invalid');
     const mode = body.mode as Mode;
+    // D-38 consent gate BEFORE the request (and therefore before any camera/mic/call/download surface):
+    // a patient who has not accepted the current telehealth consent is refused here, not at join time.
+    await assertTelehealthConsent(this.conn, user.id);
 
     // owner decision 2026-11-09: the refund policy is agreed before the request goes out
     const policyAcceptance = await stampAcceptance(this.conn, refundPolicyAcceptance(user as { role?: string }, body.refund_policy_accepted), 'consultation', body.refund_policy_hash);
@@ -170,11 +260,15 @@ export class InstantConsultationService implements OnModuleInit {
     const open = await this.requests().findOne({ patient_id: user.id, status: 'broadcasting', expires_at: { $gt: now } }, { projection: { _id: 1 } });
     if (open) throw new ConflictException('instant_request_open');
 
-    const online = await this.availability().find({ online: true }).toArray() as unknown as Array<{ doctor_id: string }>;
-    const candidates = await this.profiles().find({
-      id: { $in: online.map((o) => o.doctor_id) }, specialty, status: 'active',
-    }, { projection: { id: 1 } }).toArray() as unknown as Array<{ id: string }>;
-    const notified = candidates.map((c) => c.id);
+    const candidates = await this.eligibleDoctors(specialty, true);
+    // Owner 2026-12-11: the patient chooses from the available-now list; only the chosen doctor is
+    // notified (no auto-assign). A chosen doctor who went offline, lost eligibility or belongs to
+    // another market since the list was drawn is refused honestly, never silently substituted.
+    const chosenId = typeof body.doctor_id === 'string' && body.doctor_id.trim() ? body.doctor_id.trim() : null;
+    if (chosenId && !candidates.some((c) => c.id === chosenId)) {
+      throw new ConflictException('instant_doctor_unavailable');
+    }
+    const notified = chosenId ? [chosenId] : candidates.map((c) => c.id);
     if (notified.length === 0) {
       // Nothing is created. The patient is offered the earliest slot of the specialty (computed from the
       // booking path's slot engine) or other doctors of the specialty with theirs.
@@ -185,7 +279,7 @@ export class InstantConsultationService implements OnModuleInit {
     const expiresAt = new Date(now.getTime() + (await this.timeoutSeconds()) * 1000);
     const doc: InstantRequest = {
       id: randomUUID(), patient_id: user.id, family_member_id: familyMemberId, ...(policyAcceptance ? { refund_policy_acceptance: policyAcceptance } : {}), specialty, mode, status: 'broadcasting',
-      expires_at: expiresAt, created_at: now, notified_doctor_ids: notified, declined_by: [],
+      expires_at: expiresAt, created_at: now, notified_doctor_ids: notified, ...(chosenId ? { chosen_doctor_id: chosenId } : {}), declined_by: [],
       // SEC-3: the request is born stamped with its market; the appointment it spawns inherits it (below),
       // so a doctor accepting under another header cannot move the booking to another market.
       ...stampMarketFields({}),
@@ -197,8 +291,8 @@ export class InstantConsultationService implements OnModuleInit {
       if ((e as { code?: number }).code === 11000) throw new ConflictException('instant_request_open');
       throw e;
     }
-    await recordAudit(this.conn, { action: 'instant_consultation.broadcast', user_id: user.id, role: 'patient', resource_kind: 'instant_consultation', resource_id: doc.id, details: { specialty, mode, doctors_notified: notified.length } });
-    return { id: doc.id, status: 'broadcasting', expires_at: expiresAt, doctors_notified: notified.length, payment_status: 'not_charged' };
+    await recordAudit(this.conn, { action: 'instant_consultation.broadcast', user_id: user.id, role: 'patient', resource_kind: 'instant_consultation', resource_id: doc.id, details: { specialty, mode, doctors_notified: notified.length, ...(chosenId ? { chosen_doctor_id: chosenId } : {}) } });
+    return { id: doc.id, status: 'broadcasting', expires_at: expiresAt, doctors_notified: notified.length, ...(chosenId ? { chosen_doctor_id: chosenId } : {}), payment_status: 'not_charged' };
   }
 
   /** Reads the request; a broadcast past its timeout is recorded as expired (nothing was charged). */
@@ -222,6 +316,7 @@ export class InstantConsultationService implements OnModuleInit {
       expires_at: doc.expires_at,
       seconds_left: doc.status === 'broadcasting' ? left : 0,
       payment_status: 'not_charged',
+      ...(doc.chosen_doctor_id ? { chosen_doctor_id: doc.chosen_doctor_id } : {}),
       ...(doc.accepted_by ? { accepted_by: doc.accepted_by } : {}),
       ...(doc.appointment_id ? { appointment_id: doc.appointment_id } : {}),
       ...(doc.status === 'expired' ? { fallback: await this.fallbackView(doc) } : {}),
@@ -329,6 +424,9 @@ export class InstantConsultationService implements OnModuleInit {
     const profile = await this.profileOf(user.id);
     if (!profile?.specialty || profile.specialty !== doc.specialty || !doc.notified_doctor_ids.includes(user.id)) {
       throw new ForbiddenException('not_your_specialty');
+    }
+    if (!this.isEligible(profile) || !this.inMarket(profile, doc.market_id)) {
+      throw new ForbiddenException('doctor_not_approved');
     }
     return profile;
   }
