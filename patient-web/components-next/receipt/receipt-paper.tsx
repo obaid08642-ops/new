@@ -20,7 +20,7 @@ export function ReceiptCard({ locale, receipt, labels }: Readonly<{ locale: stri
   const qr = receipt.qr ? qrPath(receipt.qr) : null;
   // model A: the platform's VAT is only the VAT inside the delivery fee; with none, there is no VAT row
   const showVat = receipt.taxInvoice && receipt.vatAmount > 0;
-  const money = (value: number) => formatPrice(locale, value).text;
+  const money = (value: number) => formatPrice(locale, value, receipt.currency).text;
   const when = formatDate(locale, receipt.issuedAt, { dateStyle: "medium", timeStyle: "short" });
   // model A: the platform's VAT is only the VAT inside the delivery fee; with none, there is no VAT row
   const credit = receipt.type === "credit_note";

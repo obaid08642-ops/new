@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -71,6 +72,7 @@ export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: P
   const { locale, specialty, city, neighborhood } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getSharedMarketConfig()).currency.code;
 
   const data = await fetchDoctorsByNeighborhood(specialty, city, neighborhood);
   if (!data || (data.total_doctors === 0 && data.total_facilities === 0)) {
@@ -111,6 +113,7 @@ export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: P
               <li key={doc.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/doctor/${doc.slug || doc.id}`}
                   name={pickText(locale, doc.name_ar ?? undefined, doc.name_en ?? undefined) ?? ""}
                   specialty={doc.specialty ?? undefined}

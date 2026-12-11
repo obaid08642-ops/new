@@ -7,6 +7,7 @@ import { extractWishlist } from "@/lib/api/wishlist";
 import { requirePatientAccess } from "@/lib/auth/session";
 import { getDirection, isLocale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CoreShell } from "@/components-next/core/core-shell";
 import { RetryErrorState } from "@/components-next/core/core-states";
 import { EmptyState } from "@/components-next/ui-generated/components/Feedback";
@@ -23,6 +24,7 @@ export default async function WishlistPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations("Wishlist");
   const routeState = await getTranslations("RouteState");
   const product = await getTranslations("PublicProduct");
@@ -59,7 +61,7 @@ export default async function WishlistPage({ params }: Props) {
                       <span className={styles.rowName}>{name}</span>
                       {item.brand ? <span className={styles.rowSub}>{item.brand}</span> : null}
                       <span className={styles.rowMeta}>
-                        {item.price !== undefined ? <span className={styles.rowPrice}>{formatPrice(locale, item.price).text}</span> : null}
+                        {item.price !== undefined ? <span className={styles.rowPrice}>{formatPrice(locale, item.price, currency).text}</span> : null}
                         {item.inStock === false ? <StatusChip label={t("outOfStock")} tone={PHARMACY_TONE} /> : item.inStock === true ? <StatusChip label={t("inStock")} tone="mint" /> : null}
                         {item.requiresPrescription === true ? <StatusChip label={t("needsRx")} tone="amber" /> : null}
                         {item.onlineOnly === true ? <StatusChip label={product("onlineOnly")} tone="ink" /> : null}
