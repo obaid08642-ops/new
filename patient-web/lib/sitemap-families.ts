@@ -2,6 +2,7 @@ import { citySlugs, listItems, sitemapFeed } from "@/lib/sitemap";
 import { allCatalogueRows, type CatalogueEntry } from "@/lib/sitemap-catalogue";
 import { CONTENT_LOCALES } from "@/lib/seo";
 import type { Locale } from "@/lib/i18n";
+import type { SeoMarketId } from "@/lib/seo-market";
 
 /**
  * S4 (visibility scale gates): the entry builders of the fixed sitemap
@@ -51,22 +52,27 @@ const slugEntries = (
 ): CatalogueEntry[] =>
   rows.filter((r) => r.slug).map((r) => ({ path: pathOf(encodeURIComponent(r.slug)), lastmod: r.lastmod, ...extra }));
 
-export async function sitemapFamilyEntries(family: SitemapFamily): Promise<CatalogueEntry[]> {
+export async function sitemapFamilyEntries(family: SitemapFamily, market: SeoMarketId = "SA"): Promise<CatalogueEntry[]> {
+  // EG-9: services/radiology read catalogue list endpoints that do not
+  // take a market selector yet; for Egypt they answer empty here and
+  // their routes stay closed (EG_WIRED_SITEMAP_FAMILIES) rather than
+  // listing the Saudi catalogue under eg.nabd.plus.
+  if (market !== "SA" && (family === "services" || family === "radiology")) return [];
   switch (family) {
     case "doctors": {
       // Public, reviewed, index-eligible doctors. The /doctor/{slug}/{city}
       // variants are not listed: they repeat the same doctor for any city.
-      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/doctors/ar"));
+      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/doctors/ar", 21600, market));
       return slugEntries(rows, (s) => `/doctor/${s}`, { priority: "0.85", locales: CONTENT_LOCALES });
     }
     case "facilities": {
-      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/facilities/ar"));
+      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/facilities/ar", 21600, market));
       return slugEntries(rows, (s) => `/facility/${s}`, { changefreq: "monthly", priority: "0.7", locales: CONTENT_LOCALES });
     }
     case "pharmacies": {
       const [rows, cities] = await Promise.all([
-        sitemapFeed("/public/sitemaps/pharmacies/ar").then((d) => listItems<SlugRow>(d)),
-        citySlugs(),
+        sitemapFeed("/public/sitemaps/pharmacies/ar", 21600, market).then((d) => listItems<SlugRow>(d)),
+        citySlugs(market),
       ]);
       // Pharmacy detail pages declare ar/en; the by-city hubs declare all six.
       return [
@@ -75,7 +81,7 @@ export async function sitemapFamilyEntries(family: SitemapFamily): Promise<Catal
       ];
     }
     case "conditions": {
-      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/conditions/ar"));
+      const rows = listItems<SlugRow>(await sitemapFeed("/public/sitemaps/conditions/ar", 21600, market));
       return slugEntries(rows, (s) => `/condition/${s}`, { changefreq: "monthly", priority: "0.6", locales: CONTENT_LOCALES });
     }
     case "articles": {
@@ -83,7 +89,7 @@ export async function sitemapFamilyEntries(family: SitemapFamily): Promise<Catal
       // declares exactly the languages its titles exist in, and the feed
       // reports that set per article (`locales`). A row without the set
       // (older backend) claims Arabic only: absent data, absent claim.
-      const rows = listItems<SlugRow & { locales?: string[] }>(await sitemapFeed("/public/sitemaps/articles/ar", 3600));
+      const rows = listItems<SlugRow & { locales?: string[] }>(await sitemapFeed("/public/sitemaps/articles/ar", 3600, market));
       return rows.filter((r) => r.slug).map((r) => {
         const langs = CONTENT_LOCALES.filter((l) => r.locales?.includes(l)) as Locale[];
         return {
@@ -98,7 +104,7 @@ export async function sitemapFamilyEntries(family: SitemapFamily): Promise<Catal
       // Doctors by specialty and city, only for pairs that have public
       // doctors (an empty pair answers noindex).
       const rows = listItems<{ specialty?: string; city?: string; lastmod?: string }>(
-        await sitemapFeed("/public/sitemaps/doctor-cities/ar", 86400),
+        await sitemapFeed("/public/sitemaps/doctor-cities/ar", 86400, market),
       );
       return rows.filter((r) => r.specialty && r.city).map((r) => ({
         path: `/doctors/${encodeURIComponent(String(r.specialty))}/${encodeURIComponent(String(r.city))}`,

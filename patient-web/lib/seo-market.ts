@@ -13,11 +13,15 @@ import { escXml } from "@/lib/seo";
  *  1. the market is served — ops lists it in NEXT_PUBLIC_SERVED_SEO_MARKETS
  *     at the same governed flip that moves the backend market row to
  *     pilot/live (Egypt is seeded draft, EG-1). Default: SA only.
- *  2. for Egypt, NEXT_PUBLIC_EG_SEO_FEEDS_READY=yes — set only once the
- *     backend sitemap/llms feeds answer for the EG market scope. Until
- *     then the EG host emits no sitemap index entries and no llms.txt, so
- *     a served-flag flip alone can never publish Saudi catalogue rows as
- *     Egyptian pages (the S4 leak, from the other side).
+ *  2. for Egypt, NEXT_PUBLIC_EG_SEO_FEEDS_READY=yes — EG-9 parameterised
+ *     the backend sitemap/llms family feeds by market (`?market=EG`:
+ *     EG registrations/stamps only, ar/en, EGP, eg origin; draft Egypt
+ *     answers empty/404 backend-side too), and the routes below ask for
+ *     the EG scope explicitly. The flag is still ops' to set at the same
+ *     governed flip, after this slice is live: until then the EG host
+ *     emits no sitemap index entries and no llms.txt, so a served-flag
+ *     flip alone can never publish Saudi catalogue rows as Egyptian
+ *     pages (the S4 leak, from the other side).
  * While either leg is missing, EG surfaces answer noindex/empty and EG
  * metadata helpers emit no canonical and no alternates.
  */
@@ -265,3 +269,17 @@ export function hubMetadataForMarket(
     robots: { index: true, follow: true },
   };
 }
+
+/**
+ * Sitemap families whose Egypt rendering is wired end to end (EG-9):
+ * backend feed scoped by market + this host's ar/en eg-origin XML.
+ * labs/nursing/services/radiology are backed by catalogue list endpoints
+ * that do not take a market selector yet, so the Egypt index does not
+ * list them and their routes stay closed on the Egypt host — listing
+ * them would publish the Saudi catalogue under eg.nabd.plus. They join
+ * this set when those list feeds are market-parameterised.
+ */
+export const EG_WIRED_SITEMAP_FAMILIES: readonly string[] = [
+  "static", "categories", "products", "doctors", "facilities",
+  "pharmacies", "conditions", "articles", "locations",
+];

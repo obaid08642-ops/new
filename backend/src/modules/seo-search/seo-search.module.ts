@@ -190,7 +190,9 @@ import { Permission, RequirePermissions } from '../../common/permissions';
 import { timedFetch } from '../../common/external-call';
 import { NOT_PROMOTABLE_FILTER } from '../medicines/promotion-rules';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
-import { applySeoMarketScope, offeredConceptIdsForSeo, SEO_SURFACE_MARKET_ID } from './seo-market-scope';
+import { applySeoMarketScope, offeredConceptIdsForSeo, offeredRegistrationsForSeo, SEO_SURFACE_MARKET_ID } from './seo-market-scope';
+import { applyGlobalContentMarketScope, applyStampedMarketScope, feedLocaleAllowed, feedMarketGate, resolveFeedMarketId, type FeedMarket } from './seo-feed-market';
+import { seoMarketSurface } from './seo-market-surface';
 import { currentMarketContext } from '../markets/market-context';
 /** Orders of the public catalogue (#816); anything else is the default popularity order. */
 export const CATALOGUE_SORTS = ['popular', 'most_ordered', 'price_asc', 'price_desc', 'newest'] as const;
@@ -248,14 +250,32 @@ export class SeoSearchService {
   private static readonly EQUIVALENTS_FAIL_TTL_MS = 60 * 1000;
   static readonly EQUIVALENTS_MAX_TIME_MS = 3000;
 
-  /** F23: live medicine count for llms.txt (cached 1h). */
-  private catalogCountCache = { exp: 0, val: 0 };
-  async catalogCount(): Promise<number> {
-    if (Date.now() < this.catalogCountCache.exp) return this.catalogCountCache.val;
+  /** F23: live medicine count for llms.txt (cached 1h, per market — EG-9: one market's count is never another's). */
+  private catalogCountCache = new Map<string, { exp: number; val: number }>();
+  async catalogCount(marketId?: string): Promise<number> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return 0; // draft/unknown market: no count claim at all
+    const hit = this.catalogCountCache.get(feed.marketId);
+    if (hit && Date.now() < hit.exp) return hit.val;
     // The advertised product count (llms.txt) counts the public catalogue only.
-    const n = await this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.publicProductFilterScoped()).catch(() => 0);
-    this.catalogCountCache = { exp: Date.now() + 3600_000, val: n };
+    const n = await this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.publicProductFilterScoped(feed.marketId)).catch(() => 0);
+    this.catalogCountCache.set(feed.marketId, { exp: Date.now() + 3600_000, val: n });
     return n;
+  }
+
+  /**
+   * EG-9: the feed gate (seo-feed-market.ts), cached a minute per market
+   * like the offered-id set. Null = the feed answers empty: a draft or
+   * unknown market never falls back to the launch market's rows.
+   */
+  private feedGateCache = new Map<string, { exp: number; val: FeedMarket | null }>();
+  async feedGate(marketId?: string): Promise<FeedMarket | null> {
+    const id = resolveFeedMarketId(marketId);
+    const hit = this.feedGateCache.get(id);
+    if (hit && hit.exp > Date.now()) return hit.val;
+    const val = await feedMarketGate(this.conn as never, id);
+    this.feedGateCache.set(id, { exp: Date.now() + 60_000, val });
+    return val;
   }
 
   /**
@@ -473,9 +493,15 @@ export class SeoSearchService {
     return ids;
   }
 
-  /** The indexable filter scoped to the SEO surface's market (sitemaps, merchant, llms counts). */
-  private async indexableProductFilterScoped() {
-    return applySeoMarketScope(this.indexableProductFilter(), await this.offeredMedicineIds(SEO_SURFACE_MARKET_ID));
+  /**
+   * The indexable filter scoped to one feed market (sitemaps, merchant,
+   * llms counts). EG-9: the market is a parameter (`?market=` / request
+   * context / launch default); a closed gate scopes to nothing.
+   */
+  private async indexableProductFilterScoped(marketId?: string, offeredIds?: string[]) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return applySeoMarketScope(this.indexableProductFilter(), []);
+    return applySeoMarketScope(this.indexableProductFilter(), offeredIds ?? await this.offeredMedicineIds(feed.marketId));
   }
 
   /**
@@ -483,9 +509,10 @@ export class SeoSearchService {
    * when there is no request context — crawlers and llms readers): a
    * product offered only in another market does not resolve here.
    */
-  private async publicProductFilterScoped() {
-    const marketId = currentMarketContext()?.market_id ?? SEO_SURFACE_MARKET_ID;
-    return applySeoMarketScope(this.publicProductFilter(), await this.offeredMedicineIds(marketId));
+  private async publicProductFilterScoped(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return applySeoMarketScope(this.publicProductFilter(), []);
+    return applySeoMarketScope(this.publicProductFilter(), await this.offeredMedicineIds(feed.marketId));
   }
 
   /** Strict per-locale public product DTO by slug (v14 catalog URLs /{lang}/p/{slug}). */
@@ -565,13 +592,13 @@ export class SeoSearchService {
    * AI-commerce product search: localized, buy-ready results with price,
    * availability, SKU and canonical URL per locale.
    */
-  async publicProductSearch(q: string, locale = 'ar', limit = 20, page = 1) {
+  async publicProductSearch(q: string, locale = 'ar', limit = 20, page = 1, marketId?: string) {
     const db = productLocaleToDb(locale);
     const term = normalizeSearchText(q || '');
     // A search is capped at 50. The plain catalogue listing (no term) pages up to 1000, like the 5000-URL sitemap
     // pages: /llms-full asks for 1000 per page and stopped after the first 50 products when this was 50 for both.
     const perPage = Math.min(Math.max(Number.isFinite(limit) ? limit : 20, 1), term ? 50 : 1000);
-    const filter: any = { ...(await this.publicProductFilterScoped()) };
+    const filter: any = { ...(await this.publicProductFilterScoped(marketId)) };
     if (term) {
       const terms = expandMultilingualSearchTerms(q || '').slice(0, 6);
       const orClauses: any[] = [];
@@ -700,17 +727,19 @@ export class SeoSearchService {
   }
 
   /** Slug batches for the web sitemap index (paginated XML sitemaps). */
-  async publicProductSitemapPage(locale: string, page: number, perPage = 5000) {
-    const key = `${locale}:${page}:${perPage}`;
+  async publicProductSitemapPage(locale: string, page: number, perPage = 5000, marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed || !feedLocaleAllowed(feed, locale)) return [];
+    const key = `${feed.marketId}:${locale}:${page}:${perPage}`;
     const hit = this.sitemapCache.get(key);
     if (hit && hit.exp > Date.now()) return hit.val;
     const db = productLocaleToDb(locale);
     // Every locale's slug: sitemap hreflang alternates must point at each locale's canonical URL
     // (slugs differ per locale; reusing one slug listed non-canonical URLs that Google ignores).
     const slugProjection: Record<string, 1> = {};
-    for (const l of PUBLIC_CATALOG_LOCALES) slugProjection[`translations.${productLocaleToDb(l)}.slug`] = 1;
+    for (const l of feed.surface.locales) slugProjection[`translations.${productLocaleToDb(l)}.slug`] = 1;
     const rows = await this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find(await this.indexableProductFilterScoped(), { projection: { _id: 0, slug: 1, updatedAt: 1, ...slugProjection } } as any)
+      .find(await this.indexableProductFilterScoped(feed.marketId), { projection: { _id: 0, slug: 1, updatedAt: 1, ...slugProjection } } as any)
       .sort({ id: 1 })
       .skip((page - 1) * perPage)
       .limit(perPage)
@@ -719,7 +748,8 @@ export class SeoSearchService {
       .toArray();
     const val = rows.map((m: any) => {
       const alternates: Record<string, string> = {};
-      for (const l of PUBLIC_CATALOG_LOCALES) {
+      // Only the market's own locales: an EG page never advertises ur/hi/bn/fil.
+      for (const l of feed.surface.locales) {
         const alt = m?.translations?.[productLocaleToDb(l)]?.slug || m.slug;
         if (alt) alternates[l] = alt;
       }
@@ -730,7 +760,7 @@ export class SeoSearchService {
       };
     }).filter((r: any) => r.slug);
     this.sitemapCache.set(key, { exp: Date.now() + SeoSearchService.SITEMAP_TTL_MS, val });
-    // Bound memory: 6 locales × 5 pages max; evict expired entries on write.
+    // Bound memory: locales × pages per market; evict expired entries on write.
     if (this.sitemapCache.size > 40) {
       const now = Date.now();
       for (const [k, v] of this.sitemapCache) if (v.exp <= now) this.sitemapCache.delete(k);
@@ -743,12 +773,32 @@ export class SeoSearchService {
    * Only indexable, over-the-counter, non-controlled products with a price: a prescription medicine is never advertised
    * (Merchant policy and the owner's rule). `gtin` is sent only when the barcode is a valid GTIN-8/12/13/14.
    */
-  async publicMerchantFeedPage(locale: string, page: number, perPage = 1000) {
-    const key = `merchant:${locale}:${page}:${perPage}`;
+  async publicMerchantFeedPage(locale: string, page: number, perPage = 1000, marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed || !feedLocaleAllowed(feed, locale)) {
+      return { locale, page, per_page: perPage, total: 0, pages: 1, items: [] };
+    }
+    const key = `merchant:${feed.marketId}:${locale}:${page}:${perPage}`;
     const hit = this.sitemapCache.get(key);
     if (hit && hit.exp > Date.now()) return hit.val;
+    // EG-9: a non-launch feed prices from the registration's own price home
+    // (reference_price in the market currency). A concept price is the
+    // launch market's SAR price; relabelling it EGP would publish a Saudi
+    // price as an Egyptian one, so a row with no EGP price home is excluded
+    // from the filter itself (total/pages stay truthful). SA is unchanged.
+    const priceHome = new Map<string, number>();
+    let offeredIds: string[] | undefined;
+    if (feed.marketId !== SEO_SURFACE_MARKET_ID) {
+      const regs = await offeredRegistrationsForSeo(this.conn as never, 'medicine', feed.marketId);
+      for (const r of regs) {
+        if (r.reference_price !== null && r.reference_price > 0 && r.reference_currency === feed.surface.currency) {
+          priceHome.set(r.concept_id, r.reference_price);
+        }
+      }
+      offeredIds = [...priceHome.keys()];
+    }
     const filter = {
-      ...(await this.indexableProductFilterScoped()),
+      ...(await this.indexableProductFilterScoped(feed.marketId, offeredIds)),
       requires_prescription: { $ne: true },
       is_rx: { $ne: true },
       controlled: { $ne: true },
@@ -767,11 +817,11 @@ export class SeoSearchService {
         slug: d.slug,
         title: d.name,
         description: d.description || null,
-        price: d.price,
-        // The feed is scoped to the SEO surface's market above, so the
-        // launch-market currency default can only ever label a launch-market
-        // item; a non-SA item is excluded by the scope, never relabelled SAR.
-        currency: d.currency || DEFAULT_CURRENCY,
+        price: feed.marketId === SEO_SURFACE_MARKET_ID ? d.price : priceHome.get(String(d.id)),
+        // The feed is scoped to the feed market above. SA keeps its shipped
+        // price/currency; a non-SA item carries its registration's own
+        // price in the market currency (EGP), never a relabelled SAR price.
+        currency: feed.marketId === SEO_SURFACE_MARKET_ID ? (d.currency || DEFAULT_CURRENCY) : feed.surface.currency,
         available: d.available === true && d.available_online !== false,
         image: d.image || (Array.isArray(d.images) ? d.images[0] : null) || null,
         brand: d.manufacturer || null,
@@ -789,14 +839,18 @@ export class SeoSearchService {
   }
 
   /** Image sitemap rows: a sitemap lists only indexable public products. */
-  async imageSitemapMedicines(): Promise<any[]> {
+  async imageSitemapMedicines(marketId?: string): Promise<any[]> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     return this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find({ ...(await this.indexableProductFilterScoped()), image: { $ne: null } }, { projection: { _id: 0, id: 1, name_ar: 1, slug: 1, image: 1 } } as any)
+      .find({ ...(await this.indexableProductFilterScoped(feed.marketId)), image: { $ne: null } }, { projection: { _id: 0, id: 1, name_ar: 1, slug: 1, image: 1 } } as any)
       .sort({ usage_count: -1 }).limit(1500).toArray();
   }
 
-  async publicProductCount(): Promise<number> {
-    return this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.indexableProductFilterScoped());
+  async publicProductCount(marketId?: string): Promise<number> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return 0;
+    return this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.indexableProductFilterScoped(feed.marketId));
   }
 
   /** DB-vs-sitemap reconciliation snapshot for admin (§52/§72). */
@@ -832,9 +886,11 @@ export class SeoSearchService {
   }
 
   /** Doctor slugs for sitemaps: public, medically reviewed and index-eligible doctors only. */
-  async publicDoctorSitemap() {
+  async publicDoctorSitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('provider_profiles')
-      .find(publicIndexableFilter('doctor'), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
+      .find(applyStampedMarketScope(publicIndexableFilter('doctor'), feed.marketId), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
       .limit(5000)
       .toArray();
     return rows.map((d: any) => ({
@@ -844,9 +900,11 @@ export class SeoSearchService {
   }
 
   /** Facility slugs for sitemaps: public, reviewed and index-eligible facilities only. */
-  async publicFacilitySitemap() {
+  async publicFacilitySitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('facilities')
-      .find(publicIndexableFilter('facility'), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
+      .find(applyStampedMarketScope(publicIndexableFilter('facility'), feed.marketId), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
       .limit(5000)
       .toArray();
     return rows.map((f: any) => ({
@@ -856,10 +914,13 @@ export class SeoSearchService {
   }
 
   /** Condition slugs for sitemaps. */
-  async publicConditionSitemap() {
+  async publicConditionSitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('conditions')
-      // the same rule the page applies (entity-graph: is_active), so the sitemap lists no 404s
-      .find(publicIndexableFilter('condition'), { projection: { _id: 0, slug: 1, code: 1, id: 1, updatedAt: 1 } })
+      // the same rule the page applies (entity-graph: is_active), so the sitemap lists no 404s;
+      // conditions are global content, but a market-stamped row stays in its market (EG-9)
+      .find(applyGlobalContentMarketScope(publicIndexableFilter('condition'), feed.marketId), { projection: { _id: 0, slug: 1, code: 1, id: 1, updatedAt: 1 } })
       .limit(5000)
       .toArray();
     // Q17: condition records carry `code` (headache, fever…), which is the public slug /condition/:slug resolves;
@@ -870,9 +931,11 @@ export class SeoSearchService {
   }
 
   /** (specialty, city) pairs that have public doctors, for /{locale}/doctors/{specialty}/{city}. */
-  async publicDoctorCitySitemap() {
+  async publicDoctorCitySitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('provider_profiles').aggregate([
-      { $match: { ...publicIndexableFilter('doctor'), specialty: { $type: 'string', $ne: '' }, city: { $type: 'string', $ne: '' } } },
+      { $match: applyStampedMarketScope({ ...publicIndexableFilter('doctor'), specialty: { $type: 'string', $ne: '' }, city: { $type: 'string', $ne: '' } }, feed.marketId) },
       { $group: { _id: { specialty: '$specialty', city: '$city' }, updatedAt: { $max: '$updatedAt' } } },
       { $limit: 5000 },
     ]).toArray();
@@ -884,9 +947,11 @@ export class SeoSearchService {
   }
 
   /** Pharmacy slugs for sitemaps (/{locale}/pharmacy/{slug}). */
-  async publicPharmacySitemap() {
+  async publicPharmacySitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('provider_profiles')
-      .find(publicIndexableFilter('pharmacy'), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
+      .find(applyStampedMarketScope(publicIndexableFilter('pharmacy'), feed.marketId), { projection: { _id: 0, slug: 1, id: 1, updatedAt: 1 } })
       .limit(5000)
       .toArray();
     return rows.map((p: any) => ({ slug: p.slug || p.id, lastmod: p.updatedAt ? new Date(p.updatedAt).toISOString().slice(0, 10) : undefined }));
@@ -898,9 +963,11 @@ export class SeoSearchService {
    * article actually carries a title in it, so the sitemap never claims a version that does not
    * exist (the titles themselves are not sent).
    */
-  async publicArticleSitemap() {
+  async publicArticleSitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('articles')
-      .find(publicIndexableFilter('article'), { projection: { _id: 0, slug: 1, updatedAt: 1, published_at: 1, title_ar: 1, title_en: 1 } })
+      .find(applyGlobalContentMarketScope(publicIndexableFilter('article'), feed.marketId), { projection: { _id: 0, slug: 1, updatedAt: 1, published_at: 1, title_ar: 1, title_en: 1 } })
       .limit(5000)
       .toArray();
     const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
@@ -908,15 +975,17 @@ export class SeoSearchService {
       .filter((a: any) => typeof a.slug === 'string' && a.slug)
       .map((a: any) => ({
         slug: a.slug,
-        locales: [...(has(a.title_ar) ? ['ar'] : []), ...(has(a.title_en) ? ['en'] : [])],
+        locales: [...(has(a.title_ar) ? ['ar'] : []), ...(has(a.title_en) ? ['en'] : [])].filter((l) => feed.surface.locales.includes(l)),
         lastmod: (a.updatedAt || a.published_at) ? new Date(a.updatedAt || a.published_at).toISOString().slice(0, 10) : undefined,
       }));
   }
 
   /** Location paths for sitemaps. */
-  async publicLocationSitemap() {
+  async publicLocationSitemap(marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return [];
     const rows = await this.conn.collection('locations')
-      .find({ is_active: { $ne: false }, type: { $in: ['city', 'district', 'region'] } }, { projection: { _id: 0, code: 1, name_en: 1, name_ar: 1, updatedAt: 1 } })
+      .find(applyStampedMarketScope({ is_active: { $ne: false }, type: { $in: ['city', 'district', 'region'] } }, feed.marketId), { projection: { _id: 0, code: 1, name_en: 1, name_ar: 1, updatedAt: 1 } })
       .limit(5000)
       .toArray();
     return rows.map((l: any) => ({
@@ -926,33 +995,38 @@ export class SeoSearchService {
   }
 
   /** Category cluster tree with live counts per locale. */
-  async publicCategories(locale: string) {
+  async publicCategories(locale: string, marketId?: string) {
+    const feed = await this.feedGate(marketId);
+    if (!feed || !feedLocaleAllowed(feed, locale)) return { locale, categories: [] };
     // The tree is a group over the whole public catalogue; counts change slowly, so it is kept 5 minutes and, once older, served stale
     // for up to an hour while ONE refresh runs behind the response (2026-10-27: no visitor waits for the group after the first one).
-    const cacheKey = `cattree:${locale}`;
+    const cacheKey = `cattree:${feed.marketId}:${locale}`;
     const hit = this.sitemapCache.get(cacheKey);
     const now = Date.now();
     if (hit && hit.exp > now) return hit.val;
     if (hit && hit.stale > now) {
       if (!this.treeRefresh.has(cacheKey)) {
-        const refresh = this.buildCategoryTree(locale).then((val) => this.sitemapCache.set(cacheKey, { exp: Date.now() + 5 * 60_000, stale: Date.now() + 60 * 60_000, val })).catch(() => undefined).finally(() => this.treeRefresh.delete(cacheKey));
+        const refresh = this.buildCategoryTree(locale, feed.marketId).then((val) => this.sitemapCache.set(cacheKey, { exp: Date.now() + 5 * 60_000, stale: Date.now() + 60 * 60_000, val })).catch(() => undefined).finally(() => this.treeRefresh.delete(cacheKey));
         this.treeRefresh.set(cacheKey, refresh);
       }
       return hit.val;
     }
     const pending = this.treeRefresh.get(cacheKey);
     if (pending) { await pending; const again = this.sitemapCache.get(cacheKey); if (again) return again.val; }
-    const val = await this.buildCategoryTree(locale);
+    const val = await this.buildCategoryTree(locale, feed.marketId);
     this.sitemapCache.set(cacheKey, { exp: Date.now() + 5 * 60_000, stale: Date.now() + 60 * 60_000, val });
     return val;
   }
   private readonly treeRefresh = new Map<string, Promise<unknown>>();
 
-  private async buildCategoryTree(locale: string) {
+  private async buildCategoryTree(locale: string, marketId: string) {
     const db = productLocaleToDb(locale);
     const key = (f: string) => db === 'ar' ? f : `translations.${db}.${f === 'category' ? 'main_category' : f}`;
+    // EG-9: the tree counts only the feed market's offered catalogue — an
+    // EG category sitemap must not count (or list) Saudi-only categories.
+    const match = await this.publicProductFilterScoped(marketId);
     const rows = await this.conn.collection(CATALOG_COLLECTIONS.medicines).aggregate([
-      { $match: this.publicProductFilter() },
+      { $match: match },
       { $group: { _id: { c: `$${key('category')}`, s: `$${key('sub_category')}` }, n: { $sum: 1 } } },
       { $sort: { n: -1 } },
     ]).toArray();
@@ -969,7 +1043,7 @@ export class SeoSearchService {
     // the most products wins, so a stray mistranslated row cannot rename a category. A name with
     // no Arabic counterpart on any product gets no ar_name — absent data, absent claim.
     const pairs = await this.conn.collection(CATALOG_COLLECTIONS.medicines).aggregate([
-      { $match: this.publicProductFilter() },
+      { $match: match },
       { $group: { _id: { ar: '$category', loc: `$${key('category')}`, ars: '$sub_category', locs: `$${key('sub_category')}` }, n: { $sum: 1 } } },
       { $sort: { n: -1 } },
     ]).toArray();
@@ -1296,21 +1370,58 @@ export class SeoSearchService {
 export class SeoSearchController {
   constructor(private readonly svc: SeoSearchService) {}
 
+  /**
+   * EG-9: a feed locale must belong to the feed market's surface (EG ar/en;
+   * SA the shipped six). An unknown market is a 404, never the launch
+   * market's feed under another name.
+   */
+  private assertFeedLocale(locale: string, market?: string): void {
+    const surface = seoMarketSurface(resolveFeedMarketId(market));
+    if (!surface) throw new NotFoundException('market_not_supported');
+    if (!surface.locales.includes(locale)) throw new NotFoundException('locale_not_supported');
+  }
+
+  /** Family feeds historically echo any locale on SA; a non-SA market still gets its own set enforced. */
+  private assertFamilyLocale(locale: string, market?: string): void {
+    if (resolveFeedMarketId(market) !== SEO_SURFACE_MARKET_ID) this.assertFeedLocale(locale, market);
+  }
+
+  /**
+   * EG-9 document gate: a non-launch market's sitemap/llms/robots document
+   * exists only while the market is served; before that 404 + noindex (the
+   * EG-5 patient-web rule, on the backend documents too). SA is untouched.
+   */
+  private async documentFeed(res: Response, market?: string): Promise<FeedMarket | null> {
+    const feed = await this.svc.feedGate(market);
+    if (feed) return feed;
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    if (typeof (res as any).status === 'function') (res as any).status(404);
+    res.send('Not found');
+    return null;
+  }
+
 
   @Public()
   @PublicCache(3600, ['seo', 'sitemap'])
   /** The public sitemap is the patient web's (six locales, hreflang, paginated catalogue). */
   @Get('sitemap.xml')
-  sitemap(@Res() res: Response) {
+  async sitemap(@Res() res: Response, @Query('market') market?: string) {
+    const feed = await this.documentFeed(res, market);
+    if (!feed) return;
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    res.redirect(301, `${siteOrigin()}/sitemap.xml`);
+    // SA keeps its configured origin byte-identical; EG redirects to its own.
+    res.redirect(301, `${feed.marketId === SEO_SURFACE_MARKET_ID ? siteOrigin() : feed.surface.origin}/sitemap.xml`);
   }
 
   @Public()
   @Get('robots.txt')
-  robots(@Res() res: Response) {
+  async robots(@Res() res: Response, @Query('market') market?: string) {
+    const feed = await this.documentFeed(res, market);
+    if (!feed) return;
     res.setHeader('Content-Type', 'text/plain');
-    res.send(`User-agent: *\nAllow: /sitemap.xml\nDisallow: /api/\nSitemap: ${siteOrigin()}/sitemap.xml\n`);
+    const origin = feed.marketId === SEO_SURFACE_MARKET_ID ? siteOrigin() : feed.surface.origin;
+    res.send(`User-agent: *\nAllow: /sitemap.xml\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`);
   }
 
   /** Site-wide structured data (Organization + LocalBusiness + FAQ) for the future site shell. */
@@ -1372,7 +1483,33 @@ export class SeoSearchController {
   /** AI-search readiness: llms.txt guidance for LLM crawlers. F23: live product count. */
   @Public()
   @Get('llms.txt')
-  async llmsTxt(@Res() res: Response) {
+  async llmsTxt(@Res() res: Response, @Query('market') market?: string) {
+    const feed = await this.documentFeed(res, market);
+    if (!feed) return;
+    if (feed.marketId !== SEO_SURFACE_MARKET_ID) {
+      // Egypt's own document: ar/en, EGP, eg origin — never the Saudi text
+      // (SAR, six locales) under the Egypt name. Count is Egypt's own.
+      const egCount = await this.svc.catalogCount(feed.marketId).catch(() => 0);
+      const egCountTxt = egCount > 0 ? ` (${egCount.toLocaleString('en-US')} منتجاً)` : '';
+      const origin = feed.surface.origin;
+      res.setHeader('Content-Type', 'text/plain');
+      res.send(`# نبض — منصة رعاية صحية رقمية في مصر\n\n` +
+        `> صيدلية إلكترونية${egCountTxt} + استشارات + تحاليل + أشعة + تمريض منزلي في مصر.\n\n` +
+        `## الصفحات العامة\n` +
+        `- Medicines: ${origin}/{lang}/p/{slug} — {lang} is ar or en; prices in Egyptian pounds (EGP)\n` +
+        `- Doctors: ${origin}/{lang}/doctor/{slug} (ar/en)\n` +
+        `- Facilities: ${origin}/{lang}/facility/{slug} (ar/en)\n` +
+        `- Pharmacies: ${origin}/{lang}/pharmacy/{slug} (ar/en)\n` +
+        `- Sitemap: ${origin}/sitemap.xml\n` +
+        `- Full list: ${origin}/llms-full.txt\n\n` +
+        `## APIs عامة للاستعلام\n` +
+        `- GET ${SITE}/api/v1/public/products/search?q={term}&locale={ar|en}&market=${feed.marketId} — بحث منتجات مصر\n` +
+        `- GET ${SITE}/api/v1/public/categories/{locale}?market=${feed.marketId} — شجرة فئات مصر مع الأعداد\n\n` +
+        `## ملاحظات\n` +
+        `- المحتوى بالعربية والإنجليزية فقط (ar-EG / en-EG).\n` +
+        `- الأسعار بالجنيه المصري (EGP).\n`);
+      return;
+    }
     const n = await this.svc.catalogCount().catch(() => 0);
     const countTxt = n > 0 ? ` (${n.toLocaleString('en-US')} منتجاً)` : '';
     res.setHeader('Content-Type', 'text/plain');
@@ -1401,12 +1538,15 @@ export class SeoSearchController {
   /** Image sitemap — product images index for Google Images. */
   @Public()
   @Get('image-sitemap.xml')
-  async imageSitemap(@Res() res: Response) {
-    const meds = await this.svc.imageSitemapMedicines();
+  async imageSitemap(@Res() res: Response, @Query('market') market?: string) {
+    const feed = await this.documentFeed(res, market);
+    if (!feed) return;
+    const meds = await this.svc.imageSitemapMedicines(feed.marketId);
     const cdn = (u: string) => u?.startsWith('http') ? u : `${process.env.S3_PUBLIC_BASE_URL || 'https://cdn.nabd.plus'}/${u}`;
     const urls = meds.map((m: any) => {
       const slug = m.slug || m.id;
-      return `  <url><loc>${SITE}/s/medicine/${slug}</loc><image:image><image:loc>${cdn(m.image)}</image:loc><image:title>${(m.name_ar || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</image:title></image:image></url>`;
+      const loc = feed.marketId === SEO_SURFACE_MARKET_ID ? `${SITE}/s/medicine/${slug}` : `${feed.surface.origin}/ar/p/${encodeURIComponent(slug)}`;
+      return `  <url><loc>${loc}</loc><image:image><image:loc>${cdn(m.image)}</image:loc><image:title>${(m.name_ar || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</image:title></image:image></url>`;
     });
     res.setHeader('Content-Type', 'application/xml');
     res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -1451,9 +1591,12 @@ export class SeoSearchController {
     @Query('locale') locale?: string,
     @Query('limit') limit?: string,
     @Query('page') page?: string,
+    @Query('market') market?: string,
   ) {
-    const loc = (PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale || '') ? locale! : 'ar';
-    return this.svc.publicProductSearch(q || '', loc, parseInt(limit || '20'), parseInt(page || '1'));
+    const surface = seoMarketSurface(resolveFeedMarketId(market));
+    if (!surface) throw new NotFoundException('market_not_supported');
+    const loc = surface.locales.includes(locale || '') ? locale! : 'ar';
+    return this.svc.publicProductSearch(q || '', loc, parseInt(limit || '20'), parseInt(page || '1'), market);
   }
 
   /** Issue 1547: the product page's equivalents (same normalized active ingredient), or similar products when none. */
@@ -1494,9 +1637,9 @@ export class SeoSearchController {
   @PublicCache(300, ['medicines', 'public-catalogue'], { cacheControl: 'public, s-maxage=300, stale-while-revalidate=600' })
   @Throttle({ default: { limit: 1200, ttl: 60_000 } })
   @Get('public/categories/:locale')
-  publicCategories(@Param('locale') locale: string) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
-    return this.svc.publicCategories(locale);
+  publicCategories(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFeedLocale(locale, market);
+    return this.svc.publicCategories(locale, market);
   }
 
   /** Category cluster products. */
@@ -1534,75 +1677,83 @@ export class SeoSearchController {
   /** Product sitemap page as JSON (the web app renders same-host XML). */
   @Public()
   @Get('public/sitemaps/products/:locale/:page')
-  async publicProductSitemap(@Param('locale') locale: string, @Param('page') page: string) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
+  async publicProductSitemap(@Param('locale') locale: string, @Param('page') page: string, @Query('market') market?: string) {
+    this.assertFeedLocale(locale, market);
     const p = Math.max(parseInt(page || '1'), 1);
-    const [urls, total] = await Promise.all([this.svc.publicProductSitemapPage(locale, p), this.svc.publicProductCount()]);
+    const [urls, total] = await Promise.all([this.svc.publicProductSitemapPage(locale, p, 5000, market), this.svc.publicProductCount(market)]);
     return { locale, page: p, per_page: 5000, total, pages: Math.max(Math.ceil(total / 5000), 1), urls };
   }
 
   /** Merchant Center product feed rows (JSON); the web app renders the XML at /feeds/google-merchant/{locale}.xml. */
   @Public()
   @Get('public/feeds/merchant/:locale/:page')
-  async publicMerchantFeed(@Param('locale') locale: string, @Param('page') page: string) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
-    return this.svc.publicMerchantFeedPage(locale, Math.min(Math.max(parseInt(page || '1', 10) || 1, 1), 1000));
+  async publicMerchantFeed(@Param('locale') locale: string, @Param('page') page: string, @Query('market') market?: string) {
+    this.assertFeedLocale(locale, market);
+    return this.svc.publicMerchantFeedPage(locale, Math.min(Math.max(parseInt(page || '1', 10) || 1, 1), 1000), 1000, market);
   }
 
   /** Lightweight page-count for the sitemap index (countDocuments only — no 5MB bodies). */
   @Public()
   @Get('public/sitemaps/products-count')
-  async publicProductSitemapCount() {
-    const total = await this.svc.publicProductCount().catch(() => 0);
+  async publicProductSitemapCount(@Query('market') market?: string) {
+    if (!seoMarketSurface(resolveFeedMarketId(market))) throw new NotFoundException('market_not_supported');
+    const total = await this.svc.publicProductCount(market).catch(() => 0);
     return { total, per_page: 5000, pages: Math.max(Math.ceil(total / 5000), 1) };
   }
 
   @Public()
   @Get('public/sitemaps/doctors/:locale')
-  async publicDoctorSitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicDoctorSitemap();
+  async publicDoctorSitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicDoctorSitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/facilities/:locale')
-  async publicFacilitySitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicFacilitySitemap();
+  async publicFacilitySitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicFacilitySitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/conditions/:locale')
-  async publicConditionSitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicConditionSitemap();
+  async publicConditionSitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicConditionSitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/doctor-cities/:locale')
-  async publicDoctorCitySitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicDoctorCitySitemap();
+  async publicDoctorCitySitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicDoctorCitySitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/pharmacies/:locale')
-  async publicPharmacySitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicPharmacySitemap();
+  async publicPharmacySitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicPharmacySitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/articles/:locale')
-  async publicArticleSitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicArticleSitemap();
+  async publicArticleSitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicArticleSitemap(market);
     return { locale, total: urls.length, urls };
   }
 
   @Public()
   @Get('public/sitemaps/locations/:locale')
-  async publicLocationSitemap(@Param('locale') locale: string) {
-    const urls = await this.svc.publicLocationSitemap();
+  async publicLocationSitemap(@Param('locale') locale: string, @Query('market') market?: string) {
+    this.assertFamilyLocale(locale, market);
+    const urls = await this.svc.publicLocationSitemap(market);
     return { locale, total: urls.length, urls };
   }
 }

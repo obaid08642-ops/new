@@ -13,6 +13,17 @@ export class ProviderAccount extends Document {
   @Prop({ unique: true, sparse: true, index: true }) phone_e164?: string;
   /** P2.1 link to the login identity (users.id); equals `id` for onboarding-created accounts. */
   @Prop({ index: true }) user_id?: string;
+  /**
+   * EG-8: the market this provider is bound to (ISO2 market id), stamped at
+   * creation from the EG-1 resolution and read by AccountMarketGuard for
+   * provider-scope/provider-role tokens (choice > provider stamp > users
+   * stamp > trusted IP > Egypt default). NO default: legacy provider rows
+   * stay undefined and fall through exactly as before; a draft market is
+   * never stamped (it can never be the resolved context). Declared here so
+   * the stamp does not depend on the market-scope plugin's path injection.
+   */
+  @Prop({ index: true }) market_id?: string;
+  @Prop() operator_id?: string;
   /** P3.0b: legacy copy only — login/reset/change read and write users.password_hash. */
   @Prop() password_hash?: string;
   @Prop({ required: true, enum: Object.values(ProviderType), index: true, type: String }) provider_type: ProviderType;

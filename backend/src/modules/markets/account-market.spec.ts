@@ -20,7 +20,7 @@ const MARKETS: Record<string, { id: string; country: string; operator_id: string
   EG: { id: 'EG', country: 'EG', operator_id: 'op-eg', status: 'pilot' },
 };
 
-function harness(accountMarket: string | undefined, served = new Set(['SA', 'EG'])) {
+function harness(accountMarket: string | undefined, served = new Set(['SA', 'EG']), providerMarket?: string) {
   const svc = {
     servedMarketIds: jest.fn(async () => served),
     getMarket: jest.fn(async (id: string) => MARKETS[id]),
@@ -28,14 +28,15 @@ function harness(accountMarket: string | undefined, served = new Set(['SA', 'EG'
     listMarkets: jest.fn(async () => Object.values(MARKETS)),
   };
   const findOne = jest.fn(async () => (accountMarket === undefined ? { } : { market_id: accountMarket }));
-  const connection = { collection: jest.fn(() => ({ findOne, updateOne: jest.fn(async () => ({})) })) };
+  const providerFindOne = jest.fn(async () => (providerMarket === undefined ? null : { market_id: providerMarket }));
+  const connection = { collection: jest.fn((name: string) => ({ findOne: name === 'provider_accounts' ? providerFindOne : findOne, updateOne: jest.fn(async () => ({})) })) };
   const guard = new AccountMarketGuard(svc as never, connection as never);
   const run = (req: Record<string, unknown>, ctx: MarketContext = { ...SA_CTX }) =>
     runWithMarketContext(ctx, async () => {
       const ok = await guard.canActivate({ switchToHttp: () => ({ getRequest: () => req }) } as never);
       return { ok, ctx: currentMarketContext() };
     });
-  return { guard, svc, findOne, run, connection };
+  return { guard, svc, findOne, providerFindOne, run, connection };
 }
 
 describe('AccountMarketGuard (EG-4 account supply)', () => {
@@ -106,6 +107,62 @@ describe('AccountMarketGuard (EG-4 account supply)', () => {
       ok: await guard.canActivate({ switchToHttp: () => ({ getRequest: () => ({ headers: {}, user: { id: 'u1', role: 'patient' } }) }) } as never),
       ctx: currentMarketContext(),
     }));
+    expect(ok).toBe(true);
+    expect(ctx).toEqual(SA_CTX);
+  });
+});
+
+describe('AccountMarketGuard provider binding (EG-8)', () => {
+  const OLD = process.env.TRUST_CF_IP_COUNTRY;
+  beforeAll(() => { process.env.TRUST_CF_IP_COUNTRY = 'yes'; });
+  afterAll(() => { if (OLD === undefined) delete process.env.TRUST_CF_IP_COUNTRY; else process.env.TRUST_CF_IP_COUNTRY = OLD; });
+
+  it('provider-scope token binds to provider_accounts stamp, outranking users stamp and IP', async () => {
+    const { run } = harness('SA', new Set(['SA', 'EG']), 'EG');
+    const { ctx } = await run({ headers: { 'cf-ipcountry': 'SA' }, user: { id: 'p1', role: 'provider', scope: 'provider' } });
+    expect(ctx).toMatchObject({ market_id: 'EG', currency: 'EGP', source: 'account' });
+  });
+
+  it('provider-role users token binds to provider_accounts stamp even when users row is unstamped (legacy raw insert)', async () => {
+    const { run } = harness(undefined, new Set(['SA', 'EG']), 'EG');
+    const { ctx } = await run({ headers: {}, user: { id: 'p1', role: 'doctor' } });
+    expect(ctx).toMatchObject({ market_id: 'EG', source: 'account' });
+  });
+
+  it('provider without a provider stamp falls back to the users stamp', async () => {
+    const { run } = harness('EG', new Set(['SA', 'EG']), undefined);
+    const { ctx } = await run({ headers: {}, user: { id: 'p1', role: 'provider', scope: 'provider' } });
+    expect(ctx).toMatchObject({ market_id: 'EG', source: 'account' });
+  });
+
+  it('SA provider in an EG-default context stays Saudi (bound, exact SA context)', async () => {
+    const { run } = harness(undefined, new Set(['SA', 'EG']), 'SA');
+    const egDefault = { ...SA_CTX, market_id: 'EG', country: 'EG', currency: 'EGP', timezone: 'Africa/Cairo', config: EG_CONFIG_V1 };
+    const { ctx } = await run({ headers: {}, user: { id: 'p1', role: 'provider', scope: 'provider' } }, egDefault);
+    expect(ctx).toMatchObject({ market_id: 'SA', currency: 'SAR', timezone: 'Asia/Riyadh', source: 'account' });
+  });
+
+  it('explicit choice still wins over the provider binding for reads (no lookup)', async () => {
+    const { run, providerFindOne } = harness('SA', new Set(['SA', 'EG']), 'EG');
+    const choiceCtx = { ...SA_CTX, source: 'header' as const };
+    const { ctx } = await run(
+      { headers: { 'x-market': 'SA' }, user: { id: 'p1', role: 'provider', scope: 'provider' } },
+      choiceCtx,
+    );
+    expect(ctx).toBe(choiceCtx);
+    expect(providerFindOne).not.toHaveBeenCalled();
+  });
+
+  it('patients never pay the provider lookup', async () => {
+    const { run, providerFindOne } = harness('EG', new Set(['SA', 'EG']), 'SA');
+    const { ctx } = await run({ headers: {}, user: { id: 'u1', role: 'patient' } });
+    expect(ctx).toMatchObject({ market_id: 'EG' });
+    expect(providerFindOne).not.toHaveBeenCalled();
+  });
+
+  it('unserved provider stamp falls through to IP/default, never errors', async () => {
+    const { run } = harness(undefined, new Set(['SA']), 'EG'); // EG draft again
+    const { ok, ctx } = await run({ headers: {}, user: { id: 'p1', role: 'provider', scope: 'provider' } });
     expect(ok).toBe(true);
     expect(ctx).toEqual(SA_CTX);
   });

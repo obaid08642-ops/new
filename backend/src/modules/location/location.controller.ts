@@ -12,15 +12,15 @@ export class LocationController {
   @PublicCache(3600, ['locations'])
   @Public()
   @Get('regions')
-  async getRegions() {
-    return this.locationService.getRegions();
+  async getRegions(@Query('market') market?: string) {
+    return this.locationService.getRegions(market);
   }
 
   @PublicCache(3600, ['locations'])
   @Public()
   @Get('cities')
-  async getCities() {
-    return this.locationService.getCities();
+  async getCities(@Query('market') market?: string) {
+    return this.locationService.getCities(market);
   }
 
   @PublicCache(3600, ['locations'])

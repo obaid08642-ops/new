@@ -6,6 +6,7 @@ import { currentMarketContext, applyMarketContext } from './market-context';
 import { MARKET_HEADER } from './market-context.middleware';
 import { resolveMarket, trustedIpCountry } from './market-resolution';
 import { SA_MARKET_ID } from './sa-market.seed';
+import { PROVIDER_ROLES } from '../../common/enums';
 
 /**
  * EG-4: supplies the ACCOUNT market to the EG-1 resolver.
@@ -26,6 +27,16 @@ import { SA_MARKET_ID } from './sa-market.seed';
  * IP/default exactly as EG-1; a Saudi account keeps Saudi behaviour byte-for-byte
  * (same context values, source relabelled 'account' only when it actually decided).
  *
+ * EG-8 provider binding: for a provider-scope token (`scope: 'provider'`, the
+ * provider app) or a provider-role users token, the `provider_accounts`
+ * market stamp (written at provider creation) is the account candidate and
+ * outranks `users.market_id` — a provider is bound to its market, so a picker
+ * stamp on the login identity cannot re-market provider reads/writes, and a
+ * legacy provider whose users row was never stamped still resolves to its
+ * provider market. Explicit choice still wins for reads (existing pattern);
+ * cross-market writes remain the SEC-3b write binding's refusal. Patients
+ * never pay the extra lookup.
+ *
  * Skipped: anonymous/public-without-token requests (no req.user), impersonation /
  * support sessions (the operator must not re-market the target's request), and
  * admin/super_admin/finance/support staff (console market is chosen explicitly or
@@ -36,7 +47,7 @@ const STAFF_ROLES = new Set(['admin', 'super_admin', 'finance', 'support_agent']
 
 interface Req {
   headers: Record<string, string | string[] | undefined>;
-  user?: { id?: string; sub?: string; role?: string; impersonator?: unknown } | null;
+  user?: { id?: string; sub?: string; role?: string; scope?: string; impersonator?: unknown } | null;
   impersonator?: unknown;
 }
 
@@ -72,10 +83,21 @@ export class AccountMarketGuard implements CanActivate {
     const current = currentMarketContext();
     if (!current) return; // no-market path (health/discovery): nothing to re-resolve
 
-    const row = (await this.connection
-      .collection('users')
-      .findOne({ id: subjectId }, { projection: { market_id: 1 } })) as { market_id?: unknown } | null;
-    const account = typeof row?.market_id === 'string' ? row.market_id : null;
+    let account: string | null = null;
+    const isProvider = user?.scope === 'provider' || user?.role === 'provider'
+      || (typeof user?.role === 'string' && PROVIDER_ROLES.includes(user.role));
+    if (isProvider) {
+      const prow = (await this.connection
+        .collection('provider_accounts')
+        .findOne({ $or: [{ id: subjectId }, { user_id: subjectId }] }, { projection: { market_id: 1 } })) as { market_id?: unknown } | null;
+      account = typeof prow?.market_id === 'string' && prow.market_id ? prow.market_id : null;
+    }
+    if (!account) {
+      const row = (await this.connection
+        .collection('users')
+        .findOne({ id: subjectId }, { projection: { market_id: 1 } })) as { market_id?: unknown } | null;
+      account = typeof row?.market_id === 'string' ? row.market_id : null;
+    }
     if (!account) return; // no account market: IP/Egypt default exactly as EG-1
 
     const served = await this.markets.servedMarketIds();

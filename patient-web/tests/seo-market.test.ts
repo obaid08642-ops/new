@@ -110,3 +110,43 @@ describe("seo market surface (EG-5)", () => {
     expect(await saLlms.text()).toContain("Saudi healthcare platform");
   });
 });
+
+describe("EG-9 feed wiring (patient-web)", () => {
+  it("EG entry rendering: ar/en eg-origin URLs with ar-EG/en-EG, six-locale entry intersected", async () => {
+    const { localizedEntries } = await import("@/lib/sitemap");
+    const eg = localizedEntries({ path: "/c" }, "EG");
+    expect(eg).toHaveLength(2);
+    expect(eg.join("\n")).toContain("<loc>https://eg.nabd.plus/ar/c</loc>");
+    expect(eg.join("\n")).toContain('hreflang="ar-EG"');
+    expect(eg.join("\n")).toContain('hreflang="en-EG"');
+    expect(eg.join("\n")).not.toMatch(/eg\.nabd\.plus\/(ur|hi|bn|fil)\//);
+    const sa = localizedEntries({ path: "/c" });
+    expect(sa).toHaveLength(6);
+    expect(sa.join("\n")).toContain("<loc>https://nabd.plus/ur/c</loc>");
+  });
+
+  it("EG merchant XML: eg-origin links and the row's EGP price, never SAR", async () => {
+    const { merchantFeedXml } = await import("@/lib/merchant-feed");
+    const xml = merchantFeedXml("ar", [{
+      id: "2", slug: "eg-med", title: "دواء", description: null, price: 55, currency: "EGP",
+      available: true, image: "p/a.webp", brand: null, gtin: null, category: null,
+    }], "EG");
+    expect(xml).toContain("https://eg.nabd.plus/ar/p/eg-med");
+    expect(xml).toContain("55.00 EGP");
+    expect(xml).not.toContain("SAR");
+    expect(xml).not.toContain("https://nabd.plus/ar/p/");
+  });
+
+  it("wired families exclude catalogue-list families; EG host family route closed by default", async () => {
+    const { EG_WIRED_SITEMAP_FAMILIES } = await import("@/lib/seo-market");
+    expect(EG_WIRED_SITEMAP_FAMILIES).toContain("doctors");
+    expect(EG_WIRED_SITEMAP_FAMILIES).toContain("products");
+    for (const f of ["labs", "nursing", "services", "radiology"]) {
+      expect(EG_WIRED_SITEMAP_FAMILIES).not.toContain(f);
+    }
+    const res = await (await import("@/app/sitemaps/doctors.xml/route")).GET(
+      new Request("https://eg.nabd.plus/sitemaps/doctors.xml", { headers: { host: "eg.nabd.plus" } }));
+    expect(res.status).toBe(404);
+    expect(res.headers.get("x-robots-tag")).toBe("noindex");
+  });
+});

@@ -7,6 +7,7 @@ import { BAHRAIN_LOCATIONS_SEED, BAHRAIN_LOCATIONS_SOURCE } from './seeds/bahrai
 import { EGYPT_LOCATIONS_SEED, EGYPT_LOCATIONS_SOURCE } from './seeds/egypt-locations.data';
 import { EGYPT_VILLAGES_SEED, EGYPT_VILLAGES_SOURCE } from './seeds/egypt-villages.data';
 import { normalizeSearchText } from '../seo-search/seo-search.module';
+import { applyStampedMarketScope, feedMarketGate } from '../seo-search/seo-feed-market';
 
 export interface ResolvedLocation {
   city?: Location;
@@ -135,8 +136,21 @@ export class LocationService implements OnModuleInit {
     }
   }
 
-  async getRegions(): Promise<Location[]> {
-    return this.locationModel.find({ type: 'region', is_active: true }).sort({ name_ar: 1 }).lean();
+  /**
+   * EG-9: regions/cities of one feed market. Locations are market-stamped:
+   * Egypt's city list is Egypt's rows only (empty while Egypt is draft —
+   * the gate), and the Saudi list keeps its stamped + legacy rows exactly.
+   * The sitemap pharmacy-by-city hubs and lab city pages read this.
+   */
+  private async locationFeedMarket(marketId?: string) {
+    const db = (this.locationModel as any).db;
+    return feedMarketGate({ collection: (name: string) => db.collection(name) }, marketId);
+  }
+
+  async getRegions(marketId?: string): Promise<Location[]> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return [];
+    return this.locationModel.find(applyStampedMarketScope({ type: 'region', is_active: true }, feed.marketId)).sort({ name_ar: 1 }).lean();
   }
 
   /**
@@ -327,8 +341,10 @@ export class LocationService implements OnModuleInit {
     };
   }
 
-  async getCities(): Promise<Location[]> {
-    return this.locationModel.find({ type: 'city', is_active: true }).sort({ name_ar: 1 }).lean();
+  async getCities(marketId?: string): Promise<Location[]> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return [];
+    return this.locationModel.find(applyStampedMarketScope({ type: 'city', is_active: true }, feed.marketId)).sort({ name_ar: 1 }).lean();
   }
 
   async getDistricts(cityCode?: string): Promise<Location[]> {

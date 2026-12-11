@@ -362,7 +362,8 @@ export type ProductSitemapPage = {
   urls: Array<{ slug: string; alternates?: Partial<Record<string, string>>; lastmod?: string }>;
 };
 
-export async function getProductSitemap(locale: string, page: number): Promise<ProductSitemapPage | null> {
+export async function getProductSitemap(locale: string, page: number, market: "SA" | "EG" = "SA"): Promise<ProductSitemapPage | null> {
   if (!isLocale(locale) || !Number.isInteger(page) || page < 1 || page > 1000) return null;
-  return getJson<ProductSitemapPage>(`/public/sitemaps/products/${locale}/${page}`, 21600);
+  // EG-9: Egypt asks for its own product scope; the SA URL is unchanged.
+  return getJson<ProductSitemapPage>(`/public/sitemaps/products/${locale}/${page}${market === "SA" ? "" : `?market=${market}`}`, 21600);
 }

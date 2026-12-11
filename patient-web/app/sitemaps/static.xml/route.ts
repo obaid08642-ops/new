@@ -4,6 +4,8 @@ import { SITEMAP_NS, hreflangLinks, localizedUrl } from "@/lib/seo";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { visibleItems } from "@/lib/modules";
 import { FEATURE_PAGES } from "@/lib/seo/feature-pages";
+import { discoveryMarketForRequest } from "@/lib/sitemap";
+import { seoMarketSurface } from "@/lib/seo-market";
 
 // 5 minutes (was a day): a module switched off in the admin leaves the sitemap within minutes (#953)
 export const revalidate = 300;
@@ -13,7 +15,9 @@ function esc(s: string) {
 }
 
 /** Static, indexable site entry points (per locale). */
-export async function GET() {
+export async function GET(req?: Request) {
+  const market = discoveryMarketForRequest(req);
+  if (typeof market !== "string") return market;
   const all: Array<{ path: string; changefreq: string; priority: string; gate?: string }> = [
     { path: "", changefreq: "weekly", priority: "1.0" },
     { path: "/articles", changefreq: "daily", priority: "0.8" },
@@ -45,6 +49,20 @@ export async function GET() {
     ...FEATURE_PAGES.map((feature) => ({ path: `/features/${feature.slug}`, changefreq: "monthly", priority: "0.6", gate: feature.cta })),
   ];
   const rows = visibleItems(all, (r) => r.gate ?? r.path, await getDisabledModules());
+  if (market !== "SA") {
+    // Egypt static family: ar/en on the eg origin, ar-EG/en-EG alternates.
+    const surface = seoMarketSurface(market)!;
+    const egUrls = surface.locales.flatMap((locale) =>
+      rows.map((r) => {
+        const alternates = surface.locales
+          .map((l) => `<xhtml:link rel="alternate" hreflang="${surface.hreflangTags[l] ?? l}" href="${esc(`${surface.origin}/${l}${r.path}`)}" />`)
+          .join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${esc(`${surface.origin}/${surface.defaultLocale}${r.path}`)}" />`;
+        return `  <url><loc>${esc(`${surface.origin}/${locale}${r.path}`)}</loc>${alternates}<changefreq>${r.changefreq}</changefreq><priority>${r.priority}</priority></url>`;
+      }),
+    );
+    const egXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset ${SITEMAP_NS}>\n${egUrls.join("\n")}\n</urlset>`;
+    return new NextResponse(egXml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+  }
   const urls = locales.flatMap((locale) =>
     rows.map(
       (r) => `  <url><loc>${esc(localizedUrl(locale, r.path))}</loc>${hreflangLinks(r.path)}<changefreq>${r.changefreq}</changefreq><priority>${r.priority}</priority></url>`,

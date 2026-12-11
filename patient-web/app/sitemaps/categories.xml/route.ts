@@ -1,6 +1,7 @@
 import { locales, type Locale } from "@/lib/i18n";
 import { escXml, hreflangLinksPerLocale, localizedUrl } from "@/lib/seo";
-import { sitemapFeed, sitemapRoute, urlsetResponse } from "@/lib/sitemap";
+import { discoveryMarketForRequest, sitemapFeed, sitemapRoute, urlsetResponse } from "@/lib/sitemap";
+import { seoMarketSurface } from "@/lib/seo-market";
 
 // Dynamic: the feeds are cached in the Next data cache instead (a build without the backend must not fail).
 export const dynamic = "force-dynamic";
@@ -17,9 +18,14 @@ type CategoryTree = { categories?: CategoryNode[] };
  * alternate at a URL that is not that locale's canonical category page. A node the backend cannot
  * map to an Arabic name claims only its own locale: absent data, absent claim.
  */
-export function GET() {
+export function GET(req?: Request) {
+  const market = discoveryMarketForRequest(req);
+  if (typeof market !== "string") return market;
   return sitemapRoute(async () => {
-    const trees = await Promise.all(locales.map(async (locale: Locale) => ({ locale, tree: await sitemapFeed<CategoryTree>(`/public/categories/${locale}`) })));
+    // EG-9: Egypt reads its own ar/en category trees (backend counts only
+    // Egypt-offered products); Saudi reads the shipped six.
+    const marketLocales: readonly Locale[] = market === "SA" ? locales : seoMarketSurface(market)!.locales;
+    const trees = await Promise.all(marketLocales.map(async (locale: Locale) => ({ locale, tree: await sitemapFeed<CategoryTree>(`/public/categories/${locale}`, 21600, market) })));
     // identity (Arabic category [+ Arabic sub]) -> the path of that category in each locale that names it
     const groups = new Map<string, { paths: Partial<Record<Locale, string>>; changefreq: string; priority: string }>();
     const add = (key: string, locale: Locale, path: string, changefreq: string, priority: string) => {
@@ -42,11 +48,15 @@ export function GET() {
       }
     }
     const urls: string[] = [];
+    const surface = market === "SA" ? null : seoMarketSurface(market);
     for (const group of groups.values()) {
-      const alternates = hreflangLinksPerLocale((l) => group.paths[l] ?? null);
-      for (const locale of locales) {
+      const alternates = surface
+        ? surface.locales.filter((l) => group.paths[l]).map((l) => `<xhtml:link rel="alternate" hreflang="${surface.hreflangTags[l] ?? l}" href="${escXml(`${surface.origin}/${l}${group.paths[l]}`)}" />`).join("")
+          + (group.paths[surface.defaultLocale] ? `<xhtml:link rel="alternate" hreflang="x-default" href="${escXml(`${surface.origin}/${surface.defaultLocale}${group.paths[surface.defaultLocale]}`)}" />` : "")
+        : hreflangLinksPerLocale((l) => group.paths[l] ?? null);
+      for (const locale of marketLocales) {
         const path = group.paths[locale];
-        if (path) urls.push(`  <url><loc>${escXml(localizedUrl(locale, path))}</loc>${alternates}<changefreq>${group.changefreq}</changefreq><priority>${group.priority}</priority></url>`);
+        if (path) urls.push(`  <url><loc>${escXml(surface ? `${surface.origin}/${locale}${path}` : localizedUrl(locale, path))}</loc>${alternates}<changefreq>${group.changefreq}</changefreq><priority>${group.priority}</priority></url>`);
       }
     }
     return urlsetResponse(urls);
