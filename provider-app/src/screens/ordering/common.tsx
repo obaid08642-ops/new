@@ -5,6 +5,7 @@ import { NBtn } from '../../components/ui';
 import { SP, R, FS, FW } from '../../constants';
 import type { ServiceKind } from '../../api/ordering';
 import { kindOfRoles, orderingErrorMessage } from './logic';
+import { currencyLabel } from '../../api/market';
 
 export interface OrderingScreenProps {
   kind?: ServiceKind;
@@ -77,4 +78,4 @@ export function LoadState({ loading, error, onRetry, children }: { loading: bool
   return <>{children}</>;
 }
 
-export const fmtMoney = (n: number, ar: boolean) => `${n.toLocaleString(ar ? 'ar-SA' : 'en-US', { maximumFractionDigits: 2 })} ${ar ? 'ر.س' : 'SAR'}`;
+export const fmtMoney = (n: number, ar: boolean) => `${n.toLocaleString(ar ? 'ar-SA' : 'en-US', { maximumFractionDigits: 2 })} ${currencyLabel(ar)}`;

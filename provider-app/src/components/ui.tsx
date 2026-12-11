@@ -3,6 +3,7 @@
  * RTL · Dark/Light · Accessible · Animated
  */
 import React, { useRef, useEffect, useState, ReactNode } from 'react';
+import { currentMarketView } from '../api/market';
 import {
  View, Text, TextInput, type TextInputInstance, TouchableOpacity, ScrollView,
  StyleSheet, Animated, Modal, ActivityIndicator, Image,
@@ -244,7 +245,7 @@ export function NPhoneInput({ value, onChange, error, label, required, innerRef,
           <View style={[s.inputWrap, { flexDirection:isRTL?'row-reverse':'row', backgroundColor:theme.inputBg,
             borderColor:error?theme.borderErr:focused?theme.borderFocus:theme.border, minHeight:52, paddingVertical:0 }]}>
             <View style={[s.phonePrefix, { borderRightWidth:isRTL?0:1, borderLeftWidth:isRTL?1:0, borderColor:theme.border }]}>
-              <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.semi }}> +966</Text>
+              <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.semi }}>{currentMarketView().phone_dial}</Text>
             </View>
             <TextInput testID={testID} ref={inputRef} value={value} onChangeText={onChange} placeholder={tt('phx.b556866c')}
               placeholderTextColor={theme.textHint} keyboardType="phone-pad" maxLength={10}

@@ -3,6 +3,8 @@
  * [{ medicine_id?, medicine_name_ar/en, dose, duration_days, instructions }] without item ids.
  * The patient screen needs stable ids and display fields, and the reminder payload POST /health/reminders accepts.
  */
+import { config } from '../core/config/ConfigManager';
+
 export interface MedicationView {
   id: string;
   medicine_id?: string;
@@ -46,7 +48,7 @@ export function dosingTimes(instruction: string): string[] {
 }
 
 function deviceTimeZone(): string {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Riyadh'; } catch { return 'Asia/Riyadh'; }
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || config.defaultTimezone; } catch { return config.defaultTimezone; }
 }
 
 /** POST /health/reminders body for one prescribed medicine (server requires name, dose, times and an IANA time zone). */

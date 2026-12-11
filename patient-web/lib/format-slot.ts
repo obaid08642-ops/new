@@ -3,7 +3,9 @@
  * (lib/market getMarketConfig), passed by the server component that renders the card; the launch
  * market stays the default so an un-wired caller renders exactly what it rendered before.
  */
-const TIME_ZONE = "Asia/Riyadh";
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+
+const TIME_ZONE = SA_MARKET_DEFAULTS.timezone;
 
 function dayNumber(date: Date, timeZone: string): number {
   const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date).split("-").map(Number);

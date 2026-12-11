@@ -6,6 +6,8 @@
  * number — the caller passes it from the fetched market config (`currentEmergencyNumbers().ambulance`); without
  * one, the launch market's 997 stands.
  */
+import { currentEmergencyNumbers, SA_MARKET_VIEW } from '../../core/config/market';
+
 export type WindowStatus = 'upcoming' | 'active' | 'follow_up' | 'closed';
 
 export interface ThreadPermissions {
@@ -21,14 +23,15 @@ export interface ThreadPermissions {
   followUp: { doctorId?: string; doctorUserId?: string; specialty?: string } | null;
 }
 
-export const DEFAULT_EMERGENCY_LINE = '997';
+/** The launch market's ambulance number; the fallback in effect is the resolved market's (below). */
+export const DEFAULT_EMERGENCY_LINE = SA_MARKET_VIEW.emergency_numbers.ambulance;
 const STATUSES: readonly WindowStatus[] = ['upcoming', 'active', 'follow_up', 'closed'];
 
 const asObject = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Reads the answer (bare or wrapped in `data`); null when it is not a permissions answer, so the caller keeps its own rules. */
-export function parseThreadPermissions(raw: unknown, fallbackLine: string = DEFAULT_EMERGENCY_LINE): ThreadPermissions | null {
+export function parseThreadPermissions(raw: unknown, fallbackLine: string = currentEmergencyNumbers().ambulance): ThreadPermissions | null {
   const root = asObject(raw);
   const o = asObject(root?.data) ?? root;
   if (!o || typeof o.can_chat !== 'boolean') return null;
@@ -36,7 +39,7 @@ export function parseThreadPermissions(raw: unknown, fallbackLine: string = DEFA
   if (!status) return null;
   const line = str(o.emergency_line);
   // Only a plain phone number may stand in for the line; a malformed fallback keeps the launch number.
-  const fallback = /^\d{2,6}$/.test(fallbackLine) ? fallbackLine : DEFAULT_EMERGENCY_LINE;
+  const fallback = /^\d{2,6}$/.test(fallbackLine) ? fallbackLine : currentEmergencyNumbers().ambulance;
   const fu = asObject(o.book_follow_up);
   const hours = typeof o.remaining_hours === 'number' && Number.isFinite(o.remaining_hours) ? Math.max(0, o.remaining_hours) : undefined;
   return {

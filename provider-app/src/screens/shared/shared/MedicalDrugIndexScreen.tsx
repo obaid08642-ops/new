@@ -37,6 +37,7 @@ import { timedFetch } from '../../../api/timedFetch';
 import { announceScan } from '../../../components/ScanStatusBadge';
 import { scanStateOfRequestError, scanOfStored } from '../../../utils/scanRegistry';
 import { scanStateOfUpload } from '../../../utils/scanStatus';
+import { currencyLabel } from '../../../api/market';
 
 export function MedicalDrugIndexScreen({ onBack }: { onBack: () => void }) {
  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
@@ -75,7 +76,7 @@ export function MedicalDrugIndexScreen({ onBack }: { onBack: () => void }) {
    { key: 'strength', ar: 'التركيز', en: 'Strength', cur: (d, s) => d.strength ?? s.strength },
    { key: 'package_size', ar: 'حجم العبوة', en: 'Package size', cur: (d, s) => d.package_size ?? s.package_size },
    { key: 'barcode', ar: 'الباركود', en: 'Barcode', cur: (d) => d.barcode },
-   { key: 'price', ar: 'السعر (ر.س)', en: 'Price (SAR)', numeric: true, cur: (d, s) => d.price ?? s.price },
+   { key: 'price', ar: `السعر (${currencyLabel(true)})`, en: `Price (${currencyLabel(false)})`, numeric: true, cur: (d, s) => d.price ?? s.price },
    { key: 'description_ar', ar: 'الوصف', en: 'Description', multi: true, cur: (d) => d.description_ar ?? d.description_en },
    { key: 'indications_ar', ar: 'دواعي الاستعمال', en: 'Indications', multi: true, cur: (d) => d.indications_ar ?? d.indications_en },
    { key: 'dosage_ar', ar: 'الجرعة وطريقة الاستخدام', en: 'Dosage & usage', multi: true, cur: (d) => d.dosage_ar ?? d.dosage_en },

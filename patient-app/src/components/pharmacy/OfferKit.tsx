@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, Text, View } from 'reac
 import { Card, FIcon, StatusChip } from '../../../../packages/ui-native/src';
 import { Glyph, PHARMACY_TONE } from './PharmacyKit';
 import { step as scale, tint, useScreenUi } from '../screen/ScreenKit';
+import { config } from '../../core/config/ConfigManager';
 import { offerName, secondsLeft, type OfferView, type OfferTotals, type QuoteLine } from '../../utils/pharmacyOffers';
 
 /**
@@ -83,10 +84,16 @@ export function Notice({ tone, text, actionLabel, onAction }: { tone: 'danger' |
   );
 }
 
-/** An amount in the language's own format with the currency the server sent (the app's own "ر.س" for SAR). */
+/** The label for a server-sent currency: the app's own "ر.س" only for SAR; a missing currency is the resolved market's, never assumed Saudi. */
+export function currencyLabel(currency: string | null | undefined, k: (key: string) => string): string {
+  const code = currency || config.defaultCurrency;
+  return code === 'SAR' ? k('pharmacy.currency') : code;
+}
+
+/** An amount in the language's own format with the currency the server sent. */
 export function Money({ amount, currency, size = 'h3', unit = 'meta' }: { amount: number; currency: string | null; size?: 'h3' | 'h4' | 'bodyStrong' | 'small'; unit?: 'meta' | 'tag' | 'caption' }) {
   const { t, c, k, money, flow } = useScreenUi();
-  const symbol = !currency || currency === 'SAR' ? k('pharmacy.currency') : currency;
+  const symbol = currencyLabel(currency, k);
   return (
     <Text style={{ ...scale(t, size), color: c.text.primary, ...flow }}>
       {money(amount)} <Text style={{ ...scale(t, unit, 'regular') }}>{symbol}</Text>
@@ -119,7 +126,7 @@ function LineRows({ offer }: { offer: OfferView }) {
           </View>
           {l.available && l.unitPrice !== null ? (
             <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>
-              {k('pharmacy.offers.unitPrice', { price: `${money(l.unitPrice)} ${!offer.totals.currency || offer.totals.currency === 'SAR' ? k('pharmacy.currency') : offer.totals.currency}` })}
+              {k('pharmacy.offers.unitPrice', { price: `${money(l.unitPrice)} ${currencyLabel(offer.totals.currency, k)}` })}
             </Text>
           ) : null}
           {l.alternative ? <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.alternative', { name: l.alternative })}</Text> : null}
@@ -217,7 +224,7 @@ export function PharmacyOfferCard({ offer, now, best, selected, busy, onPick }: 
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ ...scale(t, 'micro', 'regular'), color: c.text.secondary, ...flow }}>{hasFee ? k('pharmacy.offers.totalWithDelivery') : k('pharmacy.offers.total')}</Text>
           {total !== null ? <Money amount={total} currency={offer.totals.currency} /> : <Text style={{ ...scale(t, 'small'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.noTotal')}</Text>}
-          {hasFee ? <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.deliveryFee', { price: `${num(fee as number, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${!offer.totals.currency || offer.totals.currency === 'SAR' ? k('pharmacy.currency') : offer.totals.currency}` })}</Text> : null}
+          {hasFee ? <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.deliveryFee', { price: `${num(fee as number, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyLabel(offer.totals.currency, k)}` })}</Text> : null}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -253,7 +260,7 @@ export function QuoteLines({ lines, currency }: { lines: QuoteLine[]; currency: 
           {l.action === 'unavailable' ? (
             <Text style={{ ...scale(t, 'meta', 'bold'), color: c.status.danger.fg }}>{k('pharmacy.offers.lineUnavailable')}</Text>
           ) : l.unitPrice !== null ? (
-            <Text style={{ ...scale(t, 'meta', 'medium'), color: c.text.secondary }}>{k('pharmacy.offers.unitPrice', { price: `${money(l.unitPrice)} ${!currency || currency === 'SAR' ? k('pharmacy.currency') : currency}` })}</Text>
+            <Text style={{ ...scale(t, 'meta', 'medium'), color: c.text.secondary }}>{k('pharmacy.offers.unitPrice', { price: `${money(l.unitPrice)} ${currencyLabel(currency, k)}` })}</Text>
           ) : null}
         </View>
       ))}
