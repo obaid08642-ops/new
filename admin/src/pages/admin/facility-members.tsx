@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import {
@@ -42,7 +43,7 @@ export default function FacilityMembersPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">دعوات المنشآت وأعضاؤها</h1>
+      <Head><title>دعوات المنشآت وأعضاؤها | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">دعوات المنشآت وأعضاؤها</h1>
       <p className="text-sm opacity-70 mb-4">من دُعي إلى أي منشأة، وحالة الدعوة، ومن هم الأعضاء المرتبطون بكل منشأة. يمكن سحب دعوة قيد الانتظار أو إنهاء ارتباط عضو.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="القسم">
         <button onClick={() => setTab('invitations')} aria-pressed={tab === 'invitations'} className={`px-3 py-1 ${tab === 'invitations' ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>الدعوات</button>

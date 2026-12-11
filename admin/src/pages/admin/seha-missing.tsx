@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { SEHA_WINDOWS, readSehaMissing, waitingDays, type SehaMissingResult } from '@/lib/seha-missing';
@@ -16,7 +17,7 @@ export default function SehaMissingPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">تقارير طبية بلا رقم صحة</h1>
+      <Head><title>تقارير طبية بلا رقم صحة | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">تقارير طبية بلا رقم صحة</h1>
       <p className="text-sm opacity-70 mb-4">إجازات مرضية صدرت ولم يُسجَّل لها رقم في منصة صحة بعد المدة المختارة. تواصل مع الطبيب من صفحة تدقيق المزودين.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="المدة بالأيام">
         {SEHA_WINDOWS.map((w) => (

@@ -38,7 +38,8 @@ const openDetail = async () => { await act(async () => { root.render(<PriceRevie
 describe('admin Price reviews page', () => {
   it('lists the open reviews with the pharmacy, both prices and the % above', async () => {
     await act(async () => { root.render(<PriceReviewsPage />); }); await flush();
-    expect(calls[0].path).toContain('/admin/admin/pharmacy/price-reviews?status=open');
+    // FP-A-43: the offer-reviews section is a child, so its effect (and call) runs before the parent queue's — find the main queue call, don't assume calls[0].
+    expect(calls.some((c) => c.path.includes('/admin/admin/pharmacy/price-reviews?status=open&page=1&limit=25'))).toBe(true);
     expect(text()).toContain('صيدلية النور');
     expect(text()).toContain('بنادول');
     expect(text()).toContain('10.00 ر.س');
