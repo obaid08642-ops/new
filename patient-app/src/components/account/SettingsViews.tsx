@@ -172,10 +172,10 @@ export function LanguageSettingsView() {
 
 interface SessionRow { id: string; device?: string; location?: string; time?: string; current?: boolean }
 
-/** `/settings/security`: biometric and two-step switches, change password, and the active sessions (sign one out). */
+/** `/settings/security`: biometric switch, change password, and the active sessions (sign one out). No patient two-factor switch: owner decision 2026-12-11 removed the former fake one (persisted, read by no auth path). */
 export function SecuritySettingsView() {
   const { k, theme, t, c, flow } = useScreenUi();
-  const { flags, toggle, failed } = useFlags('/users/me/security-settings', { biometric: true, two_factor: false }, 'settings:security');
+  const { flags, toggle, failed } = useFlags('/users/me/security-settings', { biometric: true }, 'settings:security');
   const sessions = useRemote(async () => rowsOf<SessionRow>(await apiFetch('/users/me/sessions')), [], 'settings:sessions');
   const [list, setList] = useState<SessionRow[]>([]);
   useEffect(() => {
@@ -248,7 +248,6 @@ export function SecuritySettingsView() {
       <Section title={k('set.security.signIn')}>
         <Panel testID="security-flags">
           <ToggleRow label={k('set.security.biometric')} hint={k('set.security.biometricHint')} value={flags.biometric !== false} onChange={(v) => void toggle('biometric', v)} testID="security-biometric" />
-          <ToggleRow label={k('set.security.twoFactor')} hint={k('set.security.twoFactorHint')} value={flags.two_factor === true} onChange={(v) => void toggle('two_factor', v)} testID="security-two-factor" />
           <Row icon="key" tone="amber" title={k('set.security.password')} subtitle={k('set.security.passwordHint')} onPress={() => { setSaved(false); setPasswordOpen(true); }} last testID="security-password" />
         </Panel>
       </Section>

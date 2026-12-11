@@ -54,10 +54,16 @@ export class NotificationsService {
     const all = { push: true, email: true };
     if (!n.user_id || n.type === NotificationType.EMERGENCY || n.priority === NotificationPriority.CRITICAL) return all;
     let settings: any = null;
+    let privacy: any = null;
     try {
-      const profile: any = await this.model.db.collection('patient_profiles').findOne({ user_id: n.user_id }, { projection: { notification_settings: 1 } });
+      const profile: any = await this.model.db.collection('patient_profiles').findOne({ user_id: n.user_id }, { projection: { notification_settings: 1, privacy_settings: 1 } });
       settings = profile?.notification_settings || null;
+      privacy = profile?.privacy_settings || null;
     } catch { return all; }
+    // Owner decision 2026-12-11 (audit5 F-12): the privacy marketing switch is real
+    // consent, opt-in — PROMO push/email only reach a patient who turned it on,
+    // whatever the notification switches say. The in-app list is unaffected.
+    if (n.type === NotificationType.PROMO && privacy?.marketing !== true) return { push: false, email: false };
     if (!settings) return all;
     const category = String(n.title_key || '').startsWith('notif.chat_') ? 'chat' : NOTIFICATION_CATEGORY[String(n.type)] ?? null;
     if (category && settings.categories?.[category] === false) return { push: false, email: false };

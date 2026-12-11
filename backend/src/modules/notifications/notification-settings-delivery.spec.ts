@@ -3,9 +3,9 @@
 import { NotificationsService } from './notifications.service';
 import { NotificationPriority, NotificationType } from '../../common/enums';
 
-const svcWith = (settings: any) => {
+const svcWith = (settings: any, privacy?: any) => {
   const svc: any = Object.create(NotificationsService.prototype);
-  svc.model = { db: { collection: () => ({ findOne: async () => (settings ? { notification_settings: settings } : null) }) } };
+  svc.model = { db: { collection: () => ({ findOne: async () => (settings || privacy ? { notification_settings: settings, privacy_settings: privacy } : null) }) } };
   return svc;
 };
 
@@ -14,7 +14,7 @@ describe('the switches of Settings > Notifications decide push and email (batch-
     const s = { channels: { push: true, email: false, sms: false }, categories: { orders: false, appointments: true, health: true, chat: false, account: true, marketing: false } };
     expect(await svcWith(s).deliveryPrefs({ user_id: 'u1', type: NotificationType.ORDER })).toEqual({ push: false, email: false });
     expect(await svcWith(s).deliveryPrefs({ user_id: 'u1', type: NotificationType.APPOINTMENT })).toEqual({ push: true, email: false });
-    expect(await svcWith(s).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: false, email: false });
+    expect(await svcWith(s, { marketing: true }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: false, email: false });
     expect(await svcWith(s).deliveryPrefs({ user_id: 'u1', type: NotificationType.INFO, title_key: 'notif.chat_doctor.title' })).toEqual({ push: false, email: false });
   });
 
@@ -40,9 +40,26 @@ describe('the flat switches (#1819) also decide delivery', () => {
   it('the Offers switch stops PROMO pushes only (audit5 F-11)', async () => {
     const off = { push: false, email: false };
     expect(await svcWith({ ...base, preferences: { offers: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
-    expect(await svcWith({ ...base, preferences: { offers: true } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
-    expect(await svcWith({ ...base, preferences: {} }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
+    expect(await svcWith({ ...base, preferences: { offers: true } }, { marketing: true }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
+    expect(await svcWith({ ...base, preferences: {} }, { marketing: true }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
     expect(await svcWith({ ...base, preferences: { offers: false } }).deliveryPrefs({ user_id: 'u1', type: NotificationType.ORDER })).toEqual({ push: true, email: true });
+  });
+});
+
+describe('the privacy marketing consent gates PROMO delivery (owner decision 2026-12-11, audit5 F-12)', () => {
+  const base = { channels: { push: true, email: true }, categories: {}, preferences: { offers: true } };
+  it('PROMO push/email reach only a patient who opted in; everything else is untouched', async () => {
+    const off = { push: false, email: false };
+    // No consent record at all, consent off, and a legacy record without marketing: all stop PROMO.
+    expect(await svcWith(base).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
+    expect(await svcWith(base, { marketing: false }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
+    expect(await svcWith(base, { location: true, analytics: true }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
+    expect(await svcWith(null, { marketing: false }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual(off);
+    // Consent on: PROMO goes out (notification switches still apply on top).
+    expect(await svcWith(base, { marketing: true }).deliveryPrefs({ user_id: 'u1', type: NotificationType.PROMO })).toEqual({ push: true, email: true });
+    // Non-marketing mail is never gated by marketing consent.
+    expect(await svcWith(base, { marketing: false }).deliveryPrefs({ user_id: 'u1', type: NotificationType.ORDER })).toEqual({ push: true, email: true });
+    expect(await svcWith(base, { marketing: false }).deliveryPrefs({ user_id: 'u1', type: NotificationType.EMERGENCY })).toEqual({ push: true, email: true });
   });
 });
 

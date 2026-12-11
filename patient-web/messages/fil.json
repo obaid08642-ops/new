@@ -4932,16 +4932,8 @@
     "tabDelete": "Burahin ang account",
     "privacyIntro": "Piliin kung ano ang ibabahagi mo. Nase-save ang bawat pagbabago sa sandaling baguhin mo ang switch.",
     "pv": {
-      "location": "Pagbabahagi ng lokasyon",
-      "locationSub": "Para mahanap ang mga kalapit na provider",
-      "analytics": "Pagsusuri ng paggamit",
-      "analyticsSub": "Tulungan kaming pagbutihin ang app",
-      "shareData": "Pagbabahagi ng datos pangkalusugan",
-      "shareDataSub": "Magbahagi ng anonymized na datos para sa pananaliksik",
       "marketing": "Pakikipag-ugnayang pang-marketing",
-      "marketingSub": "Tumanggap ng mga alok na angkop sa iyo",
-      "thirdParty": "Pagbabahagi sa ikatlong partido",
-      "thirdPartySub": "Mga katuwang sa insurance at botika"
+      "marketingSub": "Tumanggap ng mga alok na angkop sa iyo"
     },
     "storageTitle": "Imbakan ng datos",
     "storageEmpty": "Wala pang detalye ng imbakan.",
@@ -4967,8 +4959,6 @@
     "securityTitle": "Seguridad",
     "biometric": "Biometric na pag-sign in",
     "biometricSub": "Pag-sign in gamit ang fingerprint o mukha sa mga sinusuportahang device",
-    "twoFactor": "Two-factor na beripikasyon",
-    "twoFactorSub": "Karagdagang antas ng beripikasyon para sa iyong account",
     "enabled": "Naka-on",
     "disabled": "Naka-off",
     "securityNote": "Ipinapakita rito ang kasalukuyang estado ng iyong mga setting sa seguridad. Hindi ito mababago sa pahinang ito.",
