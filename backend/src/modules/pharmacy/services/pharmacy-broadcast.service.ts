@@ -109,10 +109,25 @@ export class PharmacyBroadcastService {
       attachments: (Array.isArray(order?.prescription_attachments) ? order.prescription_attachments : [])
         .filter((a: any) => a && a.uri && (a.type === 'image' || a.type === 'pdf'))
         .map((a: any) => ({ type: a.type, uri: a.uri })),
+      // Order-detail deepening (owner 2026-12-11): the pharmacy prices from the Rx/photo BEFORE
+      // accepting, so the line carries strength/form/regimen and the order says whether a
+      // prescription or a manual photo backs it (entered lines are allowed only then, offer service).
+      has_prescription: !!order?.prescription_id || (Array.isArray(order?.prescription_attachments) && order.prescription_attachments.some((a: any) => a && a.uri)),
+      manual_request: order?.manual_request && (order.manual_request.name || order.manual_request.photo_uri) ? {
+        name: order.manual_request.name || null,
+        details: order.manual_request.details || null,
+        qty: Number(order.manual_request.qty || 1),
+        photo_uri: typeof order.manual_request.photo_uri === 'string' && order.manual_request.photo_uri ? order.manual_request.photo_uri : null,
+      } : null,
       items: (order?.items || []).map((item: any) => ({
         order_item_id: item.id,
         name_ar: item.name_ar || item.raw_name || null,
         name_en: item.name_en || null,
+        generic_name: item.generic_name || null,
+        dosage: item.dosage || null,
+        form: item.form || null,
+        frequency: item.frequency || null,
+        duration: item.duration || null,
         qty_requested: Number(item.qty || 0),
         matched_sku: item.matched_sku || null,
         // Needs-review issue 541: the patient's line note reaches the pharmacy that prices it.

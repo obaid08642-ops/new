@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { confirmBlocker, confirmBlockerText } from '../../utils/confirmBlocker';
+import { paymentView, radiologyLines } from '../../utils/orderDetail';
 import { MyContractRow } from '../../components/MyContract';
 import { NotificationsCenterScreen } from '../shared/RealScreens';
 import { BookingChatScreen } from '../shared/BookingChatScreen';
@@ -107,6 +108,9 @@ interface RadiologyInboxOrder {
   patient_name?: string;
   scan_name_ar?: string;
   scan_name_en?: string;
+  items?: any[];
+  payment_method?: string;
+  insurance_provider?: string;
   total?: number;
   scheduled_at?: string;
   preparation_confirmed?: boolean;
@@ -154,7 +158,7 @@ function RadiologyInboxList({ orders, loading, emptyTitle, onOpen }: { orders: R
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
                 <IBg name="scan" size={16} color={tokens.mintDeep} bg={withAlpha(tokens.mintDeep, 0.12)} />
-                <View><Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{order.patient_name || '—'}</Text><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{order.scan_name_ar || order.scan_name_en || tt('radiology.scanFallback')}</Text></View>
+                <View><Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{order.patient_name || '—'}</Text><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{(AR ? order.scan_name_ar : order.scan_name_en) || order.scan_name_ar || order.scan_name_en || tt('radiology.scanFallback')}{radiologyLines(order)[0]?.modality ? ` · ${tt('odetail.modality')}: ${radiologyLines(order)[0].modality}` : ''}{radiologyLines(order)[0]?.bodyPart ? ` · ${radiologyLines(order)[0].bodyPart}` : ''} · {paymentView(order).kind === 'insurance' ? tt('odetail.insurance') : paymentView(order).kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}</Text></View>
               </View>
               <NBadge label={AR ? meta.ar : meta.en} style={{ backgroundColor: meta.color + '22' }} labelStyle={{ color: meta.color }} size="xs" />
             </View>
@@ -343,8 +347,40 @@ function OrderDetailScreen({ order, onBack, onNav }: { order: any; onBack: () =>
         </View>
         <View style={{ backgroundColor: theme.surface2, borderRadius: R.md, padding: SP.md }}>
           <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{tt('raddash.e95dc17a')} {currentOrder.scheduled_at ? fmtDateTime(currentOrder.scheduled_at, AR) : '—'}</Text>
-          <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 4 }}>{tt('raddash.4fc36f32')} {currentOrder.payment_method || 'cash'} | {currentOrder.total || 0} {tt('raddash.91d5796f')}</Text>
+          {(() => { const pay = paymentView(currentOrder); return (
+            <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 4 }}>
+              {tt('odetail.payment')}: {pay.kind === 'insurance'
+                ? `${tt('odetail.insurance')}${pay.insuranceProvider ? ` · ${pay.insuranceProvider}` : ''}${pay.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${pay.insuranceMemberId}` : ''}`
+                : pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
+              {currentOrder.copay != null && Number(currentOrder.copay) > 0 ? ` · ${currentOrder.copay}` : ''} | {currentOrder.total || 0} {tt('raddash.91d5796f')}
+            </Text> ); })()}
+          {!!currentOrder.patient_phone && <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 4 }}>{tt('odetail.phone')}: {currentOrder.patient_phone}</Text>}
+          {!!currentOrder.notes && <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: 4 }}>{tt('odetail.notes')}: {currentOrder.notes}</Text>}
         </View>
+      </NCard>
+
+      {/* Order-detail deepening (owner 2026-12-11): the exam types the centre prepares for. */}
+      <NSecHeader title={tt('odetail.exams')} />
+      <NCard style={{ marginBottom: SP.lg }}>
+        {radiologyLines(currentOrder).map((line) => {
+          const meta = [
+            line.modality ? `${tt('odetail.modality')}: ${line.modality}` : null,
+            line.bodyPart ? `${tt('odetail.bodyPart')}: ${line.bodyPart}` : null,
+            line.shortCode || null,
+            line.contrastRequired === true ? tt('odetail.contrastYes') : line.contrastRequired === false ? tt('odetail.contrastNo') : null,
+            line.fasting ? `${tt('odetail.fasting')}${line.fastingHours ? ` ${line.fastingHours}${tt('odetail.hours')}` : ''}` : null,
+            line.durationMinutes != null ? `${tt('odetail.duration')}: ${line.durationMinutes} ${tt('odetail.minutes')}` : null,
+            line.price != null ? `${line.price}` : null,
+          ].filter(Boolean).join(' · ');
+          const prep = AR ? line.preparationAr : line.preparationEn;
+          return (
+            <View key={line.key} style={{ paddingVertical: SP.sm, borderBottomWidth: 1, borderColor: theme.border }}>
+              <Text style={{ fontSize: FS.md, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{(AR ? line.nameAr : line.nameEn) || line.nameAr || line.nameEn || '—'}</Text>
+              {!!meta && <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{meta}</Text>}
+              {!!prep && <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.preparation')}: {prep}</Text>}
+            </View>
+          );
+        })}
       </NCard>
 
       {/* Safety Questionnaire — PILLAR 3 */}

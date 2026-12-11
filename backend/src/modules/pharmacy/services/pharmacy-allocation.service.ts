@@ -136,14 +136,61 @@ export class PharmacyAllocationService {
   async detail(user: any, id: string): Promise<any> {
     const a = await this.allocs.findOne({ id }, { _id: 0, __v: 0 }).lean();
     if (!a) throw new NotFoundException('allocation_not_found');
-    if (user.role === 'provider' && a.pharmacy_account_id !== user.id) throw new ForbiddenException('not_yours');
-    const order: any = await this.orders.findOne({ id: a.order_id }, { _id: 0, __v: 0, patient_account_id: 0 }).lean();
+    // Role scope (#3038): the caller is a pharmacy (or admin); another pharmacy never reads this
+    // allocation. The old check compared against the legacy 'provider' role only, so a pharmacy
+    // token for a different pharmacy passed it.
+    if (user.role !== 'admin' && a.pharmacy_account_id !== user.id) throw new ForbiddenException('not_yours');
+    const raw: any = await this.orders.findOne({ id: a.order_id }, { _id: 0, __v: 0 }).lean();
     // Master spec: patient contact is revealed to the pharmacy ONLY after the patient selected this offer.
+    // (The projection used to drop patient_account_id before this lookup, so contact was always null.)
+    const selected = !!raw && raw.selected_allocation_id === a.id && raw.selected_offer_id === a.offer_id;
     let patient_contact: any = null;
-    if (order && order.selected_allocation_id === a.id && order.selected_offer_id === a.offer_id) {
-      const patient: any = await this.orders.db.collection('users').findOne({ id: order.patient_account_id });
+    if (selected && raw.patient_account_id) {
+      const patient: any = await this.orders.db.collection('users').findOne({ id: raw.patient_account_id });
       if (patient) patient_contact = { name: patient.full_name || patient.name || null, phone: patient.phone || null };
     }
+    // Order-detail deepening (owner 2026-12-11): a purpose-built view — everything the pharmacy
+    // needs to dispense (lines with strength/form, Rx/photo attachments, notes, payment/insurance,
+    // delivery) and nothing else. The raw order also carried the split decision naming other
+    // pharmacies, attribution, refund-acceptance and idempotency keys; none of that is the
+    // pharmacy's business. Exact address follows the contact rule (selected offer only).
+    const ins = raw?.insurance_details || null;
+    const order = raw ? {
+      id: raw.id,
+      status: raw.status,
+      items: Array.isArray(raw.items) ? raw.items : [],
+      has_prescription: !!raw.prescription_id || (Array.isArray(raw.prescription_attachments) && raw.prescription_attachments.some((x: any) => x && x.uri)),
+      prescription_attachments: (Array.isArray(raw.prescription_attachments) ? raw.prescription_attachments : [])
+        .filter((x: any) => x && x.uri && (x.type === 'image' || x.type === 'pdf'))
+        .map((x: any) => ({ type: x.type, uri: x.uri })),
+      manual_request: raw.manual_request || null,
+      patient_notes: typeof raw.patient_notes === 'string' && raw.patient_notes.trim() ? raw.patient_notes : null,
+      payment_method: raw.payment_method || null,
+      payment_status: raw.payment_status || null,
+      coverage_mode: raw.coverage_mode || raw.payment_mode || null,
+      insurance_details: ins ? {
+        company_name_ar: ins.company_name_ar || null,
+        company_name_en: ins.company_name_en || null,
+        category: ins.category || ins.tier || ins.network || null,
+        policy_number: ins.policyNumber || ins.policy_number || null,
+        member_id: ins.memberId || ins.member_id || null,
+      } : null,
+      insurance_decision: raw.insurance_decision || null,
+      insurance_status: raw.insurance_status || null,
+      copay: raw.copay ?? null,
+      delivery: raw.delivery || null,
+      fulfillment: raw.fulfillment || null,
+      delivery_address: selected ? (raw.delivery_address || null) : null,
+      approx_area: raw.delivery_address?.district || raw.delivery_address?.city || null,
+      totals: raw.totals || null,
+      pricing_snapshot: raw.pricing_snapshot || null,
+      scheduled_at: raw.scheduled_at || null,
+      selected_allocation_id: raw.selected_allocation_id || null,
+      selected_offer_id: raw.selected_offer_id || null,
+      // the insurance-decision screens read the contact off the order; top level stays for the orders card
+      patient_contact,
+      createdAt: raw.createdAt || null,
+    } : null;
     return { ...a, order, patient_contact };
   }
 

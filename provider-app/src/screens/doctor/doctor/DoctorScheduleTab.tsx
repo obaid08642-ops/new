@@ -47,6 +47,7 @@ import { InboundMedicalReportsScreen } from './InboundMedicalReportsScreen';
 
 import { DoctorSettingsTab } from './DoctorSettingsTab';
 import { PatientFileScreen } from './PatientFileScreen';
+import { doctorAppointmentView, paymentView } from '../../../utils/orderDetail';
 
 // ════
 // ══════════════════════════════════════════════════════════════════════════════
@@ -72,14 +73,11 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  client.get('/provider/jobs/queue?status=active&kind=consultation')
  .then(res => {
  setLoadError(null);
+ // Order-detail deepening (owner 2026-12-11): cash vs insurance, age and complaint survive
+ // into the detail (the old mapping dropped them and the detail showed '—').
  setApts((res.data || []).map((x: any) => ({
- id: x.id,
- patient: x.patient_name || (tt('docsched.0f5f86ee')),
- time: x.scheduled_at ? new Date(x.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
- type: x.service_type || 'video',
+ ...doctorAppointmentView(x, tt('docsched.0f5f86ee')),
  status: x.domain_state === 'IN_PROGRESS' || x.universal_state === AppointmentStatus.IN_PROGRESS ? AppointmentStatus.IN_PROGRESS : 'confirmed',
- price: x.total ?? x.price ?? 0,
- raw: x
  })));
  })
  .catch(() => {
@@ -169,7 +167,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  <Text style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text,
  textAlign: AR ? 'right' : 'left' }}>{item.patient}</Text>
  <Text style={{ fontSize: FS.xs, color: theme.textSub }}>
- {item.type === 'video'?'':item.type==='clinic'?'':''} {item.price} {tt('docsched.a629499b')}
+ {item.price} {tt('docsched.a629499b')} · {paymentView(item).kind === 'insurance' ? `${tt('odetail.insurance')}${item.insurance_provider ? ` · ${item.insurance_provider}` : ''}` : paymentView(item).kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
  </Text>
  </View>
  <NBadge
