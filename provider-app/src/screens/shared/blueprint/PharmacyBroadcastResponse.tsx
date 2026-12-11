@@ -17,6 +17,7 @@ import {
 import { I, IBg } from '../../../components/icons';
 import { SP, R, FS, FW, C } from '../../../constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { paymentView } from '../../../utils/orderDetail';
 
 /**
  * A patient's private file on an order (a prescription attachment, the photo of a box): the API path is not a URL the
@@ -56,6 +57,23 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
   const orderId = broadcast?.order_id;
   const items = Array.isArray(broadcast?.items) ? broadcast.items : [];
   const attachments = Array.isArray((broadcast as any)?.attachments) ? (broadcast as any).attachments : [];
+  const payment = paymentView(broadcast);
+  // Order-detail deepening (owner 2026-12-11): lines the pharmacist enters after reading the
+  // Rx/photo, each priced like a normal line. The server accepts them only on Rx/photo orders.
+  const canEnterItems = attachments.length > 0 || broadcast?.has_prescription === true
+    || !!broadcast?.manual_request?.photo_uri || items.some((i: any) => i?.photo_uri);
+  const [entered, setEntered] = useState<any[]>([]);
+  const [enteredSeq, setEnteredSeq] = useState(0);
+  const searchEntered = async (key: string) => {
+    const row = entered.find((e) => e.key === key);
+    const term = String(row?.term || '').trim();
+    const isBarcode = /^\d{6,}$/.test(term);
+    if (!isBarcode && term.length < 2) { show(tt('pbr.08c1a05c'), 'error'); return; }
+    try {
+      const response = await client.get('/provider/inventory/search', { params: isBarcode ? { barcode: term, include_catalogue: 1 } : { q: term, include_catalogue: 1 } });
+      setEntered((prev) => prev.map((e) => (e.key === key ? { ...e, options: Array.isArray(response.data) ? response.data : [], searched: true } : e)));
+    } catch { show(tt('pbr.fe5d40ae'), 'error'); }
+  };
 
   const loadCatalog = useCallback(async () => {
     if (!orderId || !items.length) return;
@@ -96,7 +114,7 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
     }
   };
 
-  const offerItems = () => items.map((item: any) => {
+  const offerItems = () => [...items.map((item: any) => {
     const choice = choices[item.order_item_id] || { availability: 'unavailable' };
     const override = Number(choice.unit_price_override);
     return {
@@ -109,7 +127,18 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
       ...(choice.availability !== 'unavailable' && choice.medicine_id ? { medicine_id: choice.medicine_id } : {}),
       ...(Number.isFinite(override) && override > 0 ? { unit_price_override: override } : {}),
     };
-  });
+  }), ...entered.filter((e) => e.inventory_item_id || e.medicine_id).map((e, index) => {
+    const override = Number(e.unit_price_override);
+    return {
+      order_item_id: `entered:${index + 1}`,
+      entered: true,
+      availability: 'available',
+      qty_offered: Math.max(1, Math.min(99, Number(e.qty_offered) || 1)),
+      inventory_item_id: e.inventory_item_id,
+      ...(e.medicine_id ? { medicine_id: e.medicine_id } : {}),
+      ...(Number.isFinite(override) && override > 0 ? { unit_price_override: override } : {}),
+    };
+  })];
 
   const preview = async () => {
     if (!orderId) return;
@@ -161,7 +190,30 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NHeader title={tt('pbr.f24e6afa')} onBack={onBack} />
       <ScrollView contentContainerStyle={{ padding: SP.lg, paddingBottom: SP.xxl, gap: SP.md }}>
-        <NCard><Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('tpal.cba31840', { p1: String(orderId.slice(-6)) })}</Text><Text style={{ color: theme.textSub, marginTop: SP.xs }}>{tt('pbr.5646923d')}</Text></NCard>
+        <NCard>
+          <Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('tpal.cba31840', { p1: String(orderId.slice(-6)) })}</Text>
+          <Text style={{ color: theme.textSub, marginTop: SP.xs }}>{tt('pbr.5646923d')}</Text>
+          <Text style={{ color: theme.text, marginTop: SP.sm, textAlign: AR ? 'right' : 'left' }}>
+            {tt('odetail.payment')}: {payment.kind === 'insurance'
+              ? `${tt('odetail.insurance')}${payment.insuranceProvider ? ` · ${payment.insuranceProvider}` : ''}${payment.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${payment.insuranceMemberId}` : ''}`
+              : payment.kind === 'cod' ? tt('odetail.cod') : payment.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
+            {broadcast?.fulfillment_method ? ` · ${broadcast.fulfillment_method === 'pickup' ? tt('odetail.pickup') : tt('odetail.delivery')}` : ''}
+            {broadcast?.approx_area ? ` · ${tt('odetail.area')}: ${broadcast.approx_area}` : ''}
+          </Text>
+          {!!broadcast?.patient?.name && <Text style={{ color: theme.textSub, marginTop: SP.xs, textAlign: AR ? 'right' : 'left' }}>{broadcast.patient.name}</Text>}
+          {!!broadcast?.patient_notes && <Text style={{ color: theme.textSub, marginTop: SP.xs, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.patientNotes')}: {broadcast.patient_notes}</Text>}
+          {!!broadcast?.manual_request && (
+            <View style={{ marginTop: SP.sm }}>
+              <Text style={{ color: theme.text, fontWeight: FW.bold, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.manualRequest')}: {broadcast.manual_request.qty}× {broadcast.manual_request.name || '—'}</Text>
+              {!!broadcast.manual_request.details && <Text style={{ color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{broadcast.manual_request.details}</Text>}
+              {!!broadcast.manual_request.photo_uri && (
+                <TouchableOpacity accessibilityRole="link" onPress={() => { void openPrivateFile(broadcast.manual_request.photo_uri).then((ok) => { if (!ok) show(tt('pbr.28e25040'), 'error'); }); }}>
+                  <Text style={{ color: theme.primary }}>{tt('odetail.viewPhoto')}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </NCard>
         {attachments.length > 0 && <NCard><Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('pbr.fa23d7fa')}</Text>{attachments.map((a: any, i: number) => (
           <TouchableOpacity key={i} onPress={() => { void openPrivateFile(a?.uri).then((ok) => { if (!ok) show(tt('pbr.421b8913'), 'error'); }); }}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.xs }}><I name={a?.type === 'pdf' ? 'fileText' : 'image'} size={14} color={theme.primary} /><Text style={{ color: theme.primary }}>{tt('pbr.b65e82a4')} {i + 1}</Text></View>
@@ -172,7 +224,11 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
           const selected = choices[item.order_item_id] || { availability: 'unavailable' };
           const options = catalog[item.order_item_id] || [];
           return <NCard key={item.order_item_id} style={{ gap: SP.sm }}>
-            <Text style={{ color: theme.text, fontWeight: FW.bold }}>{item.qty_requested}× {item.name_ar || item.name_en || item.matched_sku}</Text>
+            <Text style={{ color: theme.text, fontWeight: FW.bold }}>{item.qty_requested}× {(AR ? item.name_ar : item.name_en) || item.name_ar || item.name_en || item.matched_sku}</Text>
+            {!![item.generic_name, item.dosage, item.form, item.frequency, item.duration].filter(Boolean).length && (
+              <Text style={{ color: theme.textSub, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{[item.generic_name, item.dosage, item.form, item.frequency, item.duration].filter(Boolean).join(' · ')}</Text>
+            )}
+            {!!item.notes && <Text style={{ color: theme.textSub, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.notes')}: {item.notes}</Text>}
             {item.photo_uri ? (
               <TouchableOpacity accessibilityRole="link" onPress={() => { void openPrivateFile(item.photo_uri).then((ok) => { if (!ok) show(tt('pbr.28e25040'), 'error'); }); }}>
                 <Text style={{ color: theme.primary }}>{tt('pbr.94254409')}</Text>
@@ -203,6 +259,42 @@ export function PharmacyBroadcastResponse({ onBack, broadcast }: { onBack: () =>
             </>}
           </NCard>;
         })}
+        {canEnterItems && (
+          <NCard style={{ gap: SP.sm }}>
+            <Text style={{ color: theme.text, fontWeight: FW.bold, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.addEnteredItem')}</Text>
+            <Text style={{ color: theme.textSub, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.enteredHint')}</Text>
+            {entered.map((row) => (
+              <View key={row.key} style={{ gap: SP.sm, borderTopWidth: 1, borderColor: theme.border, paddingTop: SP.sm }}>
+                <NInput placeholder={tt('pbr.e35118b6')} value={row.term} onChange={(v: string) => setEntered((prev) => prev.map((e) => (e.key === row.key ? { ...e, term: v } : e)))} />
+                <View style={{ flexDirection: 'row', gap: SP.xs }}>
+                  <NBtn label={tt('pbr.f61f44ef')} size="sm" variant="outline" onPress={() => searchEntered(row.key)} />
+                  <NBtn label={tt('odetail.removeItem')} size="sm" variant="outline" onPress={() => { setEntered((prev) => prev.filter((e) => e.key !== row.key)); setQuote(null); }} />
+                </View>
+                {(row.options || []).map((stock: any) => {
+                  const fromCatalogue = stock.source === 'catalogue';
+                  const picked = fromCatalogue ? row.medicine_id === stock.medicine_id : row.inventory_item_id === stock.id;
+                  return (
+                    <TouchableOpacity key={fromCatalogue ? `cat-${stock.medicine_id}` : stock.id}
+                      onPress={() => { setEntered((prev) => prev.map((e) => (e.key === row.key ? { ...e, ...(fromCatalogue ? { medicine_id: stock.medicine_id, inventory_item_id: undefined } : { inventory_item_id: stock.id, medicine_id: undefined }), picked_name: stock.name_ar || stock.name_en || stock.sku } : e))); setQuote(null); }}
+                      style={{ padding: SP.sm, borderWidth: 1, borderRadius: R.md, borderColor: picked ? theme.primary : theme.border }}>
+                      <Text style={{ color: theme.text }}>{stock.name_ar || stock.name_en || stock.sku}{stock.price ? ` · ${stock.price}` : ''}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                {(row.inventory_item_id || row.medicine_id) && (
+                  <>
+                    <NInput label={tt('odetail.qty')} value={String(row.qty_offered || 1)} kbType="number-pad"
+                      onChange={(v: string) => { setEntered((prev) => prev.map((e) => (e.key === row.key ? { ...e, qty_offered: Math.max(1, Math.min(99, Number(v) || 1)) } : e))); setQuote(null); }} />
+                    <NInput label={tt('odetail.unitPrice')} value={row.unit_price_override ? String(row.unit_price_override) : ''} kbType="number-pad"
+                      onChange={(v: string) => { setEntered((prev) => prev.map((e) => (e.key === row.key ? { ...e, unit_price_override: v } : e))); setQuote(null); }} />
+                  </>
+                )}
+              </View>
+            ))}
+            <NBtn label={tt('odetail.addEnteredItem')} size="sm" variant="outline"
+              onPress={() => { const seq = enteredSeq + 1; setEnteredSeq(seq); setEntered((prev) => [...prev, { key: `entered-${seq}`, term: '', options: [], qty_offered: 1 }]); }} />
+          </NCard>
+        )}
         <NCard><Text style={{ color: theme.text, fontWeight: FW.bold }}>{tt('pbr.d1e3b565')}</Text>{quote ? <Text style={{ color: theme.textSub }}>{tt('tpal.2c2cac27', { p1: String(quote.totals?.delivery_fee ?? 0) })}</Text> : <Text style={{ color: theme.textSub }}>{tt('pbr.03a8962d')}</Text>}</NCard>
         <NCard><NInput label={tt('pbr.830040f5')} value={prepMinutes} kbType="number-pad" onChange={(v: string) => { setPrepMinutes(v.replace(/[^0-9]/g, '').slice(0, 3)); setQuote(null); }} /></NCard>
         <NCard><NInput label={tt('pbr.617d2147')} value={providerNote} onChange={(v: string) => setProviderNote(v.slice(0, 500))} multi multiline lines={2} maxLen={500} /></NCard>

@@ -886,7 +886,38 @@ export class LabsService {
     applyBookingsMarketScope(q, resolveBookingsMarketScope());
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
     const rows = await this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200).lean();
-    return (rows as any[]).map((r) => withholdLegacyBeforeAcceptance(r, [LabBookingState.NEW_REQUEST]));
+    const withheld = (rows as any[]).map((r) => withholdLegacyBeforeAcceptance(r, [LabBookingState.NEW_REQUEST]));
+    // Order-detail deepening (owner 2026-12-11): the card/detail opens from this row, so every
+    // test line carries its type (category, sample, fasting, preparation, turnaround). Lines
+    // booked through the quote path stored only id/name/price; fill the rest from the catalogue
+    // in one query, stored values win, and a catalogue failure never fails the inbox.
+    try {
+      const ids = [...new Set(withheld.flatMap((r: any) => (Array.isArray(r.items) ? r.items.map((i: any) => i?.service_id) : [])).filter((x: any) => typeof x === 'string' && x))];
+      if (!ids.length) return withheld;
+      const services: any[] = await this.svcModel.find(
+        { id: { $in: ids } },
+        { _id: 0, id: 1, name_ar: 1, name_en: 1, category: 1, short_code: 1, sample_type: 1, fasting_required: 1, fasting_hours: 1, preparation_ar: 1, preparation_en: 1, turnaround_hours: 1 },
+      ).lean();
+      const byId = new Map((services || []).map((svc: any) => [String(svc.id), svc]));
+      return withheld.map((r: any) => ({
+        ...r,
+        items: (Array.isArray(r.items) ? r.items : []).map((item: any) => {
+          const svc = byId.get(String(item?.service_id || ''));
+          if (!svc) return item;
+          const fill = (key: string) => (item[key] === undefined || item[key] === null || item[key] === '' ? svc[key] ?? null : item[key]);
+          return {
+            ...item,
+            name_ar: fill('name_ar'), name_en: fill('name_en'), category: fill('category'),
+            short_code: fill('short_code'), sample_type: fill('sample_type'),
+            fasting_required: fill('fasting_required'), fasting_hours: fill('fasting_hours'),
+            preparation_ar: fill('preparation_ar'), preparation_en: fill('preparation_en'),
+            turnaround_hours: fill('turnaround_hours'),
+          };
+        }),
+      }));
+    } catch {
+      return withheld;
+    }
   }
 
   /** Provider: assign technician to a booking. */

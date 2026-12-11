@@ -2,6 +2,8 @@
  * NABDAH PLUS – PHASE 4 · LAB & RADIOLOGY DASHBOARD (18 screens)
  */
 import { confirmBlocker, confirmBlockerText } from '../../utils/confirmBlocker';
+import { labLines, paymentView } from '../../utils/orderDetail';
+import { fmtDateTime } from '../../utils/dates';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
@@ -170,6 +172,13 @@ function LabOrdersTab({ onNav }: { onNav: (s: string, p?: any) => void }) {
                   <Text style={{ color: theme.text, fontWeight: 'bold', fontSize: FS.lg }}>{order.total} SAR</Text>
                 </View>
               </View>
+              {/* Order-detail deepening (owner 2026-12-11): the card names the tests and the slot. */}
+              {!!labLines(order).length && (
+                <Text style={{ color: theme.textSub, fontSize: FS.sm, marginTop: 8, textAlign: AR ? 'right' : 'left' }}>
+                  {tt('odetail.tests')}: {labLines(order).map((l) => (AR ? l.nameAr : l.nameEn) || l.nameAr || l.nameEn || l.key).join('، ')}
+                  {order.scheduled_at ? ` · ${tt('odetail.scheduled')}: ${fmtDateTime(order.scheduled_at, AR)}` : ''}
+                </Text>
+              )}
               {order.tech_name && (
                 <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.border, flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center' }}>
                   <Text style={{ fontFamily: 'MaterialIcons', color: theme.primary, fontSize: 16 }}>directions_car</Text>
@@ -560,6 +569,25 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
  </View>
  </View>
 
+ {/* Order-detail deepening: payment kind, slot, contact (only when the server revealed it), notes. */}
+ <View style={{backgroundColor:theme.surface2,borderRadius:8,padding:SP.md,marginBottom:SP.lg,gap:4}}>
+ {(() => { const pay = paymentView(order); return (
+   <Text style={{fontSize:FS.sm,color:theme.text,textAlign:AR?'right':'left'}}>
+     {tt('odetail.payment')}: {pay.kind === 'insurance'
+       ? `${tt('odetail.insurance')}${pay.insuranceProvider ? ` · ${pay.insuranceProvider}` : ''}${pay.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${pay.insuranceMemberId}` : ''}`
+       : pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
+     {order?.copay != null && Number(order.copay) > 0 ? ` · ${order.copay}` : ''}
+   </Text> ); })()}
+ {!!order?.scheduled_at && <Text style={{fontSize:FS.sm,color:theme.textSub,textAlign:AR?'right':'left'}}>{tt('odetail.scheduled')}: {fmtDateTime(order.scheduled_at, AR)}</Text>}
+ {!!order?.patient_phone && <Text style={{fontSize:FS.sm,color:theme.textSub,textAlign:AR?'right':'left'}}>{tt('odetail.phone')}: {order.patient_phone}</Text>}
+ {!!(order?.address?.city || order?.address?.district || order?.address?.street || order?.approx_area) && (
+   <Text style={{fontSize:FS.sm,color:theme.textSub,textAlign:AR?'right':'left'}}>
+     {order?.address?.street ? `${tt('odetail.address')}: ${[order.address.city, order.address.district, order.address.street].filter(Boolean).join('، ')}` : `${tt('odetail.area')}: ${order?.approx_area || order?.address?.district || order?.address?.city}`}
+   </Text>
+ )}
+ {!!order?.notes && <Text style={{fontSize:FS.sm,color:theme.textSub,textAlign:AR?'right':'left'}}>{tt('odetail.notes')}: {order.notes}</Text>}
+ </View>
+
  {anyRequiresFasting && (
  <NCard style={{ backgroundColor: theme.warnBg, padding: SP.md, marginBottom: SP.lg, borderColor: theme.warn, borderWidth: 1 }}>
  <Text style={{ fontSize: FS.xs, color: theme.warn, textAlign: AR ? 'right' : 'left', fontWeight: FW.bold }}>
@@ -569,16 +597,25 @@ function LabOrderDetail({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
  )}
 
  <Text style={{fontSize:FS.md,fontWeight:FW.bold,color:theme.text,marginBottom:SP.md,textAlign:AR?'right':'left'}}>{tt('labdash.633d9b2b')}</Text>
- {(order?.tests??[]).map((tid:string)=>{
- const item=(order?.items||[]).find((i:any)=>i.service_id===tid);
- const t=lookupTest(tid) || (item ? { ar: item.name_ar || item.name_en, en: item.name_en || item.name_ar, fasting: !!item.fasting_required, hours: 24 } : null);
- return t ? <View key={tid} style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md,paddingVertical:SP.sm,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.border}}>
+ {labLines(order).map((line)=>{
+ const central=lookupTest(line.key);
+ const name=(AR?line.nameAr:line.nameEn) || line.nameAr || line.nameEn || (central ? (AR?central.ar:central.en) : line.key);
+ const meta=[
+   line.category ? `${tt('odetail.category')}: ${line.category}` : null,
+   line.sampleType ? `${tt('odetail.sampleType')}: ${line.sampleType}` : null,
+   line.price != null ? `${line.price}` : null,
+   (line.fasting || central?.fasting) ? `${tt('odetail.fasting')}${line.fastingHours ? ` ${line.fastingHours}${tt('odetail.hours')}` : ''}` : null,
+   line.turnaroundHours != null ? `${tt('odetail.turnaround')}: ${line.turnaroundHours}${tt('odetail.hours')}` : null,
+ ].filter(Boolean).join(' · ');
+ const prep=AR?line.preparationAr:line.preparationEn;
+ return <View key={line.key} style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md,paddingVertical:SP.sm,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:theme.border}}>
  <IBg name="testTube" size={12} color={tokens.info} bg={withAlpha(tokens.info, 0.12)} />
  <View style={{flex:1}}>
- <Text style={{fontSize:FS.md,color:theme.text,textAlign:AR?'right':'left'}}>{AR?t.ar:t.en}</Text>
- <Text style={{fontSize:FS.xs,color:theme.textSub}}>{t.hours<1?`${t.hours*60}min`:`${t.hours}h`}{t.fasting?` | ${tt('labdash.83c51755')}`:''}</Text>
+ <Text style={{fontSize:FS.md,color:theme.text,textAlign:AR?'right':'left'}}>{name}</Text>
+ {!!meta && <Text style={{fontSize:FS.xs,color:theme.textSub,textAlign:AR?'right':'left'}}>{meta}</Text>}
+ {!!prep && <Text style={{fontSize:FS.xs,color:theme.textSub,textAlign:AR?'right':'left'}}>{tt('odetail.preparation')}: {prep}</Text>}
  </View>
- </View> : null;
+ </View>;
  })}
  <NDivider style={{marginVertical:SP.lg}} />
         <View style={{flexDirection:AR?'row-reverse':'row',justifyContent:'space-between'}}>

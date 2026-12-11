@@ -1,4 +1,5 @@
 import { runOnce, serverMessage } from '../../../utils/singleFlight';
+import { doctorAppointmentView, paymentView } from '../../../utils/orderDetail';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { AppointmentStatus } from '../../../types/contracts';
@@ -131,22 +132,20 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
  try {
 	const resIncoming = await client.get('/provider/jobs/queue?status=incoming&kind=consultation');
 	setRequests((resIncoming.data || []).map((x: any) => ({
-	id: x.id, kind: x.kind || 'consultation', patient: x.patient_name || (tt('dochome.0f5f86ee')),
-        age: x.patient_age ?? x.age ?? null, type: x.service_type || 'video', price: x.total ?? x.price ?? 0,
+	...doctorAppointmentView(x, tt('dochome.0f5f86ee')),
+	kind: x.kind || 'consultation',
         time: x.scheduled_at ? new Date(x.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (tt('dochome.46748786')),
-        avatar: '', complaint: x.title_ar || '', insurance: x.insurance_provider || 'Cash',
-        paid: String(x.payment_status || '').toLowerCase() === 'paid', urgent: !!x.is_urgent,
-         policyClass: x.policy_class || null, nationalId: x.national_id || null, dob: x.dob || null
+        avatar: '', urgent: !!x.is_urgent,
+         nationalId: x.national_id || null, dob: x.dob || null
   })));
 
  const resToday = await client.get('/provider/jobs/queue?status=active');
  // Needs-review issue 1150: "Today's schedule" keeps only today's visits (and active ones with no time yet).
  const todayKey = new Date().toDateString();
  setTodayApts((resToday.data || []).filter((x: any) => !x.scheduled_at || new Date(x.scheduled_at).toDateString() === todayKey).map((x: any) => ({
- id: x.id, patient: x.patient_name || (tt('dochome.0f5f86ee')),
-     type: x.service_type || 'video', time: x.scheduled_at ? new Date(x.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (tt('dochome.46748786')),
-     status: x.status || 'confirmed', price: x.total ?? x.price ?? 0, insurance: x.insurance_provider || 'Cash',
-     age: x.patient_age ?? x.age ?? null, avatar: ''
+ ...doctorAppointmentView(x, tt('dochome.0f5f86ee')),
+     time: x.scheduled_at ? new Date(x.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (tt('dochome.46748786')),
+     status: x.status || 'confirmed', avatar: ''
  })));
 
  const resStats = await client.get('/provider/stats/today');
@@ -277,10 +276,13 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
    const typeDot = isOnline ? tokens.error : isClinic ? tokens.info : tokens.success;
    const typeLabel = isOnline ? 'استشارة أونلاين' : isClinic ? 'حجز عيادة' : 'زيارة منزلية';
    
-   const isCashOnline = req.insurance === 'Cash' && req.paid;
-   const isCashClinic = req.insurance === 'Cash' && !req.paid;
+   const pay = paymentView(req);
+   const isCashOnline = pay.kind !== 'insurance' && req.paid;
+   const isCashClinic = pay.kind !== 'insurance' && !req.paid;
    const paymentIcon = isCashOnline ? 'card' : isCashClinic ? 'wallet' : 'shield';
-   const paymentLabel = isCashOnline ? 'كاش - مدفوع أونلاين' : isCashClinic ? 'كاش - الدفع بالعيادة' : `تأمين طبي: ${req.insurance}`;
+   const paymentLabel = pay.kind === 'insurance'
+     ? `${tt('odetail.insurance')}${pay.insuranceProvider ? `: ${pay.insuranceProvider}` : ''}${pay.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${pay.insuranceMemberId}` : ''}`
+     : `${pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')} · ${req.paid ? tt('odetail.paid') : tt('odetail.unpaid')}`;
 
    return (
  <NCard key={req.id} style={{ marginBottom: SP.md }} accent={req.urgent ? tokens.error : undefined}>
@@ -301,7 +303,7 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
 
 	 {isCashClinic ? (
 	   <NBtn label={tt('dochome.e3b60bcd')} size="sm" full={false} style={{ paddingHorizontal: SP.xl }} onPress={() => handleAccept(req)} />
-	 ) : req.insurance !== 'Cash' ? (
+	 ) : pay.kind === 'insurance' ? (
    <NBtn label={tt('dochome.e275a8dc')} size="sm" full={false} onPress={() => setInsuranceModalReq(req)} />
  ) : (
    <NBtn label={tt('dochome.e3b60bcd')} size="sm" full={false} style={{ paddingHorizontal: SP.xl }} onPress={() => handleAccept(req)} />
