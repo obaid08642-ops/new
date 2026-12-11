@@ -13,7 +13,6 @@ import { useTheme, useLang, useToast } from '../context';
 import { tokens } from '../theme/tokens';
 import { SP, R, FS, FW, SH_MD, C } from '../constants';
 import { I, hasIcon, type IconName } from './icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import client from '../api/client';
@@ -41,8 +40,8 @@ export const BOTTOM_NAV_MIN = 56;
 export function NLogo({ size = 56 }: { size?: number }) {
  const { theme } = useTheme();
  return (
- <View style={{ width:size, height:size, alignItems:'center', justifyContent:'center' }}>
- <I name="heart" size={size*0.92} color={theme.primary} />
+ <View style={{ width:size, height:size, borderRadius:size*0.24, backgroundColor:theme.primary, alignItems:'center', justifyContent:'center' }}>
+ <I name="heart" size={size*0.56} color={theme.textInv} />
  </View>
  );
 }
@@ -56,7 +55,7 @@ export function NCard({ children, style, onPress, noPad, accent, testID }:
  backgroundColor:theme.card, borderRadius:R.xl,
  padding: noPad ? 0 : SP.xl,
  borderWidth:1, borderColor:theme.border,
- borderStartWidth: accent ? 4 : 1,
+ borderStartWidth: accent ? 3 : 1,
  borderStartColor: accent ?? theme.border,
  overflow:'hidden', ...SH_MD,
  }, style]}>
@@ -95,17 +94,24 @@ export function NBtn({
  const fs = { xs:FS.xs, sm:FS.sm, md:FS.base, lg:FS.lg }[size];
  const px = { xs:SP.md, sm:SP.lg, md:SP.xl, lg:SP.xxl }[size];
 
- // v7 frameless button language (owner 2026-12-10): no border frame on any
- // variant; depth from layered colour (gradient within the frozen provider
- // palette) and a soft radius, matching the frameless artwork. The old
- // 'outline' variant becomes a tinted frameless fill; API/layout unchanged.
- const grad: [string, string] = disabled ? [theme.surface2, theme.surface3] : {
-  primary: [theme.primary, theme.primaryDark],
-  secondary: [theme.surface2, theme.surface3],
-  danger: [theme.danger, tokens.error],
-  outline: [theme.primaryLight, theme.surface2],
-  ghost: ['transparent', 'transparent'],
- }[variant] as [string, string];
+ // Serious clinical button language (owner-approved v2, 2026-12-11): flat
+ // solid fills, no gradient, moderate radius. Coral is reserved for the one
+ // primary action; secondary/outline are white with a hairline border.
+ // API/layout unchanged.
+ const bg = disabled ? theme.surface2 : {
+  primary: theme.primary,
+  secondary: theme.card,
+  danger: theme.danger,
+  outline: 'transparent',
+  ghost: 'transparent',
+ }[variant];
+ const bd = disabled ? theme.border : {
+  primary: 'transparent',
+  secondary: theme.border,
+  danger: 'transparent',
+  outline: theme.border,
+  ghost: 'transparent',
+ }[variant];
  const fg = disabled ? theme.textOff : { primary:tokens.primaryFg, secondary:theme.text, danger:tokens.primaryFg, outline:theme.primary, ghost:theme.primary }[variant];
 
  // A caller that passes `flex` (two buttons sharing a row) means the button's box, which is this wrapper: with the
@@ -118,11 +124,9 @@ export function NBtn({
  <Animated.View style={[{ transform:[{scale:sc}] }, wrapperFlex ?? (full ? {width:'100%'} : {})]}>
  <TouchableOpacity testID={testID} onPress={press} activeOpacity={0.9} disabled={disabled||loading}
  hitSlop={size==='xs' ? { top:5, bottom:5 } : undefined}
- style={[{ minHeight:h, borderRadius:Math.min(R.xxl, h/2), overflow:'hidden',
+ style={[{ minHeight:h, borderRadius:R.lg, overflow:'hidden', backgroundColor:bg, borderWidth:1, borderColor:bd,
  flexDirection:'row', alignItems:'center', justifyContent:'center', paddingHorizontal:px, gap:SP.sm,
  }, innerStyle]}>
- <LinearGradient colors={grad} start={{ x:0, y:0 }} end={{ x:0.65, y:1 }}
- style={{ position:'absolute', top:0, start:0, end:0, bottom:0 }} />
  {loading
  ? <ActivityIndicator color={fg} size="small" />
  : <>
@@ -260,7 +264,7 @@ export function NPassStrength({ password }: { password: string }) {
  const { isRTL, t: tt } = useLang();
  if (!password) return null;
  const score = [/.{8,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r=>r.test(password)).length;
- const cols = [C.red500, '#FF7043', C.yellow500, '#8BC34A', C.green500];
+ const cols = [theme.danger, theme.warn, theme.warn, theme.success, theme.success];
  const labAr = ['ضعيفة جداً','ضعيفة','متوسطة','جيدة','قوية'];
  const labEn = ['Very Weak','Weak','Fair','Good','Strong'];
  const col = cols[Math.min(score-1,4)] ?? cols[0];
@@ -339,7 +343,7 @@ export function NToggle({ label, sub, value, onChange, style, testID }:
  <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.med, textAlign:isRTL?'right':'left' }}>{label}</Text>
  {sub && <Text style={{ fontSize:FS.sm, color:theme.textSub, marginTop:2, textAlign:isRTL?'right':'left' }}>{sub}</Text>}
  </View>
- <Switch testID={testID} value={value} onValueChange={onChange} trackColor={{ false:theme.border, true:theme.primary }} thumbColor="#FFF" />
+ <Switch testID={testID} value={value} onValueChange={onChange} trackColor={{ false:theme.border, true:theme.success }} thumbColor="#FFF" />
  </View>
  );
 }
@@ -371,7 +375,7 @@ export function NAvatar({ name, size=44, uri, online, style }:
  return (
  <View style={[{ width:size, height:size, position:'relative' }, style]}>
  <View style={{ width:size, height:size, borderRadius:size/2, backgroundColor:theme.primaryLight,
- alignItems:'center', justifyContent:'center', overflow:'hidden', borderWidth:2, borderColor:theme.border }}>
+ alignItems:'center', justifyContent:'center', overflow:'hidden', borderWidth:1, borderColor:theme.border }}>
  {uri
  ? <Image source={{ uri }} style={{ width:size, height:size, borderRadius:size/2 }} />
  : <Text style={{ fontSize:size*0.36, color:theme.primary, fontWeight:FW.bold }}>{initials}</Text>}
@@ -475,7 +479,7 @@ export function NSheet({ visible, onClose, title, children, height }:
  </TouchableWithoutFeedback>
  <KeyboardAvoidingView pointerEvents="box-none" style={s.sheetHost} behavior={Platform.OS==='ios'?'padding':'height'}>
  <Animated.View testID="nsheet" style={[s.sheet, {
- height: Math.min(height ?? H*0.65, maxH), maxHeight: maxH, backgroundColor:theme.surface2,
+ height: Math.min(height ?? H*0.65, maxH), maxHeight: maxH, backgroundColor:theme.card,
  borderTopLeftRadius:R.xxxl, borderTopRightRadius:R.xxxl,
  paddingBottom: SP.xl + insets.bottom, paddingStart: SP.xl + insets.left, paddingEnd: SP.xl + insets.right,
  transform:[{translateY:ty}],
@@ -493,6 +497,7 @@ export function NSheet({ visible, onClose, title, children, height }:
 export function NConfirm({ visible, title, msg, onOk, onCancel, okLabel, cancelLabel, variant='danger' }:
  { visible:boolean; title:string; msg:string; onOk:()=>void; onCancel:()=>void;
  okLabel?:string; cancelLabel?:string; variant?:'danger'|'primary' }) {
+ const { theme } = useTheme();
  const { t, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  const { width: W, height: H } = useWindowDimensions();
@@ -500,7 +505,7 @@ export function NConfirm({ visible, title, msg, onOk, onCancel, okLabel, cancelL
  return (
  <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel}>
  <TouchableWithoutFeedback onPress={onCancel}>
- <View style={[StyleSheet.absoluteFill, { backgroundColor:'rgba(0,0,0,0.55)' }]} />
+ <View style={[StyleSheet.absoluteFill, { backgroundColor:theme.overlay }]} />
  </TouchableWithoutFeedback>
  <View testID="nconfirm-host" pointerEvents="box-none" style={[s.confirmCenter, { paddingTop:SP.xxl + insets.top, paddingBottom:SP.xxl + insets.bottom, paddingStart:SP.xxl + insets.left, paddingEnd:SP.xxl + insets.right }]}>
  <NCard style={{ width:Math.min(W - 48, 480), maxHeight:cardMaxH, padding:SP.xxl }}>
@@ -644,7 +649,7 @@ export function NStatCard({ icon, label, value, color, unit, style }:
  <NCard style={[{ padding:SP.lg }, style]}>
  <View style={{ marginBottom:SP.xs }}><NIcon icon={icon} size={24} color={color??theme.primary} /></View>
  <View style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'baseline', gap:4 }}>
- <Text style={{ fontSize:FS['2xl'], fontWeight:FW.xbold, color:color??theme.primary }}>{value}</Text>
+ <Text style={{ fontSize:FS['2xl'], fontWeight:FW.xbold, color:color??theme.text }}>{value}</Text>
  {unit && <Text style={{ fontSize:FS.sm, color:theme.textSub }}>{unit}</Text>}
  </View>
  <Text style={{ fontSize:FS.xs, color:theme.textSub, marginTop:2, textAlign:isRTL?'right':'left' }}>{label}</Text>
@@ -659,7 +664,7 @@ export function NSecHeader({ title, action, onAction }:{ title:string; action?:s
  return (
  <View style={{ flexDirection:isRTL?'row-reverse':'row', justifyContent:'space-between',
  alignItems:'center', marginBottom:SP.md, marginTop:SP.md }}>
- <Text style={{ fontSize:FS.sm, fontWeight:FW.bold, color:theme.textSub, textTransform:'uppercase', letterSpacing:isRTL?undefined:0.5 }}>{title}</Text>
+ <Text style={{ fontSize:FS.md, fontWeight:FW.bold, color:theme.text }}>{title}</Text>
  {action && onAction && (
  <TouchableOpacity onPress={onAction}><Text style={{ fontSize:FS.sm, color:theme.primary, fontWeight:FW.semi }}>{action}</Text></TouchableOpacity>
  )}
@@ -796,10 +801,11 @@ export function NBottomNav({ tabs, active, onPress }:
  const isActive = active===tab.key;
  return (
  <TouchableOpacity key={tab.key} testID={`nbottomnav-tab-${tab.key}`} onPress={()=>onPress(tab.key)} style={s.navTab}>
- <View style={[s.navIconWrap, { backgroundColor:isActive?theme.primaryLight:'transparent' }]}>
+ <View style={[s.navIconWrap, { backgroundColor:'transparent' }]}>
+ {isActive ? <View style={{ position:'absolute', top:-6, width:24, height:2, borderRadius:1, backgroundColor:theme.primary }} /> : null}
  <I name={tab.icon} size={20} color={isActive ? theme.primary : theme.navOff} />
  {tab.badge && tab.badge>0
- ? <View style={[s.navBadge, { backgroundColor:theme.danger }]}>
+ ? <View style={[s.navBadge, { backgroundColor:theme.primary }]}>
  <Text style={s.navBadgeTxt}>{tab.badge>9?'9+':tab.badge}</Text>
  </View>
  : null}
@@ -816,12 +822,12 @@ export function NBottomNav({ tabs, active, onPress }:
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
  label: { fontSize:FS.sm, fontWeight:FW.semi, marginBottom:SP.xs },
- inputWrap: { borderRadius:R.lg, borderWidth:1.5, paddingHorizontal:SP.lg, gap:SP.sm },
+ inputWrap: { borderRadius:R.lg, borderWidth:1, paddingHorizontal:SP.lg, gap:SP.sm },
  textInput: { flex:1, fontSize:FS.base, paddingVertical:0 },
  inputIcon: { fontSize:FS.lg },
  hint: { fontSize:FS.xs, marginTop:SP.xs },
  phonePrefix: { paddingHorizontal:SP.md, alignSelf:'stretch', justifyContent:'center', alignItems:'center' },
- checkbox: { width:22, height:22, borderRadius:R.sm, borderWidth:2, alignItems:'center', justifyContent:'center' },
+ checkbox: { width:22, height:22, borderRadius:R.sm, borderWidth:1.5, alignItems:'center', justifyContent:'center' },
  radioOuter: { width:22, height:22, borderRadius:11, borderWidth:2, alignItems:'center', justifyContent:'center' },
  radioInner: { width:10, height:10, borderRadius:5 },
  backBtn: { width:40, height:40, borderRadius:R.md, alignItems:'center', justifyContent:'center' },
@@ -832,7 +838,7 @@ const s = StyleSheet.create({
  confirmCenter: { ...StyleSheet.absoluteFill, justifyContent:'center', alignItems:'center' },
  confirmTitle: { fontSize:FS.xl, fontWeight:FW.bold, textAlign:'center', marginBottom:SP.md },
  confirmMsg: { fontSize:FS.md, textAlign:'center', lineHeight:22, marginBottom:SP.xxl },
- successIcon: { width:100, height:100, borderRadius:50, alignItems:'center', justifyContent:'center', marginBottom:SP.xxl, shadowColor:tokens.success, shadowOffset:{width:0,height:0}, shadowOpacity:0.3, shadowRadius:20, elevation:10 },
+ successIcon: { width:88, height:88, borderRadius:44, alignItems:'center', justifyContent:'center', marginBottom:SP.xxl },
  otpBox: { width:52, height:60, borderRadius:R.lg, borderWidth:2, textAlign:'center', fontSize:FS.xl, fontWeight:FW.bold },
  onlineTrack: { width:52, height:28, borderRadius:14, borderWidth:1.5, justifyContent:'center', paddingHorizontal:3, alignItems:'flex-start' },
  onlineDot: { width:20, height:20, borderRadius:10 },
@@ -853,13 +859,13 @@ export function NImageOptimizerWebView({ visible, onClose }: { visible: boolean;
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#000', paddingTop: insets.top }}>
-        <View style={{ minHeight: 60, backgroundColor: '#111', flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+      <View style={{ flex: 1, backgroundColor: tokens.navy, paddingTop: insets.top }}>
+        <View style={{ minHeight: 60, backgroundColor: tokens.navy, flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
           <Text style={{ color: C.white, fontSize: 16, fontWeight: 'bold' }}>
             {tt('rrk.47fbe87b')}
           </Text>
           <TouchableOpacity onPress={onClose} style={{ padding: 8 }}>
-            <Text style={{ color: '#FF3B30', fontSize: 16, fontWeight: 'bold' }}>
+            <Text style={{ color: tokens.primary, fontSize: 16, fontWeight: 'bold' }}>
               {tt('rrk.e6d3a19e')}
             </Text>
           </TouchableOpacity>
@@ -871,7 +877,7 @@ export function NImageOptimizerWebView({ visible, onClose }: { visible: boolean;
           domStorageEnabled={true}
           startInLoadingState={true}
           renderLoading={() => (
-            <ActivityIndicator size="large" color="#EC4899" style={{ position: 'absolute', top: '50%', left: '50%', transform: [{ translateX: -15 }, { translateY: -15 }] }} />
+            <ActivityIndicator size="large" color={tokens.primary} style={{ position: 'absolute', top: '50%', left: '50%', transform: [{ translateX: -15 }, { translateY: -15 }] }} />
           )}
         />
       </View>
@@ -1225,7 +1231,7 @@ export function NThemeSlider() {
  <I
  name={mode === 'dark' ? 'sun' : 'moon'}
  size={14}
- color={mode === 'dark' ? '#FFB300' : '#7E57C2'}
+ color={mode === 'dark' ? tokens.warning : tokens.info}
  />
  </Animated.View>
  </TouchableOpacity>

@@ -22,11 +22,11 @@ import { orderingStackScreens, ORDERING_ENTRY } from '../ordering';
 const STATE_LABELS: Record<string, { ar: string; en: string; color: string }> = {
   NEW_REQUEST:       { ar: 'طلب جديد',             en: 'New Request',       color: tokens.info },
   PENDING_INSURANCE: { ar: 'انتظار التأمين',         en: 'Pending Insurance', color: tokens.warning },
-  WAITING_COPAY:     { ar: 'بانتظار دفع المريض',     en: 'Waiting Co-Pay',    color: tokens.purple },
-  CONFIRMED:         { ar: 'مجدول',                  en: 'Confirmed',         color: tokens.mintDeep },
-  ARRIVED_CHECKIN:   { ar: 'المريض بالانتظار',       en: 'Patient Waiting',   color: '#00BCD4' },
+  WAITING_COPAY:     { ar: 'بانتظار دفع المريض',     en: 'Waiting Co-Pay',    color: tokens.info },
+  CONFIRMED:         { ar: 'مجدول',                  en: 'Confirmed',         color: tokens.success },
+  ARRIVED_CHECKIN:   { ar: 'المريض بالانتظار',       en: 'Patient Waiting',   color: tokens.info },
   IN_SCANNING:       { ar: 'داخل غرفة الأشعة',      en: 'In Scanning',       color: tokens.coral },
-  REPORT_DRAFT:      { ar: 'مسودة التقرير',          en: 'Report Draft',      color: '#795548' },
+  REPORT_DRAFT:      { ar: 'مسودة التقرير',          en: 'Report Draft',      color: tokens.textSecondary },
   UNDER_REVIEW:      { ar: 'قيد المراجعة',           en: 'Under Review',      color: tokens.textSecondary },
   REPORT_READY:      { ar: 'مكتمل',                  en: 'Complete',          color: tokens.success },
   SCAN_ABORTED:      { ar: 'فحص ملغى (طارئ)',        en: 'Scan Aborted',      color: tokens.error },
@@ -143,7 +143,7 @@ function RadiologyInboxList({ orders, loading, emptyTitle, onOpen }: { orders: R
   const yes = tt('raddash.e52be584'); const no = tt('raddash.37b061b4');
   return (
     <>
-      {loading && orders.length === 0 && <ActivityIndicator size="large" color={tokens.mintDeep} />}
+      {loading && orders.length === 0 && <ActivityIndicator size="large" color={tokens.success} />}
       {!loading && orders.length === 0 && <NEmpty title={emptyTitle} icon="document" />}
       {orders.map(order => {
         const meta = STATE_LABELS[order.state] || STATE_LABELS.NEW_REQUEST;
@@ -153,7 +153,7 @@ function RadiologyInboxList({ orders, loading, emptyTitle, onOpen }: { orders: R
           <NCard key={order.id} style={{ marginBottom: SP.md }} accent={meta.color} onPress={() => onOpen(order)}>
             <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
-                <IBg name="scan" size={16} color={tokens.mintDeep} bg={withAlpha(tokens.mintDeep, 0.12)} />
+                <IBg name="scan" size={16} color={tokens.success} bg={withAlpha(tokens.success, 0.12)} />
                 <View><Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{order.patient_name || '—'}</Text><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{order.scan_name_ar || order.scan_name_en || tt('radiology.scanFallback')}</Text></View>
               </View>
               <NBadge label={AR ? meta.ar : meta.en} style={{ backgroundColor: meta.color + '22' }} labelStyle={{ color: meta.color }} size="xs" />
@@ -166,7 +166,7 @@ function RadiologyInboxList({ orders, loading, emptyTitle, onOpen }: { orders: R
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={{ fontSize: FS.xs, color: theme.textSub }}>{order.scheduled_at ? fmtDateTime(order.scheduled_at, AR) : '—'}</Text>
-              <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: tokens.mintDeep }}>{order.total || 0} {tt('raddash.91d5796f')}</Text>
+              <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: tokens.success }}>{order.total || 0} {tt('raddash.91d5796f')}</Text>
             </View>
           </NCard>
         );
@@ -187,13 +187,13 @@ function RadiologyHome({ onNav }: { onNav: (s: string, p?: any) => void }) {
     revenue: orders.reduce((acc, cur) => acc + (cur.total || 0), 0),
   };
   return (
-    <NScroll refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={tokens.mintDeep} />}>
+    <NScroll refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={tokens.success} />}>
       <NHeader title={tt('raddash.c91b6ae4')} right={<TouchableOpacity onPress={() => onNav('wallet')} style={{ padding: SP.sm }}><I name="wallet" size={24} color={theme.primary} /></TouchableOpacity>} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.xl }}>
-        <NStatCard icon="scan" label={tt('raddash.2b732962')} value={String(stats.todayCount)} color={tokens.mintDeep} style={{ width: '47%' }} />
+        <NStatCard icon="scan" label={tt('raddash.2b732962')} value={String(stats.todayCount)} color={tokens.success} style={{ width: '47%' }} />
         <NStatCard icon="hourglass" label={tt('raddash.8422efb8')} value={String(stats.inScanCount)} color={tokens.warning} style={{ width: '47%' }} />
         <NStatCard icon="check" label={tt('raddash.a78b4dfb')} value={String(stats.completedCount)} color={tokens.success} style={{ width: '47%' }} />
-        <NStatCard icon="money" label={tt('raddash.625c26e2')} value={String(stats.revenue)} unit={tt('raddash.a629499b')} color={tokens.mintDeep} style={{ width: '47%' }} />
+        <NStatCard icon="money" label={tt('raddash.625c26e2')} value={String(stats.revenue)} unit={tt('raddash.a629499b')} color={tokens.success} style={{ width: '47%' }} />
       </View>
       <NSecHeader title={tt('raddash.42d2477b')} />
       <RadiologyInboxList orders={orders.slice(0, 6)} loading={loading} emptyTitle={tt('raddash.29e6d31b')} onOpen={(o) => onNav('order_detail', o)} />
@@ -219,7 +219,7 @@ function RadiologyOrdersTab({ onNav }: { onNav: (s: string, p?: any) => void }) 
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NHeader title={tt('raddash.cab364e4')} />
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', borderBottomWidth: 1, borderColor: theme.border }}>
-        {subTabs.map(t => <TouchableOpacity key={t.key} style={{ flex: 1, padding: SP.sm, alignItems: 'center', borderBottomWidth: tab === t.key ? 2 : 0, borderColor: tokens.mintDeep }} onPress={() => setTab(t.key as any)}><Text style={{ fontSize: FS.xs, color: tab === t.key ? tokens.mintDeep : theme.textSub, fontWeight: tab === t.key ? FW.bold : FW.normal }}>{t.label}</Text></TouchableOpacity>)}
+        {subTabs.map(t => <TouchableOpacity key={t.key} style={{ flex: 1, padding: SP.sm, alignItems: 'center', borderBottomWidth: tab === t.key ? 2 : 0, borderColor: tokens.success }} onPress={() => setTab(t.key as any)}><Text style={{ fontSize: FS.xs, color: tab === t.key ? tokens.success : theme.textSub, fontWeight: tab === t.key ? FW.bold : FW.normal }}>{t.label}</Text></TouchableOpacity>)}
       </View>
       <ScrollView contentContainerStyle={{ padding: SP.lg, paddingBottom: 100 }}>
         {loadFailed && orders.length === 0
@@ -369,12 +369,12 @@ function OrderDetailScreen({ order, onBack, onNav }: { order: any; onBack: () =>
             // server accepts only cash at the center or a paid card booking (radiology.service assertConfirmable)
             confirmBlocker(currentOrder)
               ? <Text style={{ color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{confirmBlockerText(confirmBlocker(currentOrder)!, AR)}</Text>
-              : <NBtn label={t('audit2.radiology.acceptBooking')} loading={loading} onPress={acceptBooking} style={{ backgroundColor:tokens.mintDeep }} />
+              : <NBtn label={t('audit2.radiology.acceptBooking')} loading={loading} onPress={acceptBooking} style={{ backgroundColor:tokens.success }} />
           )}
           <NBtn label={tt('raddash.6035b5a7')} variant="danger" onPress={() => setShowReject(true)} />
         </>)}
         {isPendingInsurance && <NBtn label={tt('raddash.c7226cd8')} onPress={() => setShowApproval(true)} />}
-        {isConfirmedState && <NBtn label={tt('raddash.5100ece5')} loading={loading} onPress={() => doAction('checkin')} style={{ backgroundColor:tokens.mintDeep }} />}
+        {isConfirmedState && <NBtn label={tt('raddash.5100ece5')} loading={loading} onPress={() => doAction('checkin')} style={{ backgroundColor:tokens.success }} />}
         {isArrivedCheckin && (<>
           <NBtn label={tt('raddash.f097e55f')} loading={loading} onPress={() => doAction('start-scan')} style={{ backgroundColor:tokens.warning }} />
           <NBtn label={tt('raddash.c82f8373')} variant="danger" onPress={() => setShowAbort(true)} />
@@ -387,7 +387,7 @@ function OrderDetailScreen({ order, onBack, onNav }: { order: any; onBack: () =>
         {isUnderReview && currentOrder.report_can_approve !== false && <NBtn label={tt('raddash.baf5326c')} loading={loading} onPress={() => doAction('approve-report')} style={{ backgroundColor:tokens.success }} />}
         {isUnderReview && currentOrder.report_handled_by_me === true && <Text style={{ color: theme.textSub, fontSize: FS.sm, textAlign: AR ? 'right' : 'left' }}>{t('radiology.approve.handledByYou')}</Text>}
         {isScanAborted && (<View style={{ backgroundColor:withAlpha(tokens.error, 0.12), borderRadius: R.md, padding: SP.md }}><Text style={{ color:tokens.error, fontWeight: FW.bold, textAlign:'center', marginBottom: SP.md }}>{tt('tpaf.04e18f4f', { p1: String(currentOrder.abort_reason) })}</Text><NBtn label={tt('raddash.07f3aadc')} loading={loading} onPress={() => setShowReschedule(true)} /></View>)}
-        {isReportReady && (<View style={{ backgroundColor:withAlpha(tokens.success, 0.12), borderRadius: R.md, padding: SP.lg, alignItems:'center' }}><Text style={{ color:tokens.success, fontSize: FS.lg, fontWeight: FW.bold }}>{tt('raddash.673a0e54')}</Text>{currentOrder.doctor_notified && <Text style={{ color:tokens.mintDeep, fontSize: FS.sm, marginTop: SP.sm }}>{tt('raddash.b6fa78c1')}</Text>}</View>)}
+        {isReportReady && (<View style={{ backgroundColor:withAlpha(tokens.success, 0.12), borderRadius: R.md, padding: SP.lg, alignItems:'center' }}><Text style={{ color:tokens.success, fontSize: FS.lg, fontWeight: FW.bold }}>{tt('raddash.673a0e54')}</Text>{currentOrder.doctor_notified && <Text style={{ color:tokens.success, fontSize: FS.sm, marginTop: SP.sm }}>{tt('raddash.b6fa78c1')}</Text>}</View>)}
       </View>
 
       {/* Insurance approval sheet */}
@@ -416,14 +416,14 @@ function OrderDetailScreen({ order, onBack, onNav }: { order: any; onBack: () =>
 
       {/* Reschedule Modal */}
       <NSheet visible={showReschedule} onClose={() => setShowReschedule(false)} title={tt('raddash.9a079ea0')}>
-        <Text style={{ color: '#56606E', marginBottom: SP.md, textAlign: AR ? 'right' : 'left', fontSize: FS.sm }}>{tt('raddash.b5a872b4')}</Text>
+        <Text style={{ color: theme.textSub, marginBottom: SP.md, textAlign: AR ? 'right' : 'left', fontSize: FS.sm }}>{tt('raddash.b5a872b4')}</Text>
         {RESCHEDULE_OPTIONS.map(o => (
-          <TouchableOpacity key={o.days} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, paddingVertical: SP.md, borderBottomWidth: 1, borderColor: withAlpha(tokens.mintDeep, 0.30) }} onPress={() => setRescheduleDays(o.days)}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: tokens.mintDeep, alignItems: 'center', justifyContent: 'center' }}>{rescheduleDays === o.days && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tokens.mintDeep }} />}</View>
-            <Text style={{ fontSize: FS.sm, color: tokens.mintDeep }}>{AR ? o.ar : o.en}</Text>
+          <TouchableOpacity key={o.days} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md, paddingVertical: SP.md, borderBottomWidth: 1, borderColor: withAlpha(tokens.success, 0.30) }} onPress={() => setRescheduleDays(o.days)}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: tokens.success, alignItems: 'center', justifyContent: 'center' }}>{rescheduleDays === o.days && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tokens.success }} />}</View>
+            <Text style={{ fontSize: FS.sm, color: tokens.success }}>{AR ? o.ar : o.en}</Text>
           </TouchableOpacity>
         ))}
-        <NBtn label={tt('raddash.132436e6')} loading={loading} disabled={!rescheduleDays} onPress={handleReschedule} style={{ backgroundColor:tokens.mintDeep, borderColor:tokens.mintDeep, marginTop: SP.xl }} />
+        <NBtn label={tt('raddash.132436e6')} loading={loading} disabled={!rescheduleDays} onPress={handleReschedule} style={{ backgroundColor:tokens.success, borderColor:tokens.success, marginTop: SP.xl }} />
       </NSheet>
     </NScroll>
   );
@@ -495,13 +495,13 @@ function ReportingScreen({ order, onBack }: { order: any; onBack: () => void }) 
   return (
     <NScroll>
       <NHeader title={tt('raddash.4c2fca02')} onBack={onBack} />
-      <NCard style={{ marginBottom: SP.lg, flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, alignItems: 'center' }}><IBg name="scan" size={16} color={tokens.mintDeep} bg={withAlpha(tokens.mintDeep, 0.12)} /><View><Text style={{ fontWeight: FW.bold, color: theme.text }}>{order.patient_name || '—'}</Text><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{order.scan_name_ar || order.scan_name_en || '—'}</Text></View></NCard>
+      <NCard style={{ marginBottom: SP.lg, flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, alignItems: 'center' }}><IBg name="scan" size={16} color={tokens.success} bg={withAlpha(tokens.success, 0.12)} /><View><Text style={{ fontWeight: FW.bold, color: theme.text }}>{order.patient_name || '—'}</Text><Text style={{ fontSize: FS.xs, color: theme.textSub }}>{order.scan_name_ar || order.scan_name_en || '—'}</Text></View></NCard>
 
       {/* MODULE 10: Report Quality Steps */}
       <NCard style={{ marginBottom: SP.lg }}>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>{tt('raddash.54ae8847')}</Text>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center' }}>
-          {STEPS.map((step, i) => (<React.Fragment key={step.key}><View style={{ alignItems: 'center', flex: 1 }}><View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: i <= stepIdx ? tokens.mintDeep : theme.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: i <= stepIdx ? '#fff' : theme.textSub, fontSize: 12, fontWeight: FW.bold }}>{i + 1}</Text></View><Text style={{ fontSize: 9, color: i <= stepIdx ? tokens.mintDeep : theme.textSub, marginTop: 4, textAlign: 'center' }}>{AR ? step.ar : step.en}</Text></View>{i < STEPS.length - 1 && <View style={{ flex: 0.5, height: 2, backgroundColor: i < stepIdx ? tokens.mintDeep : theme.border }} />}</React.Fragment>))}
+          {STEPS.map((step, i) => (<React.Fragment key={step.key}><View style={{ alignItems: 'center', flex: 1 }}><View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: i <= stepIdx ? tokens.success : theme.border, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: i <= stepIdx ? '#fff' : theme.textSub, fontSize: 12, fontWeight: FW.bold }}>{i + 1}</Text></View><Text style={{ fontSize: 9, color: i <= stepIdx ? tokens.success : theme.textSub, marginTop: 4, textAlign: 'center' }}>{AR ? step.ar : step.en}</Text></View>{i < STEPS.length - 1 && <View style={{ flex: 0.5, height: 2, backgroundColor: i < stepIdx ? tokens.success : theme.border }} />}</React.Fragment>))}
         </View>
       </NCard>
 
@@ -513,7 +513,7 @@ function ReportingScreen({ order, onBack }: { order: any; onBack: () => void }) 
 ) : <UploadsUnavailable />}
         <NInput label={tt('raddash.b71f305d')} value={findings} onChange={setFindings} multi lines={4} placeholder={tt('raddash.79e46169')} />
         {uploadsOn ? (
-<NBtn label={pdfUploaded ? (tt('raddash.96f339ca')) : (tt('raddash.b90bda3e'))} loading={loading} onPress={handleUploadPdf} style={{ backgroundColor: pdfUploaded ? tokens.success : tokens.mintDeep }} />
+<NBtn label={pdfUploaded ? (tt('raddash.96f339ca')) : (tt('raddash.b90bda3e'))} loading={loading} onPress={handleUploadPdf} style={{ backgroundColor: pdfUploaded ? tokens.success : tokens.success }} />
 ) : null}
         {pdfUploaded && reportObjectId ? <StoredFileScan id={reportObjectId} onReupload={() => pickFile('report')} style={{ marginTop: SP.sm }} /> : null}
         {!pdfUploaded && <Text style={{ fontSize: FS.xs, color: tokens.error, textAlign: AR ? 'right' : 'left', marginTop: SP.sm }}>{tt('raddash.ded2413b')}</Text>}
@@ -582,7 +582,7 @@ function CatalogManagerTab() {
         <Text style={{ fontSize: FS.xs, color:tokens.warning, textAlign: AR?'right':'left', marginBottom: SP.md }}>{tt('raddash.14907cd7')}</Text>
         <Text style={{ fontSize: FS.sm, color: theme.text, marginBottom: SP.sm }}>{tt('raddash.f837bb28')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SP.md }}>
-          <View style={{ flexDirection: 'row', gap: SP.sm }}>{MODALITIES.map(m => <TouchableOpacity key={m} style={{ paddingHorizontal: SP.md, paddingVertical: SP.sm, borderRadius: R.md, backgroundColor: modality === m ? tokens.mintDeep : theme.surface2, borderWidth: 1, borderColor: modality === m ? tokens.mintDeep : theme.border }} onPress={() => setModality(m)}><Text style={{ color: modality === m ? '#fff' : theme.text, fontSize: FS.sm }}>{m}</Text></TouchableOpacity>)}</View>
+          <View style={{ flexDirection: 'row', gap: SP.sm }}>{MODALITIES.map(m => <TouchableOpacity key={m} style={{ paddingHorizontal: SP.md, paddingVertical: SP.sm, borderRadius: R.md, backgroundColor: modality === m ? tokens.success : theme.surface2, borderWidth: 1, borderColor: modality === m ? tokens.success : theme.border }} onPress={() => setModality(m)}><Text style={{ color: modality === m ? '#fff' : theme.text, fontSize: FS.sm }}>{m}</Text></TouchableOpacity>)}</View>
         </ScrollView>
         <NInput label={tt('raddash.d91c01b5')} value={nameAr} onChange={setNameAr} placeholder={tt('radiology.catalog.nameArPlaceholder')} />
         <NInput label={tt('raddash.1f9eb88f')} value={nameEn} onChange={setNameEn} placeholder={tt('phx.aa1b2d3b')} />
@@ -590,9 +590,9 @@ function CatalogManagerTab() {
         <NInput label={tt('raddash.d2889ad9')} value={duration} onChange={setDuration} placeholder="30" />
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginVertical: SP.md }}>{tt('raddash.93a0edf5')}</Text>
         {[{ label: tt('raddash.6596c548'), state: riskPregnancy, set: setRiskPregnancy }, { label: tt('raddash.760780c7'), state: riskMetal, set: setRiskMetal }, { label: tt('raddash.b92b94fe'), state: riskContrast, set: setRiskContrast }].map((item, i) => <View key={i} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}><Text style={{ fontSize: FS.sm, color: theme.text, flex: 1 }}>{item.label}</Text><Switch value={item.state} onValueChange={item.set} trackColor={{ true: tokens.error }} /></View>)}
-        <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}><Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('raddash.e820a35b')}</Text><Switch value={portableUS} onValueChange={setPortableUS} trackColor={{ true: tokens.mintDeep }} /></View>
+        <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.sm }}><Text style={{ fontSize: FS.sm, color: theme.text }}>{tt('raddash.e820a35b')}</Text><Switch value={portableUS} onValueChange={setPortableUS} trackColor={{ true: tokens.success }} /></View>
         <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginVertical: SP.md }}>{tt('raddash.87069951')}</Text>
-        {PREP_OPTIONS.map(p => <TouchableOpacity key={p.key} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm, paddingVertical: SP.sm }} onPress={() => setPrepItems(prev => prev.includes(p.key) ? prev.filter(x => x !== p.key) : [...prev, p.key])}><View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: tokens.mintDeep, backgroundColor: prepItems.includes(p.key) ? tokens.mintDeep : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{prepItems.includes(p.key) && <I name="check" size={12} color={C.white} />}</View><Text style={{ fontSize: FS.sm, color: theme.text }}>{AR ? p.ar : p.en}</Text></TouchableOpacity>)}
+        {PREP_OPTIONS.map(p => <TouchableOpacity key={p.key} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm, paddingVertical: SP.sm }} onPress={() => setPrepItems(prev => prev.includes(p.key) ? prev.filter(x => x !== p.key) : [...prev, p.key])}><View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: tokens.success, backgroundColor: prepItems.includes(p.key) ? tokens.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{prepItems.includes(p.key) && <I name="check" size={12} color={C.white} />}</View><Text style={{ fontSize: FS.sm, color: theme.text }}>{AR ? p.ar : p.en}</Text></TouchableOpacity>)}
         <NBtn label={tt('raddash.017b19ce')} onPress={handleSubmitDelta} style={{ marginTop: SP.xl }} />
       </NSheet>
     </View>
@@ -648,7 +648,7 @@ function AvailabilityScheduleTab() {
       )}
       <NSecHeader title={tt('raddash.71237ac3')} />
       <NCard style={{ marginBottom: SP.lg }}>
-        {DAYS_AR.map((day, i) => <TouchableOpacity key={i} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SP.md, borderBottomWidth: i < 6 ? 1 : 0, borderColor: theme.border }} onPress={() => setWorkingDays(prev => { const n = [...prev]; n[i] = !n[i]; return n; })}><Text style={{ fontSize: FS.sm, color: theme.text }}>{AR ? day : DAYS_EN[i]}</Text><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: workingDays[i] ? tokens.mintDeep : theme.surface2, borderWidth: 2, borderColor: workingDays[i] ? tokens.mintDeep : theme.border, alignItems: 'center', justifyContent: 'center' }}>{workingDays[i] && <I name="check" size={12} color={C.white} />}</View></TouchableOpacity>)}
+        {DAYS_AR.map((day, i) => <TouchableOpacity key={i} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SP.md, borderBottomWidth: i < 6 ? 1 : 0, borderColor: theme.border }} onPress={() => setWorkingDays(prev => { const n = [...prev]; n[i] = !n[i]; return n; })}><Text style={{ fontSize: FS.sm, color: theme.text }}>{AR ? day : DAYS_EN[i]}</Text><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: workingDays[i] ? tokens.success : theme.surface2, borderWidth: 2, borderColor: workingDays[i] ? tokens.success : theme.border, alignItems: 'center', justifyContent: 'center' }}>{workingDays[i] && <I name="check" size={12} color={C.white} />}</View></TouchableOpacity>)}
       </NCard>
       <NSecHeader title={tt('raddash.b9fabab9')} />
       <NCard style={{ marginBottom: SP.lg, flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>

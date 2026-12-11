@@ -42,7 +42,7 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on: bool
   const { theme } = useTheme();
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled }}
-      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: SP.lg, borderRadius: R.full, alignItems: 'center', justifyContent: 'center',
+      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: SP.lg, borderRadius: R.md, alignItems: 'center', justifyContent: 'center',
         backgroundColor: on ? theme.primary : theme.surface2, borderWidth: 1, borderColor: on ? theme.primary : theme.border, opacity: disabled ? 0.5 : 1 }}>
       <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: on ? theme.textInv : theme.text }}>{label}</Text>
     </TouchableOpacity>

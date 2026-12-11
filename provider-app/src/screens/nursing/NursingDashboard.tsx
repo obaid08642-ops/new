@@ -253,7 +253,7 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
  <View style={{ flex:1, backgroundColor:theme.bg }}>
  <View style={[st.topBar,{backgroundColor:theme.surface,borderBottomColor:theme.border,flexDirection:AR?'row-reverse':'row', paddingTop: Math.max(insets.top, 16) }]}>
  <View style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md}}>
- <IBg name="nursing" size={18} color={tokens.pink} bg={withAlpha(tokens.pink, 0.12)} />
+ <IBg name="nursing" size={18} color={tokens.primary} bg={withAlpha(tokens.primary, 0.12)} />
  <View>
  <Text style={{fontSize:FS.sm,color:theme.textSub}}>{tt('nurdash.ddde19a9')}</Text>
  <Text style={{fontSize:FS.md,fontWeight:FW.bold,color:theme.text}}>{tt('nurdash.4ec2f38c')}</Text>
@@ -266,7 +266,7 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
  </View>
  </View>
 
- <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.pink} />}
+ <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tokens.primary} />}
  contentContainerStyle={{padding:SP.xl,paddingBottom:100}} showsVerticalScrollIndicator={false}>
 
  {/* Stats */}
@@ -274,7 +274,7 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
  <NStatCard icon="alert" label={tt('nurdash.7c466262')} value={String(pending)} color={tokens.warning} style={{width:'47%'}} />
  <NStatCard icon="hourglass" label={tt('nurdash.cd9e7601')} value={String(active)} color={tokens.info} style={{width:'47%'}} />
  <NStatCard icon="" label={tt('nurdash.4c43edff')} value={String(completed)} color={tokens.success} style={{width:'47%'}} />
- <NStatCard icon="money" label={tt('nurdash.625c26e2')} value={String(totalRev)} unit={tt('nurdash.a629499b')} color={tokens.pink} style={{width:'47%'}} />
+ <NStatCard icon="money" label={tt('nurdash.625c26e2')} value={String(totalRev)} unit={tt('nurdash.a629499b')} color={tokens.primary} style={{width:'47%'}} />
  </View>
 
  {/* Quick Actions */}
@@ -282,10 +282,10 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:SP.xl}}>
  <View style={{flexDirection:'row',gap:SP.md}}>
 		{[
-			{ar:'المحفظة\nوالإيرادات',en:'Wallet &\nRevenue',screen:'wallet',color:tokens.pink},
+			{ar:'المحفظة\nوالإيرادات',en:'Wallet &\nRevenue',screen:'wallet',color:theme.primary},
 			{ar:'الزيارة\nالحالية',en:'Current\nVisit',screen:'order_detail',color:tokens.success},
 			{ar:'قائمة\nالمهام',en:'Visit\nChecklist',screen:'checklist',color:tokens.info},
-			{ar:'خطة\nالرعاية',en:'Care\nPlan',screen:'care_plan',color:tokens.purple},
+			{ar:'خطة\nالرعاية',en:'Care\nPlan',screen:'care_plan',color:tokens.info},
 			{ar:'ملاحظات\nيومية',en:'Progress\nNotes',screen:'progress',color:tokens.warning},
 			{ar:'مستلزمات\nطبية',en:'Medical\nSupplies',screen:'supplies',color:tokens.error},
 		].map(qa=>(
@@ -316,18 +316,18 @@ function NursingHome({ onNav, jobs, refreshing, onRefresh, onTriggerAlarm }:{ on
  </View>
  <View style={{alignItems:'flex-end'}}>
  <NBadge label={tt('nurdash.7a64641b')} variant="warning" size="xs" />
- <Text style={{fontSize:FS.md,fontWeight:FW.xbold,color:tokens.pink,marginTop:2}}>{order.total || order.price || 0} {tt('nurdash.a629499b')}</Text>
+ <Text style={{fontSize:FS.md,fontWeight:FW.xbold,color:theme.primary,marginTop:2}}>{order.total || order.price || 0} {tt('nurdash.a629499b')}</Text>
  </View>
  </View>
  <View style={{backgroundColor:theme.surface2,borderRadius:R.md,padding:SP.md,marginBottom:SP.sm}}>
  <Text style={{fontSize:FS.sm,color:theme.text,textAlign:AR?'right':'left'}} numberOfLines={2}>{order.notes || (tt('nurdash.0678a60c'))}</Text>
  </View>
  <View style={{flexDirection:'row',flexWrap:'wrap',gap:SP.xs}}>
- {Array.isArray(order.services) ? order.services.map(sid=>{const svc=nursingSvcs.find(x=>x.id===sid);return svc?<View key={sid} style={{backgroundColor:withAlpha(tokens.pink, 0.10),paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:withAlpha(tokens.pink, 0.30)}}><Text style={{fontSize:FS.xs,color:tokens.pink}}>{AR?svc.ar:svc.en}</Text></View>:null;}) : <View style={{backgroundColor:withAlpha(tokens.pink, 0.10),paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:withAlpha(tokens.pink, 0.30)}}><Text style={{fontSize:FS.xs,color:tokens.pink}}>{order.title_ar || order.title_en || (tt('nurdash.ddde19a9'))}</Text></View>}
+ {Array.isArray(order.services) ? order.services.map(sid=>{const svc=nursingSvcs.find(x=>x.id===sid);return svc?<View key={sid} style={{backgroundColor:theme.primaryLight,paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:theme.border}}><Text style={{fontSize:FS.xs,color:theme.primary}}>{AR?svc.ar:svc.en}</Text></View>:null;}) : <View style={{backgroundColor:theme.primaryLight,paddingHorizontal:SP.sm,paddingVertical:2,borderRadius:R.full,borderWidth:1,borderColor:theme.border}}><Text style={{fontSize:FS.xs,color:theme.primary}}>{order.title_ar || order.title_en || (tt('nurdash.ddde19a9'))}</Text></View>}
  </View>
  {order.chronic && <View style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.xs,marginTop:SP.sm}}>
- <I name="heart" size={12} color={tokens.pink} />
- <Text style={{fontSize:FS.xs,color:tokens.pink,fontWeight:FW.semi}}>{tt('nurdash.44785b58')}</Text>
+ <I name="heart" size={12} color={tokens.primary} />
+ <Text style={{fontSize:FS.xs,color:theme.primary,fontWeight:FW.semi}}>{tt('nurdash.44785b58')}</Text>
  </View>}
  </NCard>
  ))}
@@ -478,10 +478,10 @@ function VisitChecklist({ order, onBack, onNav }:{ order:any; onBack:()=>void; o
 
  {/* Progress */}
  <NCard style={{marginBottom:SP.xl,alignItems:'center'}}>
- <Text style={{fontSize:FS['2xl'],fontWeight:FW.xbold,color:pct===100?tokens.success:tokens.pink}}>{pct}%</Text>
+ <Text style={{fontSize:FS['2xl'],fontWeight:FW.xbold,color:pct===100?tokens.success:tokens.primary}}>{pct}%</Text>
  <Text style={{fontSize:FS.sm,color:theme.textSub}}>{doneCount} / {items.length} {tt('nurdash.5ab3fc09')}</Text>
  <View style={{width:'100%',height:8,backgroundColor:theme.surface2,borderRadius:R.full,marginTop:SP.md}}>
- <View style={{height:8,width:`${pct}%`,backgroundColor:pct===100?tokens.success:tokens.pink,borderRadius:R.full}} />
+ <View style={{height:8,width:`${pct}%`,backgroundColor:pct===100?tokens.success:tokens.primary,borderRadius:R.full}} />
  </View>
  </NCard>
 
@@ -557,7 +557,7 @@ function CarePlan({ patient, onBack }:{ patient:any; onBack:()=>void }) {
  {loading ? <ActivityIndicator color={theme.primary} style={{ marginVertical: SP.xl }} /> :
  plans.length === 0 ? <NEmpty title={tt('nurdash.2f17fd06')} subtitle={tt('nurdash.59692e1b')} /> :
  plans.map((p:any, i:number)=>(
- <NCard key={p.id || i} style={{marginBottom:SP.md}} accent={p.status==='active'?tokens.pink:undefined}>
+ <NCard key={p.id || i} style={{marginBottom:SP.md}} accent={p.status==='active'?tokens.primary:undefined}>
  <View style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',justifyContent:'space-between',marginBottom:SP.xs}}>
  <Text style={{fontSize:FS.sm,fontWeight:FW.bold,color:theme.text,textAlign:AR?'right':'left',flex:1}}>{p.title}</Text>
  <NBadge label={p.status==='active'?(tt('nurdash.f9ffe17e')):(tt('nurdash.b1133f99'))} variant={p.status==='active'?'success':'default'} size="xs" />
@@ -705,8 +705,8 @@ function MedicalSupplies({ onBack }:{ onBack:()=>void }) {
  <NScroll>
  <NHeader title={tt('nurdash.d36546d1')} onBack={onBack} />
 
- <NCard style={{backgroundColor:withAlpha(tokens.pink, 0.10),marginBottom:SP.xl}}>
- <Text style={{fontSize:FS.sm,color:tokens.pink,lineHeight:20,textAlign:AR?'right':'left'}}>
+ <NCard style={{backgroundColor:theme.primaryLight,marginBottom:SP.xl}}>
+ <Text style={{fontSize:FS.sm,color:theme.primary,lineHeight:20,textAlign:AR?'right':'left'}}>
  {tt('nurdash.cb346eb2')}
  </Text>
  </NCard>
@@ -721,7 +721,7 @@ function MedicalSupplies({ onBack }:{ onBack:()=>void }) {
  {supplies.map(sup=>(
  <NCard key={sup.id} style={{marginBottom:SP.sm}} accent={sup.status==='delivered'?tokens.success:sup.status==='ordered'?tokens.warning:tokens.error}>
  <View style={{flexDirection:AR?'row-reverse':'row',alignItems:'center',gap:SP.md}}>
- <IBg name="bandage" size={14} color={tokens.pink} bg={withAlpha(tokens.pink, 0.12)} />
+ <IBg name="bandage" size={14} color={tokens.primary} bg={withAlpha(tokens.primary, 0.12)} />
  <View style={{flex:1}}>
  <Text style={{fontSize:FS.md,fontWeight:FW.semi,color:theme.text,textAlign:AR?'right':'left'}}>{AR?sup.name:sup.nameEn}</Text>
  <Text style={{fontSize:FS.xs,color:theme.textSub}}>{sup.qty} {sup.unit}</Text>
@@ -783,7 +783,7 @@ return (
  </View>
  <ScrollView contentContainerStyle={{padding:SP.xl,paddingBottom:100}}>
  <NCard style={{marginBottom:SP.xl,flexDirection:AR?'row-reverse':'row',gap:SP.lg,alignItems:'center'}}>
- <IBg name="nursing" size={22} color={tokens.pink} bg={withAlpha(tokens.pink, 0.12)} />
+ <IBg name="nursing" size={22} color={tokens.primary} bg={withAlpha(tokens.primary, 0.12)} />
  <View style={{flex:1}}>
  <Text style={{fontSize:FS.xl,fontWeight:FW.bold,color:theme.text,textAlign:AR?'right':'left'}}>{tt('nurdash.4ec2f38c')}</Text>
  <NBadge label={tt('nurdash.03886b8f')} variant="success" size="xs" style={{marginTop:SP.xs}} />
@@ -886,7 +886,7 @@ function NursingCoverageSettings({ onBack }:{ onBack:()=>void }) {
  <NHeader title={tt('nurdash.a18eef8e')} onBack={onBack} />
 
  <NCard style={{ marginBottom: SP.xl, overflow: 'hidden' }}>
- <View style={{ height: 200, backgroundColor: '#0A0E17', alignItems: 'center', justifyContent: 'center', borderRadius: R.lg, borderWidth: 1, borderColor: tokens.success }}>
+ <View style={{ height: 200, backgroundColor: tokens.navy, alignItems: 'center', justifyContent: 'center', borderRadius: R.lg, borderWidth: 1, borderColor: tokens.success }}>
  <View style={{ width: 140, height: 140, borderRadius: 70, borderStyle: 'dashed', borderWidth: 2, borderColor: tokens.success, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
  <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: withAlpha(tokens.success, 0.20), borderColor: tokens.success, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' }}>
 <I name="pin" size={24} color={tokens.success} />
@@ -957,7 +957,7 @@ const st = StyleSheet.create({
  topBar:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:SP.xl,paddingVertical:SP.md,borderBottomWidth:StyleSheet.hairlineWidth},
  iconBtn:{width:38,height:38,borderRadius:19,alignItems:'center',justifyContent:'center'},
  quickAction:{width:76,alignItems:'center',justifyContent:'center',borderRadius:R.xl,borderWidth:1,padding:SP.md},
- chip:{paddingHorizontal:SP.lg,paddingVertical:SP.sm,borderRadius:R.full,borderWidth:1.5},
+ chip:{paddingHorizontal:SP.lg,paddingVertical:SP.sm,borderRadius:R.md,borderWidth:1},
  checkRow:{borderRadius:R.lg,borderWidth:1.5,padding:SP.lg,gap:SP.md,alignItems:'center',marginBottom:SP.sm},
 });
 

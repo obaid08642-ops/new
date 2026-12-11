@@ -125,7 +125,7 @@ export function ShiftManagementScreen({ onBack }: { onBack: () => void }) {
  {needingSub && (
  <NCard style={{ backgroundColor: theme.warnBg, marginBottom: SP.xl }}>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md }}>
-<I name="alert" size={24} color={"#F0A526"} />
+<I name="alert" size={24} color={tokens.warning} />
  <View style={{ flex: 1 }}>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.warn,
  textAlign: AR ? 'right' : 'left' }}>

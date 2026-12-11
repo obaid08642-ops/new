@@ -128,10 +128,10 @@ function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone
  const y = useRef(new Animated.Value(-100)).current;
  const op = useRef(new Animated.Value(0)).current;
  const cfg: Record<ToastType,{bg:string;icon:string}> = {
- success:{ bg:'#1B5E20', icon:'check-circle' },
- error: { bg:'#B71C1C', icon:'alert-circle' },
- warning:{ bg:'#E65100', icon:'alert' },
- info: { bg:'#0D47A1', icon:'info' },
+ success:{ bg:theme.success, icon:'check-circle' },
+ error: { bg:theme.danger, icon:'alert-circle' },
+ warning:{ bg:theme.warn, icon:'alert' },
+ info: { bg:theme.info, icon:'info' },
  };
  const { bg, icon } = cfg[type];
 

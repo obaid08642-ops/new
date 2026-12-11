@@ -81,11 +81,11 @@ export function ChronicDiseaseProgramScreen({ onBack }: { onBack: () => void }) 
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <NHeader title={tt('rse.58d6ed4d')} onBack={onBack} />
       <NScroll pad>
-        <NCard style={{ marginBottom: SP.md, backgroundColor: theme.primary, padding: SP.lg }}>
-          <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: C.white, textAlign: AR ? 'right' : 'left' }}>
+        <NCard style={{ marginBottom: SP.md, padding: SP.lg }}>
+          <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
              {tt('rse.beedbf90')}
           </Text>
-          <Text style={{ fontSize: FS.xs, color: '#e0f2fe', marginTop: 4, textAlign: AR ? 'right' : 'left' }}>
+          <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: 4, textAlign: AR ? 'right' : 'left' }}>
             {tt('tpaj.dcf61214', { p1: String(loading ? '…' : patients.length) })}
           </Text>
         </NCard>

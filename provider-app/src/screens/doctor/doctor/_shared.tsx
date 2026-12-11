@@ -101,5 +101,5 @@ export const styles = StyleSheet.create({
   notifRow: { flexDirection: 'row', padding: 16, borderBottomWidth: 1, gap: 12 },
   notifIcon: { width: 40, height: 40, borderRadius: 20 },
   calRow: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, alignItems: 'center', gap: 12 },
-  calIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#E5E7EB', alignItems: 'center', justifyContent: 'center' },
+  calIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: tokens.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
 });
