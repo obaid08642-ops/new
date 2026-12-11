@@ -64,6 +64,7 @@ function stubService() {
       if (id === 'EG') return EG_DRAFT;
       throw new NotFoundException('market_not_found');
     },
+    getOperator: async (id: string) => (id === 'op-eg' ? { id, legal_name: null, tax_registration: null } : { id, legal_name: null, tax_registration: null }),
     getConfig: async (id: string): Promise<{ market_id: string; version: number; config: MarketConfig }> => {
       if (id === 'SA') return { market_id: 'SA', version: 3, config: SA_CONFIG_V1 };
       throw new NotFoundException('market_config_not_found');
@@ -80,6 +81,14 @@ describe('AdminMarketsController', () => {
     expect(data[0].config?.currency.code).toBe('SAR');
     // The draft has no config version yet: shown, with nulls — not dropped, not an error.
     expect(data[1]).toMatchObject({ status: 'draft', config_version: null, config: null });
+    // Launch readiness is named, never hidden: the draft's blockers ride along,
+    // and the live launch market reports none.
+    expect(data[0].launch_blockers).toEqual([]);
+    expect(data[1].launch_blockers).toEqual([
+      'operator_legal_name_missing',
+      'operator_tax_registration_missing',
+      'config_missing',
+    ]);
   });
 
   it('detail normalises the id and returns the market with its config', async () => {

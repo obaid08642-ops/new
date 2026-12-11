@@ -1,5 +1,6 @@
 import { validateMarketConfig } from './market-config.validate';
 import { SA_CONFIG_V1 } from './sa-market.seed';
+import { EG_CONFIG_V1 } from './eg-market.seed';
 import { MarketConfig } from './market-config.types';
 
 const clone = (): MarketConfig => JSON.parse(JSON.stringify(SA_CONFIG_V1));
@@ -9,6 +10,7 @@ describe('validateMarketConfig', () => {
     const c = clone();
     c.currency = { code: 'BHD', exponent: 3 };
     c.timezone = 'Asia/Bahrain';
+    if (c.payments) c.payments.settlement_currency = 'BHD';
     expect(validateMarketConfig(c)).toEqual([]);
   });
   it('accepts a config without the optional unified number', () => {
@@ -25,6 +27,24 @@ describe('validateMarketConfig', () => {
     const c = clone();
     delete c.calendar.holidays;
     expect(validateMarketConfig(c)).toEqual([]);
+  });
+  it('accepts the Egypt cash-only shape: zero gateways, one offline method, EGP settlement', () => {
+    expect(validateMarketConfig(JSON.parse(JSON.stringify(EG_CONFIG_V1)))).toEqual([]);
+  });
+  it('refuses an online method with no gateway (checkout would strand)', () => {
+    const c = clone();
+    c.payments = { gateways: [], methods: [{ id: 'card', kind: 'online' }], settlement_currency: 'SAR' };
+    expect(validateMarketConfig(c).join('|')).toContain('payments.gateways');
+  });
+  it('refuses settlement in a currency other than the market currency (no FX in v1)', () => {
+    const c = clone();
+    c.payments = { gateways: ['moyasar'], methods: [{ id: 'card', kind: 'online' }], settlement_currency: 'EGP' };
+    expect(validateMarketConfig(c).join('|')).toContain('settlement_currency must equal');
+  });
+  it('refuses a repeated payment method id', () => {
+    const c = clone();
+    c.payments = { gateways: ['moyasar'], methods: [{ id: 'card', kind: 'online' }, { id: 'card', kind: 'online' }], settlement_currency: 'SAR' };
+    expect(validateMarketConfig(c).join('|')).toContain('repeat a method');
   });
   it('accepts a partner name as text', () => {
     const c = clone();

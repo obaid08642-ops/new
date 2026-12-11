@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, OnModuleInit, BadRequestExceptio
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Market, MarketConfigRow, MarketConfigRowDocument, MarketDocument, Operator, OperatorDocument } from './markets.schema';
-import { MarketConfig, MarketInfo } from './market-config.types';
+import { MarketConfig, MarketInfo, OperatorInfo } from './market-config.types';
 import { validateMarketConfig } from './market-config.validate';
 import { SA_CONFIG_V1, SA_MARKET, SA_MARKET_ID, SA_OPERATOR } from './sa-market.seed';
 import { BH_CONFIG_V1, BH_MARKET, BH_MARKET_ID, BH_OPERATOR, registerBhInternalTest } from './test-markets/bh-internal-test';
@@ -92,6 +92,13 @@ export class MarketsService implements OnModuleInit {
       { $setOnInsert: { market_id: SA_MARKET_ID, version: 1, effective_from: new Date(0), status: 'active', config: SA_CONFIG_V1, created_by: 'seed' } },
       { upsert: true },
     );
+  }
+
+  /** The operator row behind a market (legal identity for launch readiness); null when unseeded. SA falls back to its seed, like getMarket. */
+  async getOperator(id: string): Promise<OperatorInfo | null> {
+    const row = await this.operators.findOne({ id }).lean<OperatorInfo | null>();
+    if (row) return { id: row.id, legal_name: row.legal_name ?? null, tax_registration: row.tax_registration ?? null };
+    return id === SA_OPERATOR.id ? { ...SA_OPERATOR } : null;
   }
 
   private marketCache = new Map<string, { at: number; value: MarketInfo | null }>();

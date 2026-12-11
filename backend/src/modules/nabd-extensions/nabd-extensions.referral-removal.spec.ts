@@ -27,8 +27,9 @@ describe('nabd-extensions referral duplicate removal', () => {
     const proto: any = NabdExtensionsService.prototype;
     expect(proto.generateReferralCode).toBeUndefined();
     expect(proto.claimReferral).toBeUndefined();
-    // the wallet engine the duplicate abused is untouched for its legitimate users
-    expect(typeof proto.processWalletTransaction).toBe('function');
+    // points-only wallet (owner 2026-12-11): the money-credit path itself is gone,
+    // so no caller can credit a patient money balance through this service
+    expect(proto.processWalletTransaction).toBeUndefined();
   });
 
   it('the canonical programme is the one that remains', () => {

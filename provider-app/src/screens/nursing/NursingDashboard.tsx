@@ -818,7 +818,7 @@ return (
  { tid: 'settings-promotions', icon:'bell', ar:'مركز العروض الترويجية', en:'Promotions Center', action:()=>onNav('promotions') },
  ]),
  { tid: 'settings-web-config', icon:'globe', ar:'إعدادات الصفحة العامة', en:'Mini-Website Settings', action:()=>onNav('web_config') },
- { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الاشتراكات والإعلانات', en:'Subscriptions & Ads', action:()=>onNav('subscriptions_ads') },
+ { tid: 'settings-subscriptions-ads', icon:'wallet', ar:'الإعلانات والترويج', en:'Ads & Promotion', action:()=>onNav('subscriptions_ads') },
  { tid: 'settings-reputation', icon:'star', ar:'مستوى السمعة والتقييمات',en:'Reputation & Ratings', action:()=>onNav('reputation') },
  { tid: 'settings-support', icon:'chat', ar:'الدعم الفني', en:'Technical Support', action:()=>onNav('support') },
  ...((caps && caps.crm === false) ? [] : [
