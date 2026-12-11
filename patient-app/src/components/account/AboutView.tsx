@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { useLocalSearchParams } from 'expo-router';
 
 import { Card } from '../../../../packages/ui-native/src';
-import { Gate, Section, Sheet } from '../consult/ConsultKit';
+import { Gate, RX_TONE, Section, Sheet } from '../consult/ConsultKit';
 import { Notice, Panel, Row, bodyOf, rowsOf, useRemote } from '../health/HealthKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { apiFetch } from '../../utils/api';
@@ -19,9 +19,9 @@ import { LegalDocumentBody, type PolicyKey } from '../legal/LegalKit';
  */
 
 /** The two patient documents shown as sections of the legal tab; `?doc=` opens one (the old screens redirect with it). */
-const SECTIONS: { key: PolicyKey; title: string; icon: 'arrows-left-right' | 'video-camera'; tone: 'amber' | 'blue' }[] = [
-  { key: 'refund_policy', title: 'legal.refund.title', icon: 'arrows-left-right', tone: 'amber' },
-  { key: 'telehealth_consent', title: 'legal.telehealth.title', icon: 'video-camera', tone: 'blue' },
+const SECTIONS: { key: PolicyKey; title: string; icon: 'arrows-left-right' | 'video-camera'; tone: typeof RX_TONE }[] = [
+  { key: 'refund_policy', title: 'legal.refund.title', icon: 'arrows-left-right', tone: RX_TONE },
+  { key: 'telehealth_consent', title: 'legal.telehealth.title', icon: 'video-camera', tone: RX_TONE },
 ];
 
 interface PolicyListItem { key: string; title_ar?: string; title_en?: string; version?: string | number }
@@ -89,7 +89,7 @@ export function LegalTab() {
           ) : (
             <Panel testID="legal-documents">
               {rows.map((row, i) => (
-                <Row key={row.key} icon="file-text" tone="violet" title={title(row)} subtitle={row.version ? k('set.legal.version', { version: row.version }) : undefined} onPress={() => void open(row.key)} last={i === rows.length - 1} testID={`legal-${row.key}`} />
+                <Row key={row.key} icon="file-text" tone={RX_TONE} title={title(row)} subtitle={row.version ? k('set.legal.version', { version: row.version }) : undefined} onPress={() => void open(row.key)} last={i === rows.length - 1} testID={`legal-${row.key}`} />
               ))}
             </Panel>
           )}

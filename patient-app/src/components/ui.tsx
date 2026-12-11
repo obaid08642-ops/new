@@ -99,7 +99,7 @@ export function Button({
 
   const bg: Record<BtnVariant, string> = {
     primary: 'transparent',
-    secondary: colors.secondary,
+    secondary: colors.primarySurface,
     outline: colors.primarySurface ?? 'transparent',
     ghost: 'transparent',
     danger: colors.error,
@@ -107,7 +107,7 @@ export function Button({
   };
   const fg: Record<BtnVariant, string> = {
     primary: colors.textInverse,
-    secondary: colors.textInverse,
+    secondary: colors.primary,
     outline: colors.primary,
     ghost: colors.primary,
     danger: colors.textInverse,
@@ -145,7 +145,7 @@ export function Button({
   if (variant === 'gradient' || variant === 'primary') {
     const gradientColors = (variant === 'primary' 
       ? [colors.primary, colors.primaryDark || colors.primary] 
-      : [colors.primary, colors.secondary]) as [string, string];
+      : [colors.primary, colors.primaryDark || colors.primary]) as [string, string];
     return (
       <TouchableOpacity onPress={onPress} disabled={disabled || loading} activeOpacity={0.88} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={[{ width: full ? '100%' : undefined }, style]} accessibilityRole="button" accessibilityLabel={typeof translatedLabel === 'string' ? translatedLabel : undefined} accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}>
         <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={base}>

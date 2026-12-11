@@ -299,10 +299,10 @@ export function StatusTag({ label, tone }: { label: string; tone: StatusTone }) 
 }
 
 /** A filled or outlined action of a card (board Appointments: 46 tall, radius 15). `ink` is the dark one. */
-export function CardAction({ label, onPress, tone = 'primary', flex = false, testID }: { label: string; onPress: () => void; tone?: 'primary' | 'ink' | 'outline'; flex?: boolean; testID?: string }) {
+export function CardAction({ label, onPress, tone = 'primary', flex = false, testID }: { label: string; onPress: () => void; tone?: 'primary' | 'outline'; flex?: boolean; testID?: string }) {
   const { t, c } = useScreenUi();
-  const bg = tone === 'primary' ? c.action.primary.bg : tone === 'ink' ? c.action.primary.bg : 'transparent';
-  const fg = tone === 'primary' ? c.action.primary.fg : tone === 'ink' ? c.action.primary.fg : c.action.primary.bg;
+  const bg = tone === 'primary' ? c.action.primary.bg : 'transparent';
+  const fg = tone === 'primary' ? c.action.primary.fg : c.action.primary.bg;
   return (
     <Pressable
       testID={testID}
@@ -340,7 +340,7 @@ export interface ApptCardProps {
   subtitle?: string;
   mode?: VisitMode | null;
   status?: { label: string; tone: StatusTone } | null;
-  actions?: Array<{ label: string; onPress: () => void; tone?: 'primary' | 'ink' | 'outline'; flex?: boolean }>;
+  actions?: Array<{ label: string; onPress: () => void; tone?: 'primary' | 'outline'; flex?: boolean }>;
   onPress?: () => void;
   testID?: string;
 }
