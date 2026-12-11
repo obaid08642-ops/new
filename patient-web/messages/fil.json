@@ -3169,6 +3169,7 @@
     "statPrice": "Bayad sa konsultasyon",
     "acceptsInsurance": "Tumatanggap ng insurance",
     "acceptedInsurance": "Mga tinatanggap na kompanya ng insurance",
+    "insuranceDisplayOnly": "Ipinapakita ang mga insurer at kategorya ng plano na may kontrata ang provider upang makatulong lamang sa pagpili. Hindi ginagarantiya ng platform ang coverage ng anumang serbisyo; ang insurer mo ang nagpapasya ayon sa iyong policy.",
     "actionBookConsultation": "Mag-book ng konsultasyon",
     "doctorMetaFallback": "Doktor",
     "doctorMetaDescription": "{name} - {specialty}. Mag-book ng online o clinic na konsultasyon sa {brand}.",

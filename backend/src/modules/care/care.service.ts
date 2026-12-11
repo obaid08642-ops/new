@@ -3,6 +3,7 @@ import { averageWaitMinutes } from './wait-time';
 import { reviewerLabel } from '../ratings/reviewer-label';
 import { StorageService } from '../storage/storage.module';
 import { policyClass, policyCompanyKeys } from '../../common/insurance-policy';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 import { BadRequestException, Injectable, NotFoundException, Inject, Optional } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
@@ -697,6 +698,9 @@ export class CareService {
       insurance_online: Boolean(d.insurance_online),
       insurance_home: Boolean(d.insurance_home),
       accepted_insurance: Array.isArray(d.accepted_insurance) ? d.accepted_insurance : [],
+      // Display-only insurance (owner 2026-12-11): insurers + plan families
+      // the doctor contracts with, with the no-coverage-guarantee flag.
+      insurance_display: insuranceDisplayOf(d),
       // Q-20 / D-17: verified only when the admin approved the doctor AND the licence was verified; plus the SCFHS number.
       verified: d.medical_review_status === 'approved' && d.license_verified === true,
       scfhs_license_no: d.scfhs_license_number || null,
@@ -734,6 +738,7 @@ export class CareService {
       departments: Array.isArray(f.departments) ? f.departments : [],
       accepts_insurance: Boolean(f.accepts_insurance),
       accepted_insurance: Array.isArray(f.accepted_insurance) ? f.accepted_insurance : [],
+      insurance_display: insuranceDisplayOf(f),
     };
     if (f.status !== 'reference') {
       out.rating = f.rating ?? null;

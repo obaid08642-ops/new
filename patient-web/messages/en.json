@@ -3169,6 +3169,7 @@
     "statPrice": "Consultation fee",
     "acceptsInsurance": "Accepts insurance",
     "acceptedInsurance": "Accepted insurance companies",
+    "insuranceDisplayOnly": "Insurers and plan families the provider contracts with are shown to help you choose only. The platform does not guarantee coverage for any service; coverage is decided by your insurer under your policy.",
     "actionBookConsultation": "Book a consultation",
     "doctorMetaFallback": "Doctor",
     "doctorMetaDescription": "{name} - {specialty}. Book an online or clinic consultation on {brand}.",
