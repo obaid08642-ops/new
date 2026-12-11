@@ -107,7 +107,8 @@ describe("guest service pages, part 2 (issue 1550)", () => {
 
   it("insurance network: an insurer that is not on the public list is not read", async () => {
     await html(await InsurancePage({ params, searchParams: query({ tab: "network", company: "../users/me" }) }));
-    expect(state.calls.map((call) => call.url)).toEqual(["/insurance/companies"]);
+    // The page reads the resolved market first (its currency, #3045/#3048); the unlisted insurer itself is never read.
+    expect(state.calls.map((call) => call.url)).toEqual(["/config/market", "/insurance/companies"]);
   });
 
   it("home care providers: the published providers and a sign-in action back to home care", async () => {

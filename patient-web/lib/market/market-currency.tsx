@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults-data";
 
 /**
  * The resolved market's currency code for client components (EGP in Egypt, SAR in the

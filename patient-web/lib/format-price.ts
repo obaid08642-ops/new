@@ -6,7 +6,7 @@
  * Urdu (owner, 2026-10-10, issue 1093): Intl writes the riyal as the code "SAR" in Urdu, so Urdu uses the symbol "ر.س"
  * after the amount, like Arabic and like the Urdu strings of the message files. Every other language is unchanged.
  */
-import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults-data";
 
 export const URDU_RIYAL_SYMBOL = "ر.س";
 
