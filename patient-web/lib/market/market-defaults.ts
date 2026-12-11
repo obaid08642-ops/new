@@ -13,6 +13,10 @@ const schema = z.object({
   emergency_numbers: z.object({ ambulance: z.string() }),
   address_template: z.object({ id: z.string(), fields: z.array(z.object({ key: z.string(), required: z.boolean(), pattern: z.string().optional() })), verification: z.string().nullable() }),
   operated_by: z.string().nullable(),
+  // EG-4: served markets for the country picker + how the market was resolved.
+  // Optional with launch-market defaults so an older backend answer still parses.
+  available_markets: z.array(z.object({ market_id: z.string().min(2), country: z.string().min(2) })).default([{ market_id: "SA", country: "SA" }]),
+  resolution_source: z.enum(["default", "header", "choice", "account", "ip"]).default("default"),
 });
 export type MarketClientConfig = z.infer<typeof schema>;
 
@@ -44,6 +48,8 @@ export const SA_MARKET_DEFAULTS: MarketClientConfig = {
     verification: "sa-national-address",
   },
   operated_by: null,
+  available_markets: [{ market_id: "SA", country: "SA" }],
+  resolution_source: "default",
 };
 
 export function parseMarketConfig(raw: unknown): MarketClientConfig | null {
