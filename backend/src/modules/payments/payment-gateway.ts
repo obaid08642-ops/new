@@ -50,7 +50,8 @@ export interface PaymentGateway {
   readonly name: PaymentProvider;
   createIntent(req: CreateIntentRequest): Promise<CreateIntentResult>;
   verify(intentId: string): Promise<VerifyResult>;
-  refund(chargeId: string, amount?: number): Promise<RefundOutcome>;
+  /** `amount` is in major units of `currency` (default: the deployment default currency); adapters convert by that currency's ISO 4217 exponent, never a hardcoded x100. */
+  refund(chargeId: string, amount?: number, currency?: string): Promise<RefundOutcome>;
 }
 
 /**
