@@ -1,4 +1,4 @@
-import { STEP_UP_HEADER, isStepUpRefusal, requestStepUpToken, stepUpAction } from './step-up';
+import { STEP_UP_HEADER, isStepUpRefusal, requestStepUpToken, stepUpActionWithBody } from './step-up';
 import { MARKET_HEADER, marketSelectionHeader } from './market-switch';
 
 export interface AdminSession {
@@ -69,7 +69,7 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   let { response, payload } = await send();
   // A sensitive action the backend wants re-confirmed with a fresh passkey: ask once, retry once with the token.
   if (!response.ok && writeMethods.has(method) && isStepUpRefusal(response.status, payload)) {
-    headers.set(STEP_UP_HEADER, await passkeyStepUpToken(method, path));
+    headers.set(STEP_UP_HEADER, await passkeyStepUpToken(method, path, typeof options.body === 'string' ? options.body : undefined));
     ({ response, payload } = await send());
   }
 
@@ -124,10 +124,10 @@ export async function downloadAdminFile(path: string, fallbackFilename: string):
 
 let cachedEmail: string | null = null;
 
-async function passkeyStepUpToken(method: string, path: string): Promise<string> {
+async function passkeyStepUpToken(method: string, path: string, body?: string): Promise<string> {
   const { startAuthentication } = await import('@simplewebauthn/browser');
   try {
-    return await requestStepUpToken(stepUpAction(method, bffPath(path)), {
+    return await requestStepUpToken(await stepUpActionWithBody(method, bffPath(path), body), {
       post: (to, body) => adminFetch<any>(to, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
       email: async () => {
         if (!cachedEmail) {
