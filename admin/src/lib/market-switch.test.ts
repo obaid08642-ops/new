@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getMarketSelection, marketSelectionHeader, pruneMarketSelection, setMarketSelection } from './market-switch';
+import { getMarketCurrencyCode, getMarketSelection, marketCurrencyLabel, marketSelectionHeader, pruneMarketSelection, setMarketSelection } from './market-switch';
 
 // M-06b pins: no selection ⇒ NO header value (the backend then resolves the launch
 // market — today's behaviour); a selection round-trips through storage; a stored
@@ -27,6 +27,17 @@ describe('admin market selection (M-06b)', () => {
     expect(getMarketSelection()).toBeNull();
     window.localStorage.setItem('nabd-admin-market', 'not-a-market');
     expect(marketSelectionHeader()).toBeNull();
+  });
+
+  it('currency label follows the selected market; launch SAR when none (Egypt is ج.م, never ر.س)', () => {
+    expect(getMarketCurrencyCode()).toBe('SAR');
+    expect(marketCurrencyLabel()).toBe('ر.س');
+    setMarketSelection('EG', 'EGP');
+    expect(getMarketCurrencyCode()).toBe('EGP');
+    expect(marketCurrencyLabel()).toBe('ج.م');
+    setMarketSelection(null);
+    expect(getMarketCurrencyCode()).toBe('SAR');
+    expect(marketCurrencyLabel('KWD')).toBe('KWD');
   });
 
   it('prunes a selection that left the served set, keeps a served one', () => {

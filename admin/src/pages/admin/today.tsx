@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { adminFetch, apiErrorMessage } from '@/lib/admin-client';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Phone-first "today" screen: the same live numbers the command centre draws, in one column of big tiles, with the
@@ -32,7 +33,7 @@ const TILES: Array<{ key: keyof Tiles; label: string; href?: string }> = [
   { key: 'nursing_active', label: 'تمريض نشط', href: '/admin/orders?kind=nursing' },
   { key: 'tickets_open', label: 'تذاكر دعم مفتوحة', href: '/admin/support-tickets' },
   { key: 'payments_24h', label: 'مدفوعات آخر 24 ساعة', href: '/admin/finance-suite' },
-  { key: 'revenue_24h_sar', label: 'إيراد آخر 24 ساعة (ر.س)', href: '/admin/finance-suite' },
+  { key: 'revenue_24h_sar', label: `إيراد آخر 24 ساعة (${marketCurrencyLabel()})`, href: '/admin/finance-suite' },
 ];
 
 const num = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocaleString('ar-SA-u-ca-gregory') : '—');
@@ -163,7 +164,7 @@ export default function TodayPage() {
               <h3 className="mb-2 flex items-center justify-between text-sm font-black"><span>مدفوعات فاشلة ({num(alerts?.failed_count ?? 0)})</span><Link href="/admin/orders?problem=failed_payment" className="text-xs font-bold text-teal-700">عرض الكل</Link></h3>
               {failed.slice(0, 20).map((f, index) => (
                 <div key={f.id ?? index} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
-                  <span className="min-w-0 truncate">{f.booking_kind} · {Number(f.amount || 0)} ر.س · {f.status}</span>
+                  <span className="min-w-0 truncate">{f.booking_kind} · {Number(f.amount || 0)} {marketCurrencyLabel()} · {f.status}</span>
                   <Link href="/admin/finance-suite" className="nabd-btn-outline inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-bold">فتح</Link>
                 </div>
               ))}

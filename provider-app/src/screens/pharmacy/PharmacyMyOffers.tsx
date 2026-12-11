@@ -8,6 +8,7 @@ import { useTheme, useLang, useToast } from '../../context';
 import { NCard, NHeader, NBadge, NEmpty } from '../../components/ui';
 import { SP, FS, FW } from '../../constants';
 import client from '../../api/client';
+import { currencyLabel } from '../../api/market';
 import { OFFER_FILTERS, OFFER_VIEW_META, OfferFilter, OfferRow, mapOffers, offersPath } from './offersList';
 
 export function PharmacyMyOffers({ onBack }: { onBack: () => void }) {
@@ -59,7 +60,7 @@ export function PharmacyMyOffers({ onBack }: { onBack: () => void }) {
                 {meta && <NBadge size="xs" variant={meta.variant} label={AR ? meta.ar : meta.en} />}
               </View>
               <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', marginTop: SP.sm }}>
-                <Text style={{ color: theme.text, fontWeight: FW.semi }}>{r.total === null ? '—' : `${r.total} ${r.currency === 'SAR' ? (tt('rrce.91d5796f')) : r.currency}`}</Text>
+                <Text style={{ color: theme.text, fontWeight: FW.semi }}>{r.total === null ? '—' : `${r.total} ${currencyLabel(AR, r.currency)}`}</Text>
                 <Text style={{ color: theme.textSub }}>{tt('tpac.fc3f0d35', { p1: String(r.itemsCount) })}</Text>
               </View>
               {r.quoteExpiresAt && (

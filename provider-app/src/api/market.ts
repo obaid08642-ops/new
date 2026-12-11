@@ -16,11 +16,18 @@
 import { API_BASE } from '../constants';
 
 /** The subset of the /config/market client view this app consumes today. */
+export interface EmergencyNumbers { ambulance: string; police: string; fire: string; unified?: string }
+
 export interface MarketView {
   market_id: string;
   country: string;
   currency_code: string;
   phone_dial: string;
+  timezone: string;
+  emergency_numbers: EmergencyNumbers;
+  /** National-number validation from the market config (pattern without the dial code/trunk). */
+  phone_pattern?: string;
+  trunk_prefix?: string;
 }
 
 /** The launch market, value-for-value the defaults this app shipped with. */
@@ -29,7 +36,18 @@ export const SA_MARKET_VIEW: MarketView = {
   country: 'SA',
   currency_code: 'SAR',
   phone_dial: '+966',
+  timezone: 'Asia/Riyadh',
+  emergency_numbers: { ambulance: '997', police: '999', fire: '998', unified: '911' },
+  phone_pattern: '^5\\d{8}$',
+  trunk_prefix: '0',
 };
+
+/** Display label for a currency in this app's two languages; unknown codes show as the code itself. */
+export function currencyLabel(ar: boolean, code: string = currentMarketView().currency_code): string {
+  if (code === 'SAR') return ar ? 'ر.س' : 'SAR';
+  if (code === 'EGP') return ar ? 'ج.م' : 'EGP';
+  return code;
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -51,7 +69,20 @@ export function parseMarketView(body: unknown): MarketView | null {
   if (!isNonEmptyString(market_id) || !isNonEmptyString(country)) return null;
   if (!isNonEmptyString(code) || !/^[A-Z]{3}$/.test(code)) return null;
   if (!isNonEmptyString(dial) || !/^\+\d{1,4}$/.test(dial)) return null;
-  return { market_id, country, currency_code: code, phone_dial: dial };
+  const timezone = isNonEmptyString(body.timezone) ? body.timezone : SA_MARKET_VIEW.timezone;
+  const em = isRecord(body.emergency_numbers) ? body.emergency_numbers : {};
+  const num = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d{2,6}$/.test(v) ? v : fallback);
+  const emergency_numbers: EmergencyNumbers = {
+    ambulance: num(em.ambulance, SA_MARKET_VIEW.emergency_numbers.ambulance),
+    police: num(em.police, SA_MARKET_VIEW.emergency_numbers.police),
+    fire: num(em.fire, SA_MARKET_VIEW.emergency_numbers.fire),
+    ...(typeof em.unified === 'string' && /^\d{2,6}$/.test(em.unified) ? { unified: em.unified } : {}),
+  };
+  return {
+    market_id, country, currency_code: code, phone_dial: dial, timezone, emergency_numbers,
+    phone_pattern: isNonEmptyString(phone.national_number_pattern) ? phone.national_number_pattern : undefined,
+    trunk_prefix: typeof phone.trunk_prefix === 'string' ? phone.trunk_prefix : undefined,
+  };
 }
 
 /**

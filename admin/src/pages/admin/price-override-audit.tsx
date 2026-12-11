@@ -4,6 +4,7 @@ import { DataTable } from '@/components/DataTable';
 import { adminFetch, apiErrorMessage, toQuery } from '@/lib/admin-client';
 
 import { toAuditPage, type OverridesResponse, type PriceAuditResponse } from '@/lib/price-override';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 export default function PriceOverrideAuditPage() {
   const [data, setData] = useState<PriceAuditResponse | null>(null);
@@ -108,8 +109,8 @@ export default function PriceOverrideAuditPage() {
                 <div className="text-xs text-slate-400">{row.medicine_sku}</div>
               </>
             ) },
-            { key: 'official', header: 'سعر الكتالوج', className: 'font-semibold text-slate-700', render: (row) => `${row.official_sfda_price.toFixed(2)} ر.س` },
-            { key: 'override', header: 'السعر المعدل', className: 'font-semibold text-slate-900', render: (row) => `${row.override_price.toFixed(2)} ر.س` },
+            { key: 'official', header: 'سعر الكتالوج', className: 'font-semibold text-slate-700', render: (row) => `${row.official_sfda_price.toFixed(2)} ${marketCurrencyLabel()}` },
+            { key: 'override', header: 'السعر المعدل', className: 'font-semibold text-slate-900', render: (row) => `${row.override_price.toFixed(2)} ${marketCurrencyLabel()}` },
             { key: 'diff', header: 'نسبة الفرق', render: (row) => (
               <span
                 className={`rounded-md px-2 py-0.5 text-xs font-semibold ${

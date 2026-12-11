@@ -13,6 +13,9 @@
 
 export const MARKET_HEADER = 'x-market';
 const STORAGE_KEY = 'nabd-admin-market';
+const CURRENCY_KEY = 'nabd-admin-market-currency';
+/** The launch market's currency: the label when no market is selected (today's behaviour). */
+export const LAUNCH_CURRENCY_CODE = 'SAR';
 const MARKET_ID = /^[A-Z]{2}$/;
 
 export function getMarketSelection(): string | null {
@@ -25,14 +28,40 @@ export function getMarketSelection(): string | null {
   }
 }
 
-export function setMarketSelection(id: string | null): void {
+export function setMarketSelection(id: string | null, currencyCode?: string | null): void {
   try {
     if (typeof window === 'undefined') return;
-    if (id && MARKET_ID.test(id)) window.localStorage.setItem(STORAGE_KEY, id);
-    else window.localStorage.removeItem(STORAGE_KEY);
+    if (id && MARKET_ID.test(id)) {
+      window.localStorage.setItem(STORAGE_KEY, id);
+      // The selected market's currency (from GET /admin/markets config.currency.code) rides with the
+      // selection so money labels follow the market being viewed, never a hard-coded ر.س for Egypt.
+      if (currencyCode && /^[A-Z]{3}$/.test(currencyCode)) window.localStorage.setItem(CURRENCY_KEY, currencyCode);
+      else window.localStorage.removeItem(CURRENCY_KEY);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(CURRENCY_KEY);
+    }
   } catch {
     /* private mode: the selection simply does not persist */
   }
+}
+
+/** The currency code of the market being viewed (launch SAR when nothing is selected). */
+export function getMarketCurrencyCode(): string {
+  try {
+    if (typeof window === 'undefined') return LAUNCH_CURRENCY_CODE;
+    const value = window.localStorage.getItem(CURRENCY_KEY);
+    return value && /^[A-Z]{3}$/.test(value) ? value : LAUNCH_CURRENCY_CODE;
+  } catch {
+    return LAUNCH_CURRENCY_CODE;
+  }
+}
+
+/** Arabic display label for a currency code; unknown codes show as the code itself. */
+export function marketCurrencyLabel(code: string = getMarketCurrencyCode()): string {
+  if (code === 'SAR') return 'ر.س';
+  if (code === 'EGP') return 'ج.م';
+  return code;
 }
 
 /** The header value adminFetch sends for the current selection, or null to send nothing. */

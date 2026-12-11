@@ -48,6 +48,7 @@ import { InboundMedicalReportsScreen } from './InboundMedicalReportsScreen';
 
 import { DoctorSettingsTab } from './DoctorSettingsTab';
 import { PatientFileScreen } from './PatientFileScreen';
+import { paymentView } from '../../../utils/orderDetail';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // APPOINTMENT DETAIL
@@ -124,7 +125,9 @@ export function AppointmentDetailScreen({ apt, onBack, onNavigate }:
  <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text,
  textAlign: AR ? 'right' : 'left' }}>{apt?.patient ?? '—'}</Text>
  <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{apt?.age ?? '—'} {tt('qqs.6a6187b3')}</Text>
- <NBadge label={apt?.insurance || '—'} variant="primary" size="xs" style={{ marginTop: SP.xs }} />
+ {(() => { const pay = paymentView(apt?.raw || apt); return (
+ <NBadge label={pay.kind === 'insurance' ? `${tt('odetail.insurance')}${pay.insuranceProvider ? ` · ${pay.insuranceProvider}` : ''}` : pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')} variant="primary" size="xs" style={{ marginTop: SP.xs }} />
+ ); })()}
  </View>
  </View>
 
@@ -137,10 +140,13 @@ export function AppointmentDetailScreen({ apt, onBack, onNavigate }:
  { icon:'clock', ar:'وقت الموعد', en:'Time', val:apt?.time || '—' },
  { icon:'video', ar:'نوع الخدمة', en:'Type', val:apt?.type === 'video' ? (tt('docappt.4c6baf1c')) : apt?.type === 'clinic' ? (tt('docappt.620d265d')) : apt?.type ? (tt('docappt.c1be7bcf')) : '—' },
  { icon:'dollarSign', ar:'الرسوم', en:'Fee', val:apt?.price != null ? `${apt.price} ${tt('docappt.0e39e6ca')}` : '—' },
+ { icon:'shield', ar:'الدفع', en:'Payment', val:(() => { const pay = paymentView(apt?.raw || apt); return pay.kind === 'insurance'
+   ? `${tt('odetail.insurance')}${pay.insuranceProvider ? ` · ${pay.insuranceProvider}` : ''}${pay.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${pay.insuranceMemberId}` : ''}`
+   : `${pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')} · ${pay.paid || apt?.paid ? tt('odetail.paid') : tt('odetail.unpaid')}`; })() },
  { icon:'fileText', ar:'الشكوى', en:'Complaint', val:apt?.complaint || '—' },
  ].map((row, i) => (
  <View key={i} style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md,
- paddingVertical: SP.sm, borderBottomWidth: i < 3 ? StyleSheet.hairlineWidth : 0, borderBottomColor: theme.border, alignItems: 'center' }}>
+ paddingVertical: SP.sm, borderBottomWidth: i < 4 ? StyleSheet.hairlineWidth : 0, borderBottomColor: theme.border, alignItems: 'center' }}>
  <I name={row.icon} size={18} color={theme.textSub} />
  <Text style={{ color: theme.textSub, fontSize: FS.sm, flex: 0.8, textAlign: AR?'right':'left' }}>{AR?row.ar:row.en}</Text>
   <Text style={{ flex: 1, color: theme.text, fontSize: FS.sm, fontWeight: FW.med, textAlign: AR?'right':'left' }}>{row.val}</Text>

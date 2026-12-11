@@ -1,3 +1,4 @@
+import { currentMarketView } from '../../api/market';
 /**
  * P3 "My offers": pure helpers over GET /provider/pharmacy/offers?status=
  * view_status values come from the backend (pharmacy-offer.service.ts listForPharmacy).
@@ -59,7 +60,7 @@ export function mapOffers(raw: unknown): OfferRow[] {
       orderId: typeof o.order_id === 'string' ? o.order_id : '',
       view: VIEWS.includes(o.view_status as OfferView) ? (o.view_status as OfferView) : null,
       total: Number.isFinite(total) ? total : null,
-      currency: typeof totals.currency === 'string' && totals.currency ? totals.currency : 'SAR',
+      currency: typeof totals.currency === 'string' && totals.currency ? totals.currency : currentMarketView().currency_code,
       itemsCount: Number(o.items_count) || 0,
       quoteExpiresAt: typeof o.quote_expires_at === 'string' ? o.quote_expires_at : null,
       allocationId: typeof o.allocation_id === 'string' && o.allocation_id ? o.allocation_id : null,

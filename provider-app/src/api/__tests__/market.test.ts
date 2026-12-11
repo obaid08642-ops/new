@@ -17,6 +17,7 @@ jest.mock('../../security/Security', () => ({
 import client from '../client';
 import {
   SA_MARKET_VIEW,
+  currencyLabel,
   applyMarketView,
   currentMarketId,
   loadMarketConfig,
@@ -29,7 +30,14 @@ const EG_BODY = {
   config_version: 1,
   currency: { code: 'EGP', exponent: 2 },
   timezone: 'Africa/Cairo',
-  phone: { default_dial: '+20' },
+  phone: { default_dial: '+20', national_number_pattern: '^1[0125]\\d{8}$', trunk_prefix: '0', national_length: 10 },
+  emergency_numbers: { ambulance: '123', police: '122', fire: '180' },
+};
+
+const EG_VIEW = {
+  market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20', timezone: 'Africa/Cairo',
+  emergency_numbers: { ambulance: '123', police: '122', fire: '180' },
+  phone_pattern: '^1[0125]\\d{8}$', trunk_prefix: '0',
 };
 
 afterEach(() => {
@@ -38,12 +46,11 @@ afterEach(() => {
 
 describe('parseMarketView', () => {
   it('accepts the client-view shape and extracts the consumed fields', () => {
-    expect(parseMarketView(EG_BODY)).toEqual({
-      market_id: 'EG',
-      country: 'EG',
-      currency_code: 'EGP',
-      phone_dial: '+20',
-    });
+    expect(parseMarketView(EG_BODY)).toEqual(EG_VIEW);
+    // an older backend without emergency/phone-pattern fields keeps the launch block, never a half-valid one
+    const older = parseMarketView({ ...EG_BODY, emergency_numbers: undefined, phone: { default_dial: '+20' } });
+    expect(older?.emergency_numbers.ambulance).toBe('997');
+    expect(older?.timezone).toBe('Africa/Cairo');
   });
 
   it('rejects anything off-shape', () => {
@@ -65,7 +72,7 @@ describe('market state + load', () => {
   it('applies the server-resolved market once the fetch succeeds', async () => {
     const fetchImpl = jest.fn(async () => ({ ok: true, json: async () => EG_BODY }));
     const view = await loadMarketConfig(fetchImpl as never);
-    expect(view).toEqual({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20' });
+    expect(view).toEqual(EG_VIEW);
     expect(currentMarketId()).toBe('EG');
   });
 
@@ -106,7 +113,7 @@ describe('api client sends the hint', () => {
   });
 
   it('sends the applied market after a market fetch', async () => {
-    applyMarketView({ market_id: 'EG', country: 'EG', currency_code: 'EGP', phone_dial: '+20' });
+    applyMarketView(EG_VIEW);
     const seen = capture();
     await client.get('/provider/orders');
     expect(hintOf(seen[0])).toBe('EG');
@@ -116,5 +123,15 @@ describe('api client sends the hint', () => {
     const seen = capture();
     await client.get('/provider/orders', { headers: { 'x-market': 'BH' } });
     expect(hintOf(seen[0])).toBe('BH');
+  });
+});
+
+describe('currencyLabel follows the market currency', () => {
+  it('SAR keeps ر.س/SAR; EGP is ج.م/EGP; unknown codes show as-is', () => {
+    expect(currencyLabel(true, 'SAR')).toBe('ر.س');
+    expect(currencyLabel(false, 'SAR')).toBe('SAR');
+    expect(currencyLabel(true, 'EGP')).toBe('ج.م');
+    expect(currencyLabel(false, 'EGP')).toBe('EGP');
+    expect(currencyLabel(true, 'KWD')).toBe('KWD');
   });
 });

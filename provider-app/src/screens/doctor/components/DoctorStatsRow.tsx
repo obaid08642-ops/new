@@ -3,6 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { useTheme, useLang } from '../../../context';
 import { NStatCard } from '../../../components/ui';
 import { SP } from '../../../constants';
+import { currencyLabel } from '../../../api/market';
 
 interface DoctorStatsRowProps {
   stats: {
@@ -36,7 +37,7 @@ export function DoctorStatsRow({ stats }: DoctorStatsRowProps) {
         />
         <NStatCard
           label={tt('rrs.73d06215')}
-          value={`${stats.revenue || 0} ر.س`}
+          value={`${stats.revenue || 0} ${currencyLabel(AR)}`}
           icon="wallet"
           color={theme.success}
           style={styles.card}

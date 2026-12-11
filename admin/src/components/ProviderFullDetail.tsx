@@ -4,6 +4,7 @@ import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import PharmacyOwnDeliveryAdmin from '@/components/PharmacyOwnDeliveryAdmin';
+import { marketCurrencyLabel } from '../lib/market-switch';
 
 const DAY_AR: Record<string, string> = {
   SUN: 'الأحد', MON: 'الاثنين', TUE: 'الثلاثاء', WED: 'الأربعاء',
@@ -486,15 +487,15 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
               <Field label="اللغات" value={ob.languages} />
               <Field label="تفضيل جنس المريض" value={ob.gender_pref} />
               <Field label="أنماط الاستشارة" value={ob.consultation_modes} span />
-              <Field label="سعر الكشف بالعيادة" value={ob.price_clinic != null ? `${ob.price_clinic} ر.س` : null} />
-              <Field label="سعر الاستشارة عن بعد" value={ob.price_online != null ? `${ob.price_online} ر.س` : null} />
-              <Field label="سعر الزيارة المنزلية" value={ob.price_home != null ? `${ob.price_home} ر.س` : null} />
+              <Field label="سعر الكشف بالعيادة" value={ob.price_clinic != null ? `${ob.price_clinic} ${marketCurrencyLabel()}` : null} />
+              <Field label="سعر الاستشارة عن بعد" value={ob.price_online != null ? `${ob.price_online} ${marketCurrencyLabel()}` : null} />
+              <Field label="سعر الزيارة المنزلية" value={ob.price_home != null ? `${ob.price_home} ${marketCurrencyLabel()}` : null} />
               <Field label="يدعم الزيارة المنزلية" value={ob.home_visit_supported ?? (Array.isArray(ob.consultation_modes) && ob.consultation_modes.includes('home'))} bool />
               <Field label="نطاق الزيارة المنزلية (كم)" value={ob.home_visit_radius_km} />
               <Field label="مدة الكشف بالعيادة (دقيقة)" value={ob.clinic_duration} />
               <Field label="مدة الاستشارة عن بعد (دقيقة)" value={ob.video_duration} />
               <Field label="رسوم مواصلات الزيارة المنزلية" value={ob.home_transport_fee} bool />
-              {ob.home_transport_fee && <Field label="سعر المواصلات" value={ob.home_transport_price != null ? `${ob.home_transport_price} ر.س` : null} />}
+              {ob.home_transport_fee && <Field label="سعر المواصلات" value={ob.home_transport_price != null ? `${ob.home_transport_price} ${marketCurrencyLabel()}` : null} />}
               {ob.vacation_date && <Field label="إجازة حتى" value={ob.vacation_date} />}
               <Field label="نطاق التغطية (كم)" value={ob.coverage_radius_km} />
               <Field label="يقبل الدفع النقدي" value={ob.accepts_cash} bool />
@@ -749,8 +750,8 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
         )}
         <div className="grid grid-cols-2 gap-4 items-end">
           <div>
-            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض</p>
-            <p className="font-bold text-gray-700">منصة نبض الصحية</p>
+            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض بلس</p>
+            <p className="font-bold text-gray-700">منصة نبض بلس الصحية</p>
           </div>
           <div>
             <p className="text-xs text-gray-500 mb-1">الطرف الثاني: المزود</p>

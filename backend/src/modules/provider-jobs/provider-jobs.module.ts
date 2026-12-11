@@ -139,7 +139,14 @@ export class ProviderJobsService {
       payment_method: x.payment_method || 'cash',
       payment_status: x.payment_status || (x.payment_method === 'cash' ? 'cash_on_delivery' : 'pending'),
       insurance_provider: x.insurance_provider || null,
+      insurance_member_id: x.insurance_member_id || null,
       insurance_status: x.insurance_status || null,
+      // Order-detail deepening (owner 2026-12-11): the doctor's card/detail shows cash vs
+      // insurance AND why the patient booked. title_ar alone was the service name, never the
+      // complaint; symptoms/notes are the patient's own words for this visit.
+      complaint: (Array.isArray(x.symptoms) && x.symptoms.length ? x.symptoms.join('، ') : null)
+        || (typeof x.patient_notes === 'string' && x.patient_notes.trim() ? x.patient_notes.trim() : null)
+        || (typeof x.notes === 'string' && x.notes.trim() ? x.notes.trim() : null),
       address: x.address || x.delivery_address || null,
       contact: x.contact || null,
       service_type: x.service_type || null, // consultation: clinic/video/home

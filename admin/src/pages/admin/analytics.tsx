@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 const SECTIONS = [
   { key: 'top-searched', title: 'أكثر الأدوية بحثاً', cols: ['البحث', 'المرات', 'متوسط النتائج'], map: (x: LooseRow) => [x.term, x.searches, x.avg_results] },
-  { key: 'top-medicines', title: 'أكثر الأدوية طلباً', cols: ['الدواء', 'الطلبات', 'الكمية', 'الإيراد'], map: (x: LooseRow) => [x.medicine, x.orders, x.qty, `${x.revenue} ر.س`] },
+  { key: 'top-medicines', title: 'أكثر الأدوية طلباً', cols: ['الدواء', 'الطلبات', 'الكمية', 'الإيراد'], map: (x: LooseRow) => [x.medicine, x.orders, x.qty, `${x.revenue} ${marketCurrencyLabel()}`] },
   { key: 'top-doctors', title: 'أكثر الأطباء مواعيداً', cols: ['الطبيب', 'المواعيد', 'المكتملة'], map: (x: LooseRow) => [x.doctor, x.appointments, x.completed] },
-  { key: 'top-pharmacies', title: 'أكثر الصيدليات', cols: ['الصيدلية', 'الطلبات', 'الإيراد'], map: (x: LooseRow) => [x.pharmacy, x.orders, `${x.revenue} ر.س`] },
+  { key: 'top-pharmacies', title: 'أكثر الصيدليات', cols: ['الصيدلية', 'الطلبات', 'الإيراد'], map: (x: LooseRow) => [x.pharmacy, x.orders, `${x.revenue} ${marketCurrencyLabel()}`] },
   { key: 'top-services', title: 'أكثر الخدمات استخداماً', cols: ['الخدمة', 'العدد'], map: (x: LooseRow) => [x.service, x.count] },
 ];
 
