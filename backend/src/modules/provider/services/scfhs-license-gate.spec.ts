@@ -13,7 +13,9 @@ function adminSetup(profile: any, scfhs: any, status = ProviderAccountStatus.PEN
   const db = { collection: jest.fn((n: string) => (n === 'users' ? usersCol : profileCol)) };
   const account = { id: 'acc-1', status, status_history: [], provider_type: profile.type, email: 'p@example.com', save: jest.fn(async function (this: any) { return this; }), toObject() { return { ...this }; } };
   const accounts = { findOne: jest.fn(async () => account), model: { db } };
-  const generic = { updateOne: jest.fn(), updateMany: jest.fn(), findOne: jest.fn(async () => null), create: jest.fn() };
+  const allDocs = ['national_id', 'medical_license', 'professional_cv', 'iban_letter', 'commercial_registration', 'facility_license']
+    .map((doc_type) => ({ doc_type, review_status: 'pending' }));
+  const generic = { updateOne: jest.fn(), updateMany: jest.fn(), findOne: jest.fn(async () => null), find: jest.fn(async () => allDocs), create: jest.fn() };
   const svc = new ProviderAdminService(accounts as any, generic as any, generic as any, generic as any, { create: jest.fn() } as any,
     { processEntity: jest.fn(async () => ({})) } as any, { emit: jest.fn() } as any, scfhs, { refresh: jest.fn(async () => ({})) } as any);
   return { svc, account, profileCol };

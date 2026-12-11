@@ -3169,6 +3169,7 @@
     "statPrice": "سعر الاستشارة",
     "acceptsInsurance": "يقبل التأمين",
     "acceptedInsurance": "شركات التأمين المقبولة",
+    "insuranceDisplayOnly": "تُعرض شركات التأمين وفئات الخطط التي يتعاقد معها مقدم الخدمة للمساعدة في الاختيار فقط، ولا تضمن المنصة تغطية أي خدمة؛ قرار التغطية لشركة التأمين وفق وثيقتك.",
     "actionBookConsultation": "احجز استشارة",
     "doctorMetaFallback": "طبيب",
     "doctorMetaDescription": "{name} - {specialty}. احجز استشارة عبر الإنترنت أو في العيادة على {brand}.",

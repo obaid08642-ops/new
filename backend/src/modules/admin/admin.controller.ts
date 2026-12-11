@@ -1,5 +1,5 @@
 import { StepUp } from '../../common/step-up.guard';
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException, ConflictException } from '@nestjs/common';
 import { Response } from 'express';
 import { sendReportsCsv } from './enterprise/report-export.helpers';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
@@ -19,6 +19,7 @@ import { applyReportsMarketScope, resolveReportsMarketScope } from '../markets/r
 
 import { ownerEmail } from '../../common/effective-permissions';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { isLicenceLapsed } from '../../common/provider-licence';
 /** Provider roles an admin may create accounts for (never staff/admin roles). */
 const PROVIDER_CREATABLE_ROLES = [
   UserRole.DOCTOR, UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.LAB,
@@ -727,7 +728,18 @@ export class AdminController {
     if (![UserRole.DOCTOR, UserRole.PHARMACY].includes(user.role)) {
       throw new BadRequestException('user_not_a_provider');
     }
-    
+    // Owner model 2026-12-11 (platform-only): this legacy switch must not
+    // bypass licence review. `verified` flips only for a provider whose
+    // profile already passed moderation (medical review approved, licence
+    // verified, not lapsed); everyone else goes through
+    // POST /admin/providers/:id/approve, which checks the complete file.
+    const profile: any = await this.userModel.db.collection('provider_profiles')
+      .findOne({ user_id: user.id }, { projection: { medical_review_status: 1, license_verified: 1, license_expiry_date: 1 } })
+      .catch(() => null);
+    if (!profile || profile.medical_review_status !== 'approved' || profile.license_verified !== true
+      || isLicenceLapsed(profile.license_expiry_date)) {
+      throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: ['provider_not_licence_reviewed'] });
+    }
     user.verified = true;
     await user.save();
     try { this.events?.emit('admin.provider_approved', { admin_id: by?.id, provider_id: user.id || userId }); } catch {}
@@ -746,6 +758,14 @@ export class AdminController {
     user.suspended = true;
     user.verified = false;
     await user.save();
+    // A suspended provider vanishes from patients at once (same visibility
+    // sync as ban): the profile flags, not only the login row.
+    try {
+      await this.userModel.db.collection('provider_profiles').updateMany(
+        { user_id: user.id },
+        { $set: { status: 'suspended', public_eligibility: false, indexing_eligibility: false, medical_review_status: 'suspended' } },
+      );
+    } catch {}
     try { this.events?.emit('admin.provider_rejected', { admin_id: by?.id, provider_id: user.id || userId, action: 'suspend' }); } catch {}
     return { ok: true, message: 'provider_suspended' };
   }

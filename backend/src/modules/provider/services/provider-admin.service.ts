@@ -4,7 +4,8 @@ import { Injectable, BadRequestException, ConflictException, NotFoundException, 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Model } from 'mongoose';
 import { ProviderAccount, ProviderProfile, ProviderDocument, ProviderBankAccount, ProviderAuditLog, DocumentReviewStatus, BankReviewStatus } from '../schemas';
-import { ProviderAccountStatus, PROVIDER_STATUS_TRANSITIONS } from '../provider.enums';
+import { ProviderAccountStatus, PROVIDER_STATUS_TRANSITIONS, REQUIRED_DOCS_BY_PROVIDER_TYPE, normalizeProviderType, ProviderType } from '../provider.enums';
+import { licenceReviewProblems } from '../../../common/licence-review';
 import { UserRole } from '../../../common/enums';
 import { isLicenceLapsed, licenceDaysLeft } from '../../../common/provider-licence';
 import { ManualLicenseCheck, requiresScfhs } from '../../../common/scfhs-license';
@@ -85,7 +86,7 @@ export class ProviderAdminService {
       { account_id: id, user_id: { $exists: true } },
       { projection: { _id: 0, __v: 0 } },
     );
-    return { account, profile, documents: docs, bank, onboarding: onboarding || null };
+    return { account, profile, documents: docs, bank, onboarding: onboarding || null, licence_review: this.licenceReview(account, onboarding || profile, docs) };
   }
 
   /**
@@ -107,7 +108,7 @@ export class ProviderAdminService {
       this.docs.find({ account_id: accountId }, { _id: 0, __v: 0 }),
       this.banks.findOne({ account_id: accountId }, { _id: 0, __v: 0 }),
     ]) : [null, [], null];
-    return { account, profile, documents: docs, bank, onboarding };
+    return { account, profile, documents: docs, bank, onboarding, licence_review: this.licenceReview(account, onboarding, docs) };
   }
 
   private async transition(account: ProviderAccount, to: ProviderAccountStatus, user: any, note?: string) {
@@ -146,6 +147,30 @@ export class ProviderAdminService {
    * 19.3: a doctor, pharmacist or individual nurse is approved (or brought back) only on a confirmed SCFHS licence, or
    * the admin's own manual check while the SCFHS service cannot answer. Runs before anything changes.
    */
+  /**
+   * Owner model 2026-12-11 (platform-only): the provider is licensed
+   * themselves (MoH/syndicate/SCFHS) and accepted only when the uploaded
+   * file is complete and legal. This is that completeness verdict for the
+   * review screen and for approve() — required documents present and not
+   * rejected, a licence number on file, no lapsed expiry. The SCFHS
+   * registry/manual check below stays the practitioner half.
+   */
+  private licenceReview(account: any, profile: any, docs: any[]) {
+    const type = normalizeProviderType(account?.provider_type || profile?.type || profile?.provider_type);
+    const problems = licenceReviewProblems({
+      type: type || account?.provider_type || profile?.type,
+      profile: profile ?? null,
+      documents: Array.isArray(docs) ? docs : [],
+      requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+      expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
+    });
+    return {
+      complete: problems.length === 0,
+      problems,
+      required_documents: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+    };
+  }
+
   private async licenseGate(accountId: string, manual?: ManualLicenseCheck) {
     const profile: any = await this.accounts.model.db.collection('provider_profiles').findOne({ account_id: accountId, user_id: { $exists: true } });
     const check = profile && requiresScfhs(profile) ? await this.scfhs.decideFor(profile, manual) : null;
@@ -170,6 +195,16 @@ export class ProviderAdminService {
     this.assertAdmin(user);
     const a = await this.accounts.findOne({ id }); if (!a) throw new NotFoundException();
     const licenseCheck = await this.licenseGate(id, body?.manual_license_check);
+    // Platform-only model: accept only a complete, legal licence file.
+    // An unlicensed/undocumented/rejected-document/lapsed provider is
+    // refused here (nothing changes) — the admin rejects or requests
+    // changes instead of the provider reaching patients unreviewed.
+    const reviewProfile: any = await this.accounts.model.db.collection('provider_profiles').findOne({ account_id: id, user_id: { $exists: true } });
+    const reviewDocs: any[] = await this.docs.find({ account_id: id }, { _id: 0, __v: 0 });
+    const review = this.licenceReview(a, reviewProfile, reviewDocs);
+    if (!review.complete) {
+      throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: review.problems });
+    }
     await this.transition(a, ProviderAccountStatus.APPROVED, user, body?.note || body?.reason);
     a.approved_at = new Date(); a.approved_by = user.id;
     // P2.2 role flip: the login identity becomes the provider type, and every
