@@ -4932,16 +4932,8 @@
     "tabDelete": "Delete account",
     "privacyIntro": "Choose what you share. Each change is saved as soon as you turn a switch.",
     "pv": {
-      "location": "Location sharing",
-      "locationSub": "To find nearby providers",
-      "analytics": "Usage analytics",
-      "analyticsSub": "Help us improve the app",
-      "shareData": "Health data sharing",
-      "shareDataSub": "Share anonymized data for research",
       "marketing": "Marketing contact",
-      "marketingSub": "Receive tailored offers",
-      "thirdParty": "Third-party sharing",
-      "thirdPartySub": "Insurance and pharmacy partners"
+      "marketingSub": "Receive tailored offers"
     },
     "storageTitle": "Data storage",
     "storageEmpty": "No storage details yet.",
@@ -4967,8 +4959,6 @@
     "securityTitle": "Security",
     "biometric": "Biometric sign-in",
     "biometricSub": "Fingerprint or face sign-in on supported devices",
-    "twoFactor": "Two-factor verification",
-    "twoFactorSub": "An extra verification layer for your account",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "securityNote": "This shows the current state of your security settings. Changing them is not available on this page.",
