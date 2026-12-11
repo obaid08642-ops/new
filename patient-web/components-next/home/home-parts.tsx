@@ -100,6 +100,8 @@ export function AppointmentCard({
 export function ServiceGrid({ locale, t, signedIn, disabled = NONE_DISABLED }: { locale: Locale; t: T; signedIn?: boolean; disabled?: DisabledModules }) {
   const base = `/${locale}`;
   const all: Array<{ name: ServiceName; label: string; href: string }> = [
+    // Owner 2026-12-11: separate "استشر الآن" entry — doctors available now, patient chooses.
+    { name: "consult", label: t("svcInstant"), href: `${base}/consultations/instant` },
     { name: "consult", label: t("svcConsult"), href: `${base}/consultations/doctors` },
     { name: "pharmacy", label: t("svcPharmacy"), href: `${base}/c` },
     { name: "lab", label: t("svcLabs"), href: `${base}/diagnostics` },

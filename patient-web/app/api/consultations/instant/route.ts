@@ -7,9 +7,9 @@ import { assertSameOrigin } from "@/lib/api/csrf";
 import { callPatientApi } from "@/lib/api/upstream";
 
 // the patient agreed to the refund policy before the request is sent (the backend refuses without it; an explicit false is never accepted)
-const schema = z.object({ specialty: z.string().min(1).max(120), mode: z.enum(["video", "audio"]), refund_policy_accepted: z.literal(true), refund_policy_hash: z.string().regex(/^[a-f0-9]{64}$/).optional() });
+const schema = z.object({ specialty: z.string().min(1).max(120), mode: z.enum(["video", "audio"]), doctor_id: z.string().min(1).max(128).optional(), refund_policy_accepted: z.literal(true), refund_policy_hash: z.string().regex(/^[a-f0-9]{64}$/).optional() });
 
-/** POST /consultations/instant: broadcasts the request to the online doctors of the specialty. The 409 no-doctor answer keeps its earliest_slot. */
+/** POST /consultations/instant: sends the request to the doctor the patient chose (doctor_id) or, for old clients, broadcasts it. The 409 no-doctor answer keeps its earliest_slot. */
 export async function POST(request: Request) {
   const blocked = assertSameOrigin(request);
   if (blocked) return blocked;

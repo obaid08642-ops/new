@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { noteRefundPolicyChangedError, policyHashField } from "@/lib/refund-policy";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
 import { useEffect, useRef, useState } from "react";
-import { cancelInstant, chooseFallback, InstantApiError, readInstant, startInstant } from "@/lib/consult/instant-client";
-import { clockText, instantErrorKey, instantOpen, type Instant, type InstantMode } from "@/lib/consult/instant";
+import { cancelInstant, chooseFallback, fetchAvailableDoctors, InstantApiError, readInstant, startInstant } from "@/lib/consult/instant-client";
+import { clockText, instantErrorKey, instantOpen, type AvailableDoctor, type Instant, type InstantMode } from "@/lib/consult/instant";
+import { TelehealthConsentCard } from "@/components-next/consult/telehealth-consent-card";
 import styles from "./ordering.module.css";
 
 export type SpecialtyChoice = { value: string; label: string };
@@ -16,7 +17,7 @@ const POLL_MS = 3000; // the backend closes the request on read; the clock itsel
 const MODES: InstantMode[] = ["video", "audio"];
 const when = (locale: string, iso: string) => new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-/** Ord11 (canvas/Ord11-Results, "Discuss with a doctor"): choose specialty and mode, broadcast, wait, cancel, open the consultation. */
+/** Owner 2026-12-11 ("استشر الآن"): pick specialty and mode, see who is available NOW, choose that doctor (no auto-assign), consent, wait, open. */
 export function InstantConsultClient({ locale, specialties, bookingId, attachedCount }: Props) {
   const t = useTranslations("InstantConsult");
   const [specialty, setSpecialty] = useState(specialties[0]?.value ?? "");
@@ -28,7 +29,21 @@ export function InstantConsultClient({ locale, specialties, bookingId, attachedC
   const [refundAgreed, setRefundAgreed] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [noDoctorsSlot, setNoDoctorsSlot] = useState<{ startsAt: string } | null>(null);
+  const [doctors, setDoctors] = useState<AvailableDoctor[] | null>(null);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [consentAsked, setConsentAsked] = useState(false);
   const busyRef = useRef(false);
+
+  // The available-now list is live: refetch on specialty/mode change and drop a choice that left the list.
+  useEffect(() => {
+    if (!specialty || (req && instantOpen(req))) return;
+    const ctl = new AbortController();
+    setDoctors(null);
+    fetchAvailableDoctors(specialty, mode, ctl.signal)
+      .then((list) => { if (!ctl.signal.aborted) { setDoctors(list); setChosenId((c) => (c && list.some((d) => d.doctorId === c) ? c : null)); } })
+      .catch(() => { if (!ctl.signal.aborted) setDoctors([]); });
+    return () => ctl.abort();
+  }, [specialty, mode, req]);
 
   useEffect(() => {
     if (!req || !instantOpen(req)) return;
@@ -54,6 +69,9 @@ export function InstantConsultClient({ locale, specialties, bookingId, attachedC
     catch (e) {
       if (noteRefundPolicyChangedError("consultation", e)) { /* the policy card shows the new text and asks for the tick again */ }
       else if (e instanceof InstantApiError) {
+        // D-38: consent is asked BEFORE the request/camera/mic/call — accept, then the same start retries.
+        if (e.code === "telehealth_consent_required") { setConsentAsked(true); return; }
+        if (e.code === "instant_doctor_unavailable") setChosenId(null);
         setErrorKey(instantErrorKey(e.code));
         const slot = e.earliestSlot;
         if (e.code === "instant_no_online_doctors" && slot) setNoDoctorsSlot({ startsAt: slot.startsAt });
@@ -62,6 +80,9 @@ export function InstantConsultClient({ locale, specialties, bookingId, attachedC
   };
 
   const reset = () => { setReq(null); setErrorKey(null); setNoDoctorsSlot(null); };
+  const start = () => run(() => startInstant({ specialty, mode, ...(chosenId ? { doctor_id: chosenId } : {}), refund_policy_accepted: true, ...policyHashField("consultation") }, bookingId));
+  const doctorName = (d: AvailableDoctor) => (locale === "ar" || locale === "ur" ? d.nameAr ?? d.nameEn : d.nameEn ?? d.nameAr) ?? d.doctorId;
+  const priceText = (d: AvailableDoctor) => d.price === null ? null : new Intl.NumberFormat(locale, { style: "currency", currency: d.currency ?? "SAR", maximumFractionDigits: 2 }).format(d.price);
   const room = req?.appointmentId ? (req.mode === "audio" ? `/${locale}/appointments/${encodeURIComponent(req.appointmentId)}` : `/${locale}/consultations/video-call?appointmentId=${encodeURIComponent(req.appointmentId)}`) : null;
   const fallback = req?.fallback;
 
@@ -83,8 +104,26 @@ export function InstantConsultClient({ locale, specialties, bookingId, attachedC
               <div role="group" aria-label={t("mode")} className={styles.stack}>
                 {MODES.map((m) => <button key={m} type="button" className={styles.chip} aria-pressed={mode === m} onClick={() => setMode(m)}>{t(m === "video" ? "modeVideo" : "modeAudio")}</button>)}
               </div>
+              <h3 className={styles.sub}>{t("availableTitle")}</h3>
+              {doctors === null ? <p className={styles.note} role="status">{t("availableLoading")}</p> : null}
+              {doctors !== null && doctors.length === 0 ? (
+                <>
+                  <p className={styles.note} role="status">{t("availableEmpty")}</p>
+                  <Link href={`/${locale}/consultations/doctors`} className={styles.linkBtn}>{t("browseDoctors")}</Link>
+                </>
+              ) : null}
+              {doctors !== null && doctors.length > 0 ? (
+                <div role="radiogroup" aria-label={t("availableTitle")} className={styles.stack}>
+                  {doctors.map((d) => (
+                    <button key={d.doctorId} type="button" role="radio" aria-checked={chosenId === d.doctorId} className={styles.chip} aria-pressed={chosenId === d.doctorId} onClick={() => setChosenId(d.doctorId)}>
+                      {doctorName(d)}{d.degree ? ` · ${d.degree}` : ""}{d.ratingAvg !== null ? ` · ${t("rating", { rating: d.ratingAvg })}` : ""}{priceText(d) ? ` · ${priceText(d)}` : ""} · {t("availableNow")}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {consentAsked ? <TelehealthConsentCard locale={locale} consent={null} onAccepted={() => { setConsentAsked(false); start(); }} /> : null}
               <RefundPolicyTick locale={locale} service="consultation" checked={refundAgreed} onChange={setRefundAgreed} />
-              <button type="button" className={`${styles.linkBtn} ${styles.cta}`} disabled={busy || !specialty || !refundAgreed} onClick={() => run(() => startInstant({ specialty, mode, refund_policy_accepted: true, ...policyHashField("consultation") }, bookingId))}>{t("start")}</button>
+              <button type="button" className={`${styles.linkBtn} ${styles.cta}`} disabled={busy || !specialty || !refundAgreed || !chosenId} onClick={start}>{t("startChosen")}</button>
             </>
           )}
           {req?.status === "cancelled" ? <p className={styles.note} role="status">{t("cancelled")}</p> : null}
