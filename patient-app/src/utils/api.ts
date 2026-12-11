@@ -136,13 +136,12 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
   // token, so the backend can prove the session and move its data.
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) if (!headers.has(k)) headers.set(k, v);
-  // M-07: the market in effect rides on every API call as the x-market hint (the server
-  // validates it and still resolves the market itself). The hint is ConfigManager's
-  // default country — the market in effect, patched by applyMarketView when a
-  // /config/market fetch applies the server-resolved one (see core/config/market).
-  // It is read here, at the call site, not via a getter in market.ts: a getter there
-  // added ~77 KB to the Android bundle (Hermes bytecode), so market.ts stays untouched.
-  if (!headers.has('x-market')) headers.set('x-market', config.defaultCountry);
+  // EG-4 (supersedes M-07 always-hint): only an EXPLICIT country choice rides as
+  // the x-market hint, so choice beats account/IP and, with no choice, the server
+  // resolves account > trusted IP > Egypt default itself. Hinting the resolved
+  // market (M-07) pinned every device to its first resolution and defeated
+  // account/IP. Read at the call site from ConfigManager (bundle rule, see M-07).
+  if (!headers.has('x-market') && config.marketChoice) headers.set('x-market', config.marketChoice);
   if (SESSION_ESTABLISHING.test(endpoint) && !headers.has('x-guest-token')) {
     const guestToken = await currentGuestToken();
     if (guestToken) headers.set('x-guest-token', guestToken);

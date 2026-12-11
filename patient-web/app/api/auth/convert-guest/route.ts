@@ -17,6 +17,10 @@ const bodySchema = z.object({
   phone: z.string().trim().min(7).max(20),
   password: z.string().min(6).max(128),
   email: z.string().trim().email().max(320).optional(),
+  // SEC-3b: ownership proof for the claimed phone (and email, when claimed) — the 6-digit code
+  // POST /api/auth/send-otp issued for that identifier. The backend verifies it inline and
+  // answers 400 otp_required without it; never make this optional server-side.
+  otp: z.string().trim().regex(/^\d{6}$/).optional(),
 }).strict();
 
 /** Converts the current guest session into a full account (zero-loss merge server-side). */
@@ -34,10 +38,18 @@ export async function POST(request: Request) {
     body: JSON.stringify(input.data),
   }, accessToken);
   const data = await upstream.json().catch(() => null);
-  if (!upstream.ok) return boundedUpstreamError(data, "guest_convert_failed", upstream.status);
+  if (!upstream.ok) {
+    // Name the one refusal the form acts on (wrong/expired/missing code: ask for a new one).
+    // boundedUpstreamError drops lowercase codes, so map it explicitly instead of widening it.
+    const named = data && typeof data === "object" ? (data as { message?: unknown; code?: unknown }) : {};
+    if (named.message === "otp_required" || named.code === "otp_required") {
+      return NextResponse.json({ message: "otp_required", code: "otp_required" }, { status: 400, headers: { "cache-control": "no-store" } });
+    }
+    return boundedUpstreamError(data, "guest_convert_failed", upstream.status);
+  }
   const tokens = tokenPair(data);
   if (!tokens) return NextResponse.json({ message: "unexpected_auth_response" }, { status: 502 });
-  const response = NextResponse.json({ authenticated: true, guest: false });
+  const response = NextResponse.json({ authenticated: true, guest: false }, { status: upstream.status });
   setSessionCookies(response, tokens, deviceId || crypto.randomUUID());
   return response;
 }

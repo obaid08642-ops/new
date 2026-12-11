@@ -24,7 +24,7 @@ import { fillHref } from '../icons/sprite';
  *
  *   soft   color.service.<tone>.bg behind color.service.<tone>.fg
  *   solid  160deg gradient color.service.<tone>.solid.{from,to}, white glyph
- *          (color.icon.onSolid), raised with a soft shadow
+ *          (color.icon.onSolid), frameless v7: no drop shadow/halo
  *   none   the bare glyph at the full edge, in the tone's fg
  *
  * The colours are CSS custom properties, so the theme switch needs no prop. The

@@ -30,6 +30,8 @@ const patientReadRoutes = [
   new RegExp("^/insurance/requests/my$", "i"),
   new RegExp(`^/insurance/requests/${orderId}$`, "i"),
   new RegExp("^/users/me/addresses$", "i"),
+  // EG-4 country picker: the resolved market + served markets, and the account stamp.
+  new RegExp("^/config/market$"),
   // 19.7 components-next/account/address-book: a Saudi National Address short code looked up at Saudi Post.
   new RegExp("^/national-address/lookup\\?code=[A-Za-z0-9 %-]{1,40}$", "i"),
   // components-next/account/geo-select: regions, cities and districts through the proxy (needs-review issue 780).
@@ -147,6 +149,7 @@ const diagnosticsMutationRoutes: Array<{ method: "POST" | "PATCH"; route: RegExp
   { method: "PATCH", route: new RegExp("^/users/me/profile$") },
   // audit6 W-15: the display profile itself (PATCH /users/me — name and, for the language sync, `locale`)
   { method: "PATCH", route: new RegExp("^/users/me$") },
+  { method: "PATCH", route: new RegExp("^/config/market/choice$") },
 ];
 
 // The health screens add a night of sleep and add or remove the patient's own emergency contacts (backend health.controller);
