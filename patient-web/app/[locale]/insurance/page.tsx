@@ -14,6 +14,7 @@ import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { formatDate } from "@/lib/format-date";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { parseBenefits, parseBenefitsUsage, parseProviders, parseRequestRows, isRequestState, requestKindOf, requestTone, tabOf, type InsuranceTab } from "@/lib/insurance/view";
 
 /** GET /providers sends the provider type as a code (ProviderType); the page translates it, never shows it raw. */
@@ -54,6 +55,7 @@ export default async function InsurancePage({ params, searchParams }: Props) {
   const sp = await searchParams;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations("InsuranceWeb");
   const rs = await getTranslations("RouteState");
   const token = await getOptionalPatientAccessToken();
@@ -95,7 +97,7 @@ export default async function InsurancePage({ params, searchParams }: Props) {
                 locale={locale}
                 href={`${base}/requests/${row.id}`}
                 title={t(`kind.${requestKindOf(row.bookingKind)}`)}
-                sub={[row.price !== undefined ? formatPrice(locale, row.price).text : null, formatDate(locale, row.createdAt)].filter(Boolean).join(" · ") || undefined}
+                sub={[row.price !== undefined ? formatPrice(locale, row.price, currency).text : null, formatDate(locale, row.createdAt)].filter(Boolean).join(" · ") || undefined}
                 badge={row.state ? <StatusBadge tone={requestTone(row.state)}>{isRequestState(row.state) ? t(`requestState.${row.state}`) : t("requestState.unknown")}</StatusBadge> : undefined}
               />
             ))}
@@ -108,7 +110,7 @@ export default async function InsurancePage({ params, searchParams }: Props) {
     const ok = res !== null && res.status >= 200 && res.status < 300;
     const benefits = ok ? parseBenefits(res.body) : null;
     const usage = ok ? parseBenefitsUsage(res.body) : null;
-    const money = (value?: number) => (value === undefined ? "—" : formatPrice(locale, value).text);
+    const money = (value?: number) => (value === undefined ? "—" : formatPrice(locale, value, currency).text);
     const expiry = usage?.expiryDate ? formatDate(locale, usage.expiryDate) : null;
     content = benefits === null ? unavailable : benefits.length === 0 && !usage?.usage ? empty(t("benefitsEmpty")) : (
       <>

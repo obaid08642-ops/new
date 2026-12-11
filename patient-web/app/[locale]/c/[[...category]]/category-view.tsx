@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -149,6 +150,7 @@ export async function CategoryView({ params, searchParams }: Props) {
   if (!isLocale(locale)) notFound();
   const typedLocale = locale as Locale;
   setRequestLocale(typedLocale);
+  const currency = (await getSharedMarketConfig()).currency.code;
   const t = await getTranslations("PharmacyBrowse");
   const decoded = (category || []).map((c) => decodeURIComponent(c));
   if (decoded.length > 2) notFound();
@@ -257,6 +259,7 @@ export async function CategoryView({ params, searchParams }: Props) {
       <>
         <ProductGrid
           locale={locale}
+          currency={currency}
           priorityCount={2}
           items={items.map((it) => ({
             id: it.id,

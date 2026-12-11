@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -64,6 +65,7 @@ export default async function DoctorsSpecialtyCityPage({ params }: Props) {
   const { locale, specialty, city } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getSharedMarketConfig()).currency.code;
 
   const data = await fetchDoctorsByLocation(specialty, city);
   // Anti-thin doorway page rule: must have at least one doctor or facility
@@ -101,6 +103,7 @@ export default async function DoctorsSpecialtyCityPage({ params }: Props) {
               <li key={doc.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/doctor/${doc.slug || doc.id}`}
                   name={pickText(locale, doc.name_ar ?? undefined, doc.name_en ?? undefined) ?? ""}
                   specialty={doc.specialty ?? undefined}

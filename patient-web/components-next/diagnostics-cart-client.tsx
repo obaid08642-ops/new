@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components-next/pharmacy/button-link";
 import { ConsultState } from "@/components-next/consult/consult-state";
 import { LAB } from "@/components-next/diagnostics/diag-parts";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import consult from "@/components-next/consult/consult.module.css";
 import rx from "@/components-next/pharmacy/rx.module.css";
 import styles from "@/components-next/diagnostics/diag.module.css";
@@ -30,6 +31,7 @@ function readCart(): DiagCartItem[] {
 
 /** The diagnostics cart (canvas/Cart): the tests of this browser, the way to take the sample, the lab that can run all of them, and the way on to the checkout. The cart is local to this browser; the page only restyles it. */
 export function DiagnosticsCartClient({ locale }: { locale: string }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("DiagWeb");
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -120,7 +122,7 @@ export function DiagnosticsCartClient({ locale }: { locale: string }) {
             <li key={i.id}>
               <span className={styles.lineText}>
                 <span className={consult.rowTitle}>{i.name}</span>
-                {i.price !== undefined ? <span className={consult.rowSub}><bdi>{formatPrice(locale, i.price).text}</bdi></span> : null}
+                {i.price !== undefined ? <span className={consult.rowSub}><bdi>{formatPrice(locale, i.price, currency).text}</bdi></span> : null}
               </span>
               <button type="button" className={styles.removeBtn} onClick={() => remove(i.id)} aria-label={t("removeItem", { name: i.name })}>{t("remove")}</button>
             </li>
@@ -159,7 +161,7 @@ export function DiagnosticsCartClient({ locale }: { locale: string }) {
         <section className={rx.card} aria-label={t("cartSummary")}>
           <div className={styles.totalLine}>
             <span>{t("cartTotal")}</span>
-            <span><bdi>{formatPrice(locale, total).text}</bdi></span>
+            <span><bdi>{formatPrice(locale, total, currency).text}</bdi></span>
           </div>
           <p className={styles.flowNote}>{t("cartTotalNote")}</p>
         </section>

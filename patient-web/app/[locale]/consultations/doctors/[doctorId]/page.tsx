@@ -14,6 +14,7 @@ import { parseLateGuarantee } from "@/lib/consult/late-guarantee";
 import { GuaranteeLine, LicenseLine } from "@/components-next/consult/differentiators";
 import { ButtonLink } from "@/components-next/pharmacy/button-link";
 import { formatPrice, formatNumber, formatYear } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { ConsultPage } from "@/components-next/consult/consult-page";
 import { BookingSelectionProvider, StickyBookBar } from "@/components-next/consult/doctor-booking-bar";
 import { summaryItems } from "@/lib/consult/doctor-summary";
@@ -54,6 +55,7 @@ export async function generateMetadata({ params }: { params: Promise<{ doctorId:
 
 export default async function DoctorDetailPage({ params, searchParams }: Props) {
   const { locale, doctorId } = await params; if (!isLocale(locale)) notFound(); setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const query = await searchParams; const requestedType = serviceTypes.includes(query.service_type as typeof serviceTypes[number]) ? query.service_type as typeof serviceTypes[number] : undefined;
   const t = await getTranslations("Doctors");
   const c = await getTranslations("ConsultWeb");
@@ -83,17 +85,17 @@ export default async function DoctorDetailPage({ params, searchParams }: Props) 
   const educationRows = (doctor.education ?? []).map((e) => `${[e.degree, e.institution, e.year !== undefined ? formatYear(locale, e.year) : undefined].filter(Boolean).join(" · ")}${e.verified ? ` · ${t("certVerified")}` : ""}`);
   const subLabels = { communication: t("subRatingCommunication"), punctuality: t("subRatingPunctuality"), cleanliness: t("subRatingCleanliness"), value: t("subRatingValue") };
   const reviews: ReviewItem[] = reviewItems(doctor.reviewsData ?? [], locale, { anonymous: t("reviewerAnonymous"), subLabels }).slice(0, 3);
-  const services = (doctor.services ?? []).map((x) => ({ label: (locale === "ar" ? x.nameAr ?? x.nameEn : x.nameEn ?? x.nameAr) ?? x.name ?? "", price: x.price !== undefined ? formatPrice(locale, x.price).text : undefined })).filter((x) => x.label);
-  const followUpRows = doctor.followUp?.price !== undefined ? [{ label: t("followUpTitle"), price: formatPrice(locale, doctor.followUp.price).text }] : [];
+  const services = (doctor.services ?? []).map((x) => ({ label: (locale === "ar" ? x.nameAr ?? x.nameEn : x.nameEn ?? x.nameAr) ?? x.name ?? "", price: x.price !== undefined ? formatPrice(locale, x.price, currency).text : undefined })).filter((x) => x.label);
+  const followUpRows = doctor.followUp?.price !== undefined ? [{ label: t("followUpTitle"), price: formatPrice(locale, doctor.followUp.price, currency).text }] : [];
   const followUpWindow = doctor.followUp?.days !== undefined ? t("followUpWindow", { n: formatNumber(locale, doctor.followUp.days) }) : undefined;
   const guarantee = parseLateGuarantee(await getPublicConfig().catch(() => null));
   const bookHref = `/${locale}/consultations/book/${encodeURIComponent(doctor.id)}`;
   const flags = { clinic: doctor.clinic, video: doctor.online, home: doctor.home } as const;
   const offeredTypes = serviceTypes.filter((type) => flags[type]);
   const feeTexts: Partial<Record<(typeof serviceTypes)[number], string>> = {};
-  for (const type of offeredTypes) { const fee = priceForVisit(doctor, type); if (fee !== undefined) feeTexts[type] = formatPrice(locale, fee).text; }
+  for (const type of offeredTypes) { const fee = priceForVisit(doctor, type); if (fee !== undefined) feeTexts[type] = formatPrice(locale, fee, currency).text; }
   const headerFee = priceForVisit(doctor, serviceType) ?? doctor.price;
-  const summary = summaryItems({ locale, specialty: specialtyLabel(names, doctor.specialty) || undefined, rating: doctor.rating, reviews: doctor.reviews, feeText: headerFee !== undefined ? formatPrice(locale, headerFee).text : undefined, waitMinutes: doctor.waitMinutes, waitText: (time) => t("summaryWait", { time }) });
+  const summary = summaryItems({ locale, specialty: specialtyLabel(names, doctor.specialty) || undefined, rating: doctor.rating, reviews: doctor.reviews, feeText: headerFee !== undefined ? formatPrice(locale, headerFee, currency).text : undefined, waitMinutes: doctor.waitMinutes, waitText: (time) => t("summaryWait", { time }) });
 
   return (
     <BookingSelectionProvider>
@@ -108,7 +110,7 @@ export default async function DoctorDetailPage({ params, searchParams }: Props) 
           locale={locale}
           types={offeredTypes.map((type) => {
             const fee = priceForVisit(doctor, type);
-            return { value: type, label: fee !== undefined ? `${t(`service_${type}`)} · ${formatPrice(locale, fee).text}` : t(`service_${type}`) };
+            return { value: type, label: fee !== undefined ? `${t(`service_${type}`)} · ${formatPrice(locale, fee, currency).text}` : t(`service_${type}`) };
           })}
           initialType={serviceType}
           labels={{ daysLabel: t("scheduleDaysLabel"), timesLabel: t("scheduleTimesLabel"), typesLabel: t("serviceTypeLabel"), today: t("scheduleToday"), tomorrow: t("scheduleTomorrow"), loading: t("scheduleLoading"), empty: t("scheduleEmpty"), noDays: t("scheduleNoDays"), error: t("scheduleError"), retry: t("scheduleRetry") }}

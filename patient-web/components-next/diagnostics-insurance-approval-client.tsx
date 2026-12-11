@@ -8,6 +8,7 @@ import { StatusChip } from "@/components-next/ui-generated/components/Controls";
 import { FIcon } from "@/components-next/ui-generated/components/FIcon";
 import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
 import { formatPrice, formatNumber } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { namesOf, pickName } from "@/lib/i18n/localized";
 import consult from "@/components-next/consult/consult.module.css";
 import rx from "@/components-next/pharmacy/rx.module.css";
@@ -60,6 +61,7 @@ export function DiagnosticsInsuranceApprovalClient({ orderId, labName, visitType
   orderId: string; labName: string; visitType: string; locale: string;
 }) {
   const t = useTranslations("DiagWeb");
+  const currency = useMarketCurrency();
   const [order, setOrder] = useState<OrderState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cashOptIn, setCashOptIn] = useState<Record<string, boolean>>({});
@@ -67,7 +69,7 @@ export function DiagnosticsInsuranceApprovalClient({ orderId, labName, visitType
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   // The poll callback reads the LATEST status from this ref: capturing `order` in the interval closure froze the terminal check on the object the effect happened to run with (audit6 W-21).
   const statusRef = useRef<string | null>(null);
-  const money = (value: number) => formatPrice(locale, value).text;
+  const money = (value: number) => formatPrice(locale, value, currency).text;
 
   const load = useCallback(async () => {
     try {
