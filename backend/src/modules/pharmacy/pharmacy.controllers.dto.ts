@@ -363,6 +363,11 @@ export class OfferItemDto {
   @IsString()
   order_item_id: string;
 
+  /** A line the pharmacist entered from the patient's prescription/photo (offer service gates it). */
+  @IsOptional()
+  @IsBoolean()
+  entered?: boolean;
+
   @IsDefined()
   @IsIn(['available', 'unavailable', 'substitute'])
   availability: 'available' | 'unavailable' | 'substitute';

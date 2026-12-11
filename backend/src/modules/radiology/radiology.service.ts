@@ -863,10 +863,33 @@ export class RadiologyOpsService {
     return this.withNames(all);
   }
 
-  /** Issue 1832: every line carries `names` and the booking `scan_names` (six languages), resolved from the catalogue by `service_id` in one query. */
+  /** Issue 1832: every line carries `names` and the booking `scan_names`, resolved from the catalogue by `service_id` in one query.
+   *  Order-detail deepening (owner 2026-12-11): the same query also fills the exam type the centre
+   *  prepares for (modality, body part, contrast, preparation, duration) when the stored line lacks
+   *  it (older bookings), so inbox and detail show the exam, not only its name. Stored values win. */
   private async withNames(bookings: any[]) {
-    const named = await withItemNames(bookings, (ids) => this.svcModel.find({ id: { $in: ids } }, NAME_PROJECTION).lean() as any);
-    return named.map(withScanNames);
+    const projection = { ...NAME_PROJECTION, modality: 1, body_part: 1, short_code: 1, contrast_required: 1, preparation_ar: 1, preparation_en: 1, fasting_required: 1, fasting_hours: 1, estimated_duration_minutes: 1 };
+    const catalogue = new Map<string, any>();
+    const named = await withItemNames(bookings, async (ids) => {
+      const rows: any[] = await this.svcModel.find({ id: { $in: ids } }, projection).lean() as any;
+      for (const row of rows || []) if (row?.id) catalogue.set(String(row.id), row);
+      return rows;
+    });
+    return named.map((b: any) => withScanNames({
+      ...b,
+      items: (Array.isArray(b.items) ? b.items : []).map((item: any) => {
+        const svc = catalogue.get(String(item?.service_id || ''));
+        if (!svc) return item;
+        const fill = (key: string) => (item[key] === undefined || item[key] === null || item[key] === '' ? svc[key] ?? null : item[key]);
+        return {
+          ...item,
+          modality: fill('modality'), body_part: fill('body_part'), short_code: fill('short_code'),
+          contrast_required: fill('contrast_required'), preparation_ar: fill('preparation_ar'),
+          preparation_en: fill('preparation_en'), fasting_required: fill('fasting_required'),
+          fasting_hours: fill('fasting_hours'), estimated_duration_minutes: fill('estimated_duration_minutes'),
+        };
+      }),
+    }));
   }
 
   async getBooking(id: string, user: any) {
@@ -945,7 +968,9 @@ export class RadiologyOpsService {
     applyBookingsMarketScope(q, resolveBookingsMarketScope());
     const rows = await this.bkgModel.find(q).sort({ scheduled_at: 1 }).lean();
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
-    return (rows as any[]).map((r) => ({ ...withholdLegacyBeforeAcceptance(r, [RadiologyBookingState.NEW_REQUEST, RadiologyBookingState.PENDING]), ...reportApprovalFor(r, user.id) }));
+    const withheld = (rows as any[]).map((r) => ({ ...withholdLegacyBeforeAcceptance(r, [RadiologyBookingState.NEW_REQUEST, RadiologyBookingState.PENDING]), ...reportApprovalFor(r, user.id) }));
+    // the inbox card/detail opens from this row: it carries the exam lines like the detail read does
+    return this.withNames(withheld);
   }
 
   async assignTechnician(id: string, user: any, body: any) {

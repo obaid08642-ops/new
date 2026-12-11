@@ -49,6 +49,7 @@ import { PharmacyMyOffers } from './PharmacyMyOffers';
 import { PharmacyReturnDetail } from './PharmacyReturnDetail';
 import { buildHeaders, Biometric, SK, Vault } from '../../security/Security';
 import { analysisItems } from '../../utils/procurementAnalysis';
+import { paymentView, pharmacyLines } from '../../utils/orderDetail';
 import client from '../../api/client';
 import { WithdrawalWorkflow, MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderProfileEditor, ProviderHomeStats, GlobalSystemSettings, SupportCenter } from '../shared/SharedScreens';
 import {
@@ -752,6 +753,19 @@ const ORDER_SECTION_STATUSES: Record<OrderSection, string[]> = {
   ontheway: ['out_for_delivery'],
   done: ['delivered', 'cancelled', 'rejected', 'expired'],
 };
+/** A patient's Rx/photo on the order: ask for the 5-minute signed link and open it. */
+async function openOrderFile(uri: unknown): Promise<boolean> {
+  const id = typeof uri === 'string' ? decodeURIComponent(uri.split('/storage/')[1] || '') : '';
+  if (!id) return false;
+  try {
+    const r = await client.get(`/storage/${encodeURIComponent(id)}/signed-url`);
+    const url = r.data?.url;
+    if (typeof url !== 'string' || !url) return false;
+    await Linking.openURL(url);
+    return true;
+  } catch { return false; }
+}
+
 function DispatchWorkflowScreen({ onBack, onNavigate, initialSection = 'new' }: { onBack: () => void; onNavigate?: (s: string, p?: any) => void; initialSection?: OrderSection }) {
   const { theme } = useTheme();
   const { lang, t, t: tt } = useLang();
@@ -764,6 +778,7 @@ function DispatchWorkflowScreen({ onBack, onNavigate, initialSection = 'new' }: 
   const [section, setSection] = useState<OrderSection>(initialSection);
   const [actionId, setActionId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, any>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   // Courier form (out-for-delivery)
   const [courierFor, setCourierFor] = useState<string | null>(null);
@@ -875,6 +890,62 @@ function DispatchWorkflowScreen({ onBack, onNavigate, initialSection = 'new' }: 
         <Text style={{ color: theme.textSub, fontSize: 12, textAlign: AR ? 'right' : 'left' }}>
           {(tt('phdash.b3010efc')) + (Array.isArray(a.items) ? a.items.length : 0) + ' · ' + (tt('phdash.44f01864')) + (a.totals?.total ?? 0) + (tt('phdash.8cecd4af'))}
         </Text>
+        {/* Order-detail deepening (owner 2026-12-11): the medicine list is on the card, and the
+            full detail (Rx/photo, payment, patient, address) opens BEFORE confirming. */}
+        <View style={{ marginTop: 8, gap: 4 }}>
+          <Text style={{ color: theme.text, fontWeight: '600', fontSize: 13, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.medicines')}</Text>
+          {pharmacyLines(d || a, d?.order).map((line) => (
+            <View key={line.key} style={{ borderTopWidth: 1, borderColor: theme.border, paddingVertical: 6 }}>
+              <Text style={{ color: theme.text, fontSize: 13, textAlign: AR ? 'right' : 'left' }}>
+                {(line.qtyOffered ?? line.qtyRequested ?? '') ? `${line.qtyOffered ?? line.qtyRequested}× ` : ''}{line.name}
+                {line.unitPrice != null ? ` · ${line.unitPrice}` : ''}
+                {line.action ? ` · ${line.action === 'available' ? tt('odetail.available') : line.action === 'substitute' ? tt('odetail.substitute') : tt('odetail.unavailable')}` : ''}
+              </Text>
+              {!!line.detail && <Text style={{ color: theme.textSub, fontSize: 12, textAlign: AR ? 'right' : 'left' }}>{line.detail}</Text>}
+              {line.entered && <Text style={{ color: theme.textSub, fontSize: 12, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.enteredFromRx')}</Text>}
+              {!!line.substituteName && line.substituteStatus === 'proposed' && (
+                <Text style={{ color: theme.textSub, fontSize: 12, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.substituteProposed')}: {line.substituteName}</Text>
+              )}
+              {!!line.notes && <Text style={{ color: theme.textSub, fontSize: 12, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.notes')}: {line.notes}</Text>}
+              {!!line.photoUri && (
+                <TouchableOpacity accessibilityRole="link" onPress={() => { void openOrderFile(line.photoUri).then((ok) => { if (!ok) show(tt('pbr.28e25040'), 'error'); }); }}>
+                  <Text style={{ color: theme.primary, fontSize: 13 }}>{tt('odetail.viewPhoto')}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+          <TouchableOpacity accessibilityRole="button" onPress={() => { const next = !expanded[a.id]; setExpanded((prev) => ({ ...prev, [a.id]: next })); if (next && !details[a.id]) void loadDetail(a.id); }}>
+            <Text style={{ color: theme.primary, fontSize: 13, fontWeight: '600', textAlign: AR ? 'right' : 'left' }}>{expanded[a.id] ? tt('odetail.hideDetail') : tt('odetail.showDetail')}</Text>
+          </TouchableOpacity>
+          {expanded[a.id] && d && (
+            <View style={{ backgroundColor: theme.surface2, borderRadius: 8, padding: 10, gap: 4 }}>
+              {(() => { const pay = paymentView(d); return (
+                <Text style={{ color: theme.text, fontSize: 13, textAlign: AR ? 'right' : 'left' }}>
+                  {tt('odetail.payment')}: {pay.kind === 'insurance'
+                    ? `${tt('odetail.insurance')}${pay.insuranceProvider ? ` · ${pay.insuranceProvider}` : ''}${pay.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${pay.insuranceMemberId}` : ''}`
+                    : pay.kind === 'cod' ? tt('odetail.cod') : pay.kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
+                  {pay.status ? ` · ${pay.paid ? tt('odetail.paid') : pay.status}` : ''}
+                </Text> ); })()}
+              <Text style={{ color: theme.text, fontSize: 13, textAlign: AR ? 'right' : 'left' }}>
+                {d.order?.fulfillment === 'pickup' || d.order?.delivery?.method === 'pickup' ? tt('odetail.pickup') : tt('odetail.delivery')}
+                {d.order?.delivery_address
+                  ? ` · ${tt('odetail.address')}: ${[d.order.delivery_address.city, d.order.delivery_address.district, d.order.delivery_address.street, d.order.delivery_address.short_address].filter(Boolean).join('، ')}`
+                  : d.order?.approx_area ? ` · ${tt('odetail.area')}: ${d.order.approx_area}` : ''}
+              </Text>
+              {!!d.order?.patient_notes && <Text style={{ color: theme.textSub, fontSize: 13, textAlign: AR ? 'right' : 'left' }}>{tt('odetail.patientNotes')}: {d.order.patient_notes}</Text>}
+              {!!d.order?.manual_request?.photo_uri && (
+                <TouchableOpacity accessibilityRole="link" onPress={() => { void openOrderFile(d.order.manual_request.photo_uri).then((ok) => { if (!ok) show(tt('pbr.28e25040'), 'error'); }); }}>
+                  <Text style={{ color: theme.primary, fontSize: 13 }}>{tt('odetail.viewPhoto')}</Text>
+                </TouchableOpacity>
+              )}
+              {(Array.isArray(d.order?.prescription_attachments) ? d.order.prescription_attachments : []).map((att: any, i: number) => (
+                <TouchableOpacity key={i} accessibilityRole="link" onPress={() => { void openOrderFile(att?.uri).then((ok) => { if (!ok) show(tt('pbr.421b8913'), 'error'); }); }}>
+                  <Text style={{ color: theme.primary, fontSize: 13 }}>{tt('odetail.viewRx')} {i + 1}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
         {d?.patient_contact && (
           <View style={{ backgroundColor: theme.surface2, borderRadius: 8, padding: 10, marginTop: 8 }}>
             <Text style={{ color: theme.text, fontSize: 13, textAlign: AR ? 'right' : 'left' }}>
