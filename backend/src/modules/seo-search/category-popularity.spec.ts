@@ -23,6 +23,8 @@ describe('publicCategoryProducts popularity ordering', () => {
         countDocuments: jest.fn().mockResolvedValue(medicines.length),
       },
       product_ranking_metrics: { find: jest.fn() },
+      // EG-9: the category tree counts only the feed market's offered catalogue
+      catalogue_registrations: { find: jest.fn(() => ({ toArray: async () => medicines.map((m) => ({ concept_id: m.id })) })) },
     };
     const conn: any = { collection: jest.fn((n: string) => cols[n]) };
     return { service: new SeoSearchService(conn), pipelines, finds, cols };

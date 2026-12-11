@@ -27,11 +27,10 @@ import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.
  * approved medicine in the approving market (medicines.service.ts), so the
  * offered set stays complete going forward.
  *
- * When the §H-2 origin decision lands (same host + market paths vs a
- * per-market host), the surface market becomes a parameter of the route;
- * every function here already takes it explicitly so that change is
- * mechanical. Locale sets per market (SA six, EG ar/en) belong to that
- * same decision and are not guessed here.
+ * EG-5 settled the origin decision (eg.nabd.plus, ar/en) and EG-9 made the
+ * surface market a parameter of the feed routes (seo-feed-market.ts): the
+ * default below is only the no-selector case, which stays the launch
+ * market exactly as shipped.
  */
 
 /** The market whose pages the current SEO surface serves. */
@@ -121,4 +120,39 @@ export function applySeoMarketScope<T extends Record<string, unknown>>(
   const and: unknown[] = Array.isArray(rawAnd) ? rawAnd : [];
   (filter as { $and?: unknown }).$and = [...and, { id: { $in: [...offeredIds] } }];
   return filter;
+}
+
+/** One offered concept with its per-market price home, when the registration carries one. */
+export interface OfferedRegistration {
+  concept_id: string;
+  /** The market's own reference price (EG-2 registration fields); null when the row carries none. */
+  reference_price: number | null;
+  reference_currency: string | null;
+}
+
+/**
+ * Offered registrations of one market with their reference price/currency.
+ * The merchant feed needs the market's OWN price: a concept row's price is
+ * the launch market's, and relabelling it EGP would publish a Saudi price
+ * as an Egyptian one. A registration without a reference price therefore
+ * yields null here and the feed excludes the row — absent data, absent
+ * claim. Rows written before the EG-2 fields existed simply read null.
+ */
+export async function offeredRegistrationsForSeo(
+  db: RegistrationCollectionReader,
+  kind: CatalogueKind,
+  marketId: string = SEO_SURFACE_MARKET_ID,
+  at: Date = new Date(),
+): Promise<OfferedRegistration[]> {
+  const rows = await db.collection('catalogue_registrations')
+    .find(
+      { kind, market_id: marketId, status: 'active', effective_from: { $lte: at } },
+      { projection: { _id: 0, concept_id: 1, reference_price: 1, reference_currency: 1 } },
+    )
+    .toArray();
+  return rows.map((r) => ({
+    concept_id: String(r.concept_id),
+    reference_price: typeof r.reference_price === 'number' && Number.isFinite(r.reference_price) ? r.reference_price : null,
+    reference_currency: typeof r.reference_currency === 'string' && r.reference_currency ? r.reference_currency : null,
+  }));
 }

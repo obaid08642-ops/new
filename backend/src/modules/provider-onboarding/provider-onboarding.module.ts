@@ -23,6 +23,7 @@ import { escapeRegex } from '../../common/slug.util';
 import { StartDto, SubmitDto, FieldSetQueryDto } from './provider-onboarding.dto';
 import { PROVIDER_PUBLIC_PROJECTION } from './provider-private-fields';
 import { currentMarketContext } from '../markets/market-context';
+import { creationMarketStamp, preservedOrCreationStamp } from '../markets/account-market-stamp';
 import { onboardingFieldSet } from '../markets/licences/onboarding-field-sets';
 import { licenceTypesFor } from '../markets/licences/licence-types';
 
@@ -85,6 +86,7 @@ export class ProviderOnboardingService {
       const hash = await bcrypt.hash(body.password, 12);
       try {
         user = await this.userModel.create({
+          ...creationMarketStamp(), // EG-8: wizard identity born in its resolved market
           phone: body.phone, full_name: String(body.full_name).trim(),
           email: String(body.email).trim().toLowerCase(), password_hash: hash,
           // A wizard identity may authenticate only to complete onboarding. It
@@ -553,6 +555,10 @@ export class ProviderOnboardingService {
       // copied — /provider/auth/login verifies against users.password_hash.
       const accountId = user.id;
       await accounts.insertOne({
+        // EG-8: raw insert bypasses the plugin. The provider binds to the
+        // wizard identity's stamp when it has one, else this request's
+        // resolution — never a draft market (see account-market-stamp.ts).
+        ...preservedOrCreationStamp(fullUser as any),
         id: accountId,
         user_id: user.id,
         email,
@@ -576,6 +582,12 @@ export class ProviderOnboardingService {
       if (current !== 'approved' && current !== 'suspended') {
         await accounts.updateOne({ id: existing.id }, {
           $set: {
+            // EG-8: fill a missing market stamp on resubmit (identity stamp
+            // first, then this resolution); an existing binding is preserved.
+            ...preservedOrCreationStamp({
+              market_id: existing.market_id ?? (fullUser as any)?.market_id,
+              operator_id: existing.operator_id ?? (fullUser as any)?.operator_id,
+            }),
             // Backfill the 1:1 link for pre-P2.1 mirrored rows (credential stays on users, P3.0b).
             user_id: user.id,
             provider_type: ptype,

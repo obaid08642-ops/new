@@ -1,4 +1,5 @@
 import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+import { seoMarketSurface, type SeoMarketId } from "@/lib/seo-market";
 import { escXml, localizedUrl } from "@/lib/seo";
 import type { Locale } from "@/lib/i18n";
 import { cdnImage } from "@/lib/api/public-products-server";
@@ -17,10 +18,11 @@ const tag = (name: string, value: string | null | undefined) => (value ? `<g:${n
  * Required fields are always present; an item without a picture is left out (Merchant refuses it), not given a stock photo.
  * Without a GTIN the item says `identifier_exists=no` rather than inventing one. Price is the site price in SAR.
  */
-export function merchantItemXml(locale: Locale, p: MerchantFeedItem): string | null {
+export function merchantItemXml(locale: Locale, p: MerchantFeedItem, market: SeoMarketId = "SA"): string | null {
   const image = cdnImage(p.image);
   if (!image || !p.title || !(p.price > 0)) return null;
-  const link = localizedUrl(locale, `/p/${encodeURIComponent(p.slug)}`);
+  const surface = market === "SA" ? null : seoMarketSurface(market);
+  const link = surface ? `${surface.origin}/${locale}/p/${encodeURIComponent(p.slug)}` : localizedUrl(locale, `/p/${encodeURIComponent(p.slug)}`);
   return [
     "<item>",
     tag("id", p.id),
@@ -29,7 +31,7 @@ export function merchantItemXml(locale: Locale, p: MerchantFeedItem): string | n
     `<link>${escXml(link)}</link>`,
     tag("image_link", image),
     tag("availability", p.available ? "in_stock" : "out_of_stock"),
-    tag("price", `${p.price.toFixed(2)} ${p.currency || SA_MARKET_DEFAULTS.currency.code}`),
+    tag("price", `${p.price.toFixed(2)} ${p.currency || surface?.currency || SA_MARKET_DEFAULTS.currency.code}`),
     tag("condition", "new"),
     tag("brand", p.brand),
     p.gtin ? tag("gtin", p.gtin) : tag("identifier_exists", "no"),
@@ -39,18 +41,15 @@ export function merchantItemXml(locale: Locale, p: MerchantFeedItem): string | n
   ].join("");
 }
 
-export function merchantFeedXml(locale: Locale, items: MerchantFeedItem[]): string {
-  const body = items.map((i) => merchantItemXml(locale, i)).filter(Boolean).join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Nabd Plus</title><link>${escXml(localizedUrl(locale))}</link><description>Nabd Plus products (${locale})</description>\n${body}\n</channel></rss>`;
+export function merchantFeedXml(locale: Locale, items: MerchantFeedItem[], market: SeoMarketId = "SA"): string {
+  const body = items.map((i) => merchantItemXml(locale, i, market)).filter(Boolean).join("\n");
+  const surface = market === "SA" ? null : seoMarketSurface(market);
+  const home = surface ? `${surface.origin}/${locale}` : localizedUrl(locale);
+  const title = surface ? "Nabd Plus Egypt" : "Nabd Plus";
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>${title}</title><link>${escXml(home)}</link><description>${title} products (${locale})</description>\n${body}\n</channel></rss>`;
 }
 
-/**
- * RFC 4180 field quoting (quote when the value carries a comma, a quote, CR or LF; double internal
- * quotes) plus CSV formula-injection neutralization (SEC-5 F3, same rule as the backend's
- * sanitizeExportCell): a spreadsheet executes a cell starting with =, +, -, @, a tab or a CR, and
- * catalogue title/description/brand are not ours to trust, so such a value is prefixed with a
- * single quote before quoting.
- */
+/** RFC 4180 quoting plus CSV formula-injection neutralization (SEC-5, recomposed 2026-12-10 overnight prep). */
 const csvField = (v: string): string => {
   const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
@@ -66,15 +65,15 @@ export const CATALOGUE_CSV_HEADER = [
  * needs the product page's own bar (title, slug, a real price). Fields the catalogue does not hold
  * stay empty — no stock image, no invented GTIN, no description copied from the title.
  */
-export function catalogueItemCsv(locale: Locale, p: MerchantFeedItem): string | null {
+export function catalogueItemCsv(locale: Locale, p: MerchantFeedItem, market: SeoMarketId = "SA"): string | null {
   if (!p.title || !p.slug || !(p.price > 0)) return null;
   const row = [
     p.id,
     p.title,
     p.description || "",
-    localizedUrl(locale, `/p/${encodeURIComponent(p.slug)}`),
+    market === "SA" ? localizedUrl(locale, `/p/${encodeURIComponent(p.slug)}`) : `${seoMarketSurface(market)!.origin}/${locale}/p/${encodeURIComponent(p.slug)}`,
     p.price.toFixed(2),
-    p.currency || SA_MARKET_DEFAULTS.currency.code,
+    p.currency || (market === "SA" ? SA_MARKET_DEFAULTS.currency.code : seoMarketSurface(market)!.currency),
     p.available ? "in_stock" : "out_of_stock",
     p.brand || "",
     p.gtin || "",
@@ -84,7 +83,7 @@ export function catalogueItemCsv(locale: Locale, p: MerchantFeedItem): string | 
   return row.map((v) => csvField(String(v))).join(",");
 }
 
-export function catalogueCsv(locale: Locale, items: MerchantFeedItem[]): string {
-  const body = items.map((i) => catalogueItemCsv(locale, i)).filter(Boolean).join("\r\n");
+export function catalogueCsv(locale: Locale, items: MerchantFeedItem[], market: SeoMarketId = "SA"): string {
+  const body = items.map((i) => catalogueItemCsv(locale, i, market)).filter(Boolean).join("\r\n");
   return body ? `${CATALOGUE_CSV_HEADER.join(",")}\r\n${body}\r\n` : `${CATALOGUE_CSV_HEADER.join(",")}\r\n`;
 }

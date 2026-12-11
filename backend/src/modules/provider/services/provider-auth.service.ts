@@ -17,6 +17,7 @@ import { RedisService } from '../../redis/redis.service';
 import { findLinkedUser } from '../provider-credential';
 import { enforcePasswordPolicy, dummyPasswordHash } from '../../../common/password-security.service';
 import { LoginLockService } from '../../../common/login-lock.service';
+import { creationMarketStamp } from '../../markets/account-market-stamp';
 
 @Injectable()
 export class ProviderAuthService {
@@ -61,10 +62,13 @@ export class ProviderAuthService {
     const userId = crypto.randomUUID();
     const now = new Date();
     await users.insertOne({
+      // EG-8: raw insert bypasses the market-scope plugin — stamp the login
+      // identity and the provider account with the same resolved market.
+      ...creationMarketStamp(),
       id: userId, email, full_name: '', password_hash: await bcrypt.hash(input.password, 12),
       role: 'guest', active: true, onboarding_only: true, token_version: 0, createdAt: now, updatedAt: now,
     });
-    const acc = await this.accounts.create({ id: userId, user_id: userId, email, provider_type: input.provider_type, status: ProviderAccountStatus.EMAIL_UNVERIFIED, status_history: [{ from: '', to: ProviderAccountStatus.EMAIL_UNVERIFIED, by_user_id: 'system', by_role: 'system', at: new Date() }] });
+    const acc = await this.accounts.create({ ...creationMarketStamp(), id: userId, user_id: userId, email, provider_type: input.provider_type, status: ProviderAccountStatus.EMAIL_UNVERIFIED, status_history: [{ from: '', to: ProviderAccountStatus.EMAIL_UNVERIFIED, by_user_id: 'system', by_role: 'system', at: new Date() }] });
     await this.profiles.create({ account_id: acc.id, provider_type: input.provider_type });
     await this.audit.create({ provider_account_id: acc.id, actor_id: acc.id, actor_role: 'provider', action: 'auth.register', target: { collection: 'provider_accounts', id: acc.id } });
     const otpRes = await this.otp.issue(email, OtpPurpose.EMAIL_VERIFICATION, { ip: input.meta?.ip, ua: input.meta?.ua, account_id: acc.id });

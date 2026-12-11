@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { locales } from "@/lib/i18n";
 import { CONTENT_LOCALES, siteOrigin } from "@/lib/seo";
 import { getProductSitemap } from "@/lib/api/public-products-server";
-import { patientApiUrl } from "@/lib/api/patient-api-url";
+import { patientApiUrl } from "@/lib/api/upstream";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { MODULE_SITEMAPS } from "@/lib/modules";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { entriesForLocale, localizedUrlCount, MAX_SITEMAP_URLS, sitemapPageCount } from "@/lib/sitemap";
 import { labSitemapEntries, nursingSitemapEntries } from "@/lib/sitemap-catalogue";
 import { SITEMAP_FAMILIES, sitemapFamilyEntries, type SitemapFamily } from "@/lib/sitemap-families";
-import { seoDiscoveryEmissionAllowed, seoMarketForHost, seoMarketSurface, sitemapFamiliesForMarket } from "@/lib/seo-market";
+import { EG_WIRED_SITEMAP_FAMILIES, seoDiscoveryEmissionAllowed, seoMarketForHost, seoMarketSurface, sitemapFamiliesForMarket } from "@/lib/seo-market";
 
 // Computed per request: a build-time prerender (backend unreachable during the image build) froze an
 // index with no product sitemaps. The backend count itself is cached for an hour (fetch revalidate).
@@ -26,9 +26,29 @@ export async function GET(req?: Request) {
       return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Content-Type": "text/plain; charset=utf-8" } });
     }
     const egOrigin = seoMarketSurface("EG")!.origin;
+    // EG-9: only families wired end to end for Egypt are listed, plus the
+    // Egypt product pages (ar/en) counted from Egypt's own product feed —
+    // a served+feeds-ready flip can no longer list a Saudi family file or
+    // omit Egypt's catalogue. labs/nursing/services/radiology join when
+    // their catalogue list feeds take a market selector.
     const egEntries = sitemapFamiliesForMarket("EG")
-      .filter((f) => f.family !== "products")
+      .filter((f) => f.family !== "products" && EG_WIRED_SITEMAP_FAMILIES.includes(f.family))
       .map((f) => `${egOrigin}/sitemaps/${f.family}.xml`);
+    let egPages = 0;
+    try {
+      const res = await fetch(patientApiUrl(`/public/sitemaps/products-count?market=EG`), { signal: publicReadSignal(),
+        headers: { Accept: "application/json" },
+        next: { revalidate: 3600 },
+      } as RequestInit);
+      if (res.ok) egPages = (await res.json().catch(() => null))?.pages || 0;
+    } catch { egPages = 0; }
+    if (!egPages) {
+      const first = await getProductSitemap("ar", 1, "EG");
+      egPages = first?.pages || 0;
+    }
+    for (const locale of seoMarketSurface("EG")!.locales) {
+      for (let p = 1; p <= egPages; p++) egEntries.push(`${egOrigin}/sitemaps/products/${locale}/${p}.xml`);
+    }
     const egXml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${egEntries
       .map((loc) => `  <sitemap><loc>${loc}</loc></sitemap>`)
       .join("\n")}\n</sitemapindex>`;
