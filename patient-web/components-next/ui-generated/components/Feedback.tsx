@@ -221,6 +221,8 @@ export function Toast({
   dismissible = false,
   dismissLabel = 'Dismiss',
   actionLabel,
+  onAction,
+  onDismiss,
   durationMs,
   testID,
 }: ToastProps) {
@@ -235,12 +237,12 @@ export function Toast({
     >
       <span className="nabd-toast__message">{message}</span>
       {actionLabel ? (
-        <button type="button" className="nabd-toast__action">
+        <button type="button" className="nabd-toast__action" onClick={onAction}>
           {actionLabel}
         </button>
       ) : null}
       {dismissible ? (
-        <button type="button" aria-label={dismissLabel} className="nabd-toast__dismiss">
+        <button type="button" aria-label={dismissLabel} className="nabd-toast__dismiss" onClick={onDismiss}>
           <Icon name="close" size={16} tone="onBrand" />
         </button>
       ) : null}
@@ -263,6 +265,9 @@ export function Modal({
   cancelLabel,
   destructive = false,
   closeLabel,
+  onConfirm,
+  onCancel,
+  onClose,
   loading = false,
   testID,
 }: ModalProps) {
@@ -273,11 +278,11 @@ export function Modal({
     if (!open) return;
     dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') (document.activeElement as HTMLElement)?.blur();
+      if (e.key === 'Escape') { onClose?.(); (document.activeElement as HTMLElement)?.blur(); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -298,13 +303,14 @@ export function Modal({
         </h2>
         {body ? <p className="nabd-modal__body">{body}</p> : null}
         <div className="nabd-modal__actions">
-          {cancelLabel ? <Button label={cancelLabel} variant="ghost" size="sm" /> : null}
-          <Button label={confirmLabel} size="sm" variant={destructive ? 'danger' : 'primary'} loading={loading} />
+          {cancelLabel ? <Button label={cancelLabel} variant="ghost" size="sm" onClick={onCancel} /> : null}
+          <Button label={confirmLabel} size="sm" variant={destructive ? 'danger' : 'primary'} loading={loading} onClick={onConfirm} />
         </div>
         <button
           type="button"
           aria-label={closeLabel}
           className="nabd-modal__close"
+          onClick={onClose}
         >
           <Icon name="close" size={18} />
         </button>
