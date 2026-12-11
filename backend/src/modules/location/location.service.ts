@@ -4,6 +4,8 @@ import { Model } from 'mongoose';
 import { Location, LocationDocument, LocationType } from './schemas/location.schema';
 import { SAUDI_LOCATIONS_SEED, SeedLocation } from './seeds/saudi-locations.data';
 import { BAHRAIN_LOCATIONS_SEED, BAHRAIN_LOCATIONS_SOURCE } from './seeds/bahrain-locations.data';
+import { EGYPT_LOCATIONS_SEED, EGYPT_LOCATIONS_SOURCE } from './seeds/egypt-locations.data';
+import { EGYPT_VILLAGES_SEED, EGYPT_VILLAGES_SOURCE } from './seeds/egypt-villages.data';
 import { normalizeSearchText } from '../seo-search/seo-search.module';
 
 export interface ResolvedLocation {
@@ -88,8 +90,48 @@ export class LocationService implements OnModuleInit {
         }
         this.logger.log(`Upserted ${BAHRAIN_LOCATIONS_SEED.length} Bahrain locations (internal test market).`);
       }
+      // EG-6 Egypt layers: NOT seeded by default. Egypt is not an active
+      // market and service reads are not country-scoped yet, so seeding is
+      // an explicit operator activation, never a boot side effect:
+      //   LOCATIONS_SEED_EGYPT=yes          -> the QA-fixed Egypt tree
+      //   + LOCATIONS_SEED_EGYPT_VILLAGES=yes -> GeoNames-derived villages
+      //     (CC BY 4.0) with EG-11 official COD-AB/CAPMAS parentage
+      //     (CC BY-IGO; attribution at GET /locations/attribution), minus
+      //     parent_review != 'ok' rows (no official join + far, or a
+      //     same-name duplicate revealed by the official join).
+      // District candidates and Gulf skeletons are review/gap layers and
+      // are never seeded by this service. Every row is source-stamped, so
+      // the Saudi legacy cleanup above can never retire an Egypt district.
+      if (process.env.LOCATIONS_SEED_EGYPT === 'yes') {
+        await this.seedPackInsertOnly(EGYPT_LOCATIONS_SEED, EGYPT_LOCATIONS_SOURCE);
+        this.logger.log(`Upserted ${EGYPT_LOCATIONS_SEED.length} Egypt locations (LOCATIONS_SEED_EGYPT=yes).`);
+        if (process.env.LOCATIONS_SEED_EGYPT_VILLAGES === 'yes') {
+          const villages = EGYPT_VILLAGES_SEED.filter((v) => v.parent_review === 'ok').map(
+            ({ code, name_ar, name_en, type, parent_code, aliases, coordinates }) => ({
+              code, name_ar, name_en, type, parent_code, aliases, coordinates, is_active: true,
+            }),
+          );
+          await this.seedPackInsertOnly(villages, EGYPT_VILLAGES_SOURCE);
+          this.logger.log(
+            `Upserted ${villages.length} Egypt villages (GeoNames-derived; ` +
+              `${EGYPT_VILLAGES_SEED.length - villages.length} rows held by parent_review).`,
+          );
+        }
+      }
     } catch (err: any) {
       this.logger.warn(`Failed to seed locations: ${err?.message}`);
+    }
+  }
+
+  /** Insert-only pack seeding shared by the flag-gated layers: existing rows (admin edits) are never overwritten. */
+  private async seedPackInsertOnly(rows: SeedLocation[], source: string): Promise<void> {
+    for (let i = 0; i < rows.length; i += 500) {
+      await this.locationModel.bulkWrite(
+        rows.slice(i, i + 500).map((loc) => ({
+          updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc, source } }, upsert: true },
+        })),
+        { ordered: false },
+      );
     }
   }
 
