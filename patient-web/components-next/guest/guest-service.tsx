@@ -50,7 +50,7 @@ export type GuestDoctorLabels = {
 };
 
 /** The published doctors of the service's specialty with their consultation price; each card opens the public doctor page. */
-export function GuestDoctors({ locale, id, specialty, failed, doctors, labels }: { locale: string; id: string; specialty: string; failed: boolean; doctors: DoctorRow[]; labels: GuestDoctorLabels }) {
+export function GuestDoctors({ locale, currency, id, specialty, failed, doctors, labels }: { locale: string; currency?: string; id: string; specialty: string; failed: boolean; doctors: DoctorRow[]; labels: GuestDoctorLabels }) {
   return (
     <>
       <SectionHead id={id} title={labels.title} action={{ href: `/${locale}/consultations/doctors?specialty=${encodeURIComponent(specialty)}`, label: labels.seeAll }} />
@@ -65,6 +65,7 @@ export function GuestDoctors({ locale, id, specialty, failed, doctors, labels }:
               <li key={doctor.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/consultations/doctors/${encodeURIComponent(doctor.id)}`}
                   name={doctorDisplayName(doctor, locale) ?? labels.nameUnavailable}
                   grade={doctor.degree}

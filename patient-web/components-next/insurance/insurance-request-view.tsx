@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { InsuranceRequest } from "@/lib/api/insurance-request";
 import { isHttpsCheckoutUrl } from "@/lib/api/checkout-url";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { requestTone } from "@/lib/insurance/view";
 import { Button } from "@/components-next/ui-generated/components/Button";
 import { Spinner } from "@/components-next/ui-generated/components/Spinner";
@@ -33,13 +34,14 @@ const POLL_MS = 6000;
  */
 export function InsuranceRequestView({ request, price, bookingStatusHref, policy }: { request: InsuranceRequest; price?: number; bookingStatusHref: string | null; policy?: { company?: string; number?: string } }) {
   const t = useTranslations("InsuranceWeb");
+  const currency = useMarketCurrency();
   const locale = useLocale();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
-  const money = (value: number) => formatPrice(locale, value).text;
+  const money = (value: number) => formatPrice(locale, value, currency).text;
 
   useEffect(() => {
     if (request.state !== "PENDING_PROVIDER_REVIEW") return;

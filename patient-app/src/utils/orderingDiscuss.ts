@@ -83,7 +83,7 @@ export const openDraft = async (bookingId: string): Promise<Draft> => {
   return d;
 };
 
-export async function startInstant(body: { specialty: string; mode: InstantMode; family_member_id?: string; /** the patient agreed to the refund policy before the request (the backend refuses without it) */ refund_policy_accepted: true }): Promise<InstantRequest> {
+export async function startInstant(body: { specialty: string; mode: InstantMode; family_member_id?: string; /** the doctor the patient chose from the available-now list; only that doctor is notified (absent = legacy broadcast) */ doctor_id?: string; /** the patient agreed to the refund policy before the request (the backend refuses without it) */ refund_policy_accepted: true }): Promise<InstantRequest> {
   const r = parseInstant(await apiFetch<unknown>('/consultations/instant', { method: 'POST', body: JSON.stringify(body) }));
   if (!r) throw new Error('invalid_instant');
   return r;
@@ -108,8 +108,46 @@ export async function chooseFallback(id: string, choice: FallbackOption): Promis
   return r;
 }
 
+/** A doctor available now for an instant consultation (GET /consultations/instant/available). */
+export interface AvailableDoctor {
+  doctorId: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  degree: string | null;
+  yearsExperience: number | null;
+  ratingAvg: number | null;
+  ratingCount: number | null;
+  price: number | null;
+  currency: string | null;
+}
+
+/** Parses the available-now list; a row without a doctor id is dropped, never half-shown. */
+export function parseAvailableDoctors(payload: unknown): AvailableDoctor[] {
+  const r = obj(payload);
+  const rows = r && Array.isArray(r.doctors) ? r.doctors : [];
+  const out: AvailableDoctor[] = [];
+  for (const row of rows) {
+    const d = obj(row);
+    const doctorId = d ? str(d.doctor_id) : null;
+    if (!d || !doctorId) continue;
+    out.push({
+      doctorId, nameAr: str(d.name_ar), nameEn: str(d.name_en), degree: str(d.degree),
+      yearsExperience: num(d.years_experience), ratingAvg: num(d.rating_avg), ratingCount: num(d.rating_count),
+      price: num(d.price), currency: str(d.currency),
+    });
+  }
+  return out;
+}
+
+/** Doctors available now in the patient's own market for a specialty + mode (honest empty list when none). */
+export async function fetchAvailableDoctors(specialty: string, mode: InstantMode): Promise<AvailableDoctor[]> {
+  const q = `specialty=${encodeURIComponent(specialty)}&mode=${encodeURIComponent(mode)}`;
+  return parseAvailableDoctors(await apiFetch<unknown>(`/consultations/instant/available?${q}`));
+}
+
 const CODES: Array<[string, string]> = [
   ['instant_no_online_doctors', 'ordering.res.errNoDoctors'],
+  ['instant_doctor_unavailable', 'instant.errDoctorGone'],
   ['instant_request_open', 'ordering.res.errOpen'],
   ['instant_specialty_required', 'ordering.res.errSpecialty'],
   ['instant_mode_invalid', 'ordering.res.errMode'],
