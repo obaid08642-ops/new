@@ -58,6 +58,11 @@ export function normalizeEffectiveRole(value: unknown): string {
     radiology_center: UserRole.RADIOLOGY,
     radiology: UserRole.RADIOLOGY,
     hospital: UserRole.HOSPITAL,
+    // A clinic/facility/center account is the facility scope (the provider app routes it to the
+    // facility dashboard); without this its token matched no @Roles(HOSPITAL) route at all.
+    clinic: UserRole.HOSPITAL,
+    facility: UserRole.HOSPITAL,
+    center: UserRole.HOSPITAL,
     hospital_admin: UserRole.HOSPITAL_ADMIN,
     pharmacy: UserRole.PHARMACY,
     pharmacist: UserRole.PHARMACIST,
