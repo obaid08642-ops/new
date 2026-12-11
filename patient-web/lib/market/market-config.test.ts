@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { marketDay, marketHour, parseMarketConfig, SA_MARKET_DEFAULTS } from "./market-defaults";
 import { getMarketConfig } from "./market-config";
+import { getSharedMarketConfig } from "./market-shared";
 import { parseRecordRows } from "@/lib/api/dashboard-extras";
 
 /** Pins the launch-market defaults to what the Saudi site hard-wired before lib/market existed. */
@@ -59,4 +60,22 @@ describe("getMarketConfig", () => {
       expect(await getMarketConfig()).toEqual(SA_MARKET_DEFAULTS);
     },
   );
+});
+
+describe("getSharedMarketConfig (the static-page market read)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("sends no credential and no market hint, and caches for the home page's 60 s window", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(SA_MARKET_DEFAULTS), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getSharedMarketConfig()).toEqual(SA_MARKET_DEFAULTS);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit & { next?: { revalidate?: number } }];
+    expect(url).toMatch(/\/config\/market$/);
+    expect(init.headers).toEqual({ Accept: "application/json" }); // no Authorization, no x-market
+    expect(init.next).toEqual({ revalidate: 60 });
+    expect(init.cache).toBeUndefined(); // never no-store: the answer is shared
+  });
+  it("falls back to the launch market on failure, like the personal read", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
+    expect(await getSharedMarketConfig()).toEqual(SA_MARKET_DEFAULTS);
+  });
 });

@@ -21,10 +21,12 @@ const rows: SwitchRow[] = [
 // The Batch 0 notification-settings screen was split in Batch 12 (merge map section 3): appearance and language are
 // `/settings/language`, the switches are `/settings/notifications`. The assertions are the old ones, one per new component.
 describe("settings language screen", () => {
-  it("draws the board's rows: a segmented appearance and the six languages", () => {
+  it("draws the board's rows: a segmented appearance, the country selector and the six languages", () => {
     const html = renderToStaticMarkup(<AppearanceLanguage locale="ar" />);
-    expect((html.match(/role="radio"/g) || []).length).toBe(3 + 6); // 3 appearance options + 6 languages
-    expect(html).toContain('role="radiogroup"');
+    // 3 appearance options + country (Automatic + the one served market in the no-market fallback,
+    // SA - EG-4 country selector) + 6 languages (no market prop, so every locale is offered)
+    expect((html.match(/role="radio"/g) || []).length).toBe(3 + 2 + 6);
+    expect((html.match(/role="radiogroup"/g) || []).length).toBe(3); // appearance, country, language
     expect(html).not.toContain("style=");
   });
 });

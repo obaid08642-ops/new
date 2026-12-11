@@ -1141,9 +1141,9 @@
     "pushTurnOn": "सूचनाएँ चालू करें",
     "pushBlocked": "इस ब्राउज़र में सूचनाएँ बंद हैं। अलर्ट पाने के लिए ब्राउज़र की साइट सेटिंग में उन्हें चालू करें।",
     "pushFailed": "सूचनाएँ चालू नहीं हो सकीं। अपना कनेक्शन जांचकर फिर से प्रयास करें।",
-    "country": "Country",
-    "countryAutomatic": "Automatic",
-    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
+    "country": "देश",
+    "countryAutomatic": "स्वचालित",
+    "countryHint": "“स्वचालित” आपके खाते या स्थान का अनुसरण करता है। देश चुनने से वह इस डिवाइस और आपके खाते पर तय हो जाता है।"
   },
   "Articles": {
     "title": "स्वास्थ्य लेख",

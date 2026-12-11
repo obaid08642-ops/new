@@ -1141,9 +1141,9 @@
     "pushTurnOn": "I-on ang mga notification",
     "pushBlocked": "Naka-off ang mga notification sa browser na ito. I-on ang mga ito sa site settings ng browser para makatanggap ng mga alerto.",
     "pushFailed": "Hindi ma-on ang mga notification. Suriin ang iyong koneksyon at subukang muli.",
-    "country": "Country",
-    "countryAutomatic": "Automatic",
-    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
+    "country": "Bansa",
+    "countryAutomatic": "Awtomatiko",
+    "countryHint": "Sinusundan ng “Awtomatiko” ang iyong account o lokasyon. Ang pagpili ng bansa ay nagtatakda nito sa device na ito at sa iyong account."
   },
   "Articles": {
     "title": "Mga artikulo tungkol sa kalusugan",
@@ -2436,7 +2436,7 @@
     "confirm": "Kumpirmahin ang password",
     "otpTitle": "Kumpirmahin ang iyong mobile number",
     "otpBody": "Nagpadala kami ng 6-digit na code sa {phone}. Ilagay ito para tapusin ang account kasama ang iyong guest history.",
-    "otpCode": "Verification code",
+    "otpCode": "Code ng pagpapatunay",
     "otpHint": "Mag-e-expire ang code sa loob ng 5 minuto.",
     "otpSubmit": "I-verify at gumawa ng account",
     "otpBusy": "Bine-verify…",
