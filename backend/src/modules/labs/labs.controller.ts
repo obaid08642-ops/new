@@ -124,6 +124,8 @@ export class LabsController {
     return this.svc.setSlotCapacity(user, body.slot_capacity);
   }
 
+  // Owner rule 2026-12-11: the lab inbox belongs to the lab (and a hospital's lab) only.
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('provider/inbox')
   providerInbox(@Query('status') st: string | undefined, @CurrentUser() user: any) {
     return this.svc.listForProvider(user, st);

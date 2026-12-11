@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { Controller, Post, Get, Param, Body, Query, Req, UseGuards } from '@nestjs/common';
 import { Roles, SelfService, Public, JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
@@ -12,7 +11,8 @@ export class LiveKitController {
 
   // ===== NABD PROVIDER BLUEPRINT: PHASE 2 (TELEHEALTH & VIRTUAL ROOM) =====
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: the consultation waiting room is the doctor's scope (facility doctors included).
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('provider/waiting-room')
   getWaitingRoom(@CurrentUser() u: any, @Query('service_type') serviceType?: string) {
     return this.svc.getProviderWaitingRoom(u.id, serviceType);
@@ -24,7 +24,8 @@ export class LiveKitController {
     return this.svc.pingPatient(u.id, body.patient_id);
   }
 
-  @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
+  // Marking a consultation no-show is the doctor's scope, like the waiting room above.
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('provider/no-show')
   markNoShow(@CurrentUser() u: any, @Body() body: MarkNoShowDto) {
     return this.svc.markNoShow(u.id, body.appointment_id);

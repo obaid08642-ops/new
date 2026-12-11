@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { StepUp } from '../../common/step-up.guard';
 import { Controller, Delete, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
@@ -23,19 +22,20 @@ export class ReturnsController {
     return this.returnsService.myReturns(user.id);
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: pharmacy returns are the pharmacy's scope only.
+  @Roles(UserRole.PHARMACY, UserRole.ADMIN)
   @Get('provider/list')
   async providerList(@CurrentUser() user: any) {
     return this.returnsService.providerReturns(user.id);
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // P7: the pharmacy reads one of its returns
+  @Roles(UserRole.PHARMACY, UserRole.ADMIN) // P7: the pharmacy reads one of its returns
   @Get('provider/:id')
   async providerDetail(@Param('id') id: string, @CurrentUser() user: any) {
     return this.returnsService.providerReturnDetail(id, user.id);
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider') // P7: the pharmacy agrees or disputes; the admin decides the refund
+  @Roles(UserRole.PHARMACY) // P7: the pharmacy agrees or disputes; the admin decides the refund
   @Post('provider/:id/respond')
   async providerRespond(@Param('id') id: string, @Body() body: ProviderRespondDto, @CurrentUser() user: any) {
     return this.returnsService.providerRespond(id, user.id, body.agree, body.note);
