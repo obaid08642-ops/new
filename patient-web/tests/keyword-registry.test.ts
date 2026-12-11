@@ -302,39 +302,52 @@ describe("derived registry guard (Phase 2 foundation rule)", () => {
   it("derived ids are unique and consistent with the record fields", () => {
     const ids = derived.records.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const violations: string[] = [];
     for (const r of derived.records) {
-      expect(r.id).toBe(
-        `kwd.${r.entityClass}.${r.entityId}.${r.market.toLowerCase()}.${r.locale}`,
-      );
-      expect(MARKET_LOCALES[r.market]).toContain(r.locale);
+      const expected = `kwd.${r.entityClass}.${r.entityId}.${r.market.toLowerCase()}.${r.locale}`;
+      if (r.id !== expected) violations.push(`${r.id}: id should be ${expected}`);
+      if (!MARKET_LOCALES[r.market]?.includes(r.locale)) {
+        violations.push(`${r.id}: locale ${r.locale} not in market ${r.market}`);
+      }
     }
+    expect(violations).toEqual([]);
   });
 
   it("derived discipline: machine candidates only, never published or validated", () => {
+    const violations: string[] = [];
     for (const r of derived.records) {
-      expect(r.evidenceClass, r.id).toBe("machine-candidate");
-      expect(r.status, r.id).toBe("candidate");
-      expect(r.sourceRef.length, r.id).toBeGreaterThan(10);
-      expect(r.phrases.length, r.id).toBeGreaterThan(0);
+      if (r.evidenceClass !== "machine-candidate") violations.push(`${r.id}: evidenceClass ${r.evidenceClass}`);
+      if (r.status !== "candidate") violations.push(`${r.id}: status ${r.status}`);
+      if (!(r.sourceRef.length > 10)) violations.push(`${r.id}: sourceRef too short`);
+      if (!(r.phrases.length > 0)) violations.push(`${r.id}: no phrases`);
     }
+    expect(violations).toEqual([]);
   });
 
   it("derived taxonomy: intents, elements, families; insurers are suggestion-only", () => {
+    const intents = new Set<string>(KEYWORD_INTENTS);
+    const elements = new Set<string>(ANSWERING_ELEMENTS);
+    const violations: string[] = [];
     for (const r of derived.records) {
       for (const p of r.phrases) {
-        expect(KEYWORD_INTENTS, `${r.id}: intent ${p.intent}`).toContain(p.intent);
-        expect(p.answeringElements.length).toBeGreaterThan(0);
-        for (const el of p.answeringElements) expect(ANSWERING_ELEMENTS).toContain(el);
+        if (!intents.has(p.intent)) violations.push(`${r.id}: intent ${p.intent}`);
+        if (!(p.answeringElements.length > 0)) violations.push(`${r.id}: no answering elements`);
+        for (const el of p.answeringElements) {
+          if (!elements.has(el)) violations.push(`${r.id}: answering element ${el}`);
+        }
         if (r.entityClass === "insurers") {
           // No public insurer page exists: a derived insurer phrase may only
           // ever claim the in-app search-suggestion surface.
-          expect(p.family, r.id).toBe("insurers");
-          expect(p.answeringElements, r.id).toEqual(["searchSuggestion"]);
-        } else {
-          expect(PUBLIC_FAMILIES.has(p.family), `${r.id}: family ${p.family}`).toBe(true);
+          if (p.family !== "insurers") violations.push(`${r.id}: family ${p.family}`);
+          if (p.answeringElements.length !== 1 || p.answeringElements[0] !== "searchSuggestion") {
+            violations.push(`${r.id}: insurer elements ${p.answeringElements.join(",")}`);
+          }
+        } else if (!PUBLIC_FAMILIES.has(p.family)) {
+          violations.push(`${r.id}: family ${p.family}`);
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it("derived phrases inherit the template layer: family + intent is owned by a cluster", () => {
@@ -342,85 +355,111 @@ describe("derived registry guard (Phase 2 foundation rule)", () => {
     for (const c of registry.clusters) {
       for (const block of c.intents) owned.add(`${c.family}|${block.intent}|${c.market}|${c.locale}`);
     }
+    const violations: string[] = [];
     for (const r of derived.records) {
       if (r.entityClass === "insurers") continue;
       for (const p of r.phrases) {
-        expect(
-          owned.has(`${p.family}|${p.intent}|${r.market}|${r.locale}`),
-          `${r.id}: ${p.family}/${p.intent} not owned by any ${r.market}/${r.locale} cluster`,
-        ).toBe(true);
+        if (!owned.has(`${p.family}|${p.intent}|${r.market}|${r.locale}`)) {
+          violations.push(`${r.id}: ${p.family}/${p.intent} not owned by any ${r.market}/${r.locale} cluster`);
+        }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it("derived phrases pass the same denylist and price-element rules as templates", () => {
+    const violations: string[] = [];
     for (const r of derived.records) {
       for (const p of r.phrases) {
         const lower = p.text.toLowerCase();
         for (const deny of DENY_PATTERNS) {
-          expect(lower.includes(deny.pattern), `${r.id}: denylisted ${deny.cls} in "${p.text}"`).toBe(false);
+          if (lower.includes(deny.pattern)) {
+            violations.push(`${r.id}: denylisted ${deny.cls} in "${p.text}"`);
+          }
         }
-        if (PRICE_TOKENS.some((tok) => lower.includes(tok))) {
-          expect(
-            p.answeringElements.includes("schema") || p.answeringElements.includes("bodySection"),
-            `${r.id}: price phrase "${p.text}" without a price-bearing element`,
-          ).toBe(true);
+        if (
+          PRICE_TOKENS.some((tok) => lower.includes(tok)) &&
+          !p.answeringElements.includes("schema") &&
+          !p.answeringElements.includes("bodySection")
+        ) {
+          violations.push(`${r.id}: price phrase "${p.text}" without a price-bearing element`);
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it("coverage: every catalogue entity with an in-repo source has a derived record", () => {
+    // Map index, not a find() per entity×locale: the linear scan is
+    // O(entities × records) and fatal once a runtime class joins.
+    const byKey = new Set(derived.records.map((r) => `${r.entityClass}|${r.entityId}|${r.locale}`));
+    const violations: string[] = [];
     for (const cls of IN_REPO_CLASSES) {
       const entities = sources[cls];
       expect(entities.length, `${cls}: source entities`).toBeGreaterThan(0);
       for (const e of entities) {
         for (const [locale, name] of Object.entries(e.names)) {
           if (!name) continue;
-          const rec = derived.records.find(
-            (r) => r.entityClass === cls && r.entityId === e.id && r.locale === locale,
-          );
-          expect(rec, `${cls}#${e.id} (${locale}) has no derived record`).toBeTruthy();
+          if (!byKey.has(`${cls}|${e.id}|${locale}`)) {
+            violations.push(`${cls}#${e.id} (${locale}) has no derived record`);
+          }
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it("anti-fabrication: derived records trace to real entities, real names, real fields", () => {
+    // Map indexes per class, not a find() per record (quadratic at scale).
+    const entityByClass = new Map<string, Map<string, SourceEntity>>(
+      IN_REPO_CLASSES.map((cls) => [cls, new Map(sources[cls].map((e) => [e.id, e]))]),
+    );
+    const violations: string[] = [];
     for (const r of derived.records) {
-      if (!IN_REPO_CLASSES.includes(r.entityClass)) continue;
-      const entity = sources[r.entityClass].find((e) => e.id === r.entityId);
-      expect(entity, `${r.id}: entity not in the catalogue source`).toBeTruthy();
-      const name = entity!.names[r.locale];
-      expect(name, `${r.id}: entity has no name in locale ${r.locale}`).toBeTruthy();
+      const entities = entityByClass.get(r.entityClass);
+      if (!entities) continue;
+      const entity = entities.get(r.entityId);
+      if (!entity) {
+        violations.push(`${r.id}: entity not in the catalogue source`);
+        continue;
+      }
+      const name = entity.names[r.locale];
+      if (!name) {
+        violations.push(`${r.id}: entity has no name in locale ${r.locale}`);
+        continue;
+      }
+      const symptoms = entity.symptoms ? new Set(entity.symptoms) : null;
       for (const p of r.phrases) {
         if (p.sourceField === "symptoms") {
-          expect(entity!.symptoms ?? [], `${r.id}: symptom phrase not in the catalogue`).toContain(p.text);
-        } else {
-          expect(
-            p.text.includes(name!),
-            `${r.id}: phrase "${p.text}" does not contain the catalogue name "${name}"`,
-          ).toBe(true);
+          if (!symptoms?.has(p.text)) {
+            violations.push(`${r.id}: symptom phrase not in the catalogue`);
+          }
+        } else if (!p.text.includes(name)) {
+          violations.push(`${r.id}: phrase "${p.text}" does not contain the catalogue name "${name}"`);
         }
       }
     }
+    expect(violations).toEqual([]);
   });
 
   it("class accounting: in-repo classes derived; runtime classes export-pending with zero records", () => {
+    const countByClass = new Map<string, number>();
+    for (const r of derived.records) countByClass.set(r.entityClass, (countByClass.get(r.entityClass) ?? 0) + 1);
+    const classByName = new Map<string, (typeof derived.classes)[number]>(derived.classes.map((c) => [c.entityClass, c]));
     for (const cls of IN_REPO_CLASSES) {
-      const cov = derived.classes.find((c) => c.entityClass === cls);
+      const cov = classByName.get(cls);
       expect(cov?.status, cls).toBe("derived");
       expect(cov?.source, cls).toBeTruthy();
       expect(
-        derived.records.filter((r) => r.entityClass === cls).length,
+        countByClass.get(cls) ?? 0,
         `${cls}: class table count vs records`,
       ).toBe(cov?.records);
     }
     for (const cls of RUNTIME_CLASSES) {
-      const cov = derived.classes.find((c) => c.entityClass === cls);
+      const cov = classByName.get(cls);
       expect(cov?.status, cls).toBe("export-pending");
       expect(
-        derived.records.filter((r) => r.entityClass === cls).length,
+        countByClass.get(cls) ?? 0,
         `${cls}: no record may be shipped before a production catalogue export`,
       ).toBe(0);
     }

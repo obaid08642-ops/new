@@ -65,7 +65,14 @@ beforeAll(async () => {
   model = conn.model(Medicine.name, MedicineSchema) as unknown as Model<MedicineDocument>;
   await conn.collection('medicines').createIndex({ name_ar: 'text', name_en: 'text', active_ingredient: 'text' }, { name: 'medicines_fts' });
   // Raw inserts: the governance fields are exactly what adminCreateCatalog writes.
-  await conn.collection('medicines').insertMany([{ ...PENDING }, { ...APPROVED_OTHER }, { ...PENDING_2 }, ...CURSOR_ROWS, { ...TOLERANT }]);
+  const seedRows = [{ ...PENDING }, { ...APPROVED_OTHER }, { ...PENDING_2 }, ...CURSOR_ROWS, { ...TOLERANT }];
+  await conn.collection('medicines').insertMany(seedRows);
+  // S4: SEO surfaces are market-scoped fail-closed; the fixture stands in
+  // for the registration backfill (every existing concept registered in
+  // the launch market), so governance alone decides what these reads see.
+  await conn.collection('catalogue_registrations').insertMany(seedRows.map((r) => ({
+    kind: 'medicine', concept_id: r.id, market_id: 'SA', status: 'active', effective_from: new Date(0),
+  })));
   // A cache miss on every read: the spec checks the database queries, not a cached copy.
   const redis = { getJson: async () => null, setJson: async () => undefined };
   svc = new MedicinesService(

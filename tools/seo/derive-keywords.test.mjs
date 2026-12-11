@@ -185,3 +185,28 @@ test("export adapters derive the runtime classes from public-shape rows", () => 
   ]);
   assert.ok(pharmacies.records.some((x) => x.phrases.some((p) => p.text === "delivery from Test Pharmacy")));
 });
+
+test("EG-5 market locale guard: EG entities derive ar/en only; unknown market refused", () => {
+  // An EG export row derives exactly its ar/en records (leaflet/catalogue
+  // names exist ar/en; nothing is translated into ur/hi/bn/fil for Egypt).
+  const eg = deriveExport("medicines", [
+    { id: "eg-med-1", name_ar: "دواء تجريبي", name_en: "Test Medicine", active_ingredient: "testin", strength: "10mg" },
+  ], "EG");
+  assert.deepEqual(eg.records.map((r) => r.locale).sort(), ["ar", "en"]);
+  assert.ok(eg.records.every((r) => r.market === "EG" && r.id.includes(".eg.")));
+  // Saudi control: same row under SA still derives (ar/en names only exist).
+  const sa = deriveExport("medicines", [
+    { id: "sa-med-1", name_ar: "دواء تجريبي", name_en: "Test Medicine" },
+  ], "SA");
+  assert.deepEqual(sa.records.map((r) => r.locale).sort(), ["ar", "en"]);
+  // A market with no described locale set is refused, never guessed —
+  // one market's catalogue must not be relabelled as another's.
+  assert.throws(() => deriveExport("doctors", [{ id: "x", name_ar: "أ", name_en: "A" }], "BH"), /unknown market BH/);
+});
+
+test("EG-5: CLI refuses to relabel the SA catalogue as an unknown market", () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), "kwd-"));
+  const r = runGen(["--repo-root", REPO, "--market", "BH", "--out", path.join(tmp, "out.json")]);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr + r.stdout, /unknown market BH/);
+});

@@ -107,11 +107,28 @@ function makeRecord({ entityClass, entityId, entityIdSource, market, locale, phr
   };
 }
 
+/**
+ * Market → locales that genuinely exist for it (EG-5; mirrors
+ * MARKET_LOCALES in patient-web/lib/seo/keywords/registry.ts, whose guard
+ * re-checks every record). Egypt is ar/en only — ever: an EG catalogue
+ * entity carrying ur/hi/bn/fil name fields (e.g. a specialty row copied
+ * from the Saudi catalogue) derives ar/en records only, never a
+ * six-locale Egypt claim. An unknown market is refused outright instead
+ * of labelling one market's catalogue with another market's name.
+ */
+export const MARKET_LOCALES = {
+  SA: ["ar", "en", "ur", "hi", "bn", "fil"],
+  EG: ["ar", "en"],
+};
+
 /** Apply rules to one entity; returns { records, dropped } — one record per locale. */
 function deriveEntity({ entityClass, entityId, entityIdSource, market, names, extraPhrases, rules, sourceRef }) {
+  const marketLocales = MARKET_LOCALES[market];
+  if (!marketLocales) throw new Error(`derive-keywords: unknown market ${market} (known: ${Object.keys(MARKET_LOCALES).join(", ")})`);
   const records = [];
   let dropped = 0;
   for (const [locale, name] of Object.entries(names)) {
+    if (!marketLocales.includes(locale)) continue;
     if (!name) continue;
     const phrases = [];
     for (const rule of rules) {
@@ -375,7 +392,7 @@ function deriveSA(root, market = "SA") {
     version: 1,
     generatedBy: "tools/seo/derive-keywords.mjs",
     sourceMarket: market,
-    marketStatus: "live",
+    marketStatus: market === "SA" ? "live" : "staged-not-live",
     classes,
     records,
     droppedPhrases: droppedTotal,

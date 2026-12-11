@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { egyptLlmsText, seoDiscoveryEmissionAllowed, seoMarketForHost } from "@/lib/seo-market";
 
 const origin = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 const api = (process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace(/\/$/, "");
@@ -80,7 +81,22 @@ Hub and listing pages exist in all six languages (ar, en, ur, hi, bn, fil). Enti
 - Public pages give general information. They are not a diagnosis or treatment advice for a person, and prices and availability can change; the product page and the patient's order show the current values.
 `;
 
-export function GET() {
+export function GET(req?: Request) {
+  // EG-5: the Egypt host serves its own llms.txt (ar/en, EGP) only once
+  // Egypt is served and its feeds are ready; before that it emits nothing
+  // indexable — never the Saudi document under the Egypt origin.
+  if (seoMarketForHost(req?.headers.get("host")) === "EG") {
+    if (!seoDiscoveryEmissionAllowed("EG")) {
+      return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    return new NextResponse(egyptLlmsText(), {
+      headers: {
+        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  }
   return new NextResponse(llmsText, {
     headers: {
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",

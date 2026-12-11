@@ -16,7 +16,11 @@ export async function GET(_req: Request, { params }: Props) {
   const origin = siteOriginForLlms();
   try {
     const all: Product[] = [];
-    for (let page = 1; page <= 30; page++) {
+    // Every page until a short one: the old 30-page loop silently dropped
+    // every product past 30,000. The sanity bound fails honestly (503)
+    // instead of truncating or looping forever on a broken feed.
+    for (let page = 1; ; page++) {
+      if (page > 200) throw new Error(`llms_full_pages:${locale}`);
       const items = await backendList<Product>(`/public/products/search?limit=1000&page=${page}&locale=${locale}`, 86400);
       all.push(...items);
       if (items.length < 1000) break;
