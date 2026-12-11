@@ -99,7 +99,7 @@ export default function ServiceProposalsPage() {
 
   return (
     <>
-      <Head><title>اقتراحات المزودين | نبض</title></Head>
+      <Head><title>اقتراحات المزودين | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-5 p-4 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>

@@ -78,7 +78,7 @@ export default function CommissionsPage() {
 
   return (
     <>
-      <Head><title>العمولات والأستاذ | نبض</title></Head>
+      <Head><title>العمولات والأستاذ | نبض بلس</title></Head>
         <div className="p-8 space-y-6">
           <div className="flex justify-end">
             <button onClick={load} className="nabd-btn-primary px-4 py-2 text-sm font-medium">تحديث </button>
