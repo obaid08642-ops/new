@@ -191,7 +191,7 @@ export default function MasterDashboard() {
                 { key: 'total', header: 'القيمة', className: 'font-bold', render: ({ o }) => `${Math.round(Number(o.total) || 0)} ر.س` },
                 { key: 'actions', header: 'تواصل', actions: true, render: ({ o }) => (
                   <div onClick={e => e.stopPropagation()}>
-                    {o.provider_phone ? <a href={`tel:${o.provider_phone}`} className="text-xs bg-teal-600 text-white px-2 py-1 rounded-lg">اتصال</a> : (o.kind && o.id ? <a href={`/admin/orders/${encodeURIComponent(o.kind)}/${encodeURIComponent(o.id)}`} className="text-xs bg-slate-100 border px-2 py-1 rounded-lg">تفاصيل</a> : null)}
+                    {o.provider_phone ? <a href={`tel:${o.provider_phone}`} className="nabd-btn-primary text-xs px-2 py-1">اتصال</a> : (o.kind && o.id ? <a href={`/admin/orders/${encodeURIComponent(o.kind)}/${encodeURIComponent(o.id)}`} className="nabd-btn-secondary text-xs px-2 py-1">تفاصيل</a> : null)}
                   </div>
                 ) },
               ]}
@@ -246,7 +246,7 @@ export default function MasterDashboard() {
               <div className="flex justify-between"><span className="text-slate-500">عدد الطلبات:</span><span className="font-bold text-teal-700">{selectedCluster.count ?? selectedCluster.density}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">كثافة الطلب النسبية:</span><span className="font-bold">{selectedCluster.density}%</span></div>
             </div>
-            <button onClick={() => setSelectedCluster(null)} className="w-full px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-bold">إغلاق</button>
+            <button onClick={() => setSelectedCluster(null)} className="nabd-btn-primary w-full px-4 py-2 text-sm font-bold">إغلاق</button>
           </div>
         </div>
       )}

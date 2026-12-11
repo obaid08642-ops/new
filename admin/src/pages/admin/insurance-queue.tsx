@@ -77,7 +77,7 @@ export default function InsuranceQueuePage() {
           {/* Tabs */}
           <div className="flex gap-2 border-b border-slate-200">
             <div className="flex-1" />
-            <button onClick={load} className="px-4 py-2 mb-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm">تحديث </button>
+            <button onClick={load} className="nabd-btn-primary px-4 py-2 mb-1 text-sm">تحديث </button>
           </div>
 
           {loading ? (
@@ -146,7 +146,7 @@ export default function InsuranceQueuePage() {
               <summary className="cursor-pointer text-slate-500 font-bold">كل الحقول الخام</summary>
               <pre className="mt-2 bg-slate-50 rounded-lg p-3 overflow-x-auto" dir="ltr">{JSON.stringify(selectedReq, null, 2)}</pre>
             </details>
-            <button onClick={() => setSelectedReq(null)} className="w-full px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-bold">إغلاق</button>
+            <button onClick={() => setSelectedReq(null)} className="nabd-btn-primary w-full px-4 py-2 text-sm font-bold">إغلاق</button>
           </div>
         </div>
       )}

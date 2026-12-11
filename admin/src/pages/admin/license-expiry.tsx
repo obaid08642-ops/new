@@ -22,11 +22,11 @@ export default function LicenseExpiryPage() {
       <p className="text-sm opacity-70 mb-4">المنتهية تظهر دائماً. الترخيص المنتهي يوقف الحساب تلقائياً، ويُعاد التفعيل بعد إدخال التاريخ الجديد.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="النافذة الزمنية">
         {WINDOWS.map((w) => (
-          <button key={w} onClick={() => setDays(w)} aria-pressed={days === w} className={`px-3 py-1 rounded-lg border ${days === w ? 'border-4 font-bold' : ''}`}>{w} يوم</button>
+          <button key={w} onClick={() => setDays(w)} aria-pressed={days === w} className={`px-3 py-1 ${days === w ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>{w} يوم</button>
         ))}
       </div>
       {failed ? (
-        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={() => load(days)} className="px-4 py-2 rounded-lg border font-bold">إعادة المحاولة</button></div>
+        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={() => load(days)} className="nabd-btn-secondary px-4 py-2 font-bold">إعادة المحاولة</button></div>
       ) : rows === null ? (
         <p>جارٍ التحميل…</p>
       ) : rows.length === 0 ? (

@@ -66,7 +66,7 @@ export function ProviderCommissionPanel() {
       <p className="text-xs text-gray-500 mb-4">الأولوية: حملة ← عرض المزود ← عمولة المزود ← فئة ← خدمة ← الإعدادات ← الافتراضي العام. العرض ينتهي تلقائياً ثم تعود العمولة المعتادة.</p>
       <div className="flex gap-2">
         <input value={id} onChange={(e) => setId(e.target.value)} dir="ltr" className="flex-1 border rounded p-2 text-sm" placeholder="account id" />
-        <button onClick={() => id.trim() && call(`/api/admin/admin/provider-commissions/${pid}`, 'GET')} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">عرض</button>
+        <button onClick={() => id.trim() && call(`/api/admin/admin/provider-commissions/${pid}`, 'GET')} className="nabd-btn-primary px-4 py-2 text-sm font-bold">عرض</button>
       </div>
       {msg && <p className="mt-2 text-sm font-bold">{msg}</p>}
       {view && (
@@ -98,8 +98,8 @@ export function ProviderCommissionPanel() {
                 <label className="text-sm">كاش %<input type="number" min={0} max={100} step={0.1} dir="ltr" value={own.cash} onChange={(e) => setOwn({ ...own, cash: e.target.value })} className="mt-1 w-full border rounded p-2" /></label>
                 <label className="text-sm">تأمين %<input type="number" min={0} max={100} step={0.1} dir="ltr" value={own.insurance} onChange={(e) => setOwn({ ...own, insurance: e.target.value })} className="mt-1 w-full border rounded p-2" /></label>
                 <div className="flex gap-2">
-                  <button onClick={saveOwn} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">حفظ عمولة المزود</button>
-                  <button onClick={() => needReason() && call(`/api/admin/admin/provider-commissions/${pid}`, 'DELETE', { reason: reason.trim() })} className="px-4 py-2 border rounded-lg text-sm">إزالة</button>
+                  <button onClick={saveOwn} className="nabd-btn-primary px-4 py-2 text-sm font-bold">حفظ عمولة المزود</button>
+                  <button onClick={() => needReason() && call(`/api/admin/admin/provider-commissions/${pid}`, 'DELETE', { reason: reason.trim() })} className="nabd-btn-secondary px-4 py-2 text-sm">إزالة</button>
                 </div>
               </div>
               <div className="grid md:grid-cols-5 gap-3 items-end">
@@ -108,8 +108,8 @@ export function ProviderCommissionPanel() {
                 <label className="text-sm">إلى<input type="date" value={promo.ends_at} onChange={(e) => setPromo({ ...promo, ends_at: e.target.value })} className="mt-1 w-full border rounded p-2" /></label>
                 <label className="text-sm">أو أول N طلب<input type="number" min={1} dir="ltr" value={promo.max_orders} onChange={(e) => setPromo({ ...promo, max_orders: e.target.value })} className="mt-1 w-full border rounded p-2" /></label>
                 <div className="flex gap-2">
-                  <button onClick={savePromo} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">حفظ العرض</button>
-                  <button onClick={() => needReason() && call(`/api/admin/admin/provider-commissions/${pid}/promo`, 'DELETE', { reason: reason.trim() })} className="px-4 py-2 border rounded-lg text-sm">إلغاء</button>
+                  <button onClick={savePromo} className="nabd-btn-primary px-4 py-2 text-sm font-bold">حفظ العرض</button>
+                  <button onClick={() => needReason() && call(`/api/admin/admin/provider-commissions/${pid}/promo`, 'DELETE', { reason: reason.trim() })} className="nabd-btn-secondary px-4 py-2 text-sm">إلغاء</button>
                 </div>
               </div>
             </>

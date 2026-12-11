@@ -645,13 +645,13 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
               <p className="text-xs text-gray-500 mt-1">إعادة المعالجة والاستبدال وإعادة محاولة المهام الفاشلة تضع العمل في قائمة المعالجة؛ لا تكتمل الصورة الجديدة فوراً.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('reprocess')} className="px-3 py-1.5 rounded-md text-xs font-bold bg-indigo-700 text-white disabled:opacity-50">إعادة معالجة آخر صورة</button>
-              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('retry')} className="px-3 py-1.5 rounded-md text-xs font-bold border border-indigo-300 text-indigo-800 disabled:opacity-50">إعادة محاولة المهام الفاشلة</button>
-              <button type="button" disabled={imageBusy !== null} onClick={() => void loadImageLogs()} className="px-3 py-1.5 rounded-md text-xs font-bold border border-gray-300 text-gray-700 disabled:opacity-50">{imageLogs ? 'تحديث سجل المعالجة' : 'عرض سجل المعالجة'}</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('reprocess')} className="nabd-btn-info px-3 py-1.5 text-xs font-bold disabled:opacity-50">إعادة معالجة آخر صورة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('retry')} className="nabd-btn-info-outline px-3 py-1.5 text-xs font-bold disabled:opacity-50">إعادة محاولة المهام الفاشلة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void loadImageLogs()} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold disabled:opacity-50">{imageLogs ? 'تحديث سجل المعالجة' : 'عرض سجل المعالجة'}</button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="اختيار صورة بديلة" onChange={(e) => chooseReplacement(e.target.files?.[0] || null)} className="text-xs" />
-              <button type="button" disabled={!replacement || imageBusy !== null} onClick={() => void replaceImage()} className="px-3 py-1.5 rounded-md text-xs font-bold bg-teal-700 text-white disabled:opacity-50">استبدال الصورة</button>
+              <button type="button" disabled={!replacement || imageBusy !== null} onClick={() => void replaceImage()} className="nabd-btn-primary px-3 py-1.5 text-xs font-bold disabled:opacity-50">استبدال الصورة</button>
               {replacement && <span className="text-xs text-gray-500">{replacement.name}</span>}
             </div>
             {imageNotice && <p className="text-xs font-bold text-emerald-700">{imageNotice}</p>}
@@ -687,9 +687,9 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
                 {canReviewDocs && ['pending', 'under_review', 'needs_replacement'].includes(String(docStatus[doc.id]?.status || doc.review_status)) && (
                   <div className="flex gap-2">
                     <button type="button" disabled={docBusy === doc.id} onClick={() => reviewDoc(doc.id, 'approve')}
-                      className="px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white disabled:opacity-50">قبول</button>
+                      className="nabd-btn-success px-3 py-1 text-xs font-bold disabled:opacity-50">قبول</button>
                     <button type="button" disabled={docBusy === doc.id} onClick={() => reviewDoc(doc.id, 'reject')}
-                      className="px-3 py-1 rounded-md text-xs font-bold border border-red-300 text-red-700 disabled:opacity-50">رفض</button>
+                      className="nabd-btn-danger-outline px-3 py-1 text-xs font-bold disabled:opacity-50">رفض</button>
                   </div>
                 )}
               </div>
@@ -726,9 +726,9 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
             {(['ar', ...(hasEnglishContract ? ['en'] : [])] as Array<'ar' | 'en'>).map((l) => (
               <span key={l} className="flex gap-1">
                 <button onClick={() => openContract('download', l)} disabled={contractBusy || !cid || contractState !== 'ready'}
-                  className="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-lg shadow">{l === 'ar' ? 'تحميل PDF عربي' : 'تحميل PDF إنجليزي'}</button>
+                  className="nabd-btn-primary disabled:opacity-50 text-xs font-bold px-3 py-2">{l === 'ar' ? 'تحميل PDF عربي' : 'تحميل PDF إنجليزي'}</button>
                 <button onClick={() => openContract('view', l)} disabled={contractBusy || !cid || contractState !== 'ready'}
-                  className="bg-white border border-teal-700 text-teal-800 disabled:opacity-50 text-xs font-bold px-3 py-2 rounded-lg">{l === 'ar' ? 'عرض العربي' : 'عرض الإنجليزي'}</button>
+                  className="nabd-btn-outline disabled:opacity-50 text-xs font-bold px-3 py-2">{l === 'ar' ? 'عرض العربي' : 'عرض الإنجليزي'}</button>
               </span>
             ))}
           </div>

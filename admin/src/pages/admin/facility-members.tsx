@@ -45,8 +45,8 @@ export default function FacilityMembersPage() {
       <h1 className="text-2xl font-bold mb-2">دعوات المنشآت وأعضاؤها</h1>
       <p className="text-sm opacity-70 mb-4">من دُعي إلى أي منشأة، وحالة الدعوة، ومن هم الأعضاء المرتبطون بكل منشأة. يمكن سحب دعوة قيد الانتظار أو إنهاء ارتباط عضو.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="القسم">
-        <button onClick={() => setTab('invitations')} aria-pressed={tab === 'invitations'} className={`px-3 py-1 rounded-lg border ${tab === 'invitations' ? 'border-4 font-bold' : ''}`}>الدعوات</button>
-        <button onClick={() => setTab('memberships')} aria-pressed={tab === 'memberships'} className={`px-3 py-1 rounded-lg border ${tab === 'memberships' ? 'border-4 font-bold' : ''}`}>الأعضاء</button>
+        <button onClick={() => setTab('invitations')} aria-pressed={tab === 'invitations'} className={`px-3 py-1 ${tab === 'invitations' ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>الدعوات</button>
+        <button onClick={() => setTab('memberships')} aria-pressed={tab === 'memberships'} className={`px-3 py-1 ${tab === 'memberships' ? 'nabd-btn-primary font-bold' : 'nabd-btn-secondary'}`}>الأعضاء</button>
       </div>
       <div className="flex flex-wrap gap-3 items-center mb-4">
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="بحث بالاسم" aria-label="بحث" className="border rounded-lg px-3 py-1 w-64" />
@@ -58,7 +58,7 @@ export default function FacilityMembersPage() {
       </div>
       {message && <p role="status" className="mb-3 font-bold">{message}</p>}
       {failed ? (
-        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={load} className="px-4 py-2 rounded-lg border font-bold">إعادة المحاولة</button></div>
+        <div><p className="mb-2">تعذر تحميل القائمة</p><button onClick={load} className="nabd-btn-secondary px-4 py-2 font-bold">إعادة المحاولة</button></div>
       ) : tab === 'invitations' ? (
         invitations === null ? <p>جارٍ التحميل…</p> : invRows.length === 0 ? <p>لا توجد دعوات.</p> : (
           <table className="w-full text-sm border">
@@ -73,8 +73,8 @@ export default function FacilityMembersPage() {
                   <td className="p-2" dir="ltr">{r.createdAt ? String(r.createdAt).slice(0, 10) : '—'}</td>
                   <td className="p-2">
                     {canCancelInvitation(r) && (confirming === r.id
-                      ? <span className="flex gap-2"><button disabled={busy} onClick={() => run(`/api/admin/admin/facilities/invitations/${encodeURIComponent(r.id)}/cancel`, 'سُحبت الدعوة')} className="px-3 py-1 rounded-lg border font-bold">تأكيد سحب الدعوة</button><button onClick={() => setConfirming(null)} className="px-3 py-1 rounded-lg border">تراجع</button></span>
-                      : <button onClick={() => setConfirming(r.id)} className="px-3 py-1 rounded-lg border">سحب الدعوة</button>)}
+                      ? <span className="flex gap-2"><button disabled={busy} onClick={() => run(`/api/admin/admin/facilities/invitations/${encodeURIComponent(r.id)}/cancel`, 'سُحبت الدعوة')} className="nabd-btn-secondary px-3 py-1 font-bold">تأكيد سحب الدعوة</button><button onClick={() => setConfirming(null)} className="nabd-btn-secondary px-3 py-1">تراجع</button></span>
+                      : <button onClick={() => setConfirming(r.id)} className="nabd-btn-secondary px-3 py-1">سحب الدعوة</button>)}
                   </td>
                 </tr>
               ))}
@@ -94,8 +94,8 @@ export default function FacilityMembersPage() {
                   <td className="p-2">{r.suspended ? 'موقوف' : 'نشط'}</td>
                   <td className="p-2">
                     {confirming === r.user_id
-                      ? <span className="flex gap-2"><button disabled={busy} onClick={() => run(`/api/admin/admin/facilities/memberships/${encodeURIComponent(r.user_id)}/end`, 'أُنهي ارتباط العضو بالمنشأة')} className="px-3 py-1 rounded-lg border font-bold">تأكيد إنهاء الارتباط</button><button onClick={() => setConfirming(null)} className="px-3 py-1 rounded-lg border">تراجع</button></span>
-                      : <button onClick={() => setConfirming(r.user_id)} className="px-3 py-1 rounded-lg border">إنهاء الارتباط</button>}
+                      ? <span className="flex gap-2"><button disabled={busy} onClick={() => run(`/api/admin/admin/facilities/memberships/${encodeURIComponent(r.user_id)}/end`, 'أُنهي ارتباط العضو بالمنشأة')} className="nabd-btn-secondary px-3 py-1 font-bold">تأكيد إنهاء الارتباط</button><button onClick={() => setConfirming(null)} className="nabd-btn-secondary px-3 py-1">تراجع</button></span>
+                      : <button onClick={() => setConfirming(r.user_id)} className="nabd-btn-secondary px-3 py-1">إنهاء الارتباط</button>}
                   </td>
                 </tr>
               ))}

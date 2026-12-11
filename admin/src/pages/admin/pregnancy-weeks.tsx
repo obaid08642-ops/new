@@ -122,7 +122,7 @@ export default function PregnancyWeeksPage() {
                         <strong>الأسبوع {week}</strong>
                         <p className="mt-1 text-xs text-slate-500">{row ? `${row.published ? 'منشور' : 'مسودة'} · ${row.size_ar}${row.image_url ? ' · صورة' : ''}` : 'غير معبأ'}</p>
                       </div>
-                      <button type="button" disabled={saving} onClick={() => open(week)} className={`rounded px-3 py-1 text-xs ${editing === week ? 'bg-teal-700 text-white' : 'border'}`}>{row ? 'تعديل' : 'تعبئة'}</button>
+                      <button type="button" disabled={saving} onClick={() => open(week)} className={`px-3 py-1 text-xs ${editing === week ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>{row ? 'تعديل' : 'تعبئة'}</button>
                     </li>
                   );
                 })}
@@ -140,9 +140,9 @@ export default function PregnancyWeeksPage() {
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} /> منشور (يظهر للمستخدمين)</label>
                 <textarea required minLength={5} maxLength={500} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="min-h-16 w-full rounded-lg border p-2" placeholder="سبب التعديل" />
                 <div className="flex flex-wrap gap-2">
-                  <button disabled={saving} className="rounded bg-teal-700 px-4 py-2 font-bold text-white disabled:opacity-50">{saving ? 'جارٍ الحفظ…' : 'حفظ وتدقيق'}</button>
-                  <button type="button" disabled={saving} onClick={() => setEditing(null)} className="rounded border px-4 py-2">إلغاء</button>
-                  {byWeek.has(editing) ? <button type="button" disabled={saving} onClick={() => void remove()} className="rounded border border-rose-300 px-4 py-2 text-rose-700">حذف</button> : null}
+                  <button disabled={saving} className="nabd-btn-primary px-4 py-2 font-bold disabled:opacity-50">{saving ? 'جارٍ الحفظ…' : 'حفظ وتدقيق'}</button>
+                  <button type="button" disabled={saving} onClick={() => setEditing(null)} className="nabd-btn-secondary px-4 py-2">إلغاء</button>
+                  {byWeek.has(editing) ? <button type="button" disabled={saving} onClick={() => void remove()} className="nabd-btn-danger-outline px-4 py-2">حذف</button> : null}
                 </div>
               </form>
             ) : <p className="self-start rounded-2xl border bg-white p-6 text-sm text-slate-500">اختر أسبوعاً من القائمة لتعبئته أو تعديله.</p>}

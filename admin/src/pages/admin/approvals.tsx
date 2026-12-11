@@ -122,7 +122,7 @@ export default function ApprovalsPage() {
             <h1 className="text-2xl font-bold md:text-3xl">بانتظار موافقتي</h1>
             <p className="mt-1 text-sm text-slate-500">{loading ? 'جارٍ العدّ…' : `${total.toLocaleString('ar-SA-u-ca-gregory')} عنصراً بانتظار قرار`}</p>
           </div>
-          <button onClick={() => void loadAll()} disabled={loading} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
+          <button onClick={() => void loadAll()} disabled={loading} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
         </header>
 
         <ul className="space-y-3">
@@ -136,7 +136,7 @@ export default function ApprovalsPage() {
                     <p className="mt-0.5 text-xs text-slate-500">{row.hint}</p>
                   </Link>
                   {failed[row.key] ? (
-                    <button onClick={() => void loadRow(row)} className="shrink-0 rounded border border-rose-300 px-3 py-1 text-xs font-bold text-rose-700">تعذر التحميل — إعادة</button>
+                    <button onClick={() => void loadRow(row)} className="nabd-btn-danger-outline shrink-0 px-3 py-1 text-xs font-bold">تعذر التحميل — إعادة</button>
                   ) : (
                     <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${value ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
                       {value === undefined ? '…' : (value ?? 0).toLocaleString('ar-SA-u-ca-gregory')}
@@ -159,7 +159,7 @@ export default function ApprovalsPage() {
             {b2bError ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{b2bError}</p> : null}
             {b2bFailed ? (
               <div className="rounded-2xl border bg-white p-4 shadow-sm">
-                <button onClick={() => void loadB2b()} className="rounded border border-rose-300 px-3 py-1 text-xs font-bold text-rose-700">تعذر التحميل — إعادة</button>
+                <button onClick={() => void loadB2b()} className="nabd-btn-danger-outline px-3 py-1 text-xs font-bold">تعذر التحميل — إعادة</button>
               </div>
             ) : b2b === null ? (
               <p className="rounded-2xl border bg-white p-4 text-sm text-slate-500 shadow-sm">جارٍ تحميل طلبات التوريد…</p>
@@ -178,8 +178,8 @@ export default function ApprovalsPage() {
                       {req.items?.length ? <p className="mt-0.5 text-xs text-slate-500">{req.items.slice(0, 3).map((i) => `${i.name} × ${i.qty} ${i.unit}`).join('، ')}{req.items.length > 3 ? '…' : ''}</p> : null}
                     </div>
                     <div className="flex shrink-0 gap-2">
-                      <button disabled={b2bBusy === req.id} onClick={() => void decideB2b(req, 'approve')} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">اعتماد</button>
-                      <button disabled={b2bBusy === req.id} onClick={() => void decideB2b(req, 'reject')} className="rounded-lg border border-rose-300 px-3 py-2 text-sm font-bold text-rose-700 disabled:opacity-50">رفض</button>
+                      <button disabled={b2bBusy === req.id} onClick={() => void decideB2b(req, 'approve')} className="nabd-btn-primary px-3 py-2 text-sm font-bold disabled:opacity-50">اعتماد</button>
+                      <button disabled={b2bBusy === req.id} onClick={() => void decideB2b(req, 'reject')} className="nabd-btn-danger-outline px-3 py-2 text-sm font-bold disabled:opacity-50">رفض</button>
                     </div>
                   </li>
                 ))}

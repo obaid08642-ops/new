@@ -70,7 +70,7 @@ export default function LegalPoliciesPage() {
               </div>
               <span className="px-2 py-1 bg-teal-100 text-teal-700 rounded text-xs font-bold">v{p.version}</span>
             </div>
-            <button onClick={() => openEdit(p.key)} className="mt-3 w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-blue-700">
+            <button onClick={() => openEdit(p.key)} className="nabd-btn-info mt-3 w-full py-2 text-sm font-bold">
               تحرير المحتوى (يرفع الإصدار)
             </button>
           </div>
@@ -105,10 +105,10 @@ export default function LegalPoliciesPage() {
               إصدار جوهري (يطلب من كل المستخدمين القبول من جديد)
             </label>
             <div className="flex gap-3 mt-4">
-              <button onClick={save} disabled={saving} className="bg-teal-600 text-white px-6 py-2 rounded-lg font-bold disabled:opacity-50">
+              <button onClick={save} disabled={saving} className="nabd-btn-primary px-6 py-2 font-bold disabled:opacity-50">
                 {saving ? 'جارٍ الحفظ...' : 'حفظ وإصدار جديد'}
               </button>
-              <button onClick={() => setEditing(null)} className="bg-gray-100 px-6 py-2 rounded-lg">إلغاء</button>
+              <button onClick={() => setEditing(null)} className="nabd-btn-secondary px-6 py-2">إلغاء</button>
             </div>
           </div>
         </div>

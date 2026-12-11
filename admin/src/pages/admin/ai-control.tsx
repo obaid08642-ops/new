@@ -60,7 +60,7 @@ export default function AiControlPage() {
         <span className="font-bold">وضع التشغيل:</span>
         <button
           onClick={() => setMode('auto')}
-          className={`px-4 py-2 rounded-lg font-bold text-sm ${data.mode === 'auto' ? 'bg-teal-600 text-white' : 'bg-gray-100'}`}
+          className={`px-4 py-2 font-bold text-sm ${data.mode === 'auto' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
         >
           تلقائي (Fallback + Round Robin)
         </button>
@@ -126,7 +126,7 @@ export default function AiControlPage() {
               <button
                 onClick={() => toggle(p.key, p.enabled)}
                 disabled={busy === p.key}
-                className={`mt-3 w-full py-2 rounded-lg text-sm font-bold ${p.enabled ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-teal-600 text-white hover:bg-teal-700'}`}
+                className={`mt-3 w-full py-2 text-sm font-bold ${p.enabled ? 'nabd-btn-danger-outline' : 'nabd-btn-primary'}`}
               >
                 {busy === p.key ? '...' : p.enabled ? 'تعطيل' : 'تفعيل'}
               </button>

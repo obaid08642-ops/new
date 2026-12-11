@@ -195,7 +195,7 @@ export default function InsuranceCompaniesPage() {
           </div>
           <button
             onClick={() => setShowAdd(!showAdd)}
-            className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2.5 rounded-xl"
+            className="nabd-btn-primary font-bold px-5 py-2.5"
           >
             {showAdd ? 'إلغاء' : '+ إضافة شركة'}
           </button>
@@ -217,7 +217,7 @@ export default function InsuranceCompaniesPage() {
               <label className="block text-xs text-slate-500 mb-1">الاسم بالإنجليزية</label>
               <input value={newNameEn} onChange={e => setNewNameEn(e.target.value)} placeholder="Cigna" className="border rounded px-3 py-2 w-52" dir="ltr" />
             </div>
-            <button onClick={addCompany} disabled={busy === 'add'} className="bg-teal-600 text-white font-bold px-6 py-2 rounded-xl disabled:opacity-50">
+            <button onClick={addCompany} disabled={busy === 'add'} className="nabd-btn-primary font-bold px-6 py-2 disabled:opacity-50">
               {busy === 'add' ? '...' : 'حفظ الشركة'}
             </button>
           </div>
@@ -239,7 +239,7 @@ export default function InsuranceCompaniesPage() {
                         <div className="flex flex-wrap gap-2">
                           <input value={editNameAr} onChange={e => setEditNameAr(e.target.value)} className="border rounded px-2 py-1" />
                           <input value={editNameEn} onChange={e => setEditNameEn(e.target.value)} className="border rounded px-2 py-1" dir="ltr" />
-                          <button onClick={saveEdit} disabled={busy === id} className="bg-teal-600 text-white text-xs font-bold px-3 py-1 rounded">حفظ</button>
+                          <button onClick={saveEdit} disabled={busy === id} className="nabd-btn-primary text-xs font-bold px-3 py-1">حفظ</button>
                           <button onClick={() => setEditId(null)} className="text-xs text-slate-500 px-2">إلغاء</button>
                         </div>
                       ) : (
@@ -254,14 +254,14 @@ export default function InsuranceCompaniesPage() {
                     </span>
                     <button
                       onClick={() => { setEditId(id); setEditNameAr(c.name_ar || ''); setEditNameEn(c.name_en || ''); }}
-                      className="text-slate-600 hover:text-slate-900 text-sm font-bold border border-slate-300 rounded-lg px-3 py-1.5"
+                      className="nabd-btn-secondary hover:text-slate-900 text-sm font-bold px-3 py-1.5"
                     >
                       تعديل
                     </button>
                     <button
                       onClick={() => toggleActive(c)}
                       disabled={busy === id}
-                      className={`text-sm font-bold rounded-lg px-3 py-1.5 text-white disabled:opacity-50 ${c.is_active ? 'bg-amber-500 hover:bg-amber-600' : 'bg-green-600 hover:bg-green-700'}`}
+                      className={`text-sm font-bold px-3 py-1.5 disabled:opacity-50 ${c.is_active ? 'nabd-btn-warning' : 'nabd-btn-success'}`}
                     >
                       {busy === id ? '...' : c.is_active ? 'تعطيل' : 'تفعيل'}
                     </button>
@@ -285,7 +285,7 @@ export default function InsuranceCompaniesPage() {
                           <input value={tierNameAr} onChange={e => setTierNameAr(e.target.value)} placeholder="الاسم: VIP" className="border rounded px-2 py-1.5 w-36" />
                           <input value={tierNameEn} onChange={e => setTierNameEn(e.target.value)} placeholder="Name: VIP" className="border rounded px-2 py-1.5 w-36" dir="ltr" />
                           <input value={tierLevel} onChange={e => setTierLevel(e.target.value.replace(/\D/g, ''))} placeholder="المستوى" className="border rounded px-2 py-1.5 w-20" dir="ltr" />
-                          <button onClick={addTier} disabled={busy === id} className="bg-teal-600 text-white text-sm font-bold px-4 py-1.5 rounded disabled:opacity-50">حفظ الفئة</button>
+                          <button onClick={addTier} disabled={busy === id} className="nabd-btn-primary text-sm font-bold px-4 py-1.5 disabled:opacity-50">حفظ الفئة</button>
                         </div>
                       )}
 
@@ -318,7 +318,7 @@ export default function InsuranceCompaniesPage() {
                                       <input value={ruleForm.copay_percent} onChange={(e) => setRuleForm({ ...ruleForm, copay_percent: e.target.value.replace(/[^0-9.]/g, '') })} placeholder="copay%" dir="ltr" className="border rounded px-2 py-1 text-xs w-20" />
                                       <input value={ruleForm.copay_flat_limit} onChange={(e) => setRuleForm({ ...ruleForm, copay_flat_limit: e.target.value.replace(/[^0-9.]/g, '') })} placeholder="cap?" dir="ltr" className="border rounded px-2 py-1 text-xs w-20" />
                                       <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={ruleForm.requires_preauth} onChange={(e) => setRuleForm({ ...ruleForm, requires_preauth: e.target.checked })} /> preauth</label>
-                                      <button onClick={() => saveRule(nid)} disabled={busy === nid} className="bg-teal-600 text-white text-xs font-bold px-3 py-1 rounded disabled:opacity-50">حفظ القاعدة</button>
+                                      <button onClick={() => saveRule(nid)} disabled={busy === nid} className="nabd-btn-primary text-xs font-bold px-3 py-1 disabled:opacity-50">حفظ القاعدة</button>
                                     </div>
                                   </div>
                                 )}

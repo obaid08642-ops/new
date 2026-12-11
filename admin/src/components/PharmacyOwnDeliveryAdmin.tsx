@@ -80,7 +80,7 @@ export default function PharmacyOwnDeliveryAdmin({ accountId, cityCode }: { acco
                     const on = od.district_codes.includes(d.code);
                     return (
                       <button key={d.code} type="button" disabled={!canEdit} aria-pressed={on}
-                        className={`px-2 py-1 rounded border ${on ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
+                        className={`px-2 py-1 ${on ? 'nabd-btn-danger-outline' : 'nabd-btn-secondary'}`}
                         onClick={() => patch({ district_codes: on ? od.district_codes.filter((c) => c !== d.code) : [...od.district_codes, d.code] })}>{d.name_ar}</button>
                     );
                   })}
@@ -94,7 +94,7 @@ export default function PharmacyOwnDeliveryAdmin({ accountId, cityCode }: { acco
               </label>
             </div>
           )}
-          {canEdit && <button type="button" className="px-3 py-1 rounded bg-red-600 text-white disabled:opacity-50" disabled={busy} onClick={save}>حفظ</button>}
+          {canEdit && <button type="button" className="nabd-btn-danger px-3 py-1 disabled:opacity-50" disabled={busy} onClick={save}>حفظ</button>}
           {msg && <p role="status" className="text-sm text-gray-600">{msg}</p>}
         </div>
       )}

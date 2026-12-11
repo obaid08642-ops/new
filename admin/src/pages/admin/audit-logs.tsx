@@ -77,8 +77,8 @@ export default function AuditLogsPage() {
           <input className="rounded-lg border px-3 py-2 text-sm" value={targetId} onChange={(e) => { setTargetId(e.target.value); setPage(1); }} placeholder="معرّف المورد" />
           <label className="text-xs text-slate-500">من<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label>
           <label className="text-xs text-slate-500">إلى<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label>
-          <button onClick={() => void load()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white">تحديث</button>
-          <button onClick={exportCsv} disabled={!data.data.length} className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-bold text-teal-800 disabled:opacity-40">تصدير CSV (الصفحة الحالية)</button>
+          <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button>
+          <button onClick={exportCsv} disabled={!data.data.length} className="nabd-btn-outline px-4 py-2 text-sm font-bold disabled:opacity-40">تصدير CSV (الصفحة الحالية)</button>
         </FilterSheet>
       </div>
       {error ? <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
@@ -96,7 +96,7 @@ export default function AuditLogsPage() {
           { key: 'reason', header: 'السبب', className: 'text-slate-600', render: (row) => row.reason || '—' },
         ]}
       />
-      <div className="mt-4 flex items-center justify-between text-sm"><span>إجمالي السجلات: {data.total}</span><div className="flex gap-2"><button disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)} className="rounded border px-3 py-1 disabled:opacity-40">السابق</button><span className="px-2">{data.page} / {data.pages || 1}</span><button disabled={page >= (data.pages || 1) || loading} onClick={() => setPage((value) => value + 1)} className="rounded border px-3 py-1 disabled:opacity-40">التالي</button></div></div>
+      <div className="mt-4 flex items-center justify-between text-sm"><span>إجمالي السجلات: {data.total}</span><div className="flex gap-2"><button disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">السابق</button><span className="px-2">{data.page} / {data.pages || 1}</span><button disabled={page >= (data.pages || 1) || loading} onClick={() => setPage((value) => value + 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">التالي</button></div></div>
     </section>
   </>;
 }

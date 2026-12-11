@@ -180,10 +180,10 @@ export default function FraudMonitoring() {
         </span>
         <div className="flex items-center gap-2">
           <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
-            className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-bold disabled:opacity-40">السابق</button>
+            className="nabd-btn-secondary px-3 py-1.5 text-sm font-bold disabled:opacity-40">السابق</button>
           <span className="text-sm font-bold text-slate-700">صفحة {page} / {totalPages}</span>
           <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}
-            className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-bold disabled:opacity-40">التالي</button>
+            className="nabd-btn-secondary px-3 py-1.5 text-sm font-bold disabled:opacity-40">التالي</button>
         </div>
       </div>
       {isLoading && <div className="text-center text-sm text-slate-400 mt-2">جارٍ التحديث…</div>}

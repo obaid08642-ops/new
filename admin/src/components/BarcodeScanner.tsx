@@ -72,7 +72,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
       <div dir="rtl" className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black text-slate-900">مسح الباركود</h2>
-          <button type="button" onClick={onClose} className="rounded-lg border px-3 py-1 text-sm font-bold">إغلاق</button>
+          <button type="button" onClick={onClose} className="nabd-btn-secondary px-3 py-1 text-sm font-bold">إغلاق</button>
         </div>
         {/* The video is only a viewfinder: no recording, nothing is stored. */}
         <video ref={video} muted playsInline className={`w-full rounded-xl bg-slate-900 ${live ? '' : 'hidden'}`} />
@@ -83,7 +83,7 @@ export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => 
           onSubmit={(e) => { e.preventDefault(); if (typed.trim()) onCode(typed.trim()); }}
         >
           <input value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" dir="ltr" placeholder="أو اكتب الباركود" aria-label="رمز الباركود" className="min-w-0 flex-1 rounded border px-3 py-2 text-sm" />
-          <button type="submit" disabled={!typed.trim()} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">بحث</button>
+          <button type="submit" disabled={!typed.trim()} className="nabd-btn-primary px-4 py-2 text-sm font-bold disabled:opacity-50">بحث</button>
         </form>
       </div>
     </div>

@@ -80,7 +80,7 @@ export default function PayoutsPage() {
 
         <div role="tablist" className="flex flex-wrap gap-2">
           {STAGES.map((s) => (
-            <button key={s.state} role="tab" aria-selected={stage === s.state} onClick={() => setStage(s.state)} className={`rounded-full border px-4 py-2 text-sm font-bold ${stage === s.state ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'}`}>
+            <button key={s.state} role="tab" aria-selected={stage === s.state} onClick={() => setStage(s.state)} className={`px-4 py-2 text-sm font-bold ${stage === s.state ? 'nabd-btn-ink' : 'nabd-btn-secondary'}`}>
               {s.label} <span className="ms-1 text-xs opacity-80">{count(s.state)}</span>
             </button>
           ))}

@@ -106,14 +106,14 @@ export default function NursingPortalPage() {
                   <button
                     disabled={working === `assign:${req.id}` || working === `reassign:${req.id}`}
                     onClick={() => void decide(req.id, req.provider_id ? 'reassign' : 'assign')}
-                    className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 disabled:opacity-50"
+                    className="nabd-btn-info px-4 py-2 font-bold disabled:opacity-50"
                   >
                     {req.provider_id ? 'إعادة تعيين' : 'تعيين'}
                   </button>
                   <button
                     disabled={working === `cancel:${req.id}`}
                     onClick={() => void decide(req.id, 'cancel')}
-                    className="border border-red-300 text-red-700 px-4 py-2 rounded font-bold disabled:opacity-50"
+                    className="nabd-btn-danger-outline px-4 py-2 font-bold disabled:opacity-50"
                   >
                     إلغاء
                   </button>

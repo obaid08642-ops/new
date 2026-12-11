@@ -39,7 +39,7 @@ export default function AppointmentsOversightPage() {
       <div key={a.id} className="bg-white rounded-xl border p-4 flex flex-wrap justify-between items-center gap-3">
        <div><div className="font-bold">{a.patient_name||a.patient_id?.slice(0,8)} → {a.doctor_name||a.provider_name||'—'}</div><div className="text-xs text-slate-400">{a.slot_start?.slice(0,16)||''} · {a.status}</div></div>
        <div className="flex gap-2"><span className={`px-2 py-1 text-xs rounded-full ${a.status==='CONFIRMED'?'bg-green-100 text-green-700': a.status==='CANCELLED'?'bg-red-100 text-red-700':'bg-amber-100 text-amber-700'}`}>{a.status}</span>
-       {canCancel && a.status!=='CANCELLED' && <button onClick={()=>setCancelFor(a.id)} className="text-xs bg-red-600 text-white px-3 py-1 rounded-lg">إلغاء</button>}
+       {canCancel && a.status!=='CANCELLED' && <button onClick={()=>setCancelFor(a.id)} className="nabd-btn-danger text-xs px-3 py-1">إلغاء</button>}
        </div>
       </div>
     ))}</div>

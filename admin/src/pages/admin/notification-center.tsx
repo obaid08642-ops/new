@@ -295,10 +295,10 @@ export default function NotificationCenterPage() {
           </div>
         </div>
         <div className="flex gap-3 mt-4">
-          <button onClick={send} disabled={sending} className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700 disabled:opacity-50">
+          <button onClick={send} disabled={sending} className="nabd-btn-info px-6 py-2 font-bold disabled:opacity-50">
             {sending ? 'جارٍ الإرسال...' : asCampaign && scheduledAt ? 'جدولة الحملة' : 'إرسال الآن'}
           </button>
-          <button onClick={runRetarget} className="bg-amber-500 text-white px-4 py-2 rounded hover:bg-amber-600">
+          <button onClick={runRetarget} className="nabd-btn-warning px-4 py-2">
             تشغيل إعادة الاستهداف يدوياً
           </button>
         </div>
@@ -317,7 +317,7 @@ export default function NotificationCenterPage() {
               {TEMPLATE_LANGS.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
             <input value={tplParams} onChange={(e) => setTplParams(e.target.value)} placeholder='params JSON {"name":".."}' dir="ltr" className="border rounded px-3 py-2 text-sm flex-1 min-w-[200px]" />
-            <button onClick={saveTemplate} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">حفظ القالب</button>
+            <button onClick={saveTemplate} className="nabd-btn-primary px-4 py-2 text-sm font-bold">حفظ القالب</button>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
             {TEMPLATE_LANGS.map((l) => (
@@ -354,9 +354,9 @@ export default function NotificationCenterPage() {
         <div className="p-4 border-b flex justify-between items-center">
           <h2 className="text-lg font-bold">الحملات ({total})</h2>
           <div className="flex gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1 border rounded">السابق</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="nabd-btn-secondary px-3 py-1">السابق</button>
             <span className="px-2 py-1 text-sm">{page}</span>
-            <button onClick={() => setPage(p => p + 1)} className="px-3 py-1 border rounded">التالي</button>
+            <button onClick={() => setPage(p => p + 1)} className="nabd-btn-secondary px-3 py-1">التالي</button>
           </div>
         </div>
         {loading ? (

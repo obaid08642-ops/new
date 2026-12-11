@@ -110,7 +110,7 @@ function OfferReviewSection() {
             <option value="price_above_catalogue">{OFFER_REASON.price_above_catalogue}</option>
             <option value="not_verified">{OFFER_REASON.not_verified}</option>
           </select>
-          <button onClick={() => void load()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800">تحديث</button>
+          <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button>
         </div>
       </div>
       {error ? <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
@@ -132,7 +132,7 @@ function OfferReviewSection() {
                   {status === 'open' && line.medicine_id && canWritePrice ? (
                     <div className="mt-1 flex gap-2">
                       <input aria-label="سعر الكتالوج الجديد" inputMode="decimal" className="w-28 rounded border px-2 py-1 text-xs" value={prices[line.order_item_id] ?? ''} placeholder="سعر جديد" onChange={(e) => setPrices((p) => ({ ...p, [line.order_item_id]: e.target.value }))} />
-                      <button disabled={busy === line.order_item_id} onClick={() => void updateCatalogue(line)} className="rounded border px-2 py-1 text-xs font-semibold">تحديث سعر الكتالوج</button>
+                      <button disabled={busy === line.order_item_id} onClick={() => void updateCatalogue(line)} className="nabd-btn-secondary px-2 py-1 text-xs font-semibold">تحديث سعر الكتالوج</button>
                     </div>
                   ) : null}
                 </li>
@@ -142,16 +142,16 @@ function OfferReviewSection() {
           { key: 'when', header: 'آخر تحديث', className: 'text-xs text-slate-500', render: (row) => (row.updatedAt ? new Date(row.updatedAt).toLocaleString('ar-SA-u-ca-gregory') : '—') },
           { key: 'action', header: 'الإجراء', render: (row) => (row.status === 'open' ? (!canWritePrice ? <span className="text-xs text-slate-500">لا تملك صلاحية تعديل الأسعار</span> :
             <div className="flex flex-col gap-2">
-              <button disabled={busy === row.id} onClick={() => void resolve(row, 'catalogue_updated')} className="rounded bg-teal-700 px-3 py-1 text-xs font-bold text-white">أُغلقت: حُدّث سعر الكتالوج</button>
-              <button disabled={busy === row.id} onClick={() => void resolve(row, 'price_confirmed')} className="rounded border px-3 py-1 text-xs font-semibold">أُغلقت: السعر المعروض مؤكَّد</button>
+              <button disabled={busy === row.id} onClick={() => void resolve(row, 'catalogue_updated')} className="nabd-btn-primary px-3 py-1 text-xs font-bold">أُغلقت: حُدّث سعر الكتالوج</button>
+              <button disabled={busy === row.id} onClick={() => void resolve(row, 'price_confirmed')} className="nabd-btn-secondary px-3 py-1 text-xs font-semibold">أُغلقت: السعر المعروض مؤكَّد</button>
             </div>
           ) : <span className="text-xs text-slate-600">{OFFER_RESOLUTION[row.resolution ?? ''] ?? '—'}</span>) },
         ]}
       />
       {data && data.total > data.limit ? (
         <div className="mt-4 flex gap-2">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded border px-3 py-1 text-sm">السابق</button>
-          <button disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)} className="rounded border px-3 py-1 text-sm">التالي</button>
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="nabd-btn-secondary px-3 py-1 text-sm">السابق</button>
+          <button disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)} className="nabd-btn-secondary px-3 py-1 text-sm">التالي</button>
         </div>
       ) : null}
     </div>
@@ -235,7 +235,7 @@ export default function PriceReviewsPage() {
             </select>
             <input aria-label="رقم حساب الصيدلية" placeholder="الصيدلية (المعرّف)" className="rounded-lg border px-3 py-2 text-sm" value={pharmacy} onChange={(e) => { setPharmacy(e.target.value); setPage(1); }} />
             <input aria-label="أقل نسبة ارتفاع" placeholder="% أعلى من" inputMode="decimal" className="w-28 rounded-lg border px-3 py-2 text-sm" value={minPercent} onChange={(e) => { setMinPercent(e.target.value); setPage(1); }} />
-            <button onClick={() => void load()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800">تحديث</button>
+            <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button>
           </div>
         </div>
         {error ? <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
@@ -254,13 +254,13 @@ export default function PriceReviewsPage() {
             { key: 'percent', header: 'أعلى بـ', render: (row) => <span className="font-bold text-rose-700">{row.percent_above}%</span> },
             { key: 'status', header: 'الحالة', render: (row) => <span className="text-xs">{STATUS[row.status]}{row.action ? ` · ${ACTION[row.action] ?? row.action}` : ''}</span> },
             { key: 'when', header: 'التاريخ', className: 'text-xs text-slate-500', render: (row) => when(row.created_at) },
-            { key: 'open', header: '', render: (row) => <button onClick={() => void open(row)} className="rounded border px-3 py-1 text-xs font-semibold">التفاصيل</button> },
+            { key: 'open', header: '', render: (row) => <button onClick={() => void open(row)} className="nabd-btn-secondary px-3 py-1 text-xs font-semibold">التفاصيل</button> },
           ]}
         />
         {data && data.total > data.limit ? (
           <div className="mt-4 flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded border px-3 py-1 text-sm">السابق</button>
-            <button disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)} className="rounded border px-3 py-1 text-sm">التالي</button>
+            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="nabd-btn-secondary px-3 py-1 text-sm">السابق</button>
+            <button disabled={page * data.limit >= data.total} onClick={() => setPage((p) => p + 1)} className="nabd-btn-secondary px-3 py-1 text-sm">التالي</button>
           </div>
         ) : null}
 
@@ -268,7 +268,7 @@ export default function PriceReviewsPage() {
           <aside aria-label="تفاصيل المراجعة" className="mt-6 rounded-xl border bg-white p-5 shadow-sm">
             <div className="mb-3 flex items-start justify-between gap-4">
               <h2 className="text-xl font-bold text-slate-900">{pharmacyName(selected)} · {selected.name_ar || selected.name_en || selected.medicine_id}</h2>
-              <button onClick={() => setSelected(null)} className="rounded border px-3 py-1 text-xs">إغلاق</button>
+              <button onClick={() => setSelected(null)} className="nabd-btn-secondary px-3 py-1 text-xs">إغلاق</button>
             </div>
             <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
               <div><dt className="text-slate-500">سعر الكتالوج</dt><dd className="font-semibold">{sar(selected.catalogue_price)}</dd></div>
@@ -290,17 +290,17 @@ export default function PriceReviewsPage() {
                   <textarea className="mt-1 w-full rounded-lg border p-2 text-sm font-normal" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {canPrice ? <button disabled={busy || !selected.medicine_id} onClick={() => void act('update-catalogue', {})} className="rounded bg-teal-700 px-3 py-2 text-sm font-bold text-white">تحديث سعر الكتالوج إلى {sar(selected.offered_price)}</button> : null}
-                  {canPrice ? <button disabled={busy} onClick={() => void act('dismiss', {})} className="rounded border px-3 py-2 text-sm font-semibold">رفض: السعر مبرَّر</button> : null}
-                  {canFacility ? <button disabled={busy} onClick={() => void act('warn', {})} className="rounded border border-amber-500 px-3 py-2 text-sm font-semibold text-amber-800">تحذير الصيدلية</button> : null}
-                  {canFacility ? <button disabled={busy} onClick={() => void act('block', {}, 'حظر الصيدلية وإيقاف حسابها. متابعة؟')} className="rounded border border-rose-600 px-3 py-2 text-sm font-semibold text-rose-700">حظر</button> : null}
+                  {canPrice ? <button disabled={busy || !selected.medicine_id} onClick={() => void act('update-catalogue', {})} className="nabd-btn-primary px-3 py-2 text-sm font-bold">تحديث سعر الكتالوج إلى {sar(selected.offered_price)}</button> : null}
+                  {canPrice ? <button disabled={busy} onClick={() => void act('dismiss', {})} className="nabd-btn-secondary px-3 py-2 text-sm font-semibold">رفض: السعر مبرَّر</button> : null}
+                  {canFacility ? <button disabled={busy} onClick={() => void act('warn', {})} className="nabd-btn-warning-outline px-3 py-2 text-sm font-semibold">تحذير الصيدلية</button> : null}
+                  {canFacility ? <button disabled={busy} onClick={() => void act('block', {}, 'حظر الصيدلية وإيقاف حسابها. متابعة؟')} className="nabd-btn-danger-outline px-3 py-2 text-sm font-semibold">حظر</button> : null}
                 </div>
                 {canFacility ? (
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="text-sm font-semibold text-slate-700">إيقاف مؤقت حتى
                       <input type="datetime-local" className="mr-2 rounded border px-2 py-1 text-sm font-normal" value={until} onChange={(e) => setUntil(e.target.value)} />
                     </label>
-                    <button disabled={busy || !until} onClick={() => void act('suspend', { until: new Date(until).toISOString() }, 'إيقاف حساب الصيدلية مؤقتًا. متابعة؟')} className="rounded border border-rose-600 px-3 py-2 text-sm font-semibold text-rose-700">إيقاف مؤقت</button>
+                    <button disabled={busy || !until} onClick={() => void act('suspend', { until: new Date(until).toISOString() }, 'إيقاف حساب الصيدلية مؤقتًا. متابعة؟')} className="nabd-btn-danger-outline px-3 py-2 text-sm font-semibold">إيقاف مؤقت</button>
                   </div>
                 ) : null}
                 {canFinance ? (
@@ -308,7 +308,7 @@ export default function PriceReviewsPage() {
                     <label className="text-sm font-semibold text-slate-700">غرامة (ر.س)
                       <input inputMode="decimal" className="mr-2 w-28 rounded border px-2 py-1 text-sm font-normal" value={amount} onChange={(e) => setAmount(e.target.value)} />
                     </label>
-                    <button disabled={busy || !(Number(amount) > 0)} onClick={() => void act('penalty', { amount_sar: Number(amount) }, `خصم ${amount} ر.س من رصيد الصيدلية. متابعة؟`)} className="rounded border border-rose-600 px-3 py-2 text-sm font-semibold text-rose-700">فرض غرامة</button>
+                    <button disabled={busy || !(Number(amount) > 0)} onClick={() => void act('penalty', { amount_sar: Number(amount) }, `خصم ${amount} ر.س من رصيد الصيدلية. متابعة؟`)} className="nabd-btn-danger-outline px-3 py-2 text-sm font-semibold">فرض غرامة</button>
                   </div>
                 ) : null}
               </div>
