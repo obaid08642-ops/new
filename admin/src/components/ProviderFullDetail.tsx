@@ -749,8 +749,8 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
         )}
         <div className="grid grid-cols-2 gap-4 items-end">
           <div>
-            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض</p>
-            <p className="font-bold text-gray-700">منصة نبض الصحية</p>
+            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض بلس</p>
+            <p className="font-bold text-gray-700">منصة نبض بلس الصحية</p>
           </div>
           <div>
             <p className="text-xs text-gray-500 mb-1">الطرف الثاني: المزود</p>
