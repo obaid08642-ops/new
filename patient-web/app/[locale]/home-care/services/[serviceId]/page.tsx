@@ -6,7 +6,7 @@ import { preparationField } from "@/lib/ordering/item";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components-next/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
-import { breadcrumbList, medicalWebPage, nursingService } from "@/lib/seo/structured-data";
+import { breadcrumbList, medicalWebPage, nursingService, service as serviceLd, offerRange } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -122,6 +122,9 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
       <JsonLd data={[
         medicalWebPage({ title: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}`, description: description ?? null, speakable: true }),
         nursingService({ name: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}`, description: description ?? null }),
+        // the priced node: what nurses charge for this service (AggregateOffer), or the
+        // catalogue price when no offer summary exists — the same price the page renders
+        serviceLd({ name: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}`, provider: "Nabd Plus", description: description ?? null, serviceType: "Home nursing", offers: offerRange(service.offers) ?? (service.price !== undefined && service.offer === undefined ? { low: service.price, high: service.price, currency: "SAR", count: 1 } : null) }),
         breadcrumbList([{ name: t("serviceTitle"), locale, path: "/nursing/catalog" }, { name: name || t("serviceTitle"), locale, path: `/home-care/services/${serviceId}` }]),
         faqJsonLd(faqs),
       ]} />

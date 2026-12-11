@@ -1828,7 +1828,14 @@
     "suggestSignIn": "اپنی تجویز بھیجنے کے لیے سائن اِن کریں۔",
     "suggestSignInAction": "سائن اِن",
     "coldChain": "تبرید درکار ہے",
-    "interactions": "ادویات کے باہمی اثرات"
+    "interactions": "ادویات کے باہمی اثرات",
+    "contraindications": "ممانعتیں",
+    "precautions": "احتیاطی تدابیر",
+    "pregnancy": "حمل",
+    "breastfeeding": "دودھ پلانا",
+    "genericName": "عمومی نام",
+    "coveredByInsurance": "انشورنس کے تحت شامل",
+    "moreInfo": "مزید معلومات"
   },
   "Wallet": {
     "wallet": "والٹ",

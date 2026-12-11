@@ -89,6 +89,11 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
       locale: locale as Locale,
       // no invented city: the entity's own, or none
       city: text(ph.city),
+      district: text(ph.district),
+      streetAddress: text(ph.address),
+      // the entity's own phone and working hours, when the record carries them
+      telephone: text(ph.phone),
+      openingHours: Array.isArray(ph.working_hours) ? ph.working_hours : null,
     }),
     breadcrumbList([
       { name: shared("navHome"), locale: locale as Locale, path: "" },

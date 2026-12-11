@@ -1828,7 +1828,14 @@
     "suggestSignIn": "سجّل الدخول لإرسال اقتراحك.",
     "suggestSignInAction": "تسجيل الدخول",
     "coldChain": "يحتاج تبريد",
-    "interactions": "التداخلات الدوائية"
+    "interactions": "التداخلات الدوائية",
+    "contraindications": "موانع الاستعمال",
+    "precautions": "الاحتياطات",
+    "pregnancy": "الحمل",
+    "breastfeeding": "الرضاعة الطبيعية",
+    "genericName": "الاسم العلمي",
+    "coveredByInsurance": "مغطى بالتأمين",
+    "moreInfo": "معلومات إضافية"
   },
   "Wallet": {
     "wallet": "المحفظة",

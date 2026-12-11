@@ -52,6 +52,16 @@ export type PublicProduct = {
   cold_chain?: boolean;
   /** issue 1819: the active ingredients recorded as interacting with this product; absent on older answers. */
   interactions?: string[];
+  /** Visibility S2: leaflet sections in the page language only (ar/en columns, or a real translation); empty/null when the locale has no such text. Absent on older answers. */
+  contraindications?: string[];
+  precautions?: string[];
+  pregnancy?: string | null;
+  breastfeeding?: string | null;
+  more_info?: string | null;
+  /** The generic (scientific) name as stored; null when the record has none. */
+  generic_name?: string | null;
+  /** Insurance company ids covering this product (ids, not names); empty when none recorded. */
+  covered_by_insurance?: string[];
   images: string[];
   image: string | null;
   /** Decision D (issue 1556): the product's variant group (powers, colours, shades), null when it has none. */
