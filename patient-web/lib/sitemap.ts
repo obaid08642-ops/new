@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { locales, type Locale } from "@/lib/i18n";
 import { SITEMAP_NS, escXml, hreflangLinksFor, localizedUrl } from "@/lib/seo";
+import { seoDiscoveryEmissionAllowed, seoMarketForHost, seoMarketSurface, type SeoMarketId } from "@/lib/seo-market";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
 /** Sitemap protocol limit per file. */
@@ -23,13 +24,18 @@ export function backendOrigin() {
  * empty sitemap is never published, it would tell crawlers every page is gone. The feed itself is
  * kept in the Next data cache for `revalidate` seconds.
  */
-export async function sitemapFeed<T>(path: string, revalidate = 21600): Promise<T> {
-  const res = await fetch(`${backendOrigin()}/api/v1${path}`, { signal: publicReadSignal(),
+export async function sitemapFeed<T>(path: string, revalidate = 21600, market: SeoMarketId = "SA"): Promise<T> {
+  // EG-9: a non-launch market asks the backend feed for its own scope
+  // explicitly. The query string is part of the fetch cache key, so an EG
+  // page is never served from the SA cache entry (or vice versa). The SA
+  // URL is unchanged byte-for-byte.
+  const scoped = market === "SA" ? path : `${path}${path.includes("?") ? "&" : "?"}market=${market}`;
+  const res = await fetch(`${backendOrigin()}/api/v1${scoped}`, { signal: publicReadSignal(),
     // issue 1541: the backend purges "sitemap" when a provider is deleted, so its entry leaves the sitemap at once
     next: { revalidate, tags: ["sitemap"] },
     headers: { "User-Agent": "NabdPlus-Sitemap-Renderer/1.0", Accept: "application/json" },
   } as RequestInit);
-  if (!res.ok) throw new Error(`sitemap_feed_${res.status}:${path}`);
+  if (!res.ok) throw new Error(`sitemap_feed_${res.status}:${scoped}`);
   return (await res.json()) as T;
 }
 
@@ -41,9 +47,29 @@ export function listItems<T = Record<string, unknown>>(data: unknown): T[] {
 }
 
 /** The public city slugs (same source the city pages read). */
-export async function citySlugs(): Promise<string[]> {
-  const data = await sitemapFeed<unknown>("/locations/cities");
-  return [...new Set(listItems<{ code?: string }>(data).map((c) => String(c.code || "").replace(/^sa-/, "").toLowerCase()).filter(Boolean))].slice(0, 150);
+export async function citySlugs(market: SeoMarketId = "SA"): Promise<string[]> {
+  const data = await sitemapFeed<unknown>("/locations/cities", 21600, market);
+  const prefix = new RegExp(`^${market.toLowerCase()}-`);
+  return [...new Set(listItems<{ code?: string }>(data).map((c) => String(c.code || "").replace(prefix, "").toLowerCase()).filter(Boolean))].slice(0, 150);
+}
+
+/**
+ * EG-9 host gate for every sitemap/llms-full/merchant document route:
+ * the Egypt host emits only once BOTH legs hold (served + feeds-ready);
+ * before that 404 + noindex, never the Saudi document under eg.nabd.plus.
+ * Returns the market to render, or a closed response to return as-is.
+ */
+export function discoveryMarketForRequest(req?: Request | null): SeoMarketId | NextResponse {
+  const market = seoMarketForHost(req?.headers.get("host"));
+  if (market === "EG" && !seoDiscoveryEmissionAllowed("EG")) {
+    return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  return market;
+}
+
+/** Closed answer for a family not yet wired for Egypt (see EG_WIRED_SITEMAP_FAMILIES). */
+export function egFamilyClosedResponse(): NextResponse {
+  return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex", "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 /**
@@ -73,8 +99,20 @@ export const entriesForLocale = (locale: Locale, entries: Entry[]): Entry[] =>
   entries.filter((e) => entryLocales(e).includes(locale));
 
 /** One <url> per declared locale for a locale-less path, each carrying that set's hreflang links and x-default. */
-export function localizedEntries(e: Entry): string[] {
+export function localizedEntries(e: Entry, market: SeoMarketId = "SA"): string[] {
   const extra = `${e.lastmod ? `<lastmod>${escXml(e.lastmod)}</lastmod>` : ""}<changefreq>${e.changefreq ?? "weekly"}</changefreq><priority>${e.priority ?? "0.7"}</priority>`;
+  if (market !== "SA") {
+    // Egypt: ar/en only, eg origin, ar-EG/en-EG tags. The entry's declared
+    // set is intersected with the market's, so a six-locale hub entry
+    // renders its ar/en Egypt versions and nothing else.
+    const surface = seoMarketSurface(market)!;
+    const langs = entryLocales(e).filter((l) => surface.locales.includes(l));
+    const alternates = langs
+      .map((l) => `<xhtml:link rel="alternate" hreflang="${surface.hreflangTags[l] ?? l}" href="${escXml(`${surface.origin}/${l}${e.path}`)}" />`)
+      .join("") + (langs.includes(surface.defaultLocale)
+        ? `<xhtml:link rel="alternate" hreflang="x-default" href="${escXml(`${surface.origin}/${surface.defaultLocale}${e.path}`)}" />` : "");
+    return langs.map((l: Locale) => `  <url><loc>${escXml(`${surface.origin}/${l}${e.path}`)}</loc>${alternates}${extra}</url>`);
+  }
   const langs = entryLocales(e);
   const alternates = hreflangLinksFor(e.path, langs);
   return langs.map((l: Locale) => `  <url><loc>${escXml(localizedUrl(l, e.path))}</loc>${alternates}${extra}</url>`);
@@ -85,7 +123,13 @@ export function localizedEntries(e: Entry): string[] {
  * hreflang set and x-default. Entries that do not declare this locale are skipped — a paged
  * ar/en family must not emit ur/hi/bn/fil URLs claiming alternates the page does not declare.
  */
-export function localeEntries(locale: Locale, entries: Entry[]): string[] {
+export function localeEntries(locale: Locale, entries: Entry[], market: SeoMarketId = "SA"): string[] {
+  if (market !== "SA") {
+    const surface = seoMarketSurface(market)!;
+    if (!surface.locales.includes(locale)) return [];
+    return entriesForLocale(locale, entries)
+      .flatMap((e) => localizedEntries(e, market).filter((u) => u.includes(`<loc>${surface.origin}/${locale}/`) || u.includes(`<loc>${surface.origin}/${locale}<`)));
+  }
   return entriesForLocale(locale, entries).map((e) => {
     const extra = `${e.lastmod ? `<lastmod>${escXml(e.lastmod)}</lastmod>` : ""}<changefreq>${e.changefreq ?? "weekly"}</changefreq><priority>${e.priority ?? "0.7"}</priority>`;
     return `  <url><loc>${escXml(localizedUrl(locale, e.path))}</loc>${hreflangLinksFor(e.path, entryLocales(e))}${extra}</url>`;
@@ -100,11 +144,11 @@ export const sitemapPageCount = (entries: number, pageSize = SITEMAP_PAGE_URLS) 
  * this locale are paged (an ar-only article never lands in the en file, so page counts differ per locale), a locale no entry declares
  * has no file at all (404, the labs ar/en precedent), and a page past the end is a 404.
  */
-export function pagedSitemapResponse(locale: Locale, entries: Entry[], page: number, pageSize = SITEMAP_PAGE_URLS) {
+export function pagedSitemapResponse(locale: Locale, entries: Entry[], page: number, pageSize = SITEMAP_PAGE_URLS, market: SeoMarketId = "SA") {
   const declared = entriesForLocale(locale, entries);
   if (!declared.length || !Number.isInteger(page) || page < 1 || page > sitemapPageCount(declared.length, pageSize)) return new NextResponse("not_found", { status: 404 });
   const slice = declared.slice((page - 1) * pageSize, page * pageSize);
-  return urlsetResponse(localeEntries(locale, slice));
+  return urlsetResponse(localeEntries(locale, slice, market));
 }
 
 export function urlsetResponse(entries: string[]) {
@@ -127,10 +171,10 @@ export function urlsetResponse(entries: string[]) {
  * (pagedSitemapResponse, as products/labs/nursing already use); the index switches its listing
  * to the paged files at exactly this URL-count threshold.
  */
-export function localizedSitemap(entries: Entry[]) {
-  const urls = localizedUrlCount(entries);
-  if (urls > MAX_SITEMAP_URLS) throw new Error(`sitemap_overflow:${urls}>${MAX_SITEMAP_URLS}`);
-  return urlsetResponse(entries.flatMap(localizedEntries));
+export function localizedSitemap(entries: Entry[], market: SeoMarketId = "SA") {
+  const rendered = entries.flatMap((e) => localizedEntries(e, market));
+  if (rendered.length > MAX_SITEMAP_URLS) throw new Error(`sitemap_overflow:${rendered.length}>${MAX_SITEMAP_URLS}`);
+  return urlsetResponse(rendered);
 }
 
 /**

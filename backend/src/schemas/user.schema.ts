@@ -33,8 +33,9 @@ export class User {
   @Prop({ type: { lat: Number, lng: Number }, _id: false }) location?: { lat: number; lng: number };
   @Prop({ default: 'ar' }) preferred_lang: string;
   /**
-   * EG-4: the account's market (ISO2 market id, e.g. 'SA'/'EG'), stamped when the
-   * signed-in user picks a country (PUT /config/market/choice) and read server-side
+   * EG-4/EG-8: the account's market (ISO2 market id, e.g. 'SA'/'EG'), stamped at
+   * creation from the EG-1 resolution (account-market-stamp.ts), re-stamped when
+   * the signed-in user picks a country (PUT /config/market/choice), and read server-side
    * by AccountMarketGuard as the resolver's `account` candidate
    * (choice > account > trusted IP > Egypt default). NO default on purpose: legacy
    * accounts stay `undefined` and fall through to IP/default exactly as before;

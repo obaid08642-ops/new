@@ -1,4 +1,4 @@
-import { localizedSitemap, sitemapRoute } from "@/lib/sitemap";
+import { discoveryMarketForRequest, egFamilyClosedResponse, localizedSitemap, sitemapRoute } from "@/lib/sitemap";
 import { sitemapFamilyEntries } from "@/lib/sitemap-families";
 
 // Dynamic: the feeds are cached in the Next data cache instead (a build without the backend must not fail).
@@ -13,6 +13,10 @@ export const dynamic = "force-dynamic";
  * per-locale files instead (/sitemaps/articles/{locale}/{n}.xml, each holding only the
  * articles that declare that locale).
  */
-export function GET() {
-  return sitemapRoute(async () => localizedSitemap(await sitemapFamilyEntries("articles")));
+export function GET(req?: Request) {
+  // EG-9: the Egypt host renders Egypt's own feed (ar/en, eg origin) only
+  // once both discovery legs hold; before that 404 noindex.
+  const market = discoveryMarketForRequest(req);
+  if (typeof market !== "string") return market;
+  return sitemapRoute(async () => localizedSitemap(await sitemapFamilyEntries("articles", market), market));
 }

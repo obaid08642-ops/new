@@ -20,6 +20,8 @@ import { RedisService } from '../redis/redis.service';
 import { PasskeyService } from './passkey.service';
 import { DeviceTrustService } from './device-trust.service';
 import { currentPhonePlugin } from '../markets/plugins/registry';
+import { creationMarketStamp, preservedOrCreationStamp } from '../markets/account-market-stamp';
+import { currentMarketContext } from '../markets/market-context';
 import { normalizeDigits } from '../markets/plugins/digits';
 import { AdminSessionService } from './admin-session.service';
 import { revokeAllCredentialSessions, revokeRedisRefreshSessions, RevocationResult } from '../../common/credential-revocation';
@@ -882,6 +884,8 @@ export class AuthService {
     }
 
     const user = await this.userModel.create({
+      // EG-8: stamp the resolved market at creation (choice > trusted IP > Egypt default / Saudi fallback; never a draft).
+      ...creationMarketStamp(),
       full_name: data.name.trim(),
       ...(isEmail ? { email: identifier } : { phone: identifier }),
       password_hash: await bcrypt.hash(data.password, 12),
@@ -972,6 +976,7 @@ export class AuthService {
       throw new BadRequestException('role_not_self_registerable');
     }
     const u = await this.userModel.create({
+      ...creationMarketStamp(), // EG-8: creation market stamp (see account-market-stamp.ts)
       full_name: data.full_name,
       phone: data.phone,
       email: data.email,
@@ -984,7 +989,7 @@ export class AuthService {
 
     this.events.emit(EVENTS.USER_REGISTERED, { user_id: u.id, role: u.role });
     // 21.2: registering from a guest device keeps the cart and the orders.
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: true });
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
 
@@ -1356,7 +1361,7 @@ export class AuthService {
     // 2) create the guest and CLAIM the binding. The claim is one atomic operation, so of several first requests of one device
     //    exactly one binding is stored; the others delete the guest they made and use the winner's.
     const guestPhone = `guest-${Date.now()}-${randomBytes(4).toString('hex')}`;
-    const u = await this.userModel.create({ full_name: 'Guest', phone: guestPhone, is_guest: true, role: UserRole.PATIENT });
+    const u = await this.userModel.create({ ...creationMarketStamp(), full_name: 'Guest', phone: guestPhone, is_guest: true, role: UserRole.PATIENT }); // EG-8: guest born stamped; re-issue/conversion preserve it
     await this.patientModel.create({ user_id: u.id });
     const now = new Date();
     let winnerId: string | undefined;
@@ -1398,20 +1403,35 @@ export class AuthService {
    * failure never breaks the sign-in: the user is signed in and the reason is
    * logged.
    */
-  private async mergeGuestAfterSignIn(guestToken: string | undefined, targetUserId: string) {
+  private async mergeGuestAfterSignIn(guestToken: string | undefined, targetUserId: string, opts?: { adoptGuestMarket?: boolean }) {
     if (!guestToken || !this.guests) return;
     try {
       const proof = await this.guests.proveGuestToken(guestToken);
       if (proof.guestAccountId === targetUserId) return;
+      // EG-8: when the target account was created by THIS sign-up, the guest's
+      // stamp is the resolver's `account` candidate and outranks the IP/default
+      // stamp the new row was born with (choice > account > IP > default). An
+      // explicit X-Market choice on this request still wins. Merging into a
+      // pre-existing account (sign-in) never re-stamps that account.
+      let guestStamp: { market_id: string; operator_id?: string } | null = null;
+      if (opts?.adoptGuestMarket && currentMarketContext()?.source !== 'header') {
+        const guestRow: any = await Promise.resolve().then(() => this.userModel.findOne({ id: proof.guestAccountId })).catch(() => null);
+        if (typeof guestRow?.market_id === 'string' && /^[A-Z]{2}$/.test(guestRow.market_id)) {
+          guestStamp = { market_id: guestRow.market_id, ...(typeof guestRow.operator_id === 'string' && guestRow.operator_id ? { operator_id: guestRow.operator_id } : {}) };
+        }
+      }
       await this.guests.mergeGuestIntoAccount(proof, targetUserId);
+      if (guestStamp) {
+        await Promise.resolve().then(() => this.userModel.updateOne({ id: targetUserId }, { $set: guestStamp })).catch(() => undefined);
+      }
     } catch (e: any) {
       // A bad, expired or replayed guest token simply means no merge.
       this.logger.warn(`guest merge skipped: ${e?.message}`);
     }
   }
 
-  private async mergeGuestFromRequest(guestToken: string | undefined, targetUserId: string) {
-    await this.mergeGuestAfterSignIn(guestToken, targetUserId);
+  private async mergeGuestFromRequest(guestToken: string | undefined, targetUserId: string, opts?: { adoptGuestMarket?: boolean }) {
+    await this.mergeGuestAfterSignIn(guestToken, targetUserId, opts);
   }
 
   async convertGuest(
@@ -1482,6 +1502,10 @@ export class AuthService {
     guestUser.email = email;
     guestUser.password_hash = hash;
     guestUser.is_guest = false;
+    // EG-8: conversion preserves the guest's creation stamp; a guest born
+    // before stamping acquires the current resolution instead of staying
+    // unstamped. Never overwritten by a different completing-request market.
+    Object.assign(guestUser, preservedOrCreationStamp(guestUser as any));
     await guestUser.save();
     this.events.emit(EVENTS.USER_GUEST_CONVERTED, { user_id: guestUser.id });
 
@@ -1689,10 +1713,12 @@ export class AuthService {
     if (u && u.role !== UserRole.PATIENT) throw new ForbiddenException('password_login_required');
     // A banned or deactivated account never gets a token this way either.
     if (u && u.active === false) throw new ForbiddenException('account_disabled');
+    const createdAccount = !u; // EG-8: only a just-created account adopts the guest stamp on merge
     if (!u) {
       // A first social sign-in creates an account: refused while new registrations are off.
       await this.killSwitches?.assertOn('new_registrations');
       u = await this.userModel.create({
+        ...creationMarketStamp(), // EG-8: first social sign-in is a creation
         full_name: name,
         email: email,
         phone: '', 
@@ -1713,7 +1739,7 @@ export class AuthService {
     await this.recordProviderLinkProofs(u.id, dto.provider as 'google' | 'apple', email);
 
     // 21.2: a guest who signs in with Google keeps the cart and the orders.
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: createdAccount });
 
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
@@ -1736,9 +1762,11 @@ export class AuthService {
     let u = await this.userModel.findOne({ [field]: verified.subject });
     if (u && u.role !== UserRole.PATIENT) throw new ForbiddenException('password_login_required');
     if (u && u.active === false) throw new ForbiddenException('account_disabled');
+    const createdAccount = !u; // EG-8: only a just-created account adopts the guest stamp on merge
     if (!u) {
       await this.killSwitches?.assertOn('new_registrations');
       u = await this.userModel.create({
+        ...creationMarketStamp(), // EG-8: first social sign-in is a creation
         full_name: verified.full_name || nameIn || 'Social User',
         [field]: verified.subject,
         password_hash: '',
@@ -1751,7 +1779,7 @@ export class AuthService {
     u.last_login_at = new Date();
     await u.save();
     this.events.emit(EVENTS.USER_LOGGED_IN, { user_id: u.id, role: u.role });
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: createdAccount });
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
 

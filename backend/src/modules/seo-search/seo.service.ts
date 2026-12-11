@@ -3,13 +3,16 @@ import { Model } from 'mongoose';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { controlsMap, isTypeIndexable, robotsDisallowLines } from './seo-controls.util';
-import { PublicEntityType, SITE_LOCALES, localizedPaths, publicCitySlugs, siteOrigin } from './seo-public-urls';
+import { PublicEntityType, localizedPaths, publicCitySlugs, siteOrigin } from './seo-public-urls';
 import { buildSlug, parseSlugSuffix, slugify, escapeRegex } from '../../common/slug.util';
 import { MedicineRepository } from "./seo-repositories/medicine.repository";
 import { LabServiceRepository } from "./seo-repositories/labservice.repository";
 import { HomeCareServiceRepository } from "./seo-repositories/homecareservice.repository";
 import { FacilityRepository } from "./seo-repositories/facility.repository";
 import { ProviderProfileRepository } from "./seo-repositories/providerprofile.repository";
+import { applyGlobalContentMarketScope, applyStampedMarketScope, feedMarketGate, type FeedMarket } from './seo-feed-market';
+import { applySeoMarketScope, offeredConceptIdsForSeo, SEO_SURFACE_MARKET_ID } from './seo-market-scope';
+import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.schema';
 
 export type EntityType = 'medicine' | 'doctor' | 'lab-service' | 'home-care-service' | 'facility' | 'article';
 
@@ -82,6 +85,34 @@ export class SeoService {
       case 'home-care-service': return { ...governed, active: true, is_deleted: { $ne: true } };
       default: return { ...governed, is_deleted: { $ne: true } };
     }
+  }
+
+  /**
+   * EG-9: the feed gate for this service's sitemap/llms/robots documents
+   * (seo-feed-market.ts). Null = closed (draft/unknown market): the
+   * documents answer 404/noindex, never the Saudi document.
+   */
+  async feedGate(marketId?: string): Promise<FeedMarket | null> {
+    return feedMarketGate(this.conn as never, marketId);
+  }
+
+  /**
+   * The public query scoped to one feed market. Catalogue kinds
+   * (medicine/lab/nursing) scope by the market's offered registrations,
+   * fail-closed on empty; stamped families (doctor/facility/pharmacy) by
+   * their market stamp (launch market keeps unstamped legacy rows);
+   * articles are global content with stamped rows kept in their market.
+   */
+  private async publicQueryForMarket(type: string, feed: FeedMarket, indexed = false): Promise<any> {
+    const base = this.publicQuery(type, indexed);
+    const kind: CatalogueKind | null =
+      type === 'medicine' ? 'medicine' : type === 'lab-service' ? 'lab_test' : type === 'home-care-service' ? 'nursing_service' : null;
+    if (kind) {
+      const ids = await offeredConceptIdsForSeo(this.conn as never, kind, feed.marketId);
+      return applySeoMarketScope({ ...base }, ids);
+    }
+    if (type === 'article') return applyGlobalContentMarketScope({ ...base }, feed.marketId);
+    return applyStampedMarketScope({ ...base }, feed.marketId);
   }
 
   /** Look up an entity by a slug like "panadol-extra-a1b2c3". */
@@ -254,10 +285,14 @@ export class SeoService {
 
   // ====================================================================
   // SITEMAP — auto-generated XML listing every public entity.
-  async sitemap(): Promise<string> {
+  async sitemap(marketId?: string): Promise<string | null> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return null; // draft/unknown market: no sitemap document
     const urls: string[] = [];
     const seenUrls = new Set<string>();
-    const origin = siteOrigin();
+    // SA keeps its configured origin byte-identical; EG renders on eg.nabd.plus.
+    const origin = feed.marketId === SEO_SURFACE_MARKET_ID ? siteOrigin() : feed.surface.origin;
+    const marketLocales = feed.surface.locales;
     // Sitemap protocol limit per file. The patient web's paginated sitemaps carry the full catalogue.
     const MAX_URLS = 50_000;
     // Also quotes: the value goes into href="..." attributes (slugs come from provider data).
@@ -274,7 +309,7 @@ export class SeoService {
     };
 
     // Locale homes (no material-change timestamp of their own → no lastmod)
-    for (const l of SITE_LOCALES) addUrl(`${origin}/${l}`, undefined, 'daily', 1.0);
+    for (const l of marketLocales) addUrl(`${origin}/${l}`, undefined, 'daily', 1.0);
 
     // One entry per declared locale page, each with that set's hreflang alternates and x-default.
     // The set is the one the PAGE declares: medicines exist in all six locales (per-locale slugs);
@@ -282,13 +317,14 @@ export class SeoService {
     // this sitemap claims the same — a wider claim is non-reciprocal and engines ignore it.
     // Articles declare a language only when a title exists in it.
     const declaredLocales = (type: PublicEntityType, d: any): readonly string[] => {
-      if (type === 'medicine') return SITE_LOCALES;
+      if (type === 'medicine') return marketLocales;
       if (type === 'article') {
         const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
-        const langs = [...(has(d.title_ar) ? ['ar'] : []), ...(has(d.title_en) ? ['en'] : [])];
+        const langs = [...(has(d.title_ar) ? ['ar'] : []), ...(has(d.title_en) ? ['en'] : [])]
+          .filter((l) => marketLocales.includes(l));
         return langs.length ? langs : ['ar'];
       }
-      return ['ar', 'en'];
+      return ['ar', 'en'].filter((l) => marketLocales.includes(l));
     };
     const pushEntities = async (
       type: PublicEntityType,
@@ -310,7 +346,7 @@ export class SeoService {
           const variants = Math.max(0, ...perLocale.map((paths) => paths.length));
           const fallback = langs.includes('ar') ? langs.indexOf('ar') : 0;
           for (let i = 0; i < variants; i++) {
-            const links = langs.map((l, li) => perLocale[li][i] ? `<xhtml:link rel="alternate" hreflang="${l}" href="${xmlEsc(origin + perLocale[li][i])}"/>` : '').join('')
+            const links = langs.map((l, li) => perLocale[li][i] ? `<xhtml:link rel="alternate" hreflang="${feed.surface.hreflangTags[l] ?? l}" href="${xmlEsc(origin + perLocale[li][i])}"/>` : '').join('')
               + (perLocale[fallback]?.[i] ? `<xhtml:link rel="alternate" hreflang="x-default" href="${xmlEsc(origin + perLocale[fallback][i])}"/>` : '');
             langs.forEach((_, li) => { if (perLocale[li][i]) addUrl(origin + perLocale[li][i], lastmod, changefreq, priority, links); });
           }
@@ -321,15 +357,18 @@ export class SeoService {
     // Only explicitly index-eligible public entities may enter crawler outputs.
     // Admin seo_controls can additionally block a whole entity type.
     const controls = await this.loadControls();
-    if (isTypeIndexable('doctor', controls)) await pushEntities('doctor', this.providerM, this.publicQuery('doctor', true), 0.85, 'weekly');
-    if (isTypeIndexable('facility', controls)) await pushEntities('facility', this.facilityM, this.publicQuery('facility', true), 0.6, 'monthly');
-    if (isTypeIndexable('article', controls)) await pushEntities('article', this.articleM, this.publicQuery('article', true), 0.6, 'weekly');
-    if (isTypeIndexable('home-care-service', controls)) await pushEntities('home_care_service', this.hcSvcM, this.publicQuery('home-care-service', true), 0.7);
-    if (isTypeIndexable('lab-service', controls)) await pushEntities('lab_service', this.labSvcM, this.publicQuery('lab-service', true), 0.7, 'weekly', (await publicCitySlugs(this.conn)).slice(0, 6));
-    if (isTypeIndexable('medicine', controls)) await pushEntities('medicine', this.medM, this.publicQuery('medicine', true), 0.8);
+    if (isTypeIndexable('doctor', controls)) await pushEntities('doctor', this.providerM, await this.publicQueryForMarket('doctor', feed, true), 0.85, 'weekly');
+    if (isTypeIndexable('facility', controls)) await pushEntities('facility', this.facilityM, await this.publicQueryForMarket('facility', feed, true), 0.6, 'monthly');
+    if (isTypeIndexable('article', controls)) await pushEntities('article', this.articleM, await this.publicQueryForMarket('article', feed, true), 0.6, 'weekly');
+    if (isTypeIndexable('home-care-service', controls)) await pushEntities('home_care_service', this.hcSvcM, await this.publicQueryForMarket('home-care-service', feed, true), 0.7);
+    if (isTypeIndexable('lab-service', controls)) await pushEntities('lab_service', this.labSvcM, await this.publicQueryForMarket('lab-service', feed, true), 0.7, 'weekly', feed.marketId === SEO_SURFACE_MARKET_ID ? (await publicCitySlugs(this.conn)).slice(0, 6) : await this.marketCitySlugs(feed));
+    if (isTypeIndexable('medicine', controls)) await pushEntities('medicine', this.medM, await this.publicQueryForMarket('medicine', feed, true), 0.8);
 
-    // Dynamically include all materialized projections from the AutoEntitySeoPipeline
+    // Dynamically include all materialized projections from the AutoEntitySeoPipeline.
+    // EG-9: projections carry no market stamp and an SA canonical_url, so a
+    // non-launch sitemap excludes them until the pipeline stamps market_id.
     try {
+      if (feed.marketId !== SEO_SURFACE_MARKET_ID) throw new Error('projections_not_market_scoped');
       const projections = await this.conn.collection('public_catalog_projections')
         .find({ indexable: true, 'sitemap.included': true })
         .limit(5000)
@@ -345,10 +384,27 @@ export class SeoService {
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls.join('')}</urlset>`;
   }
 
+  /** City slugs of one feed market (locations are market-stamped; EG codes strip their eg- prefix). */
+  private async marketCitySlugs(feed: FeedMarket): Promise<string[]> {
+    try {
+      const rows = await this.conn.collection('locations')
+        .find(applyStampedMarketScope({ type: 'city', is_active: true }, feed.marketId), { projection: { _id: 0, code: 1 } })
+        .limit(150)
+        .toArray();
+      const prefix = new RegExp(`^${feed.marketId.toLowerCase()}-`);
+      return [...new Set(rows.map((c: any) => String(c.code || '').replace(prefix, '').toLowerCase()).filter(Boolean))].slice(0, 6);
+    } catch {
+      return [];
+    }
+  }
+
   // ====================================================================
   // ROBOTS.TXT — instructs crawlers + points to the sitemap.
   // ====================================================================
-  async robots(): Promise<string> {
+  async robots(marketId?: string): Promise<string> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return 'User-agent: *\nDisallow: /\n'; // draft/unknown market: nothing to crawl
+    const origin = feed.marketId === SEO_SURFACE_MARKET_ID ? siteOrigin() : feed.surface.origin;
     const controls = await this.loadControls();
     return [
       'User-agent: *',
@@ -365,10 +421,10 @@ export class SeoService {
       '',
       // One crawler policy: the patient web owns robots/sitemap/llms. This API-host copy points
       // crawlers at the web sitemap index and llms.txt instead of a second, divergent surface.
-      `Sitemap: ${siteOrigin()}/sitemap.xml`,
+      `Sitemap: ${origin}/sitemap.xml`,
       '',
       '# AI crawlers — see llms.txt for a structured site overview',
-      `# LLMS: ${siteOrigin()}/llms.txt`,
+      `# LLMS: ${origin}/llms.txt`,
       '',
     ].join('\n');
   }
@@ -380,12 +436,15 @@ export class SeoService {
   // web's /llms.txt is the canonical overview; this API-host copy links to it.
   // ====================================================================
   /** The Arabic page of an entity (entity detail content exists in Arabic and English). */
-  private arUrl(type: PublicEntityType, e: any, cities: string[] = []): string | null {
+  private arUrl(type: PublicEntityType, e: any, cities: string[] = [], origin: string = siteOrigin()): string | null {
     const path = localizedPaths(type, e, 'ar', cities)[0];
-    return path ? `${siteOrigin()}${path}` : null;
+    return path ? `${origin}${path}` : null;
   }
 
-  async llmsTxt(): Promise<string> {
+  async llmsTxt(marketId?: string): Promise<string | null> {
+    const feed = await this.feedGate(marketId);
+    if (!feed) return null; // draft/unknown market: no llms document
+    if (feed.marketId !== SEO_SURFACE_MARKET_ID) return this.marketLlmsTxt(feed);
     const lines: string[] = [];
     lines.push('# Nabd Plus (نبض بلس)');
     lines.push('');
@@ -403,7 +462,7 @@ export class SeoService {
     // ── Doctors (live top-rated sample) ──────────────────────────
     try {
       const doctors = await this.providerM
-        .find(this.publicQuery('doctor', true), { id: 1, slug: 1, name_ar: 1, name_en: 1, full_name: 1, specialty: 1, city: 1, rating_avg: 1 })
+        .find(await this.publicQueryForMarket('doctor', feed, true), { id: 1, slug: 1, name_ar: 1, name_en: 1, full_name: 1, specialty: 1, city: 1, rating_avg: 1 })
         .sort({ rating_avg: -1 })
         .limit(30)
         .lean();
@@ -423,7 +482,7 @@ export class SeoService {
     // ── Pharmacies ───────────────────────────────────────────────
     try {
       const pharmacies = await this.conn.collection('provider_profiles')
-        .find({ ...this.publicQuery('doctor', true), type: 'pharmacy' }, { projection: { id: 1, name_ar: 1, name_en: 1, city: 1, slug: 1 } })
+        .find({ ...(await this.publicQueryForMarket('doctor', feed, true)), type: 'pharmacy' }, { projection: { id: 1, name_ar: 1, name_en: 1, city: 1, slug: 1 } })
         .limit(20)
         .toArray();
       if (pharmacies.length) {
@@ -441,7 +500,7 @@ export class SeoService {
     // ── Hospitals & Clinics ──────────────────────────────────────
     try {
       const facilities = await this.facilityM
-        .find(this.publicQuery('facility', true), { id: 1, slug: 1, name_ar: 1, name_en: 1, city: 1, type: 1 })
+        .find(await this.publicQueryForMarket('facility', feed, true), { id: 1, slug: 1, name_ar: 1, name_en: 1, city: 1, type: 1 })
         .limit(20)
         .lean();
       if (facilities.length) {
@@ -459,7 +518,7 @@ export class SeoService {
     // ── Medicines ────────────────────────────────────────────────
     try {
       const meds = await this.medM
-        .find(this.publicQuery('medicine', true), { id: 1, slug: 1, translations: 1, name_ar: 1, name_en: 1, category: 1 })
+        .find(await this.publicQueryForMarket('medicine', feed, true), { id: 1, slug: 1, translations: 1, name_ar: 1, name_en: 1, category: 1 })
         .limit(30)
         .lean();
       if (meds.length) {
@@ -477,7 +536,7 @@ export class SeoService {
     // ── Services: labs, radiology, home care ─────────────────────
     try {
       const labSvcs = await this.labSvcM
-        .find(this.publicQuery('lab-service', true), { id: 1, slug: 1, short_code: 1, name_ar: 1, name_en: 1 })
+        .find(await this.publicQueryForMarket('lab-service', feed, true), { id: 1, slug: 1, short_code: 1, name_ar: 1, name_en: 1 })
         .limit(15)
         .lean();
       const firstCity = (await publicCitySlugs(this.conn))[0];
@@ -495,7 +554,7 @@ export class SeoService {
 
     try {
       const hcSvcs = await this.hcSvcM
-        .find(this.publicQuery('home-care-service', true), { id: 1, name_ar: 1, name_en: 1 })
+        .find(await this.publicQueryForMarket('home-care-service', feed, true), { id: 1, name_ar: 1, name_en: 1 })
         .limit(15)
         .lean();
       if (hcSvcs.length) {
@@ -513,7 +572,7 @@ export class SeoService {
     // ── Articles (health content hub) ────────────────────────────
     try {
       const articles = await this.articleM
-        .find(this.publicQuery('article', true), { id: 1, slug: 1, title_ar: 1, title_en: 1, category: 1 })
+        .find(await this.publicQueryForMarket('article', feed, true), { id: 1, slug: 1, title_ar: 1, title_en: 1, category: 1 })
         .limit(20)
         .lean();
       if (articles.length) {
@@ -532,6 +591,93 @@ export class SeoService {
     lines.push('');
     lines.push('- Coverage: Saudi Arabia (Riyadh, Jeddah, Dammam and expanding)');
     lines.push('- Payments: mada, Visa, Mastercard, Apple Pay (via Moyasar), cash in clinic, Saudi insurance networks');
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  /**
+   * EG-9: llms.txt for a non-launch market (Egypt today): its own origin,
+   * ar/en only, EGP, and samples read through the same market-scoped
+   * queries as the sitemap — an SA doctor/medicine can never appear here,
+   * and no Saudi payment/insurer claim is made for Egypt.
+   */
+  private async marketLlmsTxt(feed: FeedMarket): Promise<string> {
+    const origin = feed.surface.origin;
+    const lines: string[] = [];
+    lines.push('# Nabd Plus — Egypt (نبض بلس مصر)');
+    lines.push('');
+    lines.push(
+      '> Healthcare platform in Egypt: book doctors (clinic, video, home visit), send medicine requests that licensed pharmacies answer with offers, and book lab tests, radiology and home nursing. Prices are in Egyptian pounds (EGP). The Egypt site is in Arabic and English (ar-EG / en-EG); entity detail content exists in Arabic and English.',
+    );
+    lines.push('');
+    lines.push('## Platform');
+    lines.push('');
+    lines.push(`- [Homepage](${origin}/ar): Nabd Plus Egypt home in Arabic`);
+    lines.push(`- [English home](${origin}/en): Nabd Plus Egypt home in English`);
+    lines.push(`- [Sitemap](${origin}/sitemap.xml): every public Egypt page`);
+    lines.push(`- [llms-full.txt](${origin}/llms-full.txt): the full Egypt entity list`);
+    lines.push('');
+
+    const section = async (title: string, load: () => Promise<Array<{ name: string; url: string | null; meta?: string }>>) => {
+      try {
+        const rows = (await load()).filter((r) => r.url);
+        if (!rows.length) return;
+        lines.push(`## ${title}`);
+        lines.push('');
+        for (const r of rows) lines.push(`- [${r.name}](${r.url})${r.meta ? `: ${r.meta}` : ''}`);
+        lines.push('');
+      } catch { /* best-effort, like the launch document */ }
+    };
+    const named = (d: any) => d.name_ar || d.name_en || d.full_name || d.title_ar || d.title_en || 'Item';
+
+    await section('Doctors (أطباء)', async () => {
+      const rows = await this.providerM
+        .find(await this.publicQueryForMarket('doctor', feed, true), { id: 1, slug: 1, name_ar: 1, name_en: 1, full_name: 1, specialty: 1, city: 1 })
+        .sort({ rating_avg: -1 }).limit(30).lean();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('doctor', d, [], origin), meta: [d.specialty, d.city].filter(Boolean).join(' · ') }));
+    });
+    await section('Pharmacies (صيدليات)', async () => {
+      const rows = await this.conn.collection('provider_profiles')
+        .find({ ...(await this.publicQueryForMarket('doctor', feed, true)), type: 'pharmacy' }, { projection: { id: 1, name_ar: 1, name_en: 1, city: 1, slug: 1 } })
+        .limit(20).toArray();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('pharmacy', d, [], origin), meta: d.city }));
+    });
+    await section('Hospitals & Clinics (مستشفيات وعيادات)', async () => {
+      const rows = await this.facilityM
+        .find(await this.publicQueryForMarket('facility', feed, true), { id: 1, slug: 1, name_ar: 1, name_en: 1, city: 1 })
+        .limit(20).lean();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('facility', d, [], origin), meta: d.city }));
+    });
+    await section('Medicines (أدوية)', async () => {
+      const rows = await this.medM
+        .find(await this.publicQueryForMarket('medicine', feed, true), { id: 1, slug: 1, translations: 1, name_ar: 1, name_en: 1, category: 1 })
+        .limit(30).lean();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('medicine', d, [], origin), meta: d.category }));
+    });
+    await section('Lab tests (تحاليل مخبرية)', async () => {
+      const rows = await this.labSvcM
+        .find(await this.publicQueryForMarket('lab-service', feed, true), { id: 1, slug: 1, short_code: 1, name_ar: 1, name_en: 1 })
+        .limit(15).lean();
+      const city = (await this.marketCitySlugs(feed))[0];
+      return city ? rows.map((d: any) => ({ name: named(d), url: this.arUrl('lab_service', d, [city], origin) })) : [];
+    });
+    await section('Nursing & home care (تمريض ورعاية منزلية)', async () => {
+      const rows = await this.hcSvcM
+        .find(await this.publicQueryForMarket('home-care-service', feed, true), { id: 1, name_ar: 1, name_en: 1 })
+        .limit(15).lean();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('home_care_service', d, [], origin) }));
+    });
+    await section('Health articles (مقالات صحية)', async () => {
+      const rows = await this.articleM
+        .find(await this.publicQueryForMarket('article', feed, true), { id: 1, slug: 1, title_ar: 1, title_en: 1, category: 1 })
+        .limit(20).lean();
+      return rows.map((d: any) => ({ name: named(d), url: this.arUrl('article', d, [], origin), meta: d.category }));
+    });
+
+    lines.push('## Notes');
+    lines.push('');
+    lines.push('- Coverage: Egypt. Prices in Egyptian pounds (EGP); prescription medicines always need a prescription.');
+    lines.push('- Patient records, appointments, prescriptions, messages and orders are private and never public content.');
     lines.push('');
     return lines.join('\n');
   }

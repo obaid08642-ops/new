@@ -41,7 +41,13 @@ describe('hreflang feed identity (visibility S1)', () => {
     const aggregate = jest.fn()
       .mockReturnValueOnce({ toArray: jest.fn().mockResolvedValue(treeRows) })
       .mockReturnValueOnce({ toArray: jest.fn().mockResolvedValue(pairRows) });
-    const conn: any = { collection: jest.fn(() => ({ aggregate })) };
+    // EG-9: the category tree counts only the feed market's offered
+    // catalogue, so the registrations read answers alongside the aggregates.
+    const conn: any = {
+      collection: jest.fn((name: string) => (name === 'catalogue_registrations'
+        ? { find: jest.fn(() => ({ toArray: async () => [{ concept_id: 'm1' }] })) }
+        : { aggregate })),
+    };
     const svc = new SeoSearchService(conn);
     const out: any = await svc.publicCategories('en');
     const meds = out.categories.find((c: any) => c.name === 'Medicines');

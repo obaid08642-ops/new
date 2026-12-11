@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isLocale } from "@/lib/i18n";
-import { pagedSitemapResponse, sitemapRoute } from "@/lib/sitemap";
+import { discoveryMarketForRequest, egFamilyClosedResponse, pagedSitemapResponse, sitemapRoute } from "@/lib/sitemap";
 import { isSitemapFamily, sitemapFamilyEntries } from "@/lib/sitemap-families";
 
 // Dynamic: the feeds are cached in the Next data cache instead (a build without the backend must not fail).
@@ -21,11 +21,15 @@ type Props = { params: Promise<{ family: string; locale: string; page: string }>
  * by-city entries) — any other locale answers 404, as labs do. The
  * static labs/nursing/products segments win over this dynamic one.
  */
-export async function GET(_req: Request, { params }: Props) {
+export async function GET(req: Request, { params }: Props) {
   const { family, locale, page } = await params;
   const pageNum = Number((page || "").replace(/\.xml$/, ""));
   if (!isSitemapFamily(family) || !isLocale(locale) || !Number.isInteger(pageNum) || pageNum < 1) {
     return new NextResponse("not_found", { status: 404 });
   }
-  return sitemapRoute(async () => pagedSitemapResponse(locale, await sitemapFamilyEntries(family), pageNum));
+  // EG-9: Egypt host gate + ar/en only; services/radiology not wired for EG.
+  const market = discoveryMarketForRequest(req);
+  if (typeof market !== "string") return market;
+  if (market === "EG" && (family === "services" || family === "radiology")) return egFamilyClosedResponse();
+  return sitemapRoute(async () => pagedSitemapResponse(locale, await sitemapFamilyEntries(family, market), pageNum, undefined, market));
 }
