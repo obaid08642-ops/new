@@ -11,7 +11,7 @@ describe('ProviderAdminService.approve leaves the bank account to its own review
     const account = { id: 'acc-1', status: ProviderAccountStatus.PENDING_ADMIN_APPROVAL, status_history: [], provider_type: 'lab', email: 'p@example.com', save: jest.fn(async function (this: any) { return this; }), toObject() { return { ...this }; } };
     const accounts = { findOne: jest.fn(async () => account), model: { db } };
     const profiles = { updateOne: jest.fn() };
-    const docs = { updateMany: jest.fn(async () => ({})) };
+    const docs = { updateMany: jest.fn(async () => ({})), find: jest.fn(async () => ['commercial_registration', 'facility_license', 'iban_letter'].map((doc_type) => ({ doc_type, review_status: 'pending' }))) };
     const banks = { updateMany: jest.fn(), updateOne: jest.fn(), findOne: jest.fn() };
     const svc = new ProviderAdminService(accounts as any, profiles as any, docs as any, banks as any, { create: jest.fn() } as any,
       { processEntity: jest.fn(async () => ({})) } as any, { emit: jest.fn() } as any, { decideFor: jest.fn(), store: jest.fn() } as any, { refresh: jest.fn(async () => ({})) } as any);

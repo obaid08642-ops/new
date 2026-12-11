@@ -26,6 +26,11 @@ export class InstantRequestDto {
   @IsOptional()
   @IsString()
   family_member_id?: string;
+
+  /** Owner 2026-12-11 ("استشر الآن"): the doctor the patient chose from GET /consultations/instant/available. Only that doctor is notified; absent = legacy broadcast to the online doctors of the specialty. */
+  @IsOptional()
+  @IsString()
+  doctor_id?: string;
 }
 
 export class InstantAvailabilityDto {

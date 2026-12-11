@@ -24,8 +24,12 @@ import { isStorageItemKey, type StorageItemKey } from './serverText';
  */
 
 const TABS = ['privacy', 'data', 'delete'] as const;
-const PRIVACY_KEYS = ['location', 'analytics', 'shareData', 'marketing', 'thirdParty'] as const;
-const PRIVACY_DEFAULTS: Record<string, boolean> = { location: true, analytics: true, shareData: false, marketing: false, thirdParty: false };
+// Owner decision 2026-12-11: marketing consent is the only privacy switch — it is
+// enforced server-side (PROMO push/email are opt-in). Location consent is the OS
+// permission asked at use time; the former analytics/shareData/thirdParty switches
+// enforced nothing and were removed rather than kept as recorded-only consent.
+const PRIVACY_KEYS = ['marketing'] as const;
+const PRIVACY_DEFAULTS: Record<string, boolean> = { marketing: false };
 
 interface FileHandle { exists: boolean; uri: string; delete(): void; create(): void; write(text: string): void }
 interface LegacyFileSystem { File: new (directory: unknown, name: string) => FileHandle; Paths: { cache: unknown } }

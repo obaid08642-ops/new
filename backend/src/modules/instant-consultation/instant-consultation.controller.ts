@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { CurrentUser, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { InstantAvailabilityDto, InstantFallbackDto, InstantRequestDto } from './instant-consultation.dto';
@@ -18,12 +18,13 @@ export class DoctorInstantConsultationController {
   @Post('instant-requests/:id/decline') @HttpCode(200) decline(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.decline(u, id); }
 }
 
-// Patient side: broadcast, read, cancel.
+// Patient side: available-now list (choose a doctor), create, read, cancel.
 @Controller('consultations/instant')
 @Roles(UserRole.PATIENT)
 export class PatientInstantConsultationController {
   constructor(private readonly svc: InstantConsultationService) {}
 
+  @Get('available') available(@Query('specialty') specialty?: string, @Query('mode') mode?: string) { return this.svc.availableNow(specialty, mode); }
   @Post() create(@CurrentUser() u: any, @Body() body: InstantRequestDto) { return this.svc.create(u, body); }
   @Get(':id') get(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.get(u, id); }
   @Post(':id/cancel') @HttpCode(200) cancel(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.cancel(u, id); }

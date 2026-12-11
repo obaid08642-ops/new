@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockText, instantErrorKey, instantOpen, parseInstant } from "./instant";
+import { clockText, instantErrorKey, instantOpen, parseAvailableDoctors, parseInstant } from "./instant";
 import { parseResultValues } from "../ordering/results";
 
 describe("parseInstant", () => {
@@ -25,6 +25,22 @@ describe("parseInstant", () => {
   });
 });
 
+describe("parseAvailableDoctors", () => {
+  it("reads the available-now list and drops unavailable/malformed rows", () => {
+    const list = parseAvailableDoctors({ doctors: [
+      { doctor_id: "d1", name_ar: "د. أ", name_en: "Dr A", specialty: "cardiology", price: 200, currency: "SAR", rating_avg: 4.8, available: true },
+      { doctor_id: "d2", available: false },
+      { name_ar: "no id", available: true },
+    ] });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ doctorId: "d1", price: 200, currency: "SAR", ratingAvg: 4.8 });
+  });
+  it("honest empty list on a malformed answer", () => {
+    expect(parseAvailableDoctors(null)).toEqual([]);
+    expect(parseAvailableDoctors({ doctors: "x" })).toEqual([]);
+  });
+});
+
 describe("helpers", () => {
   it("maps stable codes", () => {
     expect(instantErrorKey("instant_no_online_doctors")).toBe("errNoDoctors");
@@ -32,6 +48,8 @@ describe("helpers", () => {
     expect(instantErrorKey("instant_fallback_unavailable")).toBe("errFallbackGone");
     expect(instantErrorKey("instant_fallback_already_chosen")).toBe("errAccepted");
     expect(instantErrorKey("instant_fallback_not_offered")).toBe("errGeneric");
+    expect(instantErrorKey("instant_doctor_unavailable")).toBe("errDoctorGone");
+    expect(instantErrorKey("telehealth_consent_required")).toBe("errConsent");
     expect(instantErrorKey("zzz")).toBe("errGeneric");
   });
   it("formats the clock", () => {

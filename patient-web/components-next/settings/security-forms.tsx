@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components-next/ui-generated/components/Button";
-import { Toggle } from "@/components-next/ui-generated/components/Controls";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password-rule";
 import forms from "@/components-next/consult/consult.module.css";
 import styles from "./settings.module.css";
@@ -71,27 +70,4 @@ export function ChangePasswordForm() {
       <Button type="submit" label={t("savePassword")} variant="primary" fullWidth loading={busy} />
     </form>
   );
-}
-
-/** The two-factor switch (PATCH /users/me/security-settings); a failed save puts it back and says so. */
-export function TwoFactorToggle({ initial }: { initial: boolean }) {
-  const t = useTranslations("SettingsWeb");
-  const [value, setValue] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function save(next: boolean) {
-    if (busy) return;
-    setBusy(true); setFailed(false); setValue(next);
-    try {
-      const response = await fetch("/api/settings/security", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ two_factor: next }) });
-      if (!response.ok) throw new Error("save_failed");
-    } catch { setValue(!next); setFailed(true); }
-    finally { setBusy(false); }
-  }
-
-  return <>
-    <Toggle label={t("twoFactor")} value={value} loading={busy} onChange={(next) => void save(next)} />
-    {failed ? <p className={styles.error} role="alert">{t("saveFailed")}</p> : null}
-  </>;
 }

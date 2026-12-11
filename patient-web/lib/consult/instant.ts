@@ -1,7 +1,8 @@
 /**
- * Ord11 (instant consultation, M8): the pure part. Parsers of the three patient answers of the instant-consultation broadcast
- * (POST /consultations/instant, GET /consultations/instant/:id, POST .../cancel) and the stable error codes. Every number
- * (seconds left, doctors notified, payment status) is the server's; nothing is estimated here.
+ * Ord11 (instant consultation, M8): the pure part. Parsers of the patient answers of the instant consultation
+ * (GET /consultations/instant/available, POST /consultations/instant, GET .../:id, POST .../cancel) and the stable
+ * error codes. Owner 2026-12-11 ("استشر الآن"): the available-now list is the server's — only licensed/approved,
+ * online doctors of the patient's market; the patient chooses one, nothing is auto-assigned or estimated here.
  */
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
@@ -14,6 +15,7 @@ export type FallbackOption = "earliest_slot" | "refund";
 export type Instant = {
   id: string; status: InstantStatus; specialty: string | null; mode: InstantMode | null; secondsLeft: number; expiresAt: string | null;
   doctorsNotified: number | null; paymentStatus: string; acceptedBy: string | null; appointmentId: string | null;
+  chosenDoctorId: string | null;
   fallback: { options: FallbackOption[]; earliestSlot: { doctorId: string | null; startsAt: string } | null } | null;
 };
 
@@ -36,11 +38,35 @@ export function parseInstant(payload: unknown): Instant | null {
     id, status, specialty: text(r.specialty), mode: r.mode === "video" || r.mode === "audio" ? r.mode : null,
     secondsLeft: Math.max(0, num(r.seconds_left) ?? 0), expiresAt: text(r.expires_at), doctorsNotified: num(r.doctors_notified),
     paymentStatus: text(r.payment_status) ?? "not_charged", acceptedBy: text(r.accepted_by), appointmentId: text(r.appointment_id),
+    chosenDoctorId: text(r.chosen_doctor_id),
     fallback: fb ? { options: (Array.isArray(fb.options) ? fb.options : []).filter((o): o is FallbackOption => OPTIONS.includes(o as FallbackOption)), earliestSlot: parseEarliestSlot(fb.earliest_slot) } : null,
   };
 }
 
 export const instantOpen = (i: Pick<Instant, "status">): boolean => i.status === "broadcasting";
+
+/** One doctor available right now, as GET /consultations/instant/available sends it. */
+export type AvailableDoctor = {
+  doctorId: string; nameAr: string | null; nameEn: string | null; specialty: string | null;
+  degree: string | null; yearsExperience: number | null; ratingAvg: number | null; ratingCount: number | null;
+  price: number | null; currency: string | null;
+};
+
+/** Parse the available-now answer; a malformed answer is an honest empty list, never invented doctors. */
+export function parseAvailableDoctors(payload: unknown): AvailableDoctor[] {
+  const r = obj(payload);
+  const rows = r && Array.isArray(r.doctors) ? r.doctors : [];
+  return rows.flatMap((row) => {
+    const d = obj(row);
+    const doctorId = d && text(d.doctor_id);
+    if (!d || !doctorId || d.available !== true) return [];
+    return [{
+      doctorId, nameAr: text(d.name_ar), nameEn: text(d.name_en), specialty: text(d.specialty),
+      degree: text(d.degree), yearsExperience: num(d.years_experience), ratingAvg: num(d.rating_avg),
+      ratingCount: num(d.rating_count), price: num(d.price), currency: text(d.currency),
+    }];
+  });
+}
 
 /** Stable backend codes to message keys of the InstantConsult namespace; anything else is the generic error. */
 const ERRORS: Record<string, string> = {
@@ -48,6 +74,8 @@ const ERRORS: Record<string, string> = {
   instant_mode_invalid: "errMode",
   instant_request_open: "errOpen",
   instant_no_online_doctors: "errNoDoctors",
+  instant_doctor_unavailable: "errDoctorGone",
+  telehealth_consent_required: "errConsent",
   instant_already_accepted: "errAccepted",
   instant_fallback_already_chosen: "errAccepted",
   instant_fallback_unavailable: "errFallbackGone",

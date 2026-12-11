@@ -62,6 +62,7 @@ export default async function FacilityCanonicalPage({ params }: Props) {
   if (!data?.entity) notFound();
   const t = await getTranslations("PublicLanding");
   const seo = await getTranslations("SeoAnswer");
+  const consultT = await getTranslations("ConsultWeb");
   const fac = data.entity;
   const departments = data.relationships?.departments ?? [];
   const insurance = fac.accepted_insurance ?? [];
@@ -150,6 +151,7 @@ export default async function FacilityCanonicalPage({ params }: Props) {
       {insurance.length ? (
         <LandingSection id="insurance" title={t("facility.insurance")}>
           <ChipSet label={t("facility.insurance")} items={insurance} tone={SERVICE_ICONS.insurance.tone} />
+          <p>{consultT("insuranceDisplayOnly")}</p>
         </LandingSection>
       ) : null}
 

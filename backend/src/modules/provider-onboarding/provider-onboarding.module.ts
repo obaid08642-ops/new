@@ -29,6 +29,7 @@ import { licenceTypesFor } from '../markets/licences/licence-types';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { insuranceDisplayFilter, insuranceDisplayOf } from '../../common/insurance-display';
 /**
  * Unified Provider Onboarding Wizard.
  * 3 sequential steps to register/upgrade any provider type:
@@ -631,12 +632,25 @@ export class ProviderOnboardingService {
    * UNIFIED SEARCH: query providers by service intent, not by name.
    * Searches across providers + their catalog services + capability blocks.
    */
-  async unifiedSearch(q: { service?: string; type?: ProviderType; city?: string; home_visit?: boolean; insurance?: string }) {
-    const filter: any = { status: ProviderStatus.ACTIVE };
+  async unifiedSearch(q: { service?: string; type?: ProviderType; city?: string; home_visit?: boolean; insurance?: string; insurance_class?: string }) {
+    // Owner model 2026-12-11 (platform-only): a provider is shown to
+    // patients only after admin licence review — active alone was never
+    // enough (an unreviewed or lapsed profile with status active leaked
+    // into this public search). Same public gate as care discovery.
+    const filter: any = {
+      status: ProviderStatus.ACTIVE,
+      public_eligibility: true,
+      medical_review_status: 'approved',
+      license_verified: true,
+      license_expiry_date: { $not: { $lte: new Date() } },
+    };
     if (q.type) filter.type = q.type;
     if (q.city) filter.city = q.city;
     if (q.home_visit === true) filter.home_visit_supported = true;
-    if (q.insurance) filter.accepted_insurance = q.insurance;
+    // Insurance is display-only: match the insurers/plan families the
+    // provider says they contract with; never an eligibility promise.
+    const insuranceFilter = insuranceDisplayFilter(q.insurance, q.insurance_class);
+    if (insuranceFilter) filter.$and = [insuranceFilter];
     if (q.service) {
       const re = new RegExp(escapeRegex(String(q.service)), 'i');
       filter.$or = [
@@ -655,6 +669,7 @@ export class ProviderOnboardingService {
     const list = await this.providerModel.find(filter, PROVIDER_PUBLIC_PROJECTION).sort({ rating: -1 }).limit(80).lean();
     return list.map((p: any) => ({
       ...p,
+      insurance_display: insuranceDisplayOf(p),
       matched_capabilities: this.summarizeCaps(p, q.service),
     }));
   }
@@ -752,6 +767,7 @@ export class UnifiedSearchController {
       city: q.city,
       home_visit: q.home_visit === 'true' || q.home_visit === '1',
       insurance: q.insurance,
+      insurance_class: q.insurance_class,
     });
   }
 }

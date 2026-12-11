@@ -69,7 +69,7 @@ export const PHARMACY_MENU: MenuSection[] = [
       { icon: 'users', route: 'crm', ar: 'العملاء', en: 'Customers' },
       { icon: 'star', route: 'reputation', ar: 'السمعة', en: 'Reputation' },
       { icon: 'link', route: 'affiliate', ar: 'برنامج الإحالة', en: 'Affiliate' },
-      { icon: 'payments', route: 'subscriptions_ads', ar: 'الاشتراكات والإعلانات', en: 'Subscriptions & ads' },
+      { icon: 'payments', route: 'subscriptions_ads', ar: 'الإعلانات والترويج', en: 'Ads & promotion' },
       { icon: 'globe', route: 'web_config', ar: 'صفحة الصيدلية على الويب', en: 'Web profile' },
       { icon: 'image', route: 'media_config', ar: 'الصور والوسائط', en: 'Media' },
       { icon: 'bookOpen', route: 'drug_index', ar: 'فهرس الأدوية', en: 'Drug index' },

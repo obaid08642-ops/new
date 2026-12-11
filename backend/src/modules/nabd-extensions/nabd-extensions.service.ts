@@ -1,4 +1,3 @@
-import { postWalletEntry, WalletInsufficientError } from '../../common/wallet-ledger';
 import { stampMarketFields } from '../markets/market-scope';
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, Inject } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
@@ -136,25 +135,14 @@ export class NabdExtensionsService {
     });
   }
 
-  async processWalletTransaction(opts: {
-    ownerId: string;
-    ownerType: 'patient' | 'provider';
-    amount: number;
-    type: 'credit' | 'debit';
-    referenceType: 'booking' | 'refund' | 'referral';
-    referenceId: string;
-    description: string;
-  }) {
-    // Through the wallet ledger (common/wallet-ledger.ts): one keyed row per wallet, direction and business event, then the balance is
-    // set from the ledger sum. It used to read the balance, add to it and save, which two requests at once could overwrite.
-    try {
-      const out = await postWalletEntry(this.conn, opts, { createWalletIfMissing: true });
-      return { credited: out.credited, balance: out.balance };
-    } catch (e) {
-      if (e instanceof WalletInsufficientError) throw new BadRequestException('Insufficient wallet balance');
-      throw e;
-    }
-  }
+  // Wallet: POINTS ONLY (owner 2026-12-11, legal/security). There is no patient
+  // money wallet: no balance to top up, spend or withdraw — rewards are loyalty
+  // points (modules/loyalty, modules/referral). The dead processWalletTransaction
+  // money-credit path (no caller since the referral duplicate was removed) is
+  // deleted so it cannot be revived by accident. Provider earnings/payouts are a
+  // separate ledger (provider-ops/finance-suite), untouched by this rule. The one
+  // surviving patient-wallet write is orders' refund of a legacy wallet_applied
+  // amount back to its owner — returning the patient's own money, not a wallet product.
 
   // Referral: REMOVED (BACKEND-2 referral duplicate). generateReferralCode/claimReferral
   // instantly credited 50 SAR of wallet cash to both parties at claim time, outside every

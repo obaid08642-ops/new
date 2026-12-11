@@ -192,6 +192,7 @@ export default async function DoctorCanonicalPage({ params }: Props) {
       {insurers.length > 0 ? (
         <SectionCard id="doctor-insurance" title={c("acceptedInsurance")}>
           <div className={styles.chips}>{insurers.map((ins) => <span key={ins} className={styles.tag}>{ins}</span>)}</div>
+          <p className={styles.body}>{c("insuranceDisplayOnly")}</p>
         </SectionCard>
       ) : null}
       <ClinicGallery id="clinic-photos-title" title={doctorsT("clinicPhotosTitle")} photos={profile?.clinicPhotos} openLabel={(n) => doctorsT("clinicPhotoOpen", { n })} altLabel={(n) => doctorsT("clinicPhotoAlt", { n })} />
