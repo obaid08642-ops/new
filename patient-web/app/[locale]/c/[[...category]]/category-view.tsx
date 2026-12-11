@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -145,6 +146,7 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
 }
 
 export async function CategoryView({ params, searchParams }: Props) {
+  const currency = (await getSharedMarketConfig()).currency.code;
   const { locale, category } = await params;
   if (!isLocale(locale)) notFound();
   const typedLocale = locale as Locale;
@@ -256,6 +258,7 @@ export async function CategoryView({ params, searchParams }: Props) {
     content = (
       <>
         <ProductGrid
+          currency={currency}
           locale={locale}
           priorityCount={2}
           items={items.map((it) => ({

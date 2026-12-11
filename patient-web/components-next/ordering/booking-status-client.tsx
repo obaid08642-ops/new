@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +28,7 @@ const when = (locale: string, iso: string) => new Intl.DateTimeFormat(locale, { 
  * /approval, /visit, /reminders, /results); the screen adds nothing up and estimates nothing (insurance and payment: server numbers only).
  */
 export function BookingStatusClient({ locale, booking, approval, visit, reminders, resultsReady, results, names }: Props) {
+  const currency = useMarketCurrency();
   const t = useTranslations("OrderingFlow");
   const router = useRouter();
   const [now, setNow] = useState<number | null>(null);
@@ -103,7 +105,7 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
       <section className={styles.card} aria-label={t("trackTitle")}>
         <div className={styles.cardHead}>
           <h2 className={styles.title}>{modeLabel}</h2>
-          {booking.total !== null ? <span className={styles.priceBig}><bdi>{moneyText(locale, booking.total)}</bdi></span> : null}
+          {booking.total !== null ? <span className={styles.priceBig}><bdi>{moneyText(locale, booking.total, currency)}</bdi></span> : null}
         </div>
         <p className={styles.sub} role="status" aria-live="polite">{t(`track${statusKey(booking)}`)}</p>
         {payKey ? <p className={styles.sub}>{t("trackPayLine", { status: t(`track${payKey}`) })}</p> : null}
@@ -131,7 +133,7 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
       {approval && approval.status === "pending" && !cancelled ? (
         <section className={styles.card} aria-label={t("waitATitle")}>
           <h2 className={styles.title}>{t("waitATitle")}</h2>
-          {approval.estimatedShareTotal !== null ? <div className={styles.line}><span>{t("waitEstimate")}</span><bdi>{moneyText(locale, approval.estimatedShareTotal)}</bdi></div> : null}
+          {approval.estimatedShareTotal !== null ? <div className={styles.line}><span>{t("waitEstimate")}</span><bdi>{moneyText(locale, approval.estimatedShareTotal, currency)}</bdi></div> : null}
           <p className={styles.sub}>{t("waitAEnd")}</p>
           {booking.mode === "home" ? <p className={styles.sub}>{t("waitAHome")}</p> : null}
         </section>
@@ -148,8 +150,8 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
                   <span className={styles.itemName}>{itemName(i.catalogId, n + 1)}</span>
                   <span className={styles.shares}>
                     <span>{i.decision === "approved" ? t("partDApproved") : i.decision === "rejected" ? t("partDRejected") : t("partDNot")}</span>
-                    {i.insurerShare !== null ? <span>{t("partColIns")}: <bdi>{moneyText(locale, i.insurerShare)}</bdi></span> : null}
-                    {i.patientShare !== null ? <span>{t("partColYou")}: <bdi>{moneyText(locale, i.patientShare)}</bdi></span> : null}
+                    {i.insurerShare !== null ? <span>{t("partColIns")}: <bdi>{moneyText(locale, i.insurerShare, currency)}</bdi></span> : null}
+                    {i.patientShare !== null ? <span>{t("partColYou")}: <bdi>{moneyText(locale, i.patientShare, currency)}</bdi></span> : null}
                   </span>
                 </span>
               </li>
@@ -157,11 +159,11 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
             {approval.homeFee ? (
               <li>
                 <span className={styles.itemText}><span className={styles.itemName}>{t("partFee")}</span></span>
-                <span className={styles.price}>{approval.homeFee.covered ? t("partFeeCovered") : <bdi>{moneyText(locale, approval.homeFee.amount)}</bdi>}</span>
+                <span className={styles.price}>{approval.homeFee.covered ? t("partFeeCovered") : <bdi>{moneyText(locale, approval.homeFee.amount, currency)}</bdi>}</span>
               </li>
             ) : null}
           </ul>
-          {approval.patientShareTotal !== null ? <div className={styles.lineTotal}><span>{t("partFinalShare")}</span><bdi>{moneyText(locale, approval.patientShareTotal)}</bdi></div> : null}
+          {approval.patientShareTotal !== null ? <div className={styles.lineTotal}><span>{t("partFinalShare")}</span><bdi>{moneyText(locale, approval.patientShareTotal, currency)}</bdi></div> : null}
           {approval.expiresBeforeVisit ? (
             <div className={styles.warnBox} role="note">
               <p className={styles.sub}>{t("waitAWarn")}</p>
@@ -175,7 +177,7 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
                 <button key={c} type="button" className={`${styles.linkBtn} ${styles.optionBtn}`} aria-pressed={picked === c} disabled={phase === "choosing"} onClick={() => { setPicked(c); setConfirmCancel(false); setErrorKey(null); }}>
                   <strong>{c === "pay_difference" ? t("partO1") : c === "covered_only" ? t("partO2") : t("partO3")}</strong>
                   <span className={styles.sub}>
-                    {c === "pay_difference" ? (approval.patientShareTotal !== null ? t("partO1Sub", { amount: moneyText(locale, approval.patientShareTotal) }) : "") : c === "covered_only" ? t("partO2Sub") : t("partO3Sub")}
+                    {c === "pay_difference" ? (approval.patientShareTotal !== null ? t("partO1Sub", { amount: moneyText(locale, approval.patientShareTotal, currency) }) : "") : c === "covered_only" ? t("partO2Sub") : t("partO3Sub")}
                   </span>
                 </button>
               ))}
@@ -199,7 +201,7 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
           {done ? (
             <div className={styles.note} role="status">
               <strong>{t("partDoneTitle")}</strong>
-              <p className={styles.sub}>{done.choice === "cancel_free" ? t("partDoneCancel") : done.share !== null ? t("partDoneBody", { amount: moneyText(locale, done.share) }) : ""}</p>
+              <p className={styles.sub}>{done.choice === "cancel_free" ? t("partDoneCancel") : done.share !== null ? t("partDoneBody", { amount: moneyText(locale, done.share, currency) }) : ""}</p>
             </div>
           ) : null}
         </section>
@@ -217,7 +219,7 @@ export function BookingStatusClient({ locale, booking, approval, visit, reminder
           {booking.alternative ? (
             <div className={styles.note}>
               <strong>{t("waitEAlt")}</strong>
-              <p className={styles.sub}>{t("waitEAltLine", { price: moneyText(locale, booking.alternative.total), when: when(locale, booking.alternative.earliestAt) })}</p>
+              <p className={styles.sub}>{t("waitEAltLine", { price: moneyText(locale, booking.alternative.total, currency), when: when(locale, booking.alternative.earliestAt) })}</p>
             </div>
           ) : null}
           <Link href={`/${locale}/labs`} className={`${styles.linkBtn} ${styles.cta}`}>{t("waitEOther")}</Link>

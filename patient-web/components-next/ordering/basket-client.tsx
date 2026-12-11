@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { EmptyState } from "@/components-next/ui-generated/components/Feedback";
@@ -19,6 +20,7 @@ type Props = { locale: string; kind: ServiceKind; place: OrderMode; pay: Payer; 
 
 /** Ord04: the basket with the automatic split. The lines are local; prices, split, facility-only labels and alternatives are the quote's. */
 export function BasketClient({ locale, kind, place, pay, who, item, point, hubHref }: Props) {
+  const currency = useMarketCurrency();
   const t = useTranslations("OrderingFlow");
   const { lines, isSingle, remove } = useOrderLines(kind, item);
   const request = useMemo(
@@ -81,13 +83,13 @@ export function BasketClient({ locale, kind, place, pay, who, item, point, hubHr
                       </>
                     ) : null}
                   </span>
-                  {line ? <span className={styles.price}><bdi>{moneyText(locale, line.price)}</bdi></span> : null}
+                  {line ? <span className={styles.price}><bdi>{moneyText(locale, line.price, currency)}</bdi></span> : null}
                   {isSingle ? null : <button type="button" className={`${styles.linkBtn} ${styles.removeBtn}`} aria-label={`${t("removeAria")}: ${name ?? ""}`} onClick={() => remove(kind, it.catalogId)}>{t("remove")}</button>}
                 </li>
               );
             })}
           </ul>
-          {g.fromPrice ? <p className={styles.sub}>{t("fromLine", { p: moneyText(locale, g.fromPrice.total), m: g.fromPrice.providersCount })}</p> : null}
+          {g.fromPrice ? <p className={styles.sub}>{t("fromLine", { p: moneyText(locale, g.fromPrice.total, currency), m: g.fromPrice.providersCount })}</p> : null}
           {g.empty ? (
             <div className={styles.note} role="status">
               <strong>{g.mode === "home" ? t("altTitle") : t("altTitleCentre")}</strong>
@@ -105,12 +107,12 @@ export function BasketClient({ locale, kind, place, pay, who, item, point, hubHr
       ))}
 
       <section className={styles.card} aria-label={t("summaryTitle")}>
-        <div className={styles.line}><span>{t("sumItems", { n: lines.length })}</span><bdi>{moneyText(locale, sum.itemsTotal)}</bdi></div>
+        <div className={styles.line}><span>{t("sumItems", { n: lines.length })}</span><bdi>{moneyText(locale, sum.itemsTotal, currency)}</bdi></div>
         {quote.groups.some((g) => g.mode === "home") ? (
-          <div className={styles.line}><span>{t("sumFee")}</span>{sum.homeFee > 0 ? <bdi>{moneyText(locale, sum.homeFee)}</bdi> : <span>{t("feeLater")}</span>}</div>
+          <div className={styles.line}><span>{t("sumFee")}</span>{sum.homeFee > 0 ? <bdi>{moneyText(locale, sum.homeFee, currency)}</bdi> : <span>{t("feeLater")}</span>}</div>
         ) : null}
-        {pay === "insurance" ? <div className={styles.line}><span>{t("sumIns")}</span><bdi>{moneyText(locale, sum.insuranceShare)}</bdi></div> : null}
-        <div className={styles.lineTotal}><span>{t("sumTotal")}</span><bdi>{moneyText(locale, sum.total)}</bdi></div>
+        {pay === "insurance" ? <div className={styles.line}><span>{t("sumIns")}</span><bdi>{moneyText(locale, sum.insuranceShare, currency)}</bdi></div> : null}
+        <div className={styles.lineTotal}><span>{t("sumTotal")}</span><bdi>{moneyText(locale, sum.total, currency)}</bdi></div>
         {!sum.complete ? <p className={styles.sub}>{t("sumPartial")}</p> : null}
         {pay === "insurance" ? <p className={styles.sub}>{t("covNote")}</p> : null}
         {pay === "insurance" ? <p className={styles.sub}>{t("cashNote")}</p> : null}

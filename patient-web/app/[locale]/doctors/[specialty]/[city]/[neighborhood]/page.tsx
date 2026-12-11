@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -68,6 +69,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: Props) {
+  const currency = (await getSharedMarketConfig()).currency.code;
   const { locale, specialty, city, neighborhood } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -110,6 +112,7 @@ export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: P
             {doctors.map((doc) => (
               <li key={doc.id}>
                 <DoctorListCard
+                  currency={currency}
                   locale={locale}
                   href={`/${locale}/doctor/${doc.slug || doc.id}`}
                   name={pickText(locale, doc.name_ar ?? undefined, doc.name_en ?? undefined) ?? ""}

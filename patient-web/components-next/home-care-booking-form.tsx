@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -87,6 +88,7 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
   /** What the server accepts for this service (GET /home-care/services/:id); the choice is built from it, never from constants. */
   bookingOptions?: BookingOptions;
 }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("NursingWeb");
   const oc = useTranslations("OrderContext");
   const router = useRouter();
@@ -296,14 +298,14 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
         {method === "insurance" ? null : choice ? (
           <QuoteLines locale={locale} state={quoteNow?.state ?? "loading"} value={quoteNow?.value ?? null} />
         ) : price !== undefined ? (
-          <p className={styles.body}>{t("visitPrice")}: <bdi>{formatPrice(locale, price).text}</bdi></p>
+          <p className={styles.body}>{t("visitPrice")}: <bdi>{formatPrice(locale, price, currency).text}</bdi></p>
         ) : (
           <p className={`${styles.body} ${styles.muted}`}>{t("priceAtBooking")}</p>
         )}
       </SectionCard>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       <RefundPolicyTick locale={locale} service="nursing" checked={refundAgreed} onChange={setRefundAgreed} />
-      <Button fullWidth size="lg" loading={saving} disabled={saving || !refundAgreed || !slot || (!addressId && !here) || noPolicy} label={saving ? t("formBooking") : method === "card" && choice && quoteNow?.value ? t("confirmWithAmount", { amount: formatPrice(locale, quoteNow.value.total).text }) : method === "card" && !choice && price !== undefined ? t("confirmWithAmount", { amount: formatPrice(locale, price).text }) : t("formConfirm")} onClick={() => void submit()} />
+      <Button fullWidth size="lg" loading={saving} disabled={saving || !refundAgreed || !slot || (!addressId && !here) || noPolicy} label={saving ? t("formBooking") : method === "card" && choice && quoteNow?.value ? t("confirmWithAmount", { amount: formatPrice(locale, quoteNow.value.total, currency).text }) : method === "card" && !choice && price !== undefined ? t("confirmWithAmount", { amount: formatPrice(locale, price, currency).text }) : t("formConfirm")} onClick={() => void submit()} />
     </>
   );
 }
@@ -313,15 +315,16 @@ const SHIFT_KEY = { day: "shiftDay", night: "shiftNight" } as const;
 const PERIOD_KEY = { day: "periodDay", days: "periodDays", week: "periodWeek", month: "periodMonth", open: "periodOpen" } as const;
 
 function QuoteLines({ locale, state, value }: { locale: string; state: "loading" | "ready" | "failed"; value: NursingQuote | null }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("NursingWeb");
   if (state === "loading") return <p className={`${styles.body} ${styles.muted}`} role="status">{t("quoteLoading")}</p>;
   if (state === "failed" || !value) return <p className={`${styles.body} ${styles.muted}`} role="status">{t("quoteFailed")}</p>;
   const number = new Intl.NumberFormat(locale);
   return (
     <dl className={styles.body} aria-live="polite">
-      <dt>{t("unitPrice")}</dt><dd><bdi>{formatPrice(locale, value.unitPrice).text}</bdi></dd>
+      <dt>{t("unitPrice")}</dt><dd><bdi>{formatPrice(locale, value.unitPrice, currency).text}</bdi></dd>
       <dt>{t("billableUnits")}</dt><dd><bdi>{number.format(value.billableUnits)}</bdi></dd>
-      <dt>{t("quoteTotal")}</dt><dd><bdi>{formatPrice(locale, value.total).text}</bdi></dd>
+      <dt>{t("quoteTotal")}</dt><dd><bdi>{formatPrice(locale, value.total, currency).text}</bdi></dd>
     </dl>
   );
 }

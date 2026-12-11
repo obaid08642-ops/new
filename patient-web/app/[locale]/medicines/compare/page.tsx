@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { localizedText } from "@/lib/i18n/localized-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default async function MedicineComparePage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -48,7 +50,7 @@ export default async function MedicineComparePage({ params, searchParams }: Prop
     const v = m[field];
     if (v === null || v === undefined || v === "") return null;
     if (typeof v === "boolean") return v ? t("yes") : t("no");
-    return field === "price" && typeof v === "number" ? formatPrice(locale, v).text : String(v);
+    return field === "price" && typeof v === "number" ? formatPrice(locale, v, currency).text : String(v);
   };
   // a row that no medicine has data for is not drawn
   // the catalogue's own field names (medicine.schema: form, strength), not the old guesses (dosage_form)

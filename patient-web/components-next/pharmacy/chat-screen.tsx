@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CoreShell } from "@/components-next/core/core-shell";
@@ -25,6 +26,7 @@ const MESSAGE_MAX = 1000;
  * components and tokens. The accept, reject and remove actions only exist while the thread is open; a closed thread says how it ended.
  */
 export function ChatScreen({ locale, orderId }: { locale: Locale; orderId: string }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("PharmacyChat");
   const flow = useTranslations("PharmacyFlow");
   const [threads, setThreads] = useState<ChatThread[]>([]);
@@ -172,7 +174,7 @@ export function ChatScreen({ locale, orderId }: { locale: Locale; orderId: strin
                     {message.offer ? (
                       <div className={rx.offer}>
                         <p className={rx.offerTitle}>{message.offer.name || message.offer.sku ? t("substituteTitle", { name: message.offer.name ?? message.offer.sku ?? "" }) : t("substituteUnnamed")}</p>
-                        {message.offer.price !== undefined ? <span className={rx.price}>{formatPrice(locale, message.offer.price).text}</span> : null}
+                        {message.offer.price !== undefined ? <span className={rx.price}>{formatPrice(locale, message.offer.price, currency).text}</span> : null}
                         <p className={rx.note}>{t("substituteNote")}</p>
                         {open ? (
                           <div className={rx.offerActions}>

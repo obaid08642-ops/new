@@ -1,4 +1,5 @@
 import { StaleWhileRevalidate } from "@/components-next/nav/stale-while-revalidate";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { SuggestInput } from "@/components-next/search/suggest-input";
@@ -65,6 +66,7 @@ export async function doctorsMetadata({ params }: Pick<Props, "params">): Promis
 
 /** Find a doctor (canvas/Consult): the search field, the sort choice and one card per doctor. */
 export async function DoctorsView({ params, searchParams }: Props) {
+  const currency = (await getSharedMarketConfig()).currency.code;
   const { locale } = await params; const sp = (await searchParams) ?? {}; if (!isLocale(locale)) notFound(); setRequestLocale(locale);
   const t = await getTranslations("Doctors");
   const c = await getTranslations("ConsultWeb");
@@ -193,13 +195,14 @@ export async function DoctorsView({ params, searchParams }: Props) {
         <ul className={`${styles.list} ${styles.grid}`} aria-label={t("title")}>
           {doctors.map((doctor) => {
             const modes: Array<{ mode: ConsultMode; label: string }> = [];
-            const withFee = (label: string, fee: number | undefined) => (fee !== undefined ? `${label} · ${formatPrice(locale, fee).text}` : label);
+            const withFee = (label: string, fee: number | undefined) => (fee !== undefined ? `${label} · ${formatPrice(locale, fee, currency).text}` : label);
             if (doctor.clinic) modes.push({ mode: "clinic", label: withFee(t("service_clinic"), doctor.prices?.clinic) });
             if (doctor.home) modes.push({ mode: "home", label: withFee(t("service_home"), doctor.prices?.home) });
             if (doctor.online) modes.push({ mode: "online", label: withFee(t("service_video"), doctor.prices?.video) });
             return (
               <li key={doctor.id}>
                 <DoctorListCard
+                  currency={currency}
                   locale={locale}
                   href={`/${locale}/consultations/doctors/${doctor.id}`}
                   name={doctorDisplayName(doctor, locale) ?? t("nameUnavailable")}

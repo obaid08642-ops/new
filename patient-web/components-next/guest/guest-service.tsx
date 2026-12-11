@@ -50,7 +50,7 @@ export type GuestDoctorLabels = {
 };
 
 /** The published doctors of the service's specialty with their consultation price; each card opens the public doctor page. */
-export function GuestDoctors({ locale, id, specialty, failed, doctors, labels }: { locale: string; id: string; specialty: string; failed: boolean; doctors: DoctorRow[]; labels: GuestDoctorLabels }) {
+export function GuestDoctors({ locale, id, specialty, failed, doctors, labels, currency }: { locale: string; id: string; specialty: string; failed: boolean; doctors: DoctorRow[]; labels: GuestDoctorLabels; /** the resolved market's currency code (EGP in Egypt) */ currency?: string }) {
   return (
     <>
       <SectionHead id={id} title={labels.title} action={{ href: `/${locale}/consultations/doctors?specialty=${encodeURIComponent(specialty)}`, label: labels.seeAll }} />
@@ -74,6 +74,7 @@ export function GuestDoctors({ locale, id, specialty, failed, doctors, labels }:
                   rating={doctor.rating !== undefined && doctor.reviews ? { value: doctor.rating, count: doctor.reviews } : undefined}
                   nextSlotIso={doctor.nextSlot}
                   price={doctor.price}
+                  currency={currency}
                   bookLabel={labels.book}
                   verifiedLabel={doctor.verified ? labels.verified : undefined}
                   photoSrc={doctor.photo}

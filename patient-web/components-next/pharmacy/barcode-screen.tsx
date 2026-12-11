@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -35,6 +36,7 @@ type Phase =
  * photo for the pharmacist's review) and this screen opens the prescription order. The interaction check stays below.
  */
 export function BarcodeScreen({ locale }: { locale: Locale }) {
+  const currency = useMarketCurrency();
   const uploadsEnabled = useUploadsEnabled();
   const t = useTranslations("PharmacyBarcode");
   const flow = useTranslations("PharmacyFlow");
@@ -137,7 +139,7 @@ export function BarcodeScreen({ locale }: { locale: Locale }) {
                     <span className={rx.rowBody}>
                       <span className={rx.rowTitle}>{medicine.name}</span>
                       {medicine.meta ? <span className={rx.rowSub}>{medicine.meta}</span> : null}
-                      <span className={rx.rowSub}>{medicine.price !== undefined ? formatPrice(locale, medicine.price).text : t("priceUnavailable")}</span>
+                      <span className={rx.rowSub}>{medicine.price !== undefined ? formatPrice(locale, medicine.price, currency).text : t("priceUnavailable")}</span>
                       {medicine.requiresRx || medicine.onlineOnly ? (
                         <span className={rx.chips}>
                           {medicine.requiresRx ? <StatusChip label={t("needsRx")} tone="amber" /> : null}

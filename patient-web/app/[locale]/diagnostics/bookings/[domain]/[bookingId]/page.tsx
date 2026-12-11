@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { pickName } from "@/lib/i18n/localized";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { extractDiagnosticBooking, extractDiagnosticTracking, parseDiagnosticBookingId, parseDiagnosticDomain } from "@/lib/api/diagnostics";
@@ -23,6 +24,7 @@ type Props = { params: Promise<{ locale: string; domain: string; bookingId: stri
 
 /** A lab or radiology booking (canvas/OrderTracking head): the status, when and where, whether a referral is required, and for a lab the steps the server logged. The total, the collector, the radiology stages and the result rows (when the booking carries them) are drawn; documents never are. */
 export default async function DiagnosticDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, domain: rawDomain, bookingId } = await params;
   const domain = parseDiagnosticDomain(rawDomain);
   if (!isLocale(locale) || !domain || !parseDiagnosticBookingId(bookingId).success) notFound();
@@ -54,7 +56,7 @@ export default async function DiagnosticDetailPage({ params }: Props) {
     { label: t("status"), value: statusText, icon: "check-circle", tone: status.tone },
     ...(when ? [{ label: t("scheduled"), value: <bdi>{when}</bdi>, icon: "calendar-dots", tone: DIAG_TONES.health } as FactRow] : []),
     ...(booking.locationType ? [{ label: t("location"), value: home ? w("locationHome") : w("locationFacility"), icon: home ? "moped" : "hospital", tone: DIAG_TONES.facility } as FactRow] : []),
-    ...(booking.total ? [{ label: w("bookingTotal"), value: <bdi>{formatPrice(locale, booking.total).text}</bdi>, icon: "tag", tone: DIAG_TONES.info } as FactRow] : []),
+    ...(booking.total ? [{ label: w("bookingTotal"), value: <bdi>{formatPrice(locale, booking.total, currency).text}</bdi>, icon: "tag", tone: DIAG_TONES.info } as FactRow] : []),
     ...(booking.medicalReferralRequired !== undefined ? [{ label: t("referral"), value: booking.medicalReferralRequired ? t("yes") : t("no"), icon: "file-text", tone: DIAG_TONES.info } as FactRow] : []),
   ];
   const steps = tracking?.steps ?? [];

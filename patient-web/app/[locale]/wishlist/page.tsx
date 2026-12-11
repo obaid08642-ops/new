@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { localizedText } from "@/lib/i18n/localized-field";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -20,6 +21,7 @@ import styles from "@/components-next/pharmacy/pharmacy.module.css";
 type Props = { params: Promise<{ locale: string }> };
 
 export default async function WishlistPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -59,7 +61,7 @@ export default async function WishlistPage({ params }: Props) {
                       <span className={styles.rowName}>{name}</span>
                       {item.brand ? <span className={styles.rowSub}>{item.brand}</span> : null}
                       <span className={styles.rowMeta}>
-                        {item.price !== undefined ? <span className={styles.rowPrice}>{formatPrice(locale, item.price).text}</span> : null}
+                        {item.price !== undefined ? <span className={styles.rowPrice}>{formatPrice(locale, item.price, currency).text}</span> : null}
                         {item.inStock === false ? <StatusChip label={t("outOfStock")} tone={PHARMACY_TONE} /> : item.inStock === true ? <StatusChip label={t("inStock")} tone="mint" /> : null}
                         {item.requiresPrescription === true ? <StatusChip label={t("needsRx")} tone="amber" /> : null}
                         {item.onlineOnly === true ? <StatusChip label={product("onlineOnly")} tone="ink" /> : null}

@@ -63,8 +63,11 @@ export function ProductGrid({
   items,
   layout = "grid",
   priorityCount = 0,
+  currency,
 }: {
   locale: string;
+  /** The resolved market's currency code (EGP in Egypt); unset = the launch market. */
+  currency?: string;
   items: GridProduct[];
   layout?: "grid" | "rail";
   /** How many of the first cards load their image early (the first row is the page's largest paint). */
@@ -81,7 +84,7 @@ export function ProductGrid({
           const percent = promoPercent(item, item.price, item.oldPrice);
           // No price from the API: the card says so and cannot be added (no "0.00" made up).
           const priced = item.price > 0;
-          const money = formatPrice(locale, item.price);
+          const money = formatPrice(locale, item.price, currency);
           const addLabel = t("addToCart", { name: item.name });
           return (
             <li key={item.id} className={styles.cell}>

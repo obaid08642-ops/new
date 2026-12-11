@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getPatientInsuranceBenefits, getPatientInsurancePolicy } from "@/lib/api/insurance-server";
 import { parseInsuranceSummary, type InsuranceSummary } from "@/lib/api/insurance";
@@ -50,6 +51,7 @@ async function read(call: () => Promise<Response>): Promise<{ status: number; bo
  * and submit-claim pages redirect here too. Every value is the server's; a tab whose data cannot load says so in place.
  */
 export default async function InsurancePage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   const sp = await searchParams;
   if (!isLocale(locale)) notFound();
@@ -95,7 +97,7 @@ export default async function InsurancePage({ params, searchParams }: Props) {
                 locale={locale}
                 href={`${base}/requests/${row.id}`}
                 title={t(`kind.${requestKindOf(row.bookingKind)}`)}
-                sub={[row.price !== undefined ? formatPrice(locale, row.price).text : null, formatDate(locale, row.createdAt)].filter(Boolean).join(" · ") || undefined}
+                sub={[row.price !== undefined ? formatPrice(locale, row.price, currency).text : null, formatDate(locale, row.createdAt)].filter(Boolean).join(" · ") || undefined}
                 badge={row.state ? <StatusBadge tone={requestTone(row.state)}>{isRequestState(row.state) ? t(`requestState.${row.state}`) : t("requestState.unknown")}</StatusBadge> : undefined}
               />
             ))}
@@ -108,7 +110,7 @@ export default async function InsurancePage({ params, searchParams }: Props) {
     const ok = res !== null && res.status >= 200 && res.status < 300;
     const benefits = ok ? parseBenefits(res.body) : null;
     const usage = ok ? parseBenefitsUsage(res.body) : null;
-    const money = (value?: number) => (value === undefined ? "—" : formatPrice(locale, value).text);
+    const money = (value?: number) => (value === undefined ? "—" : formatPrice(locale, value, currency).text);
     const expiry = usage?.expiryDate ? formatDate(locale, usage.expiryDate) : null;
     content = benefits === null ? unavailable : benefits.length === 0 && !usage?.usage ? empty(t("benefitsEmpty")) : (
       <>

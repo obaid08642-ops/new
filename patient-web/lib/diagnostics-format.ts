@@ -1,8 +1,8 @@
 import { formatPrice } from "@/lib/format-price";
 
-/** A price exactly as the server sent it, in the page's locale (a SAR amount through `Intl`, never hand-built). */
-export function money(locale: string, value: number): string {
-  return formatPrice(locale, value).text;
+/** A price exactly as the server sent it, in the page's locale (the resolved market's amount through `Intl`, never hand-built). */
+export function money(locale: string, value: number, currency?: string): string {
+  return formatPrice(locale, value, currency).text;
 }
 
 /** A duration in hours, in the page's locale. */

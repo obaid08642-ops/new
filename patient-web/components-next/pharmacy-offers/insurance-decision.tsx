@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { getMarketConfig } from "@/lib/market/market-config";
 import type { PatientPharmacyOrderProgress } from "@/lib/api/pharmacy-offers";
 import type { Locale } from "@/lib/i18n";
 import { formatMoney, pickName } from "./format";
@@ -11,6 +12,7 @@ import styles from "./offers.module.css";
  * price is open after a partial or a rejected decision; a rejected order can also be cancelled.
  */
 export async function InsuranceDecision({ locale, orderId, progress }: { locale: Locale; orderId: string; progress: PatientPharmacyOrderProgress }) {
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations({ locale, namespace: "PharmacyOffers" });
   const insurance = progress.insurance;
   if (!insurance) return null;
@@ -28,8 +30,8 @@ export async function InsuranceDecision({ locale, orderId, progress }: { locale:
             <span className={styles.insuranceName} dir="auto">{names.get(item.id) ?? t("pharmacyFallback")}</span>
             {decisionLabel(item.decision) ? <span className={styles.meta}>{decisionLabel(item.decision)}</span> : null}
             <dl className={styles.sums}>
-              {item.coveredAmount !== undefined ? <div className={styles.sum}><dt>{t("coveredLabel")}</dt><dd>{formatMoney(locale, item.coveredAmount)}</dd></div> : null}
-              {item.coPayAmount !== undefined ? <div className={styles.sum}><dt>{t("coPayLabel")}</dt><dd>{formatMoney(locale, item.coPayAmount)}</dd></div> : null}
+              {item.coveredAmount !== undefined ? <div className={styles.sum}><dt>{t("coveredLabel")}</dt><dd>{formatMoney(locale, item.coveredAmount, currency)}</dd></div> : null}
+              {item.coPayAmount !== undefined ? <div className={styles.sum}><dt>{t("coPayLabel")}</dt><dd>{formatMoney(locale, item.coPayAmount, currency)}</dd></div> : null}
             </dl>
             {item.reason ? <span className={styles.note} dir="auto">{t("reasonLabel")}: {item.reason}</span> : null}
           </li>
@@ -37,8 +39,8 @@ export async function InsuranceDecision({ locale, orderId, progress }: { locale:
       </ul>
       {insurance.coPayAmount !== undefined || insurance.coveredAmount !== undefined ? (
         <dl className={styles.sums}>
-          {insurance.coveredAmount !== undefined ? <div className={styles.sum}><dt>{t("coveredLabel")}</dt><dd>{formatMoney(locale, insurance.coveredAmount)}</dd></div> : null}
-          {insurance.coPayAmount !== undefined ? <div className={`${styles.sum} ${styles.sumTotal}`}><dt>{t("coPayLabel")}</dt><dd>{formatMoney(locale, insurance.coPayAmount)}</dd></div> : null}
+          {insurance.coveredAmount !== undefined ? <div className={styles.sum}><dt>{t("coveredLabel")}</dt><dd>{formatMoney(locale, insurance.coveredAmount, currency)}</dd></div> : null}
+          {insurance.coPayAmount !== undefined ? <div className={`${styles.sum} ${styles.sumTotal}`}><dt>{t("coPayLabel")}</dt><dd>{formatMoney(locale, insurance.coPayAmount, currency)}</dd></div> : null}
         </dl>
       ) : null}
       <InsuranceDecisionActions orderId={orderId} canCoPay={canCoPay} canSelfPay={canSelfPay} />

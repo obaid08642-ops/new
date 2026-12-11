@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requirePatientAccess } from "@/lib/auth/session";
 import { isLocale } from "@/lib/i18n";
@@ -24,6 +25,7 @@ const INSURANCE = SERVICE_ICONS.insurance;
  * latest insurance one), its state, the decision and the co-pay, and the way to the live visit once it is confirmed.
  */
 export default async function NursingInsuranceStatusPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -75,7 +77,7 @@ export default async function NursingInsuranceStatusPage({ params, searchParams 
   const liveOk = ["CONFIRMED", "IN_PROGRESS", "APPROVED_FULL"].includes(state) && typeof booking.id === "string";
   const rows: FactRow[] = [
     ...(decision ? [{ label: t("decisionLabel"), value: t(`status.${decision.key}`), icon: "shield-check" as const, tone: INSURANCE.tone }] : []),
-    ...(Number.isFinite(copay) && copay > 0 ? [{ label: t("copayLabel"), value: money(locale, copay), icon: "tag" as const, tone: INSURANCE.tone }] : []),
+    ...(Number.isFinite(copay) && copay > 0 ? [{ label: t("copayLabel"), value: money(locale, copay, currency), icon: "tag" as const, tone: INSURANCE.tone }] : []),
   ];
   const actions: LinkAction[] = [
     ...(liveOk ? [{ href: `/${locale}/nursing/visits/${encodeURIComponent(booking.id as string)}`, label: t("openTracking") }] : []),

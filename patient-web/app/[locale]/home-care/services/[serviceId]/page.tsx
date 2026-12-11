@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CatalogueViewBeacon } from "@/components-next/diagnostics/catalogue-view-beacon";
 import { pickName, pickTexts, perLocaleOf } from "@/lib/i18n/localized";
 import { LocalizedField, LocalizedList } from "@/components-next/ui/localized-field";
@@ -57,6 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** One home care service (canvas/ServiceHub detail): its name, what it is, the price and duration, and whether insurance covers it. */
 export default async function HomeCareServicePage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, serviceId } = await params;
   const pay = servicePayFlow(((await searchParams) ?? {}).pay);
   if (!isLocale(locale)) notFound();
@@ -101,7 +103,7 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
   const preparation = preparationField(locale, service);
   const duration = [service.durationValue, service.duration].filter(Boolean).join(" ");
   const rows: FactRow[] = [
-    ...(service.price !== undefined ? [{ label: t("priceLabel"), value: money(locale, service.price), icon: "tag" as const, tone: NURSING.tone }] : []),
+    ...(service.price !== undefined ? [{ label: t("priceLabel"), value: money(locale, service.price, currency), icon: "tag" as const, tone: NURSING.tone }] : []),
     ...(duration ? [{ label: t("durationLabel"), value: duration, icon: "clock-counter-clockwise" as const, tone: NURSING.tone }] : []),
   ];
   // AEO (Phase 8.3): FAQPage + visible FAQ from the facts this page itself renders — the service
@@ -112,7 +114,7 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
   const faqs: Array<{ q: string; a: string }> = [
     { q: faqT("nursingWhatQ", { name: displayName }), a: description ?? seo("homeCareWho", { name: displayName }) },
     ...(preparation.items.length ? [{ q: faqT("nursingPrepQ", { name: displayName }), a: preparation.items.join(" ") }] : []),
-    ...(faqPrice !== undefined ? [{ q: faqT("nursingPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice) }) }] : []),
+    ...(faqPrice !== undefined ? [{ q: faqT("nursingPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice, currency) }) }] : []),
     ...(duration ? [{ q: faqT("nursingDurationQ", { name: displayName }), a: duration }] : []),
     ...(service.insuranceAvailable ? [{ q: faqT("nursingInsuranceQ", { name: displayName }), a: faqT("nursingInsuranceA", { name: displayName }) }] : []),
   ];
@@ -157,7 +159,7 @@ export default async function HomeCareServicePage({ params, searchParams }: Prop
           ))}
         </div>
       </SectionCard>
-      <OffersSection locale={locale} t={w} kind="nursing" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={t("bookCta")} />
+      <OffersSection currency={currency} locale={locale} t={w} kind="nursing" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={t("bookCta")} />
       {/* journeys#60 (issue 1069): the service is booked on the website too (the book page asks for sign-in) */}
       {service.offer?.providersCount === 0 ? null : <ButtonLink href={`/${locale}/home-care/services/${encodeURIComponent(serviceId)}/book${pay === "insurance" ? "?pay=insurance" : ""}`} label={t("bookCta")} fullWidth />}
     </ConsultPage>

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { callPatientApi } from "@/lib/api/upstream";
 import { requirePatientAccess } from "@/lib/auth/session";
@@ -23,6 +24,7 @@ type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ serv
  * GET /insurance/coverage-check?service_type=… and the answer as the server gives it. It is a first check, not an approval.
  */
 export default async function InsuranceCoverageCheckPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   const sp = await searchParams;
   if (!isLocale(locale)) notFound();
@@ -79,7 +81,7 @@ export default async function InsuranceCoverageCheckPage({ params, searchParams 
         <section className={rx.card} aria-label={t("coverage.copayTitle")}>
           <ul className={styles.amounts}>
             {result.copayPercent !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.youPay")}</span><span className={styles.amountValue}><bdi>{new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(result.copayPercent / 100)}</bdi></span></li> : null}
-            {result.copayFlat !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.cap")}</span><span className={styles.amountValue}><bdi>{formatPrice(locale, result.copayFlat).text}</bdi></span></li> : null}
+            {result.copayFlat !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.cap")}</span><span className={styles.amountValue}><bdi>{formatPrice(locale, result.copayFlat, currency).text}</bdi></span></li> : null}
           </ul>
           <p className={styles.note}>{t("coverage.finalNote")}</p>
         </section>

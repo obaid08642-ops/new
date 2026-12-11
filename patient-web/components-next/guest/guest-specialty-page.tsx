@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { extractDoctors } from "@/lib/api/doctors";
 import { readPublicDoctorsOf } from "@/lib/api/public-services-server";
 import { signInHref } from "@/lib/services/guest";
@@ -30,13 +31,14 @@ export async function GuestSpecialtyPage({ locale, title, tone, icon, heroTitle,
   action: { id: string; title: string; body: string; label: string; next: string };
   children?: ReactNode;
 }) {
+  const currency = (await getSharedMarketConfig()).currency.code;
   const [read, labels] = await Promise.all([readPublicDoctorsOf(specialty), guestDoctorLabels(specialty, doctorsTitle)]);
   const doctors = read.failed ? [] : extractDoctors(read.body).slice(0, GUEST_DOCTORS);
   return (
     <ConsultPage locale={locale} title={title} backHref={`/${locale}`}>
       <CareHero tone={tone} icon={icon} label={title} title={heroTitle} lines={[heroBody]} />
       <GuestAction id={action.id} title={action.title} body={action.body} label={action.label} href={signInHref(locale, action.next)} />
-      <GuestDoctors locale={locale} id={`${action.id}-doctors`} specialty={specialty} failed={read.failed} doctors={doctors} labels={labels} />
+      <GuestDoctors locale={locale} id={`${action.id}-doctors`} specialty={specialty} failed={read.failed} doctors={doctors} labels={labels} currency={currency} />
       {children}
     </ConsultPage>
   );

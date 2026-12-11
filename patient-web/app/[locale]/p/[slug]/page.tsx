@@ -1,4 +1,5 @@
 import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -96,6 +97,7 @@ function drugStrength(strength?: string | null) {
 const lines = (value?: string | null) => (value || "").split(/\n+/).map((line) => line.trim()).filter(Boolean);
 
 export default async function PublicProductPage({ params }: Props) {
+  const currency = (await getSharedMarketConfig()).currency.code;
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -252,7 +254,7 @@ export default async function PublicProductPage({ params }: Props) {
   // Decision 10: no discount, crossed-out price or promo badge on prescription-only items (canShowPromo, via promoPercent).
   const percent = promoPercent(product, product.price, product.old_price);
   const crossedPrice = promoOldPrice(product, product.price, product.old_price);
-  const money = formatPrice(locale, product.price);
+  const money = formatPrice(locale, product.price, product.currency || currency);
 
   // Decision D (issue 1556): the product's variants (powers, colours, shades), each its own record with its own SKU and price.
   const variants: BuyVariant[] = (await getPublicVariants(locale, product)).map((v) => ({
@@ -447,7 +449,7 @@ export default async function PublicProductPage({ params }: Props) {
                       <strong className={styles.price}>{money.amount}</strong>
                       <span className={styles.currency}>{money.currency}</span>
                       {crossedPrice ? (
-                        <s className={styles.oldPrice}>{formatPrice(locale, crossedPrice).text}</s>
+                        <s className={styles.oldPrice}>{formatPrice(locale, crossedPrice, product.currency || currency).text}</s>
                       ) : null}
                     </div>
                     <div className={styles.priceNote}>{[b("taxIncluded"), product.package_size].filter(Boolean).join(" · ")}</div>
@@ -506,7 +508,7 @@ export default async function PublicProductPage({ params }: Props) {
                     <Link className={styles.blockLink} href={`/${locale}/c?q=${encodeURIComponent(product.active_ingredient)}`}>{b("seeAll")}</Link>
                   ) : null}
                 </div>
-                <ProductGrid locale={locale} items={alternatives} layout="rail" />
+                <ProductGrid currency={currency} locale={locale} items={alternatives} layout="rail" />
               </section>
             ) : similar.length ? (
               <section className={`${styles.block} ${styles.alts}`} aria-label={b("similarTitle")} data-testid="product-similar">
@@ -514,7 +516,7 @@ export default async function PublicProductPage({ params }: Props) {
                   <h2 className={styles.blockTitle}>{b("similarTitle")}</h2>
                   {categoryPath ? <Link className={styles.blockLink} href={categoryPath}>{b("seeAll")}</Link> : null}
                 </div>
-                <ProductGrid locale={locale} items={similar} layout="rail" />
+                <ProductGrid currency={currency} locale={locale} items={similar} layout="rail" />
               </section>
             ) : null}
 

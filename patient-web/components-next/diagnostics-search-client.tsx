@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components-next/ui-generated/src/Icon";
 import { ConsultState } from "@/components-next/consult/consult-state";
@@ -14,6 +15,7 @@ export type SearchRow = { id: string; name: string; /** set when the name is not
 
 /** The live filter of the diagnostics search (canvas/Search): one field over the tests the server sent; each result goes to the test's page. */
 export function DiagnosticsSearchClient({ services, initialQuery, locale }: { services: SearchRow[]; initialQuery: string; locale: string }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("DiagWeb");
   const [q, setQ] = useState(initialQuery);
   const results = useMemo(() => {
@@ -37,7 +39,7 @@ export function DiagnosticsSearchClient({ services, initialQuery, locale }: { se
               href={`/${locale}/diagnostics/test-detail?testId=${encodeURIComponent(s.id)}`}
               title={<FieldText text={s.name} mark={s.nameMark} />}
               note={s.category}
-              price={s.price !== undefined ? formatPrice(locale, s.price).text : undefined}
+              price={s.price !== undefined ? formatPrice(locale, s.price, currency).text : undefined}
             />
           ))}
         </TestList>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { MarketProvider } from "@/lib/market/market-context";
 import { OfflineSupport } from "@/components-next/offline-support";
 import { OfflineBanner } from "@/components-next/network/offline-banner";
 import Link from "next/link";
@@ -164,7 +165,7 @@ export default async function LocaleLayout({ children, params }: Props) {
               <UploadsProvider enabled={uploadsEnabled}>
               <CartProvider>
                 <ModuleRouteGate blocked={<ModuleBlocked locale={typedLocale} title={moduleCopy("unavailableTitle")} body={moduleCopy("unavailableBody")} homeLabel={moduleCopy("unavailableHome")} />}>
-                  {children}
+                  <MarketProvider>{children}</MarketProvider>
                 </ModuleRouteGate>
               </CartProvider>
               </UploadsProvider>

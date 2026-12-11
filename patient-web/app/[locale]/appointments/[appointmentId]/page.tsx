@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { extractAppointmentDetail, parseAppointmentId, specialtyFor } from "@/lib/api/appointments";
@@ -46,6 +47,7 @@ function text(record: Record<string, unknown> | null, key: string): string | und
  * (was /consultations/follow-up). All of it is GET /care/appointments/:id and GET /care/appointments/:id/summary.
  */
 export default async function AppointmentDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, appointmentId } = await params;
   if (!isLocale(locale) || !parseAppointmentId(appointmentId).success) notFound();
   setRequestLocale(locale);
@@ -128,7 +130,7 @@ export default async function AppointmentDetailPage({ params }: Props) {
   const method = appointment.paymentMethod?.toLowerCase();
   if (method === "cash" || method === "card" || method === "insurance") rows.push({ label: t("paymentMethodLabel"), value: pay(`pay.${method}`), icon: "shield-check", tone: "blue" });
   rows.push({ label: t("bookingNumber"), value: appointmentId.slice(0, 8).toUpperCase(), icon: "check-circle", tone: "blue" });
-  if (appointment.price !== undefined) rows.push({ label: t("amount"), value: formatPrice(locale, appointment.price).text, icon: "check-circle", tone: "blue" });
+  if (appointment.price !== undefined) rows.push({ label: t("amount"), value: formatPrice(locale, appointment.price, currency).text, icon: "check-circle", tone: "blue" });
   const confirmed = isJoinable(appointment.status);
   const copayDue = appointment.status?.toLowerCase() === "pending_copay";
 
@@ -161,7 +163,7 @@ export default async function AppointmentDetailPage({ params }: Props) {
 
       {copayDue ? (
         <SectionCard id="appointment-copay" title={c("copayTitle")}>
-          <p className={styles.body}>{c("copayBody", { amount: formatPrice(locale, appointment.copayAmount ?? 0).text })}</p>
+          <p className={styles.body}>{c("copayBody", { amount: formatPrice(locale, appointment.copayAmount ?? 0, currency).text })}</p>
           {appointment.insuranceRequestId ? <ActionLinks actions={[{ href: `/${locale}/insurance/requests/${appointment.insuranceRequestId}`, label: c("copayAction") }]} /> : null}
         </SectionCard>
       ) : null}

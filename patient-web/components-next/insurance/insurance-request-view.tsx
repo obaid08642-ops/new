@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useMarketCurrency } from "@/lib/market/market-context";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { InsuranceRequest } from "@/lib/api/insurance-request";
@@ -32,6 +33,7 @@ const POLL_MS = 6000;
  * (POST, only an https checkout address is followed).
  */
 export function InsuranceRequestView({ request, price, bookingStatusHref, policy }: { request: InsuranceRequest; price?: number; bookingStatusHref: string | null; policy?: { company?: string; number?: string } }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("InsuranceWeb");
   const locale = useLocale();
   const router = useRouter();
@@ -39,7 +41,7 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
   const [message, setMessage] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
-  const money = (value: number) => formatPrice(locale, value).text;
+  const money = (value: number) => formatPrice(locale, value, currency).text;
 
   useEffect(() => {
     if (request.state !== "PENDING_PROVIDER_REVIEW") return;

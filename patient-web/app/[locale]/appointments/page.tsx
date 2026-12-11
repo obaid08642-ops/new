@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { extractAppointmentRows, specialtyFor } from "@/lib/api/appointments";
 import { getPatientAppointments } from "@/lib/api/appointments-server";
@@ -22,6 +23,7 @@ type Tab = "upcoming" | "current" | "past";
 
 /** My appointments (canvas/Appointments): the upcoming, current and past tabs, one card per appointment. */
 export default async function AppointmentsPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   const { tab: requestedTab, hidden: showHiddenParam } = (await searchParams) ?? {};
   if (!isLocale(locale)) notFound();
@@ -112,7 +114,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
                   primary={primary}
                   primaryInk={activeTab !== "past" && isJoinable(appointment.status) && (mode === "clinic" || mode === "home")}
                   secondary={secondary}
-                  priceText={appointment.price !== undefined ? formatPrice(locale, appointment.price).text : undefined}
+                  priceText={appointment.price !== undefined ? formatPrice(locale, appointment.price, currency).text : undefined}
                   extra={activeTab === "past" && canHideStatus(appointment.status) ? <HideVisitButton kind="consultation" id={appointment.id} hidden={showHidden} /> : undefined}
                 />
               );

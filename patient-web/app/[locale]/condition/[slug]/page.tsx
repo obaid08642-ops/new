@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { localizedText } from "@/lib/i18n/localized-field";
 import { medicalWebPage, medicalCondition, breadcrumbList } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";
@@ -55,6 +56,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ConditionCanonicalPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -99,6 +101,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
             {doctors.map((d) => (
               <li key={d.id}>
                 <DoctorListCard
+                  currency={currency}
                   locale={locale}
                   href={`/${locale}/doctor/${d.slug || d.id}`}
                   name={pickText(locale, d.name_ar ?? undefined, d.name_en ?? undefined) ?? ""}
@@ -123,7 +126,7 @@ export default async function ConditionCanonicalPage({ params }: Props) {
                   icon={SERVICE_ICONS.pharmacy.icon}
                   tone={SERVICE_ICONS.pharmacy.tone}
                   title={localizedText({ locale, ar: m.name_ar, en: m.name_en }) ?? ""}
-                  sub={[m.active_ingredient, m.price ? formatPrice(locale, m.price).text : ""].filter(Boolean).join(" · ") || undefined}
+                  sub={[m.active_ingredient, m.price ? formatPrice(locale, m.price, currency).text : ""].filter(Boolean).join(" · ") || undefined}
                 />
               </li>
             ))}
