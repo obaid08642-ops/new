@@ -1,6 +1,5 @@
-import { sitemapRoute, listItems, localizedSitemap, sitemapFeed } from "@/lib/sitemap";
-import { CONTENT_LOCALES } from "@/lib/seo";
-import type { Locale } from "@/lib/i18n";
+import { localizedSitemap, sitemapRoute } from "@/lib/sitemap";
+import { sitemapFamilyEntries } from "@/lib/sitemap-families";
 
 // Dynamic: the feeds are cached in the Next data cache instead (a build without the backend must not fail).
 export const dynamic = "force-dynamic";
@@ -10,13 +9,10 @@ export const dynamic = "force-dynamic";
  * both — the detail page declares exactly the languages its titles exist in (+ x-default), and the
  * backend feed reports that set per article (`locales`). A row without the set (older backend)
  * claims Arabic only: absent data, absent claim.
+ * Past 50,000 URLs this file answers 503 (W-29) and the sitemap index lists the paged
+ * per-locale files instead (/sitemaps/articles/{locale}/{n}.xml, each holding only the
+ * articles that declare that locale).
  */
 export function GET() {
-  return sitemapRoute(async () => {
-    const rows = listItems<{ slug: string; lastmod?: string; locales?: string[] }>(await sitemapFeed("/public/sitemaps/articles/ar", 3600));
-    return localizedSitemap(rows.filter((a) => a.slug).map((a) => {
-      const langs = CONTENT_LOCALES.filter((l) => a.locales?.includes(l)) as Locale[];
-      return { path: `/articles/${encodeURIComponent(a.slug)}`, lastmod: a.lastmod, priority: "0.7", locales: langs.length ? langs : (["ar"] as Locale[]) };
-    }));
-  });
+  return sitemapRoute(async () => localizedSitemap(await sitemapFamilyEntries("articles")));
 }

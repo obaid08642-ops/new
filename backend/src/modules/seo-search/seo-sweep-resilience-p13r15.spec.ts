@@ -14,8 +14,23 @@ describe('P13-R15 sweep survives a degraded IndexNow client', () => {
     const conn: any = {
       collection: jest.fn((name: string) => {
         if (name === 'indexnow_state') return state;
+        if (name === 'catalogue_registrations') {
+          return { find: jest.fn(() => ({ toArray: async () => [{ concept_id: 'med-1' }] })) };
+        }
+        // One row, then drained: the cursor page after it is empty.
+        let served = false;
         return {
-          find: jest.fn(() => ({ limit: () => ({ toArray: async () => [{ id: 'med-1', slug: 'panadol-abcdef', updatedAt: new Date() }] }) })),
+          find: jest.fn(() => ({
+            sort: () => ({
+              limit: () => ({
+                toArray: async () => {
+                  if (served) return [];
+                  served = true;
+                  return [{ id: 'med-1', slug: 'panadol-abcdef', updatedAt: new Date() }];
+                },
+              }),
+            }),
+          })),
         };
       }),
     };

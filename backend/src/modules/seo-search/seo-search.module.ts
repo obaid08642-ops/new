@@ -190,6 +190,8 @@ import { Permission, RequirePermissions } from '../../common/permissions';
 import { timedFetch } from '../../common/external-call';
 import { NOT_PROMOTABLE_FILTER } from '../medicines/promotion-rules';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { applySeoMarketScope, offeredConceptIdsForSeo, SEO_SURFACE_MARKET_ID } from './seo-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 /** Orders of the public catalogue (#816); anything else is the default popularity order. */
 export const CATALOGUE_SORTS = ['popular', 'most_ordered', 'price_asc', 'price_desc', 'newest'] as const;
 export type CatalogueSort = (typeof CATALOGUE_SORTS)[number];
@@ -251,7 +253,7 @@ export class SeoSearchService {
   async catalogCount(): Promise<number> {
     if (Date.now() < this.catalogCountCache.exp) return this.catalogCountCache.val;
     // The advertised product count (llms.txt) counts the public catalogue only.
-    const n = await this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(this.publicProductFilter()).catch(() => 0);
+    const n = await this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.publicProductFilterScoped()).catch(() => 0);
     this.catalogCountCache = { exp: Date.now() + 3600_000, val: n };
     return n;
   }
@@ -455,20 +457,52 @@ export class SeoSearchService {
     return { ...this.publicProductFilter(), indexing_eligibility: true } as any;
   }
 
+  /**
+   * S4 market isolation: the offered medicine ids of one market, cached for
+   * a minute (21k ids at owner scale; the sitemap pages themselves are
+   * cached 6 h). Fail-closed — see seo-market-scope.ts. A failed read is
+   * not cached and propagates: a sitemap built without its market scope
+   * would leak another market's catalogue, which is worse than a 503.
+   */
+  private offeredCache = new Map<string, { exp: number; ids: string[] }>();
+  private async offeredMedicineIds(marketId: string): Promise<string[]> {
+    const hit = this.offeredCache.get(marketId);
+    if (hit && hit.exp > Date.now()) return hit.ids;
+    const ids = await offeredConceptIdsForSeo(this.conn as never, 'medicine', marketId);
+    this.offeredCache.set(marketId, { exp: Date.now() + 60_000, ids });
+    return ids;
+  }
+
+  /** The indexable filter scoped to the SEO surface's market (sitemaps, merchant, llms counts). */
+  private async indexableProductFilterScoped() {
+    return applySeoMarketScope(this.indexableProductFilter(), await this.offeredMedicineIds(SEO_SURFACE_MARKET_ID));
+  }
+
+  /**
+   * The public filter scoped to the request's market (the launch market
+   * when there is no request context — crawlers and llms readers): a
+   * product offered only in another market does not resolve here.
+   */
+  private async publicProductFilterScoped() {
+    const marketId = currentMarketContext()?.market_id ?? SEO_SURFACE_MARKET_ID;
+    return applySeoMarketScope(this.publicProductFilter(), await this.offeredMedicineIds(marketId));
+  }
+
   /** Strict per-locale public product DTO by slug (v14 catalog URLs /{lang}/p/{slug}). */
   async publicProductBySlug(locale: string, slug: string) {
     const db = productLocaleToDb(locale);
     const decoded = safeDecode(slug || '').trim();
     if (!decoded) throw new NotFoundException('product_not_found');
+    const scoped = await this.publicProductFilterScoped();
     const med: any = await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(
-      { ...this.publicProductFilter(), [`translations.${db}.slug`]: decoded },
+      { ...scoped, [`translations.${db}.slug`]: decoded },
       { projection: { _id: 0 } },
     ) || await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(
-      { ...this.publicProductFilter(), slug: decoded },
+      { ...scoped, slug: decoded },
       { projection: { _id: 0 } },
     // A product with no slug at all is linked by its id (`slugs[locale]` falls back to it), so the id must resolve too.
     ) || await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(
-      { ...this.publicProductFilter(), id: decoded },
+      applySeoMarketScope({ ...this.publicProductFilter(), id: decoded }, await this.offeredMedicineIds(currentMarketContext()?.market_id ?? SEO_SURFACE_MARKET_ID)),
       { projection: { _id: 0 } },
     );
     if (!med) throw new NotFoundException('product_not_found');
@@ -478,7 +512,7 @@ export class SeoSearchService {
   /** Strict per-locale public product DTO by internal id (legacy URL migration). */
   async publicProductById(locale: string, id: string) {
     const med: any = await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(
-      { ...this.publicProductFilter(), id },
+      applySeoMarketScope({ ...this.publicProductFilter(), id }, await this.offeredMedicineIds(currentMarketContext()?.market_id ?? SEO_SURFACE_MARKET_ID)),
       { projection: { _id: 0 } },
     );
     if (!med) throw new NotFoundException('product_not_found');
@@ -520,7 +554,7 @@ export class SeoSearchService {
     const n = Number(sku);
     if (!Number.isFinite(n)) throw new NotFoundException('product_not_found');
     const med: any = await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(
-      { ...this.publicProductFilter(), sku: n },
+      { ...(await this.publicProductFilterScoped()), sku: n },
       { projection: { _id: 0 } },
     );
     if (!med) throw new NotFoundException('product_not_found');
@@ -537,7 +571,7 @@ export class SeoSearchService {
     // A search is capped at 50. The plain catalogue listing (no term) pages up to 1000, like the 5000-URL sitemap
     // pages: /llms-full asks for 1000 per page and stopped after the first 50 products when this was 50 for both.
     const perPage = Math.min(Math.max(Number.isFinite(limit) ? limit : 20, 1), term ? 50 : 1000);
-    const filter: any = { ...this.publicProductFilter() };
+    const filter: any = { ...(await this.publicProductFilterScoped()) };
     if (term) {
       const terms = expandMultilingualSearchTerms(q || '').slice(0, 6);
       const orClauses: any[] = [];
@@ -676,7 +710,7 @@ export class SeoSearchService {
     const slugProjection: Record<string, 1> = {};
     for (const l of PUBLIC_CATALOG_LOCALES) slugProjection[`translations.${productLocaleToDb(l)}.slug`] = 1;
     const rows = await this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find(this.indexableProductFilter(), { projection: { _id: 0, slug: 1, updatedAt: 1, ...slugProjection } } as any)
+      .find(await this.indexableProductFilterScoped(), { projection: { _id: 0, slug: 1, updatedAt: 1, ...slugProjection } } as any)
       .sort({ id: 1 })
       .skip((page - 1) * perPage)
       .limit(perPage)
@@ -714,7 +748,7 @@ export class SeoSearchService {
     const hit = this.sitemapCache.get(key);
     if (hit && hit.exp > Date.now()) return hit.val;
     const filter = {
-      ...this.indexableProductFilter(),
+      ...(await this.indexableProductFilterScoped()),
       requires_prescription: { $ne: true },
       is_rx: { $ne: true },
       controlled: { $ne: true },
@@ -734,6 +768,9 @@ export class SeoSearchService {
         title: d.name,
         description: d.description || null,
         price: d.price,
+        // The feed is scoped to the SEO surface's market above, so the
+        // launch-market currency default can only ever label a launch-market
+        // item; a non-SA item is excluded by the scope, never relabelled SAR.
         currency: d.currency || DEFAULT_CURRENCY,
         available: d.available === true && d.available_online !== false,
         image: d.image || (Array.isArray(d.images) ? d.images[0] : null) || null,
@@ -754,12 +791,12 @@ export class SeoSearchService {
   /** Image sitemap rows: a sitemap lists only indexable public products. */
   async imageSitemapMedicines(): Promise<any[]> {
     return this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find({ ...this.indexableProductFilter(), image: { $ne: null } }, { projection: { _id: 0, id: 1, name_ar: 1, slug: 1, image: 1 } } as any)
+      .find({ ...(await this.indexableProductFilterScoped()), image: { $ne: null } }, { projection: { _id: 0, id: 1, name_ar: 1, slug: 1, image: 1 } } as any)
       .sort({ usage_count: -1 }).limit(1500).toArray();
   }
 
   async publicProductCount(): Promise<number> {
-    return this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(this.indexableProductFilter());
+    return this.conn.collection(CATALOG_COLLECTIONS.medicines).countDocuments(await this.indexableProductFilterScoped());
   }
 
   /** DB-vs-sitemap reconciliation snapshot for admin (§52/§72). */
