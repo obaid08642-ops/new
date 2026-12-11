@@ -102,7 +102,7 @@ export default function PharmacyProcurementPage() {
             <h1 className="text-2xl font-black text-slate-800">طلبات توريد الصيدليات (B2B)</h1>
             <p className="text-sm text-slate-500 mt-1">طلبات النواقص الواردة من الصيدليات — راجع الأصناف ثم أصدر عرض السعر.</p>
           </div>
-          <button onClick={load} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-sm">تحديث</button>
+          <button onClick={load} className="nabd-btn-primary px-4 py-2 font-bold text-sm">تحديث</button>
         </div>
 
         {error && <div className="p-3 bg-red-50 border border-red-300 text-red-700 rounded">{error}</div>}
@@ -135,7 +135,7 @@ export default function PharmacyProcurementPage() {
                     )}
                       <button
                       onClick={() => { setSelected(isOpen ? null : r); setItemPrices({}); setItemQties({}); setItemDiscounts({}); }}
-                      className="bg-teal-600 text-white text-sm font-bold px-4 py-1.5 rounded-lg"
+                      className="nabd-btn-primary text-sm font-bold px-4 py-1.5"
                     >
                       {isOpen ? 'إغلاق' : 'مراجعة وإصدار عرض'}
                     </button>
@@ -191,7 +191,7 @@ export default function PharmacyProcurementPage() {
                           <div className="text-lg font-black text-slate-800">
                             الإجمالي: <span dir="ltr">{totalOf(r).toFixed(2)}</span> ر.س
                           </div>
-                          <button onClick={issueQuote} disabled={busy} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2 rounded-lg disabled:opacity-50">
+                          <button onClick={issueQuote} disabled={busy} className="nabd-btn-success font-bold px-6 py-2 disabled:opacity-50">
                             {busy ? '...' : 'إصدار عرض السعر للصيدلية'}
                           </button>
                         </div>

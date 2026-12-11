@@ -481,7 +481,7 @@ export default function MedicinesCatalogPage() {
           <div className="flex gap-2">
             {(['catalog', 'review', 'requests', 'reports'] as const).map(t => (
               <button key={t} onClick={() => setTab(t)}
-                className={`px-4 py-2 rounded-lg font-bold text-sm ${tab === t ? 'bg-teal-600 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
+                className={`px-4 py-2 font-bold text-sm ${tab === t ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
                 {t === 'catalog' ? 'الكتالوج' : t === 'review' ? 'أصناف للمراجعة' : t === 'requests' ? 'طلبات التغيير' : 'التقارير'}
               </button>
             ))}
@@ -494,7 +494,7 @@ export default function MedicinesCatalogPage() {
           <>
             <div className="flex flex-wrap gap-3 items-center">
               <input value={q} onChange={e => { setQ(e.target.value); setPage(1); setScanNote(''); }} placeholder="بحث بالاسم / المادة الفعالة / الباركود / الشركة..." className="border rounded px-4 py-2 w-80 max-w-full" />
-              <button type="button" onClick={() => setScanOpen(true)} className="border border-slate-300 bg-white rounded-lg px-4 py-2 text-sm font-bold text-slate-700" aria-label={canScanWithCamera() ? 'مسح الباركود بالكاميرا' : 'إدخال الباركود'}>
+              <button type="button" onClick={() => setScanOpen(true)} className="nabd-btn-secondary px-4 py-2 text-sm font-bold" aria-label={canScanWithCamera() ? 'مسح الباركود بالكاميرا' : 'إدخال الباركود'}>
                 {canScanWithCamera() ? 'مسح الباركود' : 'إدخال باركود'}
               </button>
               <input value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} placeholder="الفئة (اختياري)" className="border rounded px-3 py-2 w-48" />
@@ -508,7 +508,7 @@ export default function MedicinesCatalogPage() {
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void importCsv(f); }} />
                 </label>
               )}
-              {canCreate ? <button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2 rounded-lg ms-auto">+ إضافة صنف جديد</button> : null}
+              {canCreate ? <button onClick={openCreate} className="nabd-btn-primary font-bold px-5 py-2 ms-auto">+ إضافة صنف جديد</button> : null}
             </div>
 
             {importNote && <p role="status" className="text-sm text-emerald-700">{importNote}</p>}
@@ -573,7 +573,7 @@ export default function MedicinesCatalogPage() {
                         <div key={i} className="relative w-24 h-24 border rounded-lg overflow-hidden bg-slate-50">
                           <img src={u} alt="" className="w-full h-full object-contain" />
                           <button type="button" onClick={() => setImageUrls(imageUrls.filter((_, x) => x !== i))}
-                            className="absolute top-1 end-1 bg-red-600 text-white rounded-full w-5 h-5 text-xs font-bold">×</button>
+                            className="nabd-btn-danger absolute top-1 end-1 w-5 h-5 text-xs font-bold">×</button>
                         </div>
                       ))}
                       {imageUrls.length < MAX_IMAGES && (
@@ -617,7 +617,7 @@ export default function MedicinesCatalogPage() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <button onClick={saveForm} disabled={busy === 'form'} className="bg-teal-600 text-white font-bold px-8 py-2 rounded-lg disabled:opacity-50">
+                  <button onClick={saveForm} disabled={busy === 'form'} className="nabd-btn-primary font-bold px-8 py-2 disabled:opacity-50">
                     {busy === 'form' ? '...' : 'حفظ'}
                   </button>
                   <button onClick={() => setFormMode('closed')} className="text-slate-500 font-bold px-4">إلغاء</button>
@@ -636,8 +636,8 @@ export default function MedicinesCatalogPage() {
                       تحديد كل أصناف الصفحة
                     </label>
                     <span className="text-xs text-slate-500">المحدد: {selected.size}</span>
-                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(true)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">اعتماد المحدد</button>
-                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(false)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700 disabled:opacity-50">رفض المحدد</button>
+                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(true)} className="nabd-btn-success px-3 py-1.5 text-xs font-bold disabled:opacity-50">اعتماد المحدد</button>
+                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(false)} className="nabd-btn-danger-outline px-3 py-1.5 text-xs font-bold disabled:opacity-50">رفض المحدد</button>
                     {selected.size > 0 && <button type="button" disabled={bulkBusy} onClick={() => setSelected(new Set())} className="text-xs font-bold text-slate-500">مسح التحديد</button>}
                     {bulkNote && <span role="status" className="text-xs font-bold text-slate-600">{bulkNote}</span>}
                   </div>
@@ -669,7 +669,7 @@ export default function MedicinesCatalogPage() {
                       if (!canShortage) return <span className="text-xs text-slate-500">{flagged ? 'قد يكون غير متوفر' : '—'}</span>;
                       return (
                         <button onClick={() => toggleBadge(m)} disabled={busy === m.id}
-                          className={`text-xs font-bold px-2 py-1 rounded-full border ${flagged ? 'bg-amber-100 text-amber-700 border-amber-300' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                          className={`text-xs font-bold px-2 py-1 ${flagged ? 'nabd-btn-warning-outline' : 'nabd-btn-secondary'}`}>
                           {flagged ? 'قد يكون غير متوفر ✓' : 'تفعيل شعار النقص'}
                         </button>
                       );
@@ -705,8 +705,8 @@ export default function MedicinesCatalogPage() {
                 <div className="flex justify-between items-center p-3 border-t border-slate-100 text-sm">
                   <span className="text-slate-500">صفحة {page} من {pages}</span>
                   <div className="flex gap-2">
-                    <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="px-3 py-1 border rounded disabled:opacity-40">السابق</button>
-                    <button onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages} className="px-3 py-1 border rounded disabled:opacity-40">التالي</button>
+                    <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">السابق</button>
+                    <button onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">التالي</button>
                   </div>
                 </div>
               </div>
@@ -718,7 +718,7 @@ export default function MedicinesCatalogPage() {
           <div className="space-y-4">
             <div className="flex gap-2">
               {['pending', 'needs_info', 'approved', 'partially_approved', 'rejected'].map(s => (
-                <button key={s} onClick={() => setReqStatus(s)} className={`px-3 py-1.5 rounded-lg text-sm font-bold ${reqStatus === s ? 'bg-teal-600 text-white' : 'bg-white border text-slate-600'}`}>
+                <button key={s} onClick={() => setReqStatus(s)} className={`px-3 py-1.5 text-sm font-bold ${reqStatus === s ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
                   {s === 'pending' ? 'بانتظار المراجعة' : s === 'needs_info' ? 'بانتظار الاستيضاح' : s === 'approved' ? 'معتمدة' : s === 'partially_approved' ? 'معتمدة جزئياً' : 'مرفوضة'}
                 </button>
               ))}
@@ -835,17 +835,17 @@ export default function MedicinesCatalogPage() {
                             <textarea value={infoMsg[r.id || r._id] || ''} onChange={e => setInfoMsg(prev => ({ ...prev, [r.id || r._id]: e.target.value }))} className="border rounded px-2 py-1.5 w-full text-sm" rows={2} placeholder="ما الذي تحتاجه من المقترح لاستكمال المراجعة؟" />
                             {infoErr[r.id || r._id] && <div className="text-xs text-red-600 mt-1">{infoErr[r.id || r._id]}</div>}
                             <div className="flex gap-2 mt-1">
-                              <button onClick={() => askForInfo(r)} disabled={busy === (r.id || r._id)} className="bg-amber-500 text-white font-bold px-3 py-1 rounded-lg text-sm disabled:opacity-50">إرسال طلب الاستيضاح</button>
-                              <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: false }))} className="bg-white border text-slate-600 font-bold px-3 py-1 rounded-lg text-sm">إلغاء</button>
+                              <button onClick={() => askForInfo(r)} disabled={busy === (r.id || r._id)} className="nabd-btn-warning font-bold px-3 py-1 text-sm disabled:opacity-50">إرسال طلب الاستيضاح</button>
+                              <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: false }))} className="nabd-btn-secondary font-bold px-3 py-1 text-sm">إلغاء</button>
                             </div>
                           </div>
                         )}
                       </div>
                       {canUpdate && (reqStatus === 'pending' || reqStatus === 'needs_info') && (
                         <div className="flex gap-2 items-start">
-                          <button onClick={() => decideRequest(r, 'approve')} disabled={busy === (r.id || r._id)} className="bg-emerald-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">اعتماد</button>
-                          <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: !prev[r.id || r._id] }))} disabled={busy === (r.id || r._id)} className="bg-amber-100 text-amber-700 font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">طلب استيضاح</button>
-                          <button onClick={() => decideRequest(r, 'reject')} disabled={busy === (r.id || r._id)} className="bg-red-100 text-red-700 font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">رفض</button>
+                          <button onClick={() => decideRequest(r, 'approve')} disabled={busy === (r.id || r._id)} className="nabd-btn-success font-bold px-4 py-1.5 text-sm disabled:opacity-50">اعتماد</button>
+                          <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: !prev[r.id || r._id] }))} disabled={busy === (r.id || r._id)} className="nabd-btn-warning-outline font-bold px-4 py-1.5 text-sm disabled:opacity-50">طلب استيضاح</button>
+                          <button onClick={() => decideRequest(r, 'reject')} disabled={busy === (r.id || r._id)} className="nabd-btn-danger-outline font-bold px-4 py-1.5 text-sm disabled:opacity-50">رفض</button>
                         </div>
                       )}
                     </div>

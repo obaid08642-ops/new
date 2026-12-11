@@ -252,7 +252,7 @@ export default function ConfigPortal() {
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold text-gray-900">بوابة الإعدادات والنظام المركزية</h1>
         {canEmergency ? (
-          <Link href="/admin/kill-switches" className="rounded-lg border border-red-200 px-4 py-2 font-bold text-red-700">مفاتيح الطوارئ والصيانة الطارئة</Link>
+          <Link href="/admin/kill-switches" className="nabd-btn-danger-outline px-4 py-2 font-bold">مفاتيح الطوارئ والصيانة الطارئة</Link>
         ) : null}
       </div>
 
@@ -334,7 +334,7 @@ export default function ConfigPortal() {
                 <div className="text-gray-500 text-sm">عند الإيقاف لا تستطيع الصيدليات تجهيز الطلبات النقدية حتى يُعاد التفعيل.</div>
               </div>
               <button disabled={codActive === null || codSaving} onClick={toggleCod}
-                className={`px-5 py-2 rounded-lg font-bold text-white disabled:opacity-50 ${codActive ? 'bg-teal-600' : 'bg-gray-400'}`}>
+                className={`px-5 py-2 font-bold disabled:opacity-50 ${codActive ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
                 {codActive === null ? '…' : codActive ? 'مُفعّل' : 'موقوف'}
               </button>
             </div>
@@ -350,13 +350,13 @@ export default function ConfigPortal() {
                 </label>
               </div>
               <div className="flex items-center gap-3">
-                <button onClick={saveOrdersConfig} disabled={stuckMinutes === '' || compensationMax === ''} className="rounded-lg bg-teal-600 px-5 py-2 font-bold text-white disabled:opacity-50">حفظ إعدادات الطلبات</button>
+                <button onClick={saveOrdersConfig} disabled={stuckMinutes === '' || compensationMax === ''} className="nabd-btn-primary px-5 py-2 font-bold disabled:opacity-50">حفظ إعدادات الطلبات</button>
                 {ordersCfgMsg ? <span className="text-sm text-gray-600">{ordersCfgMsg}</span> : null}
               </div>
             </div>
 
             <div className="pt-6">
-              <button disabled={isSubmitting} onClick={handleUpdateSLA} className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-8 rounded-lg shadow disabled:opacity-50 transition">
+              <button disabled={isSubmitting} onClick={handleUpdateSLA} className="nabd-btn-primary font-bold py-2 px-8 disabled:opacity-50">
                 حفظ التعديلات (Override Globally)
               </button>
             </div>
@@ -385,7 +385,7 @@ export default function ConfigPortal() {
                   <input type="number" min={0} max={1000} value={serviceFee} onChange={(e) => setServiceFee(Number(e.target.value))} className="mt-1 w-full border rounded p-2" />
                 </label>
               </div>
-              <button onClick={() => void savePricing()} className="mt-4 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg">حفظ التسعير</button>
+              <button onClick={() => void savePricing()} className="nabd-btn-primary mt-4 font-bold py-2 px-6">حفظ التسعير</button>
               {pricingMsg && <p className="mt-2 text-sm font-bold">{pricingMsg}</p>}
             </div>
           </div>
@@ -415,7 +415,7 @@ export default function ConfigPortal() {
                   </div>
                 </div>
               ))}
-              <button onClick={() => void saveAppVersions()} className="mt-2 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg">حفظ الإصدارات</button>
+              <button onClick={() => void saveAppVersions()} className="nabd-btn-primary mt-2 font-bold py-2 px-6">حفظ الإصدارات</button>
               {appsMsg && <p className="mt-2 text-sm font-bold">{appsMsg}</p>}
             </div>
           </div>
@@ -428,7 +428,7 @@ export default function ConfigPortal() {
               <label className="text-sm block max-w-sm">رقم الهاتف
                 <input value={urgentPhone} onChange={(e) => setUrgentPhone(e.target.value)} readOnly={!canEditUrgentHelp} dir="ltr" inputMode="tel" className="mt-1 w-full border rounded p-2" />
               </label>
-              {canEditUrgentHelp ? <button onClick={() => void saveUrgentHelp()} className="mt-4 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg">حفظ الرقم</button> : <p className="mt-2 text-xs text-gray-500">تعديل هذا الرقم يحتاج صلاحية cms.edit.</p>}
+              {canEditUrgentHelp ? <button onClick={() => void saveUrgentHelp()} className="nabd-btn-primary mt-4 font-bold py-2 px-6">حفظ الرقم</button> : <p className="mt-2 text-xs text-gray-500">تعديل هذا الرقم يحتاج صلاحية cms.edit.</p>}
               {urgentMsg && <p className="mt-2 text-sm font-bold">{urgentMsg}</p>}
             </div>
           </div>
@@ -457,7 +457,7 @@ export default function ConfigPortal() {
                   <label className="text-sm block max-w-sm mt-6">إيقاف التوسع بعد (عدد العروض)
                     <input type="number" min={0} max={100} step={1} value={stopAfter} onChange={(e) => setStopAfter(e.target.value)} dir="ltr" disabled={!canSettings} className="mt-1 w-full border rounded p-2" />
                   </label>
-                  <button onClick={() => void saveBroadcastCfg()} disabled={!canSettings} className="mt-4 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold py-2 px-6 rounded-lg">حفظ</button>
+                  <button onClick={() => void saveBroadcastCfg()} disabled={!canSettings} className="nabd-btn-primary mt-4 disabled:opacity-50 font-bold py-2 px-6">حفظ</button>
                   {!canSettings && <p className="mt-2 text-xs text-gray-500">تعديل هذا الإعداد يحتاج صلاحية settings.edit.</p>}
                   {broadcastMsg && <p className="mt-2 text-sm font-bold">{broadcastMsg}</p>}
                 </>
@@ -494,7 +494,7 @@ export default function ConfigPortal() {
                       ) },
                     ]}
                   />
-                  <button onClick={() => void saveRxConsult()} className="mt-4 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg">حفظ الربط</button>
+                  <button onClick={() => void saveRxConsult()} className="nabd-btn-primary mt-4 font-bold py-2 px-6">حفظ الربط</button>
                   {rxConsultMsg && <p className="mt-2 text-sm font-bold">{rxConsultMsg}</p>}
                 </>
               )}

@@ -80,7 +80,7 @@ export default function CommissionsPage() {
       <Head><title>العمولات والأستاذ | نبض</title></Head>
         <div className="p-8 space-y-6">
           <div className="flex justify-end">
-            <button onClick={load} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-medium">تحديث </button>
+            <button onClick={load} className="nabd-btn-primary px-4 py-2 text-sm font-medium">تحديث </button>
           </div>
 
           {loading ? (
@@ -190,7 +190,7 @@ export default function CommissionsPage() {
                 <input type="date" value={rule.effective_to} onChange={(e) => setRule({ ...rule, effective_to: e.target.value })} className="mt-1 w-full border rounded p-2" />
               </label>
             </div>
-            <button onClick={saveRule} className="mt-4 px-5 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">حفظ القاعدة</button>
+            <button onClick={saveRule} className="nabd-btn-primary mt-4 px-5 py-2 text-sm font-bold">حفظ القاعدة</button>
             {ruleMsg && <p className="mt-2 text-sm font-bold">{ruleMsg}</p>}
             {history.length > 0 && (
               <DataTable

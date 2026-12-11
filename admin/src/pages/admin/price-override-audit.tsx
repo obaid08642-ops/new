@@ -58,7 +58,7 @@ export default function PriceOverrideAuditPage() {
             />
             <button
               onClick={() => void loadData()}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 transition"
+              className="nabd-btn-primary px-4 py-2 text-sm font-bold"
             >
               تحديث
             </button>
@@ -137,7 +137,7 @@ export default function PriceOverrideAuditPage() {
             <button
               disabled={page <= 1 || loading}
               onClick={() => setPage((v) => v - 1)}
-              className="rounded border bg-white px-3 py-1 disabled:opacity-40"
+              className="nabd-btn-secondary px-3 py-1 disabled:opacity-40"
             >
               السابق
             </button>
@@ -147,7 +147,7 @@ export default function PriceOverrideAuditPage() {
             <button
               disabled={page >= (data?.pages || 1) || loading}
               onClick={() => setPage((v) => v + 1)}
-              className="rounded border bg-white px-3 py-1 disabled:opacity-40"
+              className="nabd-btn-secondary px-3 py-1 disabled:opacity-40"
             >
               التالي
             </button>

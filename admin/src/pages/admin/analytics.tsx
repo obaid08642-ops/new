@@ -62,7 +62,7 @@ export default function AnalyticsPage() {
       <div className="flex gap-2 mb-4 flex-wrap">
         {SECTIONS.map(s => (
           <button key={s.key} onClick={() => setSection(s.key)}
-            className={`px-4 py-2 rounded-lg font-bold text-sm ${section === s.key ? 'bg-blue-600 text-white' : 'bg-white border text-gray-700'}`}>
+            className={`px-4 py-2 font-bold text-sm ${section === s.key ? 'nabd-btn-info' : 'nabd-btn-secondary'}`}>
             {s.title}
           </button>
         ))}

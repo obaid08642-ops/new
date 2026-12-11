@@ -144,10 +144,10 @@ export default function FinancialLedger() {
           <p className="text-gray-500 mt-1">حسابات النظام، مدفوعات العمولات، وتسعير مستودعات الـ B2B</p>
         </div>
         <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">
-          <button className={`px-6 py-2 font-bold ${activeTab === 'ledger' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => setActiveTab('ledger')}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'ledger' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => setActiveTab('ledger')}>
             السجل المالي والمدفوعات
           </button>
-          <button className={`px-6 py-2 font-bold ${activeTab === 'warehouse' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => setActiveTab('warehouse')}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'warehouse' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => setActiveTab('warehouse')}>
             تسعير المستودعات (B2B Warehouse)
           </button>
         </div>
@@ -213,7 +213,7 @@ export default function FinancialLedger() {
               <div className="p-4 space-y-3">
                 <p className="text-lg font-bold text-purple-700">{money(payoutQueueTotal)}</p>
                 <p className="text-sm text-gray-600">الاعتماد والتحويل والرفض في صفحة واحدة لكل دفعة.</p>
-                <Link href="/admin/payouts" className="inline-block bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-6 rounded shadow transition">فتح دفعات المزودين</Link>
+                <Link href="/admin/payouts" className="nabd-btn-violet inline-block font-bold py-2 px-6">فتح دفعات المزودين</Link>
               </div>
             </div>
           </div>
@@ -241,7 +241,7 @@ export default function FinancialLedger() {
                       </span>
                     </div>
                     {order.status === 'PENDING_ADMIN_REVIEW' && canQuote && (
-                      <button onClick={() => handleIssueQuotation(order)} className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded shadow transition">
+                      <button onClick={() => handleIssueQuotation(order)} className="nabd-btn-primary font-bold py-2 px-6">
                         إرسال تسعيرة المشتريات للصيدلية
                       </button>
                     )}

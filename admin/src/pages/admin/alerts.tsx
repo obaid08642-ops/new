@@ -144,8 +144,8 @@ export default function AlertsPage() {
             <p className="mt-1 text-xs text-slate-500">تُقيَّم القواعد كل 5 دقائق حتى لو كانت شاشة «اليوم» مغلقة · غير المقروء أولاً</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/admin/today" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold">اليوم</Link>
-            <button onClick={markAllRead} disabled={!inbox?.unread} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold disabled:opacity-50">تعليم الكل كمقروء</button>
+            <Link href="/admin/today" className="nabd-btn-secondary px-4 py-2 text-sm font-bold">اليوم</Link>
+            <button onClick={markAllRead} disabled={!inbox?.unread} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">تعليم الكل كمقروء</button>
           </div>
         </header>
 
@@ -170,9 +170,9 @@ export default function AlertsPage() {
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <Link href={a.link} className="inline-flex min-h-11 items-center rounded border bg-white px-3 text-xs font-bold text-teal-700">فتح</Link>
+                    <Link href={a.link} className="nabd-btn-outline inline-flex min-h-11 items-center px-3 text-xs font-bold">فتح</Link>
                     {!a.read ? (
-                      <button onClick={() => markRead(a.id)} className="inline-flex min-h-11 items-center rounded border bg-white px-3 text-xs font-bold text-slate-700">تعليم كمقروء</button>
+                      <button onClick={() => markRead(a.id)} className="nabd-btn-secondary inline-flex min-h-11 items-center px-3 text-xs font-bold">تعليم كمقروء</button>
                     ) : null}
                   </div>
                 </li>
@@ -181,9 +181,9 @@ export default function AlertsPage() {
           ) : <p className="mt-2 text-sm text-slate-500">{loading ? 'جارٍ التحميل…' : 'لا توجد تنبيهات.'}</p>}
           {inbox && inbox.total > LIMIT ? (
             <nav className="mt-4 flex items-center justify-center gap-3 text-sm" aria-label="الصفحات">
-              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="min-h-11 rounded border bg-white px-4 disabled:opacity-50">السابق</button>
+              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="nabd-btn-secondary min-h-11 px-4 disabled:opacity-50">السابق</button>
               <span>{fmtNum(page)} / {fmtNum(pages)}</span>
-              <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="min-h-11 rounded border bg-white px-4 disabled:opacity-50">التالي</button>
+              <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="nabd-btn-secondary min-h-11 px-4 disabled:opacity-50">التالي</button>
             </nav>
           ) : null}
         </article>
@@ -226,8 +226,8 @@ export default function AlertsPage() {
           {rulesMsg ? <p role="status" className="mt-3 text-sm text-slate-700">{rulesMsg}</p> : null}
           {canEditRules ? (
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={saveRules} disabled={busy || invalid || !draft.length} className="min-h-11 rounded-lg bg-teal-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">حفظ القواعد</button>
-              <button onClick={evaluateNow} disabled={busy} className="min-h-11 rounded-lg border bg-white px-5 py-2 text-sm font-bold disabled:opacity-50">تقييم الآن</button>
+              <button onClick={saveRules} disabled={busy || invalid || !draft.length} className="nabd-btn-primary min-h-11 px-5 py-2 text-sm font-bold disabled:opacity-50">حفظ القواعد</button>
+              <button onClick={evaluateNow} disabled={busy} className="nabd-btn-secondary min-h-11 px-5 py-2 text-sm font-bold disabled:opacity-50">تقييم الآن</button>
             </div>
           ) : null}
         </article>

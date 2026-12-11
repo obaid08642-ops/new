@@ -129,7 +129,7 @@ export default function LoyaltyConfigPage() {
           </div>
         ))}
       </div>
-      <button onClick={saveConfig} disabled={saving} className="rounded-xl bg-teal-600 px-6 py-2 font-bold text-white disabled:opacity-50">{saving ? '...' : 'حفظ الإعدادات'}</button>
+      <button onClick={saveConfig} disabled={saving} className="nabd-btn-primary px-6 py-2 font-bold disabled:opacity-50">{saving ? '...' : 'حفظ الإعدادات'}</button>
     </div>
 
     <div className="rounded-xl border bg-white p-5 space-y-4">
@@ -141,13 +141,13 @@ export default function LoyaltyConfigPage() {
         <select value={rewardDraft.reward_type} onChange={e => setRewardDraft({ ...rewardDraft, reward_type: e.target.value })} className="rounded border px-3 py-2">
           <option value="coupon">كوبون</option><option value="cashback">كاشباك</option><option value="badge">شارة</option><option value="gift">هدية</option>
         </select>
-        <button onClick={createReward} className="rounded bg-teal-600 px-4 py-2 font-bold text-white">إضافة</button>
+        <button onClick={createReward} className="nabd-btn-primary px-4 py-2 font-bold">إضافة</button>
       </div>
       <ul className="divide-y text-sm">
         {rewards.map(r => (
           <li key={r.id} className="flex items-center justify-between py-2">
             <span>{r.title_ar} · {r.points_required} نقطة · {r.reward_type} · مخزون {r.stock}</span>
-            <button onClick={() => toggleReward(r)} className={`rounded px-3 py-1 text-xs font-bold ${r.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>{r.active ? 'مفعّلة' : 'معطّلة'}</button>
+            <button onClick={() => toggleReward(r)} className={`px-3 py-1 text-xs font-bold ${r.active ? 'nabd-btn-success-outline' : 'nabd-btn-secondary'}`}>{r.active ? 'مفعّلة' : 'معطّلة'}</button>
           </li>
         ))}
         {rewards.length === 0 && <li className="py-2 text-slate-400">لا توجد مكافآت بعد.</li>}
@@ -164,13 +164,13 @@ export default function LoyaltyConfigPage() {
         <input type="number" placeholder="النقاط" value={challengeDraft.reward_points} onChange={e => setChallengeDraft({ ...challengeDraft, reward_points: parseInt(e.target.value) || 0 })} className="rounded border px-3 py-2" />
         <input type="date" value={challengeDraft.start_date} onChange={e => setChallengeDraft({ ...challengeDraft, start_date: e.target.value })} className="rounded border px-3 py-2" />
         <input type="date" value={challengeDraft.end_date} onChange={e => setChallengeDraft({ ...challengeDraft, end_date: e.target.value })} className="rounded border px-3 py-2" />
-        <button onClick={createChallenge} className="rounded bg-teal-600 px-4 py-2 font-bold text-white">إضافة تحدٍ</button>
+        <button onClick={createChallenge} className="nabd-btn-primary px-4 py-2 font-bold">إضافة تحدٍ</button>
       </div>
       <ul className="divide-y text-sm">
         {challenges.map(c => (
           <li key={c.id} className="flex items-center justify-between py-2">
             <span>{c.title_ar} · {c.target_action} ×{c.target_count} · {c.reward_points} نقطة</span>
-            <button onClick={() => toggleChallenge(c)} className={`rounded px-3 py-1 text-xs font-bold ${c.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>{c.active ? 'مفعّل' : 'معطّل'}</button>
+            <button onClick={() => toggleChallenge(c)} className={`px-3 py-1 text-xs font-bold ${c.active ? 'nabd-btn-success-outline' : 'nabd-btn-secondary'}`}>{c.active ? 'مفعّل' : 'معطّل'}</button>
           </li>
         ))}
         {challenges.length === 0 && <li className="py-2 text-slate-400">لا توجد تحديات بعد.</li>}

@@ -111,7 +111,7 @@ export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFrom
                   </div>
                 </div>
                 {row.status === 'open' ? (
-                  <button type="button" onClick={() => void close(row)} disabled={busy === row.id} className="border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50">
+                  <button type="button" onClick={() => void close(row)} disabled={busy === row.id} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold disabled:opacity-50">
                     تمت المراجعة
                   </button>
                 ) : null}
@@ -132,7 +132,7 @@ export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFrom
                       <span className="text-xs text-slate-500">الصنف موجود في الكتالوج بلا سعر مرجعي — أضف السعر المرجعي من تعديل الصنف.</span>
                     ) : null}
                     {line.reason === 'not_verified' && !line.catalogue_item_id && canCreate ? (
-                      <button type="button" onClick={() => onCreateFromLine(line)} className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs">
+                      <button type="button" onClick={() => onCreateFromLine(line)} className="nabd-btn-primary font-bold px-3 py-1.5 text-xs">
                         إنشاء صنف في الكتالوج من هذا السطر
                       </button>
                     ) : null}

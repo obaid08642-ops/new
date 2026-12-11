@@ -211,7 +211,7 @@ export function MedicineQuickEdit({ medicine, onClose, onSaved }: { medicine: Lo
         {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p> : null}
 
         <div className="flex gap-3">
-          <button type="submit" disabled={!dirty || busy} className="flex-1 rounded-lg bg-teal-600 py-2 font-bold text-white hover:bg-teal-700 disabled:opacity-50">حفظ</button>
+          <button type="submit" disabled={!dirty || busy} className="nabd-btn-primary flex-1 py-2 font-bold disabled:opacity-50">حفظ</button>
           <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-gray-200 py-2 font-bold text-gray-800">إغلاق</button>
         </div>
       </form>

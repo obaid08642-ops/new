@@ -85,7 +85,7 @@ export default function ModuleSwitchesPage() {
                   aria-checked={row.enabled}
                   aria-label={`${row.enabled ? 'إيقاف' : 'تفعيل'} ${row.label}`}
                   onClick={() => ask(row)}
-                  className={`inline-flex min-h-11 min-w-11 items-center rounded-lg border px-4 text-sm font-bold ${row.enabled ? 'bg-teal-700 text-white' : 'bg-white text-slate-700'}`}
+                  className={`inline-flex min-h-11 min-w-11 items-center px-4 text-sm font-bold ${row.enabled ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
                 >
                   {row.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}
                 </button>

@@ -131,7 +131,7 @@ export default function LocationsAdminPage() {
         <input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} placeholder="الاسم بالإنجليزية" className="border rounded px-3 py-2"/>
         <input value={form.parent_code} onChange={(e) => setForm({ ...form, parent_code: e.target.value })} placeholder="كود الأب (اختياري)" dir="ltr" className="border rounded px-3 py-2"/>
       </div>
-      <button onClick={create} disabled={busy === 'create'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">إضافة</button>
+      <button onClick={create} disabled={busy === 'create'} className="nabd-btn-primary px-6 py-2 font-bold disabled:opacity-50">إضافة</button>
     </div>
     ) : null}
     {canEdit && editing ? (
@@ -143,8 +143,8 @@ export default function LocationsAdminPage() {
         <input value={editForm.aliases} onChange={(e) => setEditForm({ ...editForm, aliases: e.target.value })} placeholder="أسماء بديلة (افصل بفاصلة)" className="border rounded px-3 py-2"/>
       </div>
       <div className="flex gap-2">
-        <button onClick={saveEdit} disabled={busy === 'edit'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">حفظ التعديل</button>
-        <button onClick={() => setEditing(null)} className="border px-6 py-2 rounded-xl font-bold">إلغاء</button>
+        <button onClick={saveEdit} disabled={busy === 'edit'} className="nabd-btn-primary px-6 py-2 font-bold disabled:opacity-50">حفظ التعديل</button>
+        <button onClick={() => setEditing(null)} className="nabd-btn-secondary px-6 py-2 font-bold">إلغاء</button>
       </div>
     </div>
     ) : null}
@@ -154,7 +154,7 @@ export default function LocationsAdminPage() {
       <p className="text-sm text-slate-500">مصفوفة JSON من المواقع: code و name_ar و name_en و type (region/city/district/sub_area) و parent_code اختياري. تُرفض الصفوف غير الصالحة وتُذكر أسبابها — لا تُكتب أبداً.</p>
       <input value={importSource} onChange={(e) => setImportSource(e.target.value)} placeholder="مصدر الاستيراد (مثال: الهيئة العامة للإحصاء)" className="border rounded px-3 py-2 w-full"/>
       <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={6} dir="ltr" placeholder='[{"code":"sa-riyadh","name_ar":"الرياض","name_en":"Riyadh","type":"city","parent_code":"sa-central"}]' className="border rounded px-3 py-2 w-full font-mono text-xs"/>
-      <button onClick={runImport} disabled={busy === 'import'} className="bg-teal-600 text-white px-6 py-2 rounded-xl font-bold disabled:opacity-50">استيراد</button>
+      <button onClick={runImport} disabled={busy === 'import'} className="nabd-btn-primary px-6 py-2 font-bold disabled:opacity-50">استيراد</button>
       {importResult ? (
         <div className="text-sm space-y-1">
           <p>تم استيراد {importResult.imported} موقعاً. رُفض {importResult.rejected.length}.</p>
@@ -184,13 +184,13 @@ export default function LocationsAdminPage() {
         { key: 'status', header: 'الحالة', render: (r) => (r.is_active === false ? 'معطّل' : 'نشط') },
         { key: 'action', header: 'إجراء', actions: true, render: (r) => (!canEdit ? <span className="text-xs text-slate-400">—</span> : r.is_active === false ? (
           <span className="flex gap-1">
-            <button disabled={busy === r.code} onClick={() => void reactivate(r.code)} className="rounded border px-2 py-1 text-xs text-teal-700">تفعيل</button>
-            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="rounded border px-2 py-1 text-xs">تعديل</button>
+            <button disabled={busy === r.code} onClick={() => void reactivate(r.code)} className="nabd-btn-outline px-2 py-1 text-xs">تفعيل</button>
+            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="nabd-btn-secondary px-2 py-1 text-xs">تعديل</button>
           </span>
         ) : (
           <span className="flex gap-1">
-            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="rounded border px-2 py-1 text-xs">تعديل</button>
-            <button disabled={busy === r.code} onClick={() => void deactivate(r.code)} className="rounded border px-2 py-1 text-xs text-rose-700">تعطيل</button>
+            <button disabled={busy === r.code} onClick={() => startEdit(r)} className="nabd-btn-secondary px-2 py-1 text-xs">تعديل</button>
+            <button disabled={busy === r.code} onClick={() => void deactivate(r.code)} className="nabd-btn-danger-outline px-2 py-1 text-xs">تعطيل</button>
           </span>
         )) },
       ]}

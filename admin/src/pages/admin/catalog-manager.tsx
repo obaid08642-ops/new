@@ -290,13 +290,13 @@ export default function CatalogManagerPage() {
           <div className="flex gap-2 flex-wrap mb-4">
             <input value={specNameAr} onChange={(e) => setSpecNameAr(e.target.value)} placeholder="الاسم (عربي)" className="border rounded px-3 py-2 text-sm flex-1 min-w-[200px]" />
             <input value={specNameEn} onChange={(e) => setSpecNameEn(e.target.value)} placeholder="Name (en)" dir="ltr" className="border rounded px-3 py-2 text-sm flex-1 min-w-[200px]" />
-            {canCreate ? <button onClick={() => void saveSpecialty()} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-bold">حفظ التخصص</button> : null}
+            {canCreate ? <button onClick={() => void saveSpecialty()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">حفظ التخصص</button> : null}
           </div>
           <div className="divide-y">
             {filtered.map((item: any) => (
               <div key={item.code || item.id} className="py-2 flex items-center justify-between gap-3">
                 <div><strong>{item.name_ar}</strong> <span className="text-xs text-slate-500" dir="ltr">{item.name_en} · {item.code}</span></div>
-                {canEdit ? <button onClick={() => void removeSpecialty(item.code || item.id)} className="text-red-600 text-xs font-bold border border-red-200 rounded px-3 py-1">تعطيل</button> : null}
+                {canEdit ? <button onClick={() => void removeSpecialty(item.code || item.id)} className="nabd-btn-danger-outline text-xs font-bold px-3 py-1">تعطيل</button> : null}
               </div>
             ))}
             {filtered.length === 0 && <p className="text-slate-400 text-sm py-4 text-center">لا توجد تخصصات.</p>}

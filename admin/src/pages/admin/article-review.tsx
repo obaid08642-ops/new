@@ -93,12 +93,12 @@ export default function ArticleReviewPage() {
                 <h2 className="text-2xl font-bold">{open.title}</h2>
                 <p className="mt-1 text-sm text-slate-500">الطبيب: {open.doctorName || <span dir="ltr">{open.doctorId || '—'}</span>} · {open.createdAt.slice(0, 10)}</p>
               </div>
-              <button type="button" onClick={() => setOpen(null)} className="min-h-11 rounded-lg border px-4 text-sm font-bold text-slate-700">عودة إلى القائمة</button>
+              <button type="button" onClick={() => setOpen(null)} className="nabd-btn-secondary min-h-11 px-4 text-sm font-bold">عودة إلى القائمة</button>
             </div>
             <div className="whitespace-pre-wrap text-base leading-8 text-slate-800">{open.body}</div>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => ask('approve')} className="min-h-11 rounded-lg bg-teal-700 px-5 text-sm font-bold text-white">اعتماد ونشر</button>
-              <button type="button" onClick={() => ask('reject')} className="min-h-11 rounded-lg border border-rose-300 px-5 text-sm font-bold text-rose-700">رفض</button>
+              <button type="button" onClick={() => ask('approve')} className="nabd-btn-primary min-h-11 px-5 text-sm font-bold">اعتماد ونشر</button>
+              <button type="button" onClick={() => ask('reject')} className="nabd-btn-danger-outline min-h-11 px-5 text-sm font-bold">رفض</button>
             </div>
           </article>
         ) : (
@@ -116,7 +116,7 @@ export default function ArticleReviewPage() {
                 header: 'مراجعة',
                 actions: true,
                 render: (row) => (
-                  <button type="button" onClick={() => void openArticle(row.id)} className="inline-flex min-h-11 min-w-11 items-center rounded-lg border px-4 text-sm font-bold text-slate-700">فتح المقال</button>
+                  <button type="button" onClick={() => void openArticle(row.id)} className="nabd-btn-secondary inline-flex min-h-11 min-w-11 items-center px-4 text-sm font-bold">فتح المقال</button>
                 ),
               },
             ]}

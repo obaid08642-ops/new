@@ -100,7 +100,7 @@ export default function GuestJobsPage() {
               <option value="published">{t.status_published}</option>
               <option value="closed">{t.status_closed}</option>
             </select>
-            <button onClick={() => void load()} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800">{t.refresh}</button>
+            <button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">{t.refresh}</button>
           </div>
         </div>
         {errorText ? <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{errorText}</p> : null}
@@ -117,14 +117,14 @@ export default function GuestJobsPage() {
             { key: 'location', header: t.col_city, render: (row) => row.location },
             { key: 'type', header: t.col_type, render: (row) => typeName(row.post_type) },
             { key: 'when', header: t.col_when, className: 'text-xs text-slate-500', render: (row) => when(row.createdAt) },
-            { key: 'open', header: '', render: (row) => <button onClick={() => { setSelected(row); setNote(''); setNotice(''); setProblem(''); }} className="rounded border px-3 py-1 text-xs font-semibold">{t.details}</button> },
+            { key: 'open', header: '', render: (row) => <button onClick={() => { setSelected(row); setNote(''); setNotice(''); setProblem(''); }} className="nabd-btn-secondary px-3 py-1 text-xs font-semibold">{t.details}</button> },
           ]}
         />
         {selected ? (
           <aside aria-label={t.details_label} className="mt-6 rounded-xl border bg-white p-5 shadow-sm">
             <div className="mb-3 flex items-start justify-between gap-4">
               <h2 className="text-xl font-bold text-slate-900">{selected.title}</h2>
-              <button onClick={() => setSelected(null)} className="rounded border px-3 py-1 text-xs">{t.close}</button>
+              <button onClick={() => setSelected(null)} className="nabd-btn-secondary px-3 py-1 text-xs">{t.close}</button>
             </div>
             <p className="whitespace-pre-wrap text-sm text-slate-700">{selected.description}</p>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
@@ -139,8 +139,8 @@ export default function GuestJobsPage() {
                   <textarea className="mt-1 w-full rounded-lg border p-2 text-sm font-normal" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
                 </label>
                 <div className="flex gap-2">
-                  <button disabled={busy} onClick={() => void decide('publish')} className="rounded bg-teal-700 px-3 py-2 text-sm font-bold text-white">{t.publish}</button>
-                  <button disabled={busy} onClick={() => void decide('reject')} className="rounded border border-rose-600 px-3 py-2 text-sm font-semibold text-rose-700">{t.reject}</button>
+                  <button disabled={busy} onClick={() => void decide('publish')} className="nabd-btn-primary px-3 py-2 text-sm font-bold">{t.publish}</button>
+                  <button disabled={busy} onClick={() => void decide('reject')} className="nabd-btn-danger-outline px-3 py-2 text-sm font-semibold">{t.reject}</button>
                 </div>
               </div>
             ) : selected.status === 'draft' && !selected.guest_device_id ? (
@@ -150,7 +150,7 @@ export default function GuestJobsPage() {
                 <label className="block text-sm font-semibold text-slate-700">{t.reason}
                   <textarea className="mt-1 w-full rounded-lg border p-2 text-sm font-normal" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
                 </label>
-                <button disabled={busy} onClick={() => void decide('close')} className="rounded border border-rose-600 px-3 py-2 text-sm font-semibold text-rose-700">{t.take_down}</button>
+                <button disabled={busy} onClick={() => void decide('close')} className="nabd-btn-danger-outline px-3 py-2 text-sm font-semibold">{t.take_down}</button>
               </div>
             ) : selected.status !== 'draft' ? (
               <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{t.decision}: {t[STATUS_KEY[selected.status]]} · {when(selected.reviewed_at)} · {t.reviewer} {selected.reviewed_by ?? '—'} · {t.reason_label}: {selected.review_note ?? '—'}</p>
