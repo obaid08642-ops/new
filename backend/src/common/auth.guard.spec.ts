@@ -123,6 +123,38 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(createMockContext({ authorization: 'Bearer t' }))).resolves.toBe(true);
   });
 
+  // Security tail: a deleted account's row is gone, so there is no
+  // token_version to bump — the old `?? 0` default matched a tv-0 token and
+  // let it live until the 1 h expiry. Missing row / deactivated = revoked;
+  // a lookup ERROR still degrades (no lockout on a DB blip).
+  it('a deleted or deactivated account token is refused at once; public routes see anonymous', async () => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'u1', role: UserRole.PATIENT, tv: 0 });
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? null : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).rejects.toThrow('session_revoked');
+
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? { token_version: 0, active: false } : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).rejects.toThrow('session_revoked');
+
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? { token_version: 0, active: true } : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).resolves.toBe(true);
+
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn(async () => { throw new Error('db down'); }) });
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).resolves.toBe(true);
+
+    reflector.getAllAndOverride.mockImplementation((key) => (key === 'isPublic' ? true : null));
+    (connection.collection as jest.Mock).mockImplementation(() => ({ findOne: jest.fn(async () => null) }));
+    const ctx = createMockContext({ authorization: 'Bearer <redacted>' });
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(ctx.switchToHttp().getRequest().user).toBeUndefined();
+  });
+
   it('should enforce role checks', async () => {
     reflector.getAllAndOverride.mockImplementation((key) => {
       if (key === 'roles') return [UserRole.ADMIN];
