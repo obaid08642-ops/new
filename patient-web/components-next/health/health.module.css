@@ -112,7 +112,7 @@ a.tile:focus-visible { outline: var(--nabd-a11y-focusRing-width) solid var(--nab
 .pill_danger { color: var(--nabd-color-status-danger-fg); }
 .weekBars { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 8px; block-size: 120px; }
 .weekCol { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
-.weekBar { inline-size: 70%; border-radius: var(--nabd-radius-sm); background: var(--nabd-color-service-violet-fg); min-block-size: 6px; }
+.weekBar { inline-size: 70%; border-radius: var(--nabd-radius-sm); background: var(--nabd-color-service-coral-fg); min-block-size: 6px; }
 .weekValue, .weekDay { font-size: var(--nabd-font-size-micro); color: var(--nabd-color-text-secondary); }
 .weekValue { font-weight: 700; }
 

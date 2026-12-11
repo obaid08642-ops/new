@@ -86,9 +86,9 @@ export default function HealthHub() {
           </Pressable>
         </View>
 
-        <Card theme={theme} tint="blue">
+        <Card theme={theme} tint={RX_TONE}>
           <Pressable accessibilityRole="button" accessibilityLabel={k('health.hub.profile')} onPress={go('/health/profile')} testID="hub-profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 }}>
-            <FIcon icon="identification-card" tone="blue" chip="solid" size={52} theme={theme} />
+            <FIcon icon="identification-card" tone={RX_TONE} chip="solid" size={52} theme={theme} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ ...scale(t, 'bodyStrong', 'bold'), color: c.text.primary, ...flow }}>{k('health.hub.profile')}</Text>
               <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('health.hub.profileHint')}</Text>

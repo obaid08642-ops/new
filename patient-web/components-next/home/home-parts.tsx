@@ -135,13 +135,13 @@ export function AiCard({ locale, t, disabled = NONE_DISABLED }: { locale: Locale
   if (isPathHidden(base, disabled)) return null;
   const tools: Array<{ icon: FillIconName; tone: ServiceTone; label: string; href: string }> = [
     { icon: "heartbeat", tone: TONE.care, label: t("aiSymptoms"), href: `${base}?mode=symptoms` },
-    { icon: "translate", tone: "violet", label: t("aiTranslator"), href: `${base}?mode=prescription` },
+    { icon: "translate", tone: TONE.rx, label: t("aiTranslator"), href: `${base}?mode=prescription` },
     { icon: "chart-line-up", tone: TONE.rx, label: t("aiReport"), href: `${base}/monthly-report` },
   ];
   return (
     <section className={styles.ai} aria-labelledby="home-ai-title">
       <div className={styles.aiHead}>
-        <FIcon icon="sparkle" glyph={FILL_SPARKLE} tone="violet" chip="solid" size={56} />
+        <FIcon icon="sparkle" glyph={FILL_SPARKLE} tone={TONE.rx} chip="solid" size={56} />
         <div className={styles.aiText}>
           <h2 id="home-ai-title" className={styles.aiTitle}>{t("aiTitle")}</h2>
           <span className={styles.aiSub}>{t("aiSub")}</span>
@@ -167,19 +167,19 @@ const MORE: Array<{ key: string; href: string; icon: FillIconName; tone: Service
   { key: "medicines", href: "medicines", icon: "pill", tone: TONE.rx },
   { key: "orders", href: "orders", icon: "package", tone: TONE.care },
   { key: "homeCare", href: "home-care", icon: "first-aid-kit", tone: TONE.care },
-  { key: "reminders", href: "health/medications?tab=all", icon: "clock-counter-clockwise", tone: "violet" },
+  { key: "reminders", href: "health/medications?tab=all", icon: "clock-counter-clockwise", tone: TONE.rx },
   { key: "prescriptions", href: "prescriptions", icon: "prescription", tone: TONE.rx },
   { key: "family", href: "family", icon: "users-three", tone: "peach" },
-  { key: "notifications", href: "notifications", icon: "bell", tone: "amber" },
-  { key: "search", href: "search", icon: "magnifying-glass", tone: "blue" },
-  { key: "offers", href: "offers", icon: "gift", tone: "pink" },
+  { key: "notifications", href: "notifications", icon: "bell", tone: TONE.rx },
+  { key: "search", href: "search", icon: "magnifying-glass", tone: TONE.rx },
+  { key: "offers", href: "offers", icon: "gift", tone: TONE.rx },
   { key: "programs", href: "programs", icon: "heart", tone: TONE.rx },
-  { key: "returns", href: "returns", icon: "arrows-left-right", tone: "amber" },
-  { key: "reports", href: "reports", icon: "file-text", tone: "blue" },
+  { key: "returns", href: "returns", icon: "arrows-left-right", tone: TONE.rx },
+  { key: "reports", href: "reports", icon: "file-text", tone: TONE.rx },
   { key: "loyalty", href: "loyalty", icon: "star", tone: "amber" },
   { key: "support", href: "support", icon: "headset", tone: "ink" },
-  { key: "profile", href: "profile", icon: "user", tone: "blue" },
-  { key: "settings", href: "settings", icon: "gear", tone: TONE.care },
+  { key: "profile", href: "profile", icon: "user", tone: TONE.rx },
+  { key: "settings", href: "settings", icon: "gear", tone: TONE.rx },
   { key: "articles", href: "articles", icon: "clipboard-text", tone: "ink" },
 ];
 
@@ -302,7 +302,7 @@ export function ReminderCard({ locale, t, card }: { locale: Locale; t: T; card: 
   return (
     <section className={styles.section} aria-label={t("healthReminder")}>
       <Link href={`/${locale}/health/medications?tab=all`} className={styles.rowLink}>
-        <ListItem title={title} subtitle={subtitle} leading={{ icon: "clock-counter-clockwise", tone: "violet" }} />
+        <ListItem title={title} subtitle={subtitle} leading={{ icon: "clock-counter-clockwise", tone: TONE.rx }} />
       </Link>
     </section>
   );

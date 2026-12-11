@@ -111,11 +111,11 @@ export function ReminderCard({ label, title, subtitle, onPress }: { label: strin
       accessibilityRole="button"
       accessibilityLabel={[label, title, subtitle].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => ({ borderRadius: 22, backgroundColor: c.service.violet.bg, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+      style={({ pressed }) => ({ borderRadius: 22, backgroundColor: c.service.coral.bg, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}
     >
-      <FIcon icon="drop" tone="violet" chip="solid" size={44} theme={theme} />
+      <FIcon icon="drop" tone={SERVICE_ICONS.health.tone} chip="solid" size={44} theme={theme} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt weight="medium" size={11.5} color={c.service.violet.fg}>{label}</Txt>
+        <Txt weight="medium" size={11.5} color={c.service.coral.fg}>{label}</Txt>
         <Plain weight="bold" size={14.5} numberOfLines={2}>{title}</Plain>
         {subtitle ? <Plain size={12} color={c.text.secondary}>{subtitle}</Plain> : null}
       </View>
@@ -154,7 +154,7 @@ export function ServiceGrid({ items }: { items: HomeService[] }) {
   );
 }
 
-/** The AI assistant card: violet wash, the sparkle on a solid chip, the "AI" pill, a round chevron. */
+/** The AI assistant card: coral brand wash, the sparkle on a solid chip, the "AI" pill, a round chevron. */
 export function AiCard({ onPress }: { onPress: () => void }) {
   const { theme, c, tr } = useScreenUi();
   return (
@@ -164,18 +164,18 @@ export function AiCard({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <Card tint="violet" padding="md" theme={theme}>
+      <Card tint={SERVICE_ICONS.health.tone} padding="md" theme={theme}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <FIcon icon="sparkle" tone="violet" chip="solid" size={56} theme={theme} />
+          <FIcon icon="sparkle" tone={SERVICE_ICONS.health.tone} chip="solid" size={56} theme={theme} />
           <View style={{ flex: 1, gap: 3 }}>
-            <View style={{ alignSelf: 'flex-start', minHeight: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: c.service.violet.bg, justifyContent: 'center' }}>
-              <Txt weight="medium" size={11} color={c.service.violet.fg}>{'home.aiBadge'}</Txt>
+            <View style={{ alignSelf: 'flex-start', minHeight: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: c.service.coral.bg, justifyContent: 'center' }}>
+              <Txt weight="medium" size={11} color={c.service.coral.fg}>{'home.aiBadge'}</Txt>
             </View>
             <Txt weight="bold" size={16.5}>{'home.aiTitle'}</Txt>
             <Txt size={12.5} color={c.text.secondary}>{'home.aiSub'}</Txt>
           </View>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: withAlpha(c.service.violet.fg, 0.14), alignItems: 'center', justifyContent: 'center' }}>
-            <Chevron color={c.service.violet.fg} width={2.2} />
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: withAlpha(c.service.coral.fg, 0.14), alignItems: 'center', justifyContent: 'center' }}>
+            <Chevron color={c.service.coral.fg} width={2.2} />
           </View>
         </View>
       </Card>
