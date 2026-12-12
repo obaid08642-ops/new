@@ -60,3 +60,32 @@ describe("reading a policy with the embedded fallback", () => {
     await expect(readLegalPolicyOrEmbedded("patient_terms", "en", vi.fn().mockRejectedValue(new TypeError("bug")))).rejects.toThrow("bug");
   });
 });
+
+describe("legal texts are market-scoped (A-48 web half)", () => {
+  it("the embedded Saudi texts are never the fallback for another market", () => {
+    for (const key of ["patient_terms", "privacy_policy", "refund_policy", "telehealth_consent"] as const) {
+      expect(embeddedLegalPolicy(key, "ar", "EG")).toBeNull();
+      expect(embeddedLegalPolicy(key, "ar", "BH")).toBeNull();
+      // Launch market and no explicit choice keep today's fallback, byte for byte.
+      expect(embeddedLegalPolicy(key, "ar", "SA")).toEqual(embeddedLegalPolicy(key, "ar"));
+      expect(embeddedLegalPolicy(key, "ar", null)).toEqual(embeddedLegalPolicy(key, "ar"));
+      // A malformed choice is no choice (parseMarketChoice), never a market of its own.
+      expect(embeddedLegalPolicy(key, "ar", "EGY")).toEqual(embeddedLegalPolicy(key, "ar"));
+    }
+  });
+
+  it("when the service is down, another market gets the outage, not the Saudi text", async () => {
+    const read = vi.fn().mockRejectedValue(new PublicDataUnavailableError("legal"));
+    await expect(readLegalPolicyOrEmbedded("patient_terms", "ar", read, "EG")).rejects.toBeInstanceOf(PublicDataUnavailableError);
+    expect(read).toHaveBeenCalledWith("patient_terms", "ar", "EG");
+  });
+
+  it("the explicit market rides to the service read; no choice stays the shared read", async () => {
+    const read = vi.fn().mockResolvedValue({ content: "نص مصر", version: 1, market_id: "EG" });
+    expect(await readLegalPolicyOrEmbedded("patient_terms", "ar", read, "EG")).toEqual({ content: "نص مصر", version: 1, market_id: "EG" });
+    expect(read).toHaveBeenCalledWith("patient_terms", "ar", "EG");
+    const shared = vi.fn().mockResolvedValue({ content: "from the service", version: 3 });
+    await readLegalPolicyOrEmbedded("patient_terms", "en", shared);
+    expect(shared).toHaveBeenCalledWith("patient_terms", "en", undefined);
+  });
+});
