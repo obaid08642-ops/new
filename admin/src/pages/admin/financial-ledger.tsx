@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { DataTable } from '@/components/DataTable';
@@ -140,7 +141,7 @@ export default function FinancialLedger() {
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">السجل المالي (Financial Ledger)</h1>
+          <Head><title>السجل المالي | نبض بلس</title></Head><h1 className="text-3xl font-bold text-gray-900">السجل المالي (Financial Ledger)</h1>
           <p className="text-gray-500 mt-1">حسابات النظام، مدفوعات العمولات، وتسعير مستودعات الـ B2B</p>
         </div>
         <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">

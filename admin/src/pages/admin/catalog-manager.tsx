@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { useCan } from '@/components/AdminGuard';
@@ -256,7 +257,7 @@ export default function CatalogManagerPage() {
 
   return (
     <div dir="rtl" style={{ padding: 24, maxWidth: 1200, margin: '0 auto', fontFamily: 'Cairo, sans-serif' }}>
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>إدارة كتالوج الخدمات</h1>
+      <Head><title>إدارة كتالوج الخدمات | نبض بلس</title></Head><h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4 }}>إدارة كتالوج الخدمات</h1>
       <p style={{ color: 'var(--nabd-color-text-secondary)', marginBottom: 16 }}>إضافة وتعديل وحذف التحاليل والباقات والأشعة وخدمات التمريض. يظهر الصنف للمرضى بعد اعتماد المراجعة الطبية («منشور للمرضى»).</p>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>

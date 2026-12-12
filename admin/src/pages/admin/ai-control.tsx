@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
@@ -53,7 +54,7 @@ export default function AiControlPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">بوابة الذكاء الاصطناعي (Multi-Provider Gateway)</h1>
+      <Head><title>التحكم في الذكاء الاصطناعي | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">بوابة الذكاء الاصطناعي (Multi-Provider Gateway)</h1>
       <p className="text-sm text-gray-500 mb-6">توجيه تلقائي بالأولوية + fallback عند الحد/الفشل — تحكم كامل بدون نشر.</p>
 
       <div className="bg-white p-4 rounded-lg shadow border mb-6 flex items-center gap-4 flex-wrap">

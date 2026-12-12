@@ -123,7 +123,7 @@ export default function SubAdminsPage() {
     </div>
   );
 
-  return <><Head><title>المسؤولون الفرعيون | نبض</title></Head><section dir="rtl" className="space-y-6 p-6 md:p-8">
+  return <><Head><title>المسؤولون الفرعيون | نبض بلس</title></Head><section dir="rtl" className="space-y-6 p-6 md:p-8">
     <header><h1 className="text-3xl font-bold">المسؤولون الفرعيون</h1><p className="mt-1 text-sm text-slate-500">إنشاء حسابات الأدمن الفرعية وصلاحياتها وحالتها — السطح متاح لحساب المالك فقط، والتعديل والحذف يتطلبان تأكيداً بمفتاح الأمان.</p></header>
     {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
     {notice ? <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-700">{notice}</p> : null}

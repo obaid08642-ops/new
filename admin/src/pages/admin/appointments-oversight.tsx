@@ -31,7 +31,7 @@ export default function AppointmentsOversightPage() {
     catch(e:any){ setReasonError(e?.message||'فشل'); }
     finally{ setBusy(false); }
   };
-  return (<><Head><title>إشراف المواعيد | نبض</title></Head>
+  return (<><Head><title>إشراف المواعيد | نبض بلس</title></Head>
   <div className="p-8 space-y-6">
    <div className="flex justify-between items-center"><h1 className="text-2xl font-black">إشراف المواعيد</h1><button onClick={()=>load()} className="text-sm text-teal-700 font-bold">تحديث</button></div>
    {loading? <div className="p-8 text-center">جاري التحميل...</div> : loadError? <div role="alert" className="p-8 text-center text-red-700 bg-red-50 rounded-xl border border-red-200">{loadError} <button onClick={()=>load()} className="mr-2 font-bold underline">إعادة المحاولة</button></div> : rows.length===0? <div className="p-8 text-center text-slate-400 bg-white rounded-xl border">لا توجد مواعيد</div> : (

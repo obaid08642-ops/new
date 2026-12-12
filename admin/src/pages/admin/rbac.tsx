@@ -107,7 +107,7 @@ export default function RbacPage() {
     finally { setDeleting(false); }
   }
 
-  return <><Head><title>الأدوار والصلاحيات | نبض</title></Head><section dir="rtl" className="space-y-6 p-6 md:p-8">
+  return <><Head><title>الأدوار والصلاحيات | نبض بلس</title></Head><section dir="rtl" className="space-y-6 p-6 md:p-8">
     <header><h1 className="text-3xl font-bold">الأدوار والصلاحيات</h1><p className="mt-1 text-sm text-slate-500">الكتالوج والأدوار مصدرها backend؛ منع تعديل أدوار النظام مفروض خادمياً.</p></header>
     {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
     <DataTable

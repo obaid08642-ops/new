@@ -69,7 +69,7 @@ export default function PayoutsPage() {
   const current = STAGES.find((s) => s.state === stage) ?? STAGES[0];
   return (
     <>
-      <Head><title>دفعات المزودين | نبض</title></Head>
+      <Head><title>دفعات المزودين | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
