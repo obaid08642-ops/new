@@ -19,6 +19,7 @@ import { pickLocalized } from '../../../src/utils/localize';
 import { optimizedImageUri } from '../../../src/utils/optimizedImage';
 import { dateLocaleFor } from '../../../src/utils/dates';
 import { slotBarLabel, summaryItems } from '../../../src/utils/doctorSummary';
+import { insuranceDisplayRows, type InsuranceDisplayBlock } from '../../../src/utils/insuranceDisplay';
 
 /**
  * Doctor page — board DoctorFull (canvas/DoctorFull.dc.html) and docs/design/SPEC_PRODUCT_DOCTOR_DETAIL.md §B. The
@@ -92,6 +93,8 @@ interface Doctor {
   reviews_count?: number;
   clinicPhotos?: string[];
   accepts_insurance?: boolean;
+  /** Display-only insurers + plan families (#3034): shown with the no-coverage-guarantee disclaimer. */
+  insurance_display?: InsuranceDisplayBlock;
   /** Not sent by the backend yet (docs/design/needs-review/doctor-card-app.json): drawn only when present. */
   wait_time?: number;
   services?: Array<{ id?: string; name?: string; name_ar?: string; name_en?: string; price?: number }>;
@@ -269,6 +272,8 @@ export default function DoctorProfile() {
     ...(doc?.accepts_insurance ? [{ icon: 'shield-check' as const, label: k('consult.doc.insurance'), value: k('consult.doc.acceptsInsurance') }] : []),
   ];
 
+  const insuranceRows = insuranceDisplayRows(doc?.insurance_display);
+
   const services = (doc?.services ?? []).flatMap((sv) => {
     const label = pickLocalized(sv.name_ar, sv.name_en) || sv.name;
     return label && typeof sv.price === 'number' && sv.price > 0 ? [{ key: sv.id || label, label, price: sv.price }] : [];
@@ -426,6 +431,23 @@ export default function DoctorProfile() {
                       </View>
                     </View>
                   ))}
+                </Card>
+              </Section>
+            ) : null}
+
+            {/* Disclaimer must show whenever insurance is claimed, even if no insurer rows arrived. */}
+            {insuranceRows.length > 0 || doc.accepts_insurance ? (
+              <Section title={k('consult.doc.insurance')}>
+                <Card theme={theme}>
+                  {insuranceRows.map((row, i) => (
+                    <View key={row.company} testID="doctor-insurance-row" style={{ paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border.hairline, gap: 2 }}>
+                      <Text style={{ ...scale(t, 'small', 'medium'), color: c.text.primary, ...flow }}>{row.company}</Text>
+                      {row.classes.length > 0 ? (
+                        <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{row.classes.join(' · ')}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                  <Text testID="doctor-insurance-disclaimer" style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow, paddingTop: 8 }}>{k('consult.doc.insuranceDisplayOnly')}</Text>
                 </Card>
               </Section>
             ) : null}

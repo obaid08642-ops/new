@@ -129,6 +129,7 @@ function LineRows({ offer }: { offer: OfferView }) {
               {k('pharmacy.offers.unitPrice', { price: `${money(l.unitPrice)} ${currencyLabel(offer.totals.currency, k)}` })}
             </Text>
           ) : null}
+          {l.entered ? <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.enteredByPharmacist')}</Text> : null}
           {l.alternative ? <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('pharmacy.offers.alternative', { name: l.alternative })}</Text> : null}
         </View>
       ))}
