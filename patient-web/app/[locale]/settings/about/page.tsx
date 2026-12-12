@@ -6,6 +6,7 @@ import { readCancellationPolicy } from "@/lib/consult/cancellation-policy";
 import { policyLines } from "@/components-next/consult/policy-lines";
 import { isLocale } from "@/lib/i18n";
 import { readLegalPolicy } from "@/lib/api/legal-policy";
+import { readLegalMarketChoice } from "@/lib/legal/legal-market";
 import { INLINE_POLICIES, PAGE_POLICIES, parsePolicyList } from "@/lib/legal/policy-list";
 import { parseLegal } from "@/lib/legal/parse-legal";
 import { ConsultPage } from "@/components-next/consult/consult-page";
@@ -54,12 +55,13 @@ export default async function SettingsAboutPage({ params }: Props) {
   const documents = listResponse?.ok ? parsePolicyList(await listResponse.json().catch(() => null), locale) : [];
   const versionOf = (key: string) => documents.find((item) => item.key === key)?.version ?? undefined;
   const versionSub = (key: string) => { const v = versionOf(key); return v ? t("aboutVersion", { version: v }) : undefined; };
+  const market = await readLegalMarketChoice();
   const extras = await Promise.all(
     [
       ...INLINE_POLICIES.map((key) => documents.find((item) => item.key === key) ?? { key, title: key === "refund_policy" ? legal("refundPolicy") : legal("telehealthConsent"), version: null }),
       ...documents.filter((item) => !(PAGE_POLICIES as readonly string[]).includes(item.key)),
     ].map(async (item) => {
-      const text = await readLegalPolicy(item.key, locale).catch(() => null);
+      const text = await readLegalPolicy(item.key, locale, market).catch(() => null);
       return { ...item, blocks: text?.content ? parseLegal(text.content) : null };
     }),
   );
