@@ -179,7 +179,7 @@ export class AiCommerceService {
         name: locale === 'en' ? (doc.name_en || doc.name_ar) : (doc.name_ar || doc.name_en),
         specialty: doc.specialty,
         city: doc.city,
-        ...(price !== undefined && priceCurrency ? { priceRange: `${price} ${priceCurrency}`, ...(priceCurrency === 'SAR' ? { price_sar: price } : { price_amount: price, price_currency: priceCurrency }) } : {}),
+        ...(price !== undefined && priceCurrency ? { priceRange: `${price} ${priceCurrency}`, ...(priceCurrency === DEFAULT_CURRENCY ? { price_sar: price } : { price_amount: price, price_currency: priceCurrency }) } : {}),
         acceptedInsurance: insurance(doc.accepted_insurance),
         ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/doctor/${slug}` } : {}),
         deepLink: `nabdplus://doctor/${slug}`,

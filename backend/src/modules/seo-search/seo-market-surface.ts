@@ -1,4 +1,5 @@
 import type { MarketStatus } from '../markets/market-config.types';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 /**
  * EG-5 (SEO per market): the public search-engine surface of each market.
@@ -56,7 +57,7 @@ export const SEO_MARKET_SURFACES: Readonly<Record<string, SeoMarketSurface>> = {
     locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
     defaultLocale: 'ar',
     hreflangTags: { ar: 'ar', en: 'en', ur: 'ur', hi: 'hi', bn: 'bn', fil: 'fil' },
-    currency: 'SAR',
+    currency: DEFAULT_CURRENCY,
     ogLocales: { ar: 'ar_SA', en: 'en_SA', ur: 'ur_PK', hi: 'hi_IN', bn: 'bn_BD', fil: 'fil_PH' },
   },
   EG: {
