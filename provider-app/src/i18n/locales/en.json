@@ -3904,5 +3904,15 @@
   "odetail.duration": "Expected duration",
   "odetail.minutes": "min",
   "odetail.complaint": "Complaint",
-  "odetail.manualRequest": "Patient manual request"
+  "odetail.manualRequest": "Patient manual request",
+  "odetail.service": "Service",
+  "odetail.total": "Total",
+  "odetail.age": "Age",
+  "odetail.gender": "Gender",
+  "odetail.male": "Male",
+  "odetail.female": "Female",
+  "odetail.allergies": "Allergies",
+  "odetail.chronic": "Chronic conditions",
+  "odetail.attachments": "Attachments",
+  "odetail.sessions": "Sessions"
 }
