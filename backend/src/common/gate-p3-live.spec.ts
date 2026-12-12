@@ -77,8 +77,21 @@ describe('Gate P3 live: Moyasar without a key fails closed in production', () =>
   afterEach(() => { process.env = { ...saved }; });
   const make = () => {
     delete process.env.MOYASAR_API_KEY; delete process.env.MOYASAR_SECRET_KEY; delete process.env.MOYASAR_SECRET;
-    const payment: any = { status: 'paid', amount: 100, save: jest.fn() };
-    const model: any = { findOne: async () => payment };
+    const payment: any = { status: 'paid', amount: 100, refunded_amount: 0, save: jest.fn() };
+    const model: any = {
+      findOne: async () => payment,
+      // SEC-4: the refund reserves the cumulative cap atomically via findOneAndUpdate (pipeline $set);
+      // apply that pipeline's arithmetic to the stub row instead of the old findOne+save shape.
+      findOneAndUpdate: async (_filter: any, pipeline: any) => {
+        const value = pipeline[0].$set.refunded_amount.$round[0].$add[1];
+        if (payment.status !== 'paid' && payment.status !== 'partially_refunded') return null;
+        if (payment.refunded_amount + value > payment.amount + 0.001) return null;
+        payment.refunded_amount = Math.round((payment.refunded_amount + value) * 100) / 100;
+        payment.status = payment.refunded_amount >= payment.amount - 0.001 ? 'refunded' : 'partially_refunded';
+        payment.refunded_at = new Date();
+        return payment;
+      },
+    };
     return { svc: new MoyasarService(model, {} as any, { emit: () => true } as any), payment };
   };
   it('refund in production: 503, and the payment is NOT marked refunded', async () => {
@@ -92,7 +105,9 @@ describe('Gate P3 live: Moyasar without a key fails closed in production', () =>
     process.env.NODE_ENV = 'development';
     const { svc, payment } = make();
     await expect(svc.refundPayment('sandbox_1', 50)).resolves.toEqual({ ok: true, sandbox: true });
-    expect(payment.status).toBe('refunded');
+    // 50 of 100 is a partial refund under the SEC-4 cumulative cap, not a full 'refunded'.
+    expect(payment.status).toBe('partially_refunded');
+    expect(payment.refunded_amount).toBe(50);
   });
 });
 
