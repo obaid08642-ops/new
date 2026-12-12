@@ -15,6 +15,21 @@ const freePort = () => new Promise<number>((resolve) => {
 });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Poll until the throw-away redis accepts TCP connections (a fixed sleep races a loaded CI runner). */
+const waitForRedis = async (port: number): Promise<void> => {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const s = net.createConnection(port, '127.0.0.1');
+      s.once('connect', () => { s.destroy(); resolve(true); });
+      s.once('error', () => { s.destroy(); resolve(false); });
+    });
+    if (ok) return;
+    if (Date.now() > deadline) throw new Error(`redis-server on port ${port} did not accept connections within 10 s`);
+    await wait(50);
+  }
+};
+
 (hasRedis ? describe : describe.skip)('@ScheduledOnce (Redis lease)', () => {
   jest.setTimeout(30_000);
   let server: ChildProcess;
@@ -22,7 +37,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   beforeAll(async () => {
     const port = await freePort();
     server = spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' });
-    await wait(400);
+    await waitForRedis(port);
     redis = new Redis(`redis://127.0.0.1:${port}`);
     CronLease.configure(() => redis as any);
   });
