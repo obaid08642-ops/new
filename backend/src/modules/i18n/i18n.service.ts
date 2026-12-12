@@ -34,6 +34,27 @@ export function resolveLang(input?: string | null): Lang {
 }
 
 /**
+ * EG-10 follow-up: a `{currency}` placeholder is filled at RENDER time from the
+ * ISO code stored in the notification params (stamped from the booking's market
+ * on the `payment.completed` event — never from the request/IP), so one stored
+ * row reads correctly in each reader's language: Arabic names the money
+ * (ر.س / جنيه, matching the push wording for the same event), English and any
+ * unknown code print the code verbatim. A missing or malformed code means a
+ * legacy row/event and falls back to the launch-market currency, so Saudi text
+ * stays byte-identical and another market is never guessed.
+ */
+const CURRENCY_LABELS: Record<string, Partial<Record<Lang, string>>> = {
+  [DEFAULT_CURRENCY]: { ar: 'ر.س', ur: 'ر.س' },
+  EGP: { ar: 'جنيه', ur: 'جنيه' },
+};
+
+export function currencyLabel(code: unknown, lang?: string | null): string {
+  const normalized = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  const valid = /^[A-Z]{3}$/.test(normalized) ? normalized : DEFAULT_CURRENCY;
+  return CURRENCY_LABELS[valid]?.[resolveLang(lang)] ?? valid;
+}
+
+/**
  * Centralized i18n dictionary. Backend keys here are mirrored on each client.
  * RULE: every user-facing string must come from a key here.
  */
@@ -500,7 +521,7 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'notif.refund_rejected.title': { ar: 'تم رفض طلب الاسترداد', en: 'Refund request rejected', ur: 'رقم واپسی مسترد' },
   'notif.refund_rejected.body': { ar: 'تمت مراجعة طلب الاسترداد ورفضه — راجع التفاصيل أو تواصل مع الدعم', en: 'Your refund request was reviewed and rejected — see details or contact support', ur: 'مسترد' },
   'notif.payment_received.title': { ar: 'تم استلام الدفع', en: 'Payment received', ur: 'ادائیگی موصول' },
-  'notif.payment_received.body': { ar: 'تم تأكيد دفعتك بقيمة {amount} ر.س بنجاح', en: 'Your payment of {amount} SAR was confirmed', ur: 'موصول' },
+  'notif.payment_received.body': { ar: 'تم تأكيد دفعتك بقيمة {amount} {currency} بنجاح', en: 'Your payment of {amount} {currency} was confirmed', ur: 'موصول' },
 
   // ============ EPIC4/S20: AI NOTIFICATIONS ============
   'notif.ai_triage_urgent.title': { ar: 'تنبيه من التقييم الذكي', en: 'Smart triage alert', ur: 'ذہین تشخیص' },
@@ -928,7 +949,10 @@ export class I18nService {
     if (!entry) return key;
     const resolved = resolveLang(lang);
     let v = entry[resolved] || entry[DEFAULT] || key;
-    if (params) for (const [k, val] of Object.entries(params)) v = v.replace(`{${k}}`, String(val));
+    // `{currency}` is a code in params, a localized label in text; fill it even
+    // when params carry none (legacy rows) so the placeholder never leaks.
+    if (v.includes('{currency}')) v = v.replace('{currency}', currencyLabel(params?.currency, resolved));
+    if (params) for (const [k, val] of Object.entries(params)) if (k !== 'currency') v = v.replace(`{${k}}`, String(val));
     return v;
   }
   all(lang: Lang = DEFAULT) {
