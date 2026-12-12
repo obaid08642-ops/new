@@ -46,6 +46,7 @@ import { paymentCompletedKey } from '../durable-events/payment-events.reconciler
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { currentMarketContext } from '../markets/market-context';
+import { bookingMarketFields } from '../markets/payment-event-market';
 import { currentPaymentGateway, gatewayByProviderId, paymentsConfigFor } from './payment-gateway-registry';
 /**
  * Fallback for a failed or short-circuited payment-gateway operation.
@@ -300,6 +301,32 @@ export class PaymentsService {
     if (kind === 'diagnostics') return this.diagOrders;
     return kind === 'pharmacy' ? this.orders : kind === 'lab' ? this.labs : kind === 'radiology' ? this.rads : kind === 'nursing' ? this.home : this.appts;
   }
+
+  /**
+   * EG-10: the `payment.completed` payload, stamped with the BOOKING's market
+   * (+ currency) read from the booking row — never the request/IP/header or
+   * this transaction's stamp. No booking market stamp = no fields added, the
+   * legacy payload byte-identical. A failed read also adds nothing: billing
+   * re-derives from the booking before issuing, so a missed stamp here can
+   * never produce a Saudi document for a non-SA booking.
+   */
+  private async paymentCompletedPayload(t: any): Promise<Record<string, any>> {
+    let booking: any = null;
+    try {
+      booking = await this.modelFor(t.booking_kind).findOne({ id: { $eq: t.booking_id } }, { market_id: 1, currency: 1 }).lean();
+    } catch { booking = null; }
+    return {
+      kind: t.booking_kind,
+      id: t.booking_id,
+      booking_kind: t.booking_kind,
+      booking_id: t.booking_id,
+      patient_id: t.patient_id,
+      amount: t.amount,
+      transaction_id: t.id,
+      ...bookingMarketFields(booking, t.currency),
+    };
+  }
+
 
   private assertBookingOwnerOrAdmin(user: any, booking: any) {
     // issue 684: a family member who booked on the patient's behalf (booked_by_user_id) pays for it too
@@ -653,15 +680,7 @@ export class PaymentsService {
       await t.save();
       // For online/home services we emit an event so the workflow engine (provider-jobs / booking-flow)
       // can transition CONFIRMED when payment is required pre-confirmation.
-      await emitDurable(this.durable, this.events, 'payment.completed', {
-        kind: t.booking_kind,
-        id: t.booking_id,
-        booking_kind: t.booking_kind,
-        booking_id: t.booking_id,
-        patient_id: t.patient_id,
-        amount: t.amount,
-        transaction_id: t.id
-      }, paymentCompletedKey(t.id));
+      await emitDurable(this.durable, this.events, 'payment.completed', await this.paymentCompletedPayload(t), paymentCompletedKey(t.id));
       this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: 'paid', booking_id: t.booking_id });
       // E1 S15: a second PAID payment for the same booking is a double charge — alert admins
       await this.fraud.detectDuplicatePayments(t.booking_id).catch(() => null);
@@ -813,10 +832,7 @@ export class PaymentsService {
     if (!(t.booking_kind === 'pharmacy' && await this.finalizeGovernedPharmacyPaid(t))) {
       await this.modelFor(t.booking_kind).updateOne({ id: t.booking_id }, { $set: { payment_status: 'paid', transaction_id: t.id, paid_at: t.paid_at } });
     }
-    await emitDurable(this.durable, this.events, 'payment.completed', {
-      kind: t.booking_kind, id: t.booking_id, booking_kind: t.booking_kind, booking_id: t.booking_id,
-      patient_id: t.patient_id, amount: t.amount, transaction_id: t.id,
-    }, paymentCompletedKey(t.id));
+    await emitDurable(this.durable, this.events, 'payment.completed', await this.paymentCompletedPayload(t), paymentCompletedKey(t.id));
     this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: 'paid', booking_id: t.booking_id });
     return this.publicTxn(t);
   }

@@ -11,6 +11,13 @@ export interface PublicCacheOptions {
   /** Set when the body depends on locale — adds `Vary: Accept-Language`. */
   varyLanguage?: boolean;
   /**
+   * Set when the body depends on the resolved market (e.g. market-scoped catalogue family labels, EG-7):
+   * the Redis cache keys by market and the response varies on `X-Market`. NOTE: a market resolved from
+   * trusted IP country cannot be expressed in `Vary`; the edge must not shared-cache such a route across
+   * countries (pre-existing for market-scoped catalogue lists — reviewer flag, EG-7 README).
+   */
+  varyMarket?: boolean;
+  /**
    * The exact Cache-Control of an anonymous answer, when the default (`public, s-maxage=<ttl>, ...`) does not fit the route
    * (issue 1544: suggestions also set `max-age` and a one-day stale-while-revalidate). The auth fail-closed rule still applies.
    */
@@ -31,10 +38,11 @@ export interface PublicCacheOptions {
  * does — a public route that needs the user is a cross-user leak, not a
  * cacheable route.
  */
-export const PublicCache = (ttl: number, tags: string[] = [], options: { varyLanguage?: boolean; cacheControl?: string } = {}) =>
+export const PublicCache = (ttl: number, tags: string[] = [], options: { varyLanguage?: boolean; varyMarket?: boolean; cacheControl?: string } = {}) =>
   SetMetadata(PUBLIC_CACHE_KEY, {
     ttl,
     tags,
     varyLanguage: options.varyLanguage ?? false,
+    varyMarket: options.varyMarket ?? false,
     ...(options.cacheControl ? { cacheControl: options.cacheControl } : {}),
   } as PublicCacheOptions);
