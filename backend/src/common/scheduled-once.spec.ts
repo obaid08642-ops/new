@@ -83,10 +83,13 @@ const waitForRedis = async (port: number): Promise<void> => {
   });
 
   it('a failing job propagates its error and still shortens the lease to the hold time (it is not stuck for the ttl)', async () => {
-    await expect(runWithLease('t.fail', async () => { throw new Error('boom'); }, { ttlMs: 20_000, holdMs: 300 })).rejects.toThrow('boom');
+    // holdMs is 3 s, not 300 ms: the claim is "shortened from the 20 s ttl to the hold", and a
+    // 300 ms window expires before the pttl read on a loaded runner (reproduced 2026-12-12 with a
+    // real redis-server: pttl came back -2, key already gone) — that measures scheduling, not the lease.
+    await expect(runWithLease('t.fail', async () => { throw new Error('boom'); }, { ttlMs: 20_000, holdMs: 3000 })).rejects.toThrow('boom');
     const ttl = await redis.pttl('cron:lease:t.fail');
     expect(ttl).toBeGreaterThan(0);
-    expect(ttl).toBeLessThanOrEqual(300);
+    expect(ttl).toBeLessThanOrEqual(3000);
   });
 
   it('a lease that someone else now owns is not shortened or deleted by the old worker', async () => {
