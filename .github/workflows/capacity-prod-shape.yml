@@ -149,6 +149,12 @@ jobs:
       - name: Test data and fixtures
         working-directory: backend
         run: |
+          # SEC-2: ephemeral per-run live passwords (no committed fallback); shared with later steps via GITHUB_ENV.
+          LIVE_ADMIN_PASSWORD="$(openssl rand -hex 24)"; LIVE_OWNER_PASSWORD="$(openssl rand -hex 24)"
+          export LIVE_ADMIN_PASSWORD LIVE_OWNER_PASSWORD
+          echo "::add-mask::$LIVE_ADMIN_PASSWORD"; echo "::add-mask::$LIVE_OWNER_PASSWORD"
+          echo "LIVE_ADMIN_PASSWORD=$LIVE_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "LIVE_OWNER_PASSWORD=$LIVE_OWNER_PASSWORD" >> "$GITHUB_ENV"
           node ../tools/live/seed_admin.js
           node ../tools/perf/k6/seed-perf-data.js 21000 20000
           cd .. && python3 tools/perf/k6/fixtures.py > /tmp/k6-fixtures.json

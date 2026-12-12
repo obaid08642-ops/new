@@ -27,9 +27,10 @@ def published_online_only_medicine(admin):
     mid = r.get('id')
     step('admin creates an online-only medicine', r.ok and mid, r)
     if not mid:
-        return None, None
+        return None, None, None
     r = admin.post(f'/medicines/admin/catalog/{mid}/approve', {'approve': True})
     step('admin publishes it (medical review approved)', r.ok, r)
+    indexing = r.get('indexing_eligibility')
     slug = None
     for _ in range(10):
         r = anon.get('/public/categories/ar/items?' + urllib.parse.urlencode({'category': 'all', 'q': tag, 'page': 1}))
@@ -39,7 +40,7 @@ def published_online_only_medicine(admin):
             break
         time.sleep(2)
     step('the public catalogue lists the medicine the admin just published', bool(slug), r)
-    return slug, name_ar
+    return slug, name_ar, indexing
 
 
 def main():
@@ -50,7 +51,7 @@ def main():
     except Exception as e:
         step('admin api session', False, str(e)[:200])
         return
-    slug, name_ar = published_online_only_medicine(admin) if admin else (None, None)
+    slug, name_ar, indexing = published_online_only_medicine(admin) if admin else (None, None, None)
     r = anon.get(f'/public/product/ar/{urllib.parse.quote(slug)}') if slug else None
     if slug:
         step('the public product answer carries online_exclusive (decision 11)', r.ok and r.get('online_exclusive') is True, r)
@@ -79,7 +80,11 @@ def main():
             page.wait_for_selector('h1', timeout=30000)
             step('product page shows the "أونلاين فقط" badge', page.locator('text=أونلاين فقط').count() > 0, 'badge missing')
             robots = page.locator('meta[name="robots"]').first.get_attribute('content') or ''
-            step('a published item not cleared for search engines is shown with noindex', 'noindex' in robots, robots)
+            # S4: approval activates indexing_eligibility for a COMPLETE item (slug+name+price,
+            # medicine-indexing-eligibility.ts) — this item is complete, so it is cleared and the
+            # page says index. The invariant either way: robots follows the approval decision.
+            step('the product page robots follows the approval indexing decision (noindex only when not cleared)',
+                 ('noindex' in robots) == (indexing is not True), f'indexing_eligibility={indexing} robots={robots}')
             page.locator('button:has-text("أضف للسلة"):visible').first.click()
             page.wait_for_timeout(800)
             page.goto(f'{WEB}/ar/cart', wait_until='load', timeout=60000)

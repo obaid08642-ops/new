@@ -93,6 +93,15 @@ describe("patient BFF session rotation", () => {
     expect(state.setSessionCookies).not.toHaveBeenCalled();
   });
 
+  it("serves the public market read to a guest without a session", async () => {
+    state.values.clear();
+    state.callPatientApi.mockResolvedValueOnce(new Response(JSON.stringify({ market_id: "SA" }), { status: 200 }));
+    const req = { method: "GET", headers: new Headers(), nextUrl: new URL("https://web.nabd.plus/api/patient/config/market") } as never;
+    const response = await GET(req, { params: Promise.resolve({ path: ["config", "market"] }) });
+    expect(response.status).toBe(200);
+    expect(state.callPatientApi).toHaveBeenCalledWith("/config/market", expect.any(Object), undefined);
+  });
+
   it("does not proxy an unlisted resource before reading or refreshing a session", async () => {
     const response = await GET(request(), { params: Promise.resolve({ path: ["medical-profile"] }) });
 

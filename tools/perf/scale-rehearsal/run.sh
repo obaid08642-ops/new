@@ -23,6 +23,18 @@ VUS="${VUS:-30}"
 export DB_NAME=nabd_scale_test
 export MONGO_URL="mongodb://127.0.0.1:27021,127.0.0.1:27022,127.0.0.1:27023/?replicaSet=rs-scale"
 export MOYASAR_WEBHOOK_SECRET=perf-webhook-secret-test-only WEBHOOK_SECRET=perf-webhook-secret-test-only ALLOW_WRITES=1
+# SEC-2: seed_admin.js (below) refuses committed fallback passwords and fixtures.py logs in with
+# LIVE_ADMIN_PASSWORD, so both must exist in this process tree. The workflows that call seed_admin.js
+# directly generate ephemeral per-run values; this script calls it internally, so generate them here
+# when the caller did not supply them (throwaway test database only, never printed, masked in CI).
+if [ -z "${LIVE_ADMIN_PASSWORD:-}" ]; then
+  LIVE_ADMIN_PASSWORD="$(openssl rand -hex 24)"; export LIVE_ADMIN_PASSWORD
+  [ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$LIVE_ADMIN_PASSWORD"
+fi
+if [ -z "${LIVE_OWNER_PASSWORD:-}" ]; then
+  LIVE_OWNER_PASSWORD="$(openssl rand -hex 24)"; export LIVE_OWNER_PASSWORD
+  [ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$LIVE_OWNER_PASSWORD"
+fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 # everything this run starts is stopped on exit (the shared Redis and the test doubles are left running)
 cleanup() {

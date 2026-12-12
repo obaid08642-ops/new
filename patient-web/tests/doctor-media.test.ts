@@ -31,6 +31,14 @@ describe("doctor-media BFF redirect hardening (SEC-5 F4)", () => {
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get("x-forwarded-for")).toBe("203.0.113.7");
   });
 
+  it("forwards the explicit market choice cookie as x-market", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "image/png" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await GET(new Request("https://nabd.plus/api/doctor-media/doc-1/med-1", { headers: { cookie: "nabd.market=EG" } }), ctx);
+    expect(res.status).toBe(200);
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get("x-market")).toBe("EG");
+  });
+
   it("refuses an oversized image body instead of buffering it", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([1]), {
       status: 200, headers: { "content-type": "image/jpeg", "content-length": String(16 * 1024 * 1024) },

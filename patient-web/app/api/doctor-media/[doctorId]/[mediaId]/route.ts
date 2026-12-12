@@ -3,6 +3,7 @@ import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 import { allowedImageUrl } from "@/lib/image-hosts";
 import { clientIpHeaders } from "@/lib/api/client-ip";
+import { marketChoiceFromCookieHeader } from "@/lib/market/market-choice";
 
 type Context = { params: Promise<{ doctorId: string; mediaId: string }> };
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -45,7 +46,10 @@ export async function GET(request: Request, context: Context) {
   try {
     upstream = await fetch(patientApiUrl(`/care/doctors/${encodeURIComponent(doctorId)}/media/${encodeURIComponent(mediaId)}`), {
       signal: publicReadSignal(), redirect: "manual", cache: "no-store",
-      headers: clientIpHeaders(request.headers.get("x-forwarded-for")),
+      // The doctor row is market-scoped: carry the visitor's explicit market choice
+      // (cookie) as the x-market hint, like callPatientApi does, or a doctor public
+      // in the chosen market 404s here while the direct backend address serves.
+      headers: { ...clientIpHeaders(request.headers.get("x-forwarded-for")), ...(marketChoiceFromCookieHeader(request.headers.get("cookie")) ? { "x-market": marketChoiceFromCookieHeader(request.headers.get("cookie")) as string } : {}) },
     });
   } catch {
     return NextResponse.json({ message: "upstream_unavailable" }, { status: 503 });
