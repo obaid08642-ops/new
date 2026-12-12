@@ -5,7 +5,9 @@ import { router, type Href } from 'expo-router';
 import { Card } from '../../../../packages/ui-native/src';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { ConsultScreen, Gate, ResultHero, CardAction, useConsultFormat, type GateStatus } from '../consult/ConsultKit';
-import { BASE_URL } from '../../utils/api';
+import { apiFetch } from '../../utils/api';
+import { config } from '../../core/config';
+import { policyAnswersChoice } from './legalMarket';
 
 /**
  * The legal and notice template (Batch 13, board Settings: header, section cards on the surface). The terms and the privacy
@@ -17,6 +19,7 @@ import { BASE_URL } from '../../utils/api';
 export type PolicyKey = 'patient_terms' | 'privacy_policy' | 'refund_policy' | 'telehealth_consent';
 export interface Policy {
   content: string;
+  market_id?: string | null;
   version?: string | number | null;
   effective_date?: string | null;
 }
@@ -65,11 +68,15 @@ export function LegalDocumentBody({ policyKey }: { policyKey: PolicyKey }) {
   useEffect(() => {
     let live = true;
     setStatus('loading');
-    fetch(`${BASE_URL}/legal/policy/${policyKey}?lang=${lang === 'ar' ? 'ar' : 'en'}`)
-      .then((r) => r.json())
-      .then((d: Policy | null) => {
+    // A-48: through apiFetch, never a raw fetch — only apiFetch carries the explicit
+    // country choice as the x-market hint (EG-4), so a raw read always resolved the
+    // launch market and showed Saudi texts to a patient who chose another market.
+    // A wrong-market or unstamped answer is refused as the honest failure state;
+    // a draft market (Egypt) answers 4xx and lands in the same state, never Saudi law.
+    apiFetch<Policy | null>(`/legal/policy/${policyKey}?lang=${lang === 'ar' ? 'ar' : 'en'}`)
+      .then((d) => {
         if (!live) return;
-        if (d?.content) {
+        if (d?.content && policyAnswersChoice(d, config.marketChoice)) {
           setPolicy(d);
           setStatus('ready');
         } else {
