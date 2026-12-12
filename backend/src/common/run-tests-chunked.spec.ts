@@ -39,6 +39,32 @@ describe('scripts/run-tests-chunked.mjs: heap exhaustion splits the chunk, real 
     expect(out).toEqual({ failed: 1, calls: ['a'] });
   });
 
+  it('a real failure is named as a ::error annotation (file + failing test), so the suite is identifiable without the job log', () => {
+    const out = run(`
+      const lines = []; const capture = { error: (m) => lines.push(m) };
+      const fake = () => ({ status: 1, stderr: 'Tests: 1 failed', failedSuites: [{ file: 'src/common/example.spec.ts', test: 'example › does the thing' }] });
+      console.log(JSON.stringify({ failed: runChunk(['a'], [], '7', fake, capture), lines }));`);
+    expect(out.failed).toBe(1);
+    expect(out.lines).toContain('::error file=backend/src/common/example.spec.ts,title=Backend suite failed (chunk 7)::src/common/example.spec.ts — example › does the thing failed in chunk 7 — see the job log for the assertion');
+  });
+
+  it('a failure with no recorded suite still annotates the chunk (never silent)', () => {
+    const out = run(`
+      const lines = []; const capture = { error: (m) => lines.push(m) };
+      const fake = () => ({ status: 134, signal: 'SIGABRT', stderr: 'JavaScript heap out of memory' });
+      console.log(JSON.stringify({ failed: runChunk(['a'], [], '9', fake, capture), lines }));`);
+    expect(out.failed).toBe(1);
+    expect(out.lines.some((l: string) => l.startsWith('::error title=Backend chunk 9 failed::'))).toBe(true);
+  });
+
+  it('a passing chunk emits no annotation', () => {
+    const out = run(`
+      const lines = []; const capture = { error: (m) => lines.push(m) };
+      const fake = () => ({ status: 0, stderr: '', failedSuites: [] });
+      console.log(JSON.stringify({ failed: runChunk(['a'], [], '3', fake, capture), lines }));`);
+    expect(out).toEqual({ failed: 0, lines: [] });
+  });
+
   it('a chunk that fails after being split still counts every failing half', () => {
     const out = run(`
       const fake = (files) => { calls.push(files.join(',')); return files.length > 1 ? { status: null, signal: 'SIGABRT', stderr: '' } : { status: files[0] === 'b' ? 1 : 0, stderr: '' }; };
