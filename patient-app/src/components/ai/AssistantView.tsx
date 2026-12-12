@@ -14,6 +14,7 @@ import { pickLocalized } from '../../utils/localize';
 import { i18nManager } from '../../i18n/LanguageManager';
 import { AI_HOME, AnswerCard, MyBubble } from './AssistantKit';
 import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
+import { useModules } from '../../context/ModulesContext';
 import { UploadsUnavailable } from '../UploadsUnavailable';
 
 /**
@@ -140,6 +141,7 @@ function SendButton({ label, busy, onPress }: { label: string; busy: boolean; on
 /** One answer of the assistant: urgent help first for a red flag; the doctor list on the named specialty; the leaflet and the pharmacist. */
 function AssistantAnswer({ answer }: { answer: Answer }) {
   const { k, t, c, flow } = useScreenUi();
+  const { isHidden } = useModules();
   const title = answer.urgent ? 'ai.emergencyTitle' : answer.kind === 'leaflet' ? 'ai.leafletTitle' : answer.kind === 'out_of_scope' ? 'ai.outOfScopeTitle' : 'ai.consultationTitle';
   return (
     <AnswerCard disclaimer={answer.disclaimer} testID={answer.urgent ? 'assistant-emergency' : 'assistant-answer'}>
@@ -154,8 +156,8 @@ function AssistantAnswer({ answer }: { answer: Answer }) {
         </View>
       ))}
       {answer.urgent ? <CardAction label={k('emergency.title')} onPress={() => router.push(URGENT_HELP)} testID="assistant-urgent" /> : null}
-      {answer.askPharmacist ? <CardAction label={k('ai.rx.askPharmacist')} onPress={() => router.push('/pharmacy/rx-order?via=type' as Href)} testID="assistant-pharmacist" /> : null}
-      {answer.bookable ? <CardAction label={k('ai.bookConsultation')} tone={answer.urgent || answer.askPharmacist ? 'outline' : 'primary'} onPress={() => router.push(doctorsFor(answer.specialty))} testID="assistant-book" /> : null}
+      {answer.askPharmacist && !isHidden('/pharmacy/rx-order') ? <CardAction label={k('ai.rx.askPharmacist')} onPress={() => router.push('/pharmacy/rx-order?via=type' as Href)} testID="assistant-pharmacist" /> : null}
+      {answer.bookable && !isHidden('/(tabs)/consultations') ? <CardAction label={k('ai.bookConsultation')} tone={answer.urgent || (answer.askPharmacist && !isHidden('/pharmacy/rx-order')) ? 'outline' : 'primary'} onPress={() => router.push(doctorsFor(answer.specialty))} testID="assistant-book" /> : null}
     </AnswerCard>
   );
 }
@@ -164,6 +166,7 @@ interface Med { translatedName: string; originalText: string; dosage: string; ti
 
 function PrescriptionMode() {
   const { k, money } = useScreenUi();
+  const { isHidden } = useModules();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [meds, setMeds] = useState<Med[] | null>(null);
@@ -237,17 +240,19 @@ function PrescriptionMode() {
                 {m.interactions.length > 0 ? <Notice tone="warning" text={`${k('ai.rx.interactions')}: ${m.interactions.join(' • ')}`} /> : null}
                 {m.sideEffects.length > 0 ? <ListBlock title={k('ai.rx.sideEffects')} items={m.sideEffects} tone="warning" /> : null}
                 {m.alternatives.length > 0 ? <ListBlock title={k('ai.rx.alternatives')} items={m.alternatives} tone="info" /> : null}
+                {!isHidden('/(tabs)/pharmacy') ? (
                 <View style={{ gap: 8 }}>
                   <CardAction label={m.price != null ? k('ai.rx.orderPrice', { price: money(m.price) }) : k('ai.rx.order')} onPress={() => router.push('/(tabs)/pharmacy' as Href)} />
                   <CardAction label={k('ai.rx.details')} tone="outline" onPress={() => router.push({ pathname: '/search', params: { q: m.originalText || m.translatedName, view: 'pharmacy' } } as unknown as Href)} />
                 </View>
+                ) : null}
               </AnswerCard>
             ))}
           </Section>
           <View style={{ gap: 10 }}>
-            <CardAction label={k('ai.rx.askPharmacist')} onPress={() => router.push('/pharmacy/rx-order?via=type' as Href)} testID="assistant-pharmacist" />
+            {!isHidden('/pharmacy/rx-order') ? <CardAction label={k('ai.rx.askPharmacist')} onPress={() => router.push('/pharmacy/rx-order?via=type' as Href)} testID="assistant-pharmacist" /> : null}
             <CardAction label={k('ai.rx.reminders')} tone="outline" onPress={() => router.push('/health/medications?tab=reminders&add=1' as Href)} />
-            <CardAction label={k('ai.rx.share')} tone="outline" onPress={() => router.push('/consultations/share-report' as Href)} />
+            {!isHidden('/consultations/share-report') ? <CardAction label={k('ai.rx.share')} tone="outline" onPress={() => router.push('/consultations/share-report' as Href)} /> : null}
           </View>
         </>
       ) : null}
@@ -269,6 +274,7 @@ function ListBlock({ title, items, tone }: { title: string; items: string[]; ton
 
 function ReportMode() {
   const { k, t, c, flow } = useScreenUi();
+  const { isHidden } = useModules();
   return (
     <>
       <AnswerCard disclaimer={k('ai.disclaimer')} testID="assistant-report">
@@ -277,8 +283,8 @@ function ReportMode() {
       </AnswerCard>
       <View style={{ gap: 10 }}>
         <CardAction label={k('ai.report.open')} onPress={() => router.push('/health/records?tab=reports' as Href)} />
-        <CardAction label={k('ai.report.share')} tone="outline" onPress={() => router.push('/consultations/share-report' as Href)} />
-        <CardAction label={k('ai.bookConsultation')} tone="outline" onPress={() => router.push(BOOK)} />
+        {!isHidden('/consultations/share-report') ? <CardAction label={k('ai.report.share')} tone="outline" onPress={() => router.push('/consultations/share-report' as Href)} /> : null}
+        {!isHidden('/(tabs)/consultations') ? <CardAction label={k('ai.bookConsultation')} tone="outline" onPress={() => router.push(BOOK)} /> : null}
       </View>
     </>
   );
