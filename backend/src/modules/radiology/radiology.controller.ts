@@ -243,6 +243,7 @@ export class RadiologyController {
   }
 
   @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   adminAll(@Query() q: any) {
@@ -258,7 +259,7 @@ export class RadiologyController {
 
   // --- Admin Catalog CRUD ---
   @Roles(UserRole.ADMIN)
-  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/catalog')
   adminCatalog(@CurrentUser() u: any) { return this.svc.adminCatalog(u); }
 
