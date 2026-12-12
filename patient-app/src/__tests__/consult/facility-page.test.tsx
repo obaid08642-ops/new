@@ -66,6 +66,42 @@ describe('facility page (issue 767)', () => {
     expect(screen.getByTestId('clinic-directions')).toBeTruthy();
   });
 
+  it('draws display-only insurance rows with plan families and the disclaimer from the entity graph', async () => {
+    answers(404, {
+      entity: {
+        name_en: 'TEST Hospital', city: 'TEST city',
+        insurance_display: {
+          display_only: true, coverage_guaranteed: false, disclaimer_key: 'insuranceDisplayOnly',
+          accepted_insurance: ['TEST Insurer A', 'TEST Insurer B'],
+          insurance_contracts: [{ company_id: 'TEST Insurer A', classes: ['Gold', 'Silver'] }],
+        },
+      },
+      relationships: {},
+    });
+    render(wrap(<ClinicProfile />));
+    await waitFor(() => expect(screen.getAllByText('TEST Hospital').length).toBeGreaterThan(0));
+    expect(screen.getAllByTestId('clinic-insurance-row')).toHaveLength(2);
+    expect(screen.getByText('TEST Insurer A')).toBeTruthy();
+    expect(screen.getByText('Gold · Silver')).toBeTruthy();
+    expect(screen.getByTestId('clinic-insurance-disclaimer')).toBeTruthy();
+    expect(screen.getByText(k('consult.doc.insuranceDisplayOnly'))).toBeTruthy();
+  });
+
+  it('shows the disclaimer when insurance is claimed with no insurer rows, and nothing when it is not claimed', async () => {
+    answers({ name_en: 'TEST Clinic', city: 'TEST city', accepts_insurance: true, insurance_display: { accepted_insurance: [], insurance_contracts: [] } }, 404);
+    render(wrap(<ClinicProfile />));
+    await waitFor(() => expect(screen.getAllByText('TEST Clinic').length).toBeGreaterThan(0));
+    expect(screen.queryAllByTestId('clinic-insurance-row')).toHaveLength(0);
+    expect(screen.getByTestId('clinic-insurance-disclaimer')).toBeTruthy();
+  });
+
+  it('draws no insurance section when insurance is not claimed', async () => {
+    answers({ name_en: 'TEST Clinic', city: 'TEST city' }, 404);
+    render(wrap(<ClinicProfile />));
+    await waitFor(() => expect(screen.getAllByText('TEST Clinic').length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('clinic-insurance-disclaimer')).toBeNull();
+  });
+
   it('hides the address, call, directions, hours and departments a record does not have', async () => {
     answers({ name_en: 'TEST Clinic', city: 'TEST city' }, 404);
     render(wrap(<ClinicProfile />));

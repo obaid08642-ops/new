@@ -9,6 +9,7 @@ import { escapeRegex } from '../../common/slug.util';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { NOT_PROMOTABLE_FILTER } from '../medicines/promotion-rules';
 import { publicDoctorProfile } from '../care/public-doctor-profile';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 import { RatingsService } from '../ratings/ratings.module';
 
 export interface RelatedGraphResponse {
@@ -343,6 +344,9 @@ export class EntityGraphService implements OnModuleInit {
           phone: null, // a provider profile publishes no phone number
           ...facilityPlace(profile),
           accepted_insurance: Array.isArray(profile.accepted_insurance) ? profile.accepted_insurance : [],
+          // Display-only insurance (owner 2026-12-11): insurers + plan families with the no-coverage-guarantee flag,
+          // the same block care/facilities sends, so the facility page never lists insurers without the disclaimer data.
+          insurance_display: insuranceDisplayOf(profile),
         },
         relationships: { doctors, departments: Array.isArray(profile.departments) ? profile.departments : [] },
       };
@@ -370,6 +374,7 @@ export class EntityGraphService implements OnModuleInit {
         phone: facility.phone,
         ...facilityPlace(facility),
         accepted_insurance: facility.accepted_insurance || [],
+        insurance_display: insuranceDisplayOf(facility),
       },
       relationships: {
         doctors,
