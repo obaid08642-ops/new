@@ -24,7 +24,8 @@ describe('entity graph: public pages read governed entities only', () => {
       { ...ok, id: 'd-ok', slug: 'dr-ok', type: 'doctor', status: 'active', specialty: 'cardiology', name_ar: 'د', facility_id: 'f-ok', consultation_modes: ['video'] },
       { id: 'd-pending', slug: 'dr-pending', type: 'doctor', status: 'active', public_eligibility: false, medical_review_status: 'pending', specialty: 'cardiology' },
       { ...ok, id: 'd-suspended', slug: 'dr-suspended', type: 'doctor', status: 'suspended', specialty: 'cardiology' },
-      { ...ok, id: 'ph-ok', slug: 'al-dawaa', type: 'pharmacy', status: 'active', name_ar: 'صيدلية', city: 'Jeddah' },
+      { ...ok, id: 'ph-ok', slug: 'al-dawaa', type: 'pharmacy', status: 'active', name_ar: 'صيدلية', city: 'Jeddah', location: { lat: 21.5433, lng: 39.1728 } },
+      { ...ok, id: 'ph-nopin', slug: 'no-pin', type: 'pharmacy', status: 'active', name_ar: 'صيدلية', city: 'Jeddah' },
       { id: 'ph-pending', slug: 'ph-pending', type: 'pharmacy', status: 'active', medical_review_status: 'pending' },
     ]);
     await db.collection('facilities').insertMany([
@@ -57,7 +58,10 @@ describe('entity graph: public pages read governed entities only', () => {
 
   it('a pharmacy page reads the reviewed pharmacy profile', async () => {
     const r: any = await svc.getRelated('pharmacy', 'al-dawaa');
-    expect(r.entity).toMatchObject({ id: 'ph-ok', type: 'pharmacy', city: 'Jeddah' });
+    expect(r.entity).toMatchObject({ id: 'ph-ok', type: 'pharmacy', city: 'Jeddah', lat: 21.5433, lng: 39.1728 });
+    const bare: any = await svc.getRelated('pharmacy', 'no-pin');
+    expect(bare.entity.lat).toBeNull();
+    expect(bare.entity.lng).toBeNull();
     await expect(svc.getRelated('pharmacy', 'ph-pending')).rejects.toBeInstanceOf(NotFoundException);
   });
 
