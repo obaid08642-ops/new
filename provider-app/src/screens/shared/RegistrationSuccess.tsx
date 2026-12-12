@@ -167,7 +167,7 @@ export function RegistrationSuccess({ onDone, email, providerType = 'provider' }
             if (typeof onDone === 'function') {
               onDone();
             } else {
-              console.warn('onDone is not a function');
+              if (__DEV__) console.warn('onDone is not a function');
             }
           }}
           style={{ width: '100%', backgroundColor: theme.card, padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>

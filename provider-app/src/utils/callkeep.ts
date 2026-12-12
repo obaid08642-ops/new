@@ -23,7 +23,7 @@ const getCallKeep = () => {
       const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
       if (!isExpoGo) RNCallKeep = require('react-native-callkeep').default;
     } catch (e: any) {
-      console.warn('[CallKeep] native module not loaded:', e?.message);
+      if (__DEV__) console.warn('[CallKeep] native module not loaded:', e?.message);
     }
   }
   return RNCallKeep;
@@ -71,7 +71,7 @@ export const initCallKeep = async () => {
       await apiFetch(`/calls/${encodeURIComponent(callUUID)}/reject`, { method: 'POST' }).catch(() => null);
     });
   } catch (e: any) {
-    console.warn('[CallKeep] setup failed:', e?.message);
+    if (__DEV__) console.warn('[CallKeep] setup failed:', e?.message);
   }
 };
 
@@ -89,7 +89,7 @@ export const displayNativeIncomingCall = async (sessionId: string, callerName: s
   await initCallKeep();
   const callKeep = getCallKeep();
   if (isCallKeepInitialized && callKeep) {
-    try { callKeep.displayIncomingCall(sessionId, callerName, callerName, 'number', hasVideo); return; } catch (e) { console.warn('[CallKeep] could not display the call:', e); }
+    try { callKeep.displayIncomingCall(sessionId, callerName, callerName, 'number', hasVideo); return; } catch (e) { if (__DEV__) console.warn('[CallKeep] could not display the call:', e); }
   }
   openCallScreen('IncomingCall', { sessionId, callerName, mode: hasVideo ? 'video' : 'voice' });
 };
@@ -121,7 +121,7 @@ export const ringNativeCall = async (sessionId: string, callerName: string, hasV
       trigger: Platform.OS === 'android' ? ({ channelId: 'calls' } as never) : null,
     });
   } catch (e) {
-    console.warn('[CallKeep] could not announce the call', e);
+    if (__DEV__) console.warn('[CallKeep] could not announce the call', e);
   }
   return 'notification';
 };

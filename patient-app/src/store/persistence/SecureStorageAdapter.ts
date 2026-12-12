@@ -91,7 +91,7 @@ export const secureStorageAdapter = {
       }
       return decrypted;
     } catch (error) {
-      console.warn(`[SecureStorageAdapter] Discarding unavailable or undecryptable value for key: ${key}`);
+      if (__DEV__) console.warn(`[SecureStorageAdapter] Discarding unavailable or undecryptable value for key: ${key}`);
       await AsyncStorage.removeItem(key).catch(() => {});
       return null;
     }
