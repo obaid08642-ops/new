@@ -115,7 +115,7 @@ export default function ApprovalsPage() {
 
   return (
     <>
-      <Head><title>بانتظار موافقتي | نبض</title></Head>
+      <Head><title>بانتظار موافقتي | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-5 p-4 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>

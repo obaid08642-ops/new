@@ -76,7 +76,7 @@ export default function SupportTicketsPage() {
   if (!canManage) {
     return (
       <>
-        <Head><title>تذاكر الدعم | نبض</title></Head>
+        <Head><title>تذاكر الدعم | نبض بلس</title></Head>
         <div className="p-8" role="status"><p className="text-sm text-slate-600">إدارة تذاكر الدعم تتطلب صلاحية «إدارة الدعم». لا تملكها حسابك الحالي.</p></div>
       </>
     );
@@ -84,7 +84,7 @@ export default function SupportTicketsPage() {
 
   return (
     <>
-      <Head><title>تذاكر الدعم | نبض</title></Head>
+      <Head><title>تذاكر الدعم | نبض بلس</title></Head>
         <div className="p-8 space-y-6">
           <div className="flex items-center gap-2">
             {(['', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const).map((s) => (

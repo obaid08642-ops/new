@@ -34,7 +34,7 @@ export default function MarketsPage() {
 
   return (
     <>
-      <Head><title>الأسواق وإعداداتها | نبض</title></Head>
+      <Head><title>الأسواق وإعداداتها | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">الأسواق وإعداداتها</h1>

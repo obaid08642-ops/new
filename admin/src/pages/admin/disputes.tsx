@@ -51,7 +51,7 @@ export default function DisputesPage() {
     finally { setSubmitting(false); }
   }
 
-  return <><Head><title>النزاعات | نبض</title></Head><section dir="rtl" className="p-6 md:p-8">
+  return <><Head><title>النزاعات | نبض بلس</title></Head><section dir="rtl" className="p-6 md:p-8">
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold">مركز حل النزاعات</h1><p className="mt-1 text-sm text-slate-500">قرارات محمية بالصلاحيات ومُدققة؛ لا تُنفذ أي عملية مالية دون سبب موثق.</p></div><div className="flex gap-2"><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} className="rounded-lg border px-3 py-2 text-sm" placeholder="بحث في العميل أو الموضوع"/><button onClick={() => void load()} className="nabd-btn-primary px-4 py-2 text-sm font-bold">تحديث</button></div></header>
     {error ? <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
     <div className="overflow-x-auto rounded-2xl border bg-white shadow-sm"><DataTable

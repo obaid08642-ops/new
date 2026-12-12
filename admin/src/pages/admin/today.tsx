@@ -83,7 +83,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <Head><title>اليوم | نبض</title></Head>
+      <Head><title>اليوم | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-5 p-4 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>

@@ -101,7 +101,7 @@ export default function PregnancyWeeksPage() {
 
   return (
     <>
-      <Head><title>أسابيع الحمل | نبض</title></Head>
+      <Head><title>أسابيع الحمل | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">أسابيع الحمل</h1>

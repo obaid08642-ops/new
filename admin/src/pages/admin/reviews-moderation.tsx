@@ -89,7 +89,7 @@ export default function ReviewsModerationPage() {
 
   return (
     <>
-      <Head><title>مراجعة تقييمات المرضى | نبض</title></Head>
+      <Head><title>مراجعة تقييمات المرضى | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">مراجعة تقييمات المرضى</h1>

@@ -109,7 +109,7 @@ export default function KillSwitchesPage() {
 
   return (
     <>
-      <Head><title>مفاتيح الطوارئ | نبض</title></Head>
+      <Head><title>مفاتيح الطوارئ | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">مفاتيح الطوارئ</h1>
