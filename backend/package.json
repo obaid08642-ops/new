@@ -121,7 +121,7 @@
   },
   "overrides": {
     "multer": "^2.5.0",
-    "unzipper": "0.12.4",
+    "unzipper": "0.12.5",
     "mongoose": {
       "mongodb": "6.22.0"
     },
