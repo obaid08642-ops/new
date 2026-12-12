@@ -272,7 +272,7 @@ export default function DoctorProfile() {
     ...(doc?.accepts_insurance ? [{ icon: 'shield-check' as const, label: k('consult.doc.insurance'), value: k('consult.doc.acceptsInsurance') }] : []),
   ];
 
-  const insuranceRows = insuranceDisplayRows(doc?.insurance_display);
+  const insuranceRows = insuranceDisplayRows(doc?.insurance_display, lang);
 
   const services = (doc?.services ?? []).flatMap((sv) => {
     const label = pickLocalized(sv.name_ar, sv.name_en) || sv.name;
@@ -440,7 +440,7 @@ export default function DoctorProfile() {
               <Section title={k('consult.doc.insurance')}>
                 <Card theme={theme}>
                   {insuranceRows.map((row, i) => (
-                    <View key={row.company} testID="doctor-insurance-row" style={{ paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border.hairline, gap: 2 }}>
+                    <View key={row.key} testID="doctor-insurance-row" style={{ paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border.hairline, gap: 2 }}>
                       <Text style={{ ...scale(t, 'small', 'medium'), color: c.text.primary, ...flow }}>{row.company}</Text>
                       {row.classes.length > 0 ? (
                         <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{row.classes.join(' · ')}</Text>
