@@ -35,6 +35,7 @@ export function paymentView(source: any): PaymentView {
     : method === 'cash' ? 'cash'
     : 'unknown';
   const ins = raw.insurance && typeof raw.insurance === 'object' ? raw.insurance
+    : raw.insurance_details && typeof raw.insurance_details === 'object' ? raw.insurance_details
     : order.insurance_details && typeof order.insurance_details === 'object' ? order.insurance_details : null;
   const status = str(raw.payment_status) || str(order.payment_status) || str(raw.insurance_status) || str(order.insurance_status);
   return {
@@ -206,5 +207,107 @@ export function doctorAppointmentView(x: any, fallbackPatient: string): any {
     insurance: payment.kind === 'insurance' ? (payment.insuranceProvider || 'Insurance') : 'Cash',
     policyClass: x?.policy_class || null,
     raw: x,
+  };
+}
+
+export interface NursingVisitView {
+  patientName: string | null;
+  patientPhone: string | null;
+  serviceAr: string | null;
+  serviceEn: string | null;
+  duration: string | null;
+  sessionsCount: number | null;
+  notes: string | null;
+  total: number | null;
+  scheduledAt: string | null;
+  address: string | null;
+  approxArea: string | null;
+  payment: PaymentView;
+}
+
+/**
+ * The nursing visit detail (#3046 residual): the field-ops card showed only
+ * patient/address/id/state/schedule, so the nurse accepted without the service,
+ * its duration, the patient's notes, or cash-vs-insurance. Reads the fetched
+ * visit first and the queue row second (either may be the only copy); a field
+ * neither sent stays null and the screen hides it. Exact address/phone are
+ * whatever the server sent — pre-acceptance withholding stays server-side
+ * (provider-job-privacy), this builder never widens it.
+ */
+export function nursingVisitView(visit: any, order?: any): NursingVisitView {
+  const v = visit && typeof visit === 'object' ? visit : {};
+  const o = order && typeof order === 'object' ? order : {};
+  const addr = (x: any): string | null =>
+    typeof x === 'string' ? str(x) : str(x?.address);
+  return {
+    patientName: str(v.patient_name) || str(o.patient_name) || str(o.patient),
+    patientPhone: str(v.patient_phone) || str(o.patient_phone),
+    serviceAr: str(v.service_name_ar) || str(o.service_name_ar) || str(o.title_ar),
+    serviceEn: str(v.service_name_en) || str(o.service_name_en),
+    duration: str(v.duration) || str(o.duration),
+    sessionsCount: num(v.sessions_count) ?? num(o.sessions_count),
+    notes: str(v.notes) || str(o.complaint) || str(o.notes),
+    total: num(v.total) ?? num(o.total),
+    scheduledAt: str(v.scheduled_at) || str(o.scheduled_at),
+    address: addr(v.address) || addr(o.address),
+    approxArea: str(o.approx_area),
+    payment: paymentView({ ...o, ...v }),
+  };
+}
+
+export interface FacilityJobView {
+  kind: string | null;
+  titleAr: string | null;
+  patientName: string | null;
+  patientPhone: string | null;
+  patientAge: number | null;
+  patientGender: string | null;
+  allergies: string[];
+  chronic: string[];
+  complaint: string | null;
+  scheduledAt: string | null;
+  total: number | null;
+  address: string | null;
+  approxArea: string | null;
+  attachmentsCount: number;
+  /** accept/reject only while the job still waits on the facility's decision */
+  canDecide: boolean;
+  payment: PaymentView;
+}
+
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map(str).filter(Boolean) as string[] : [];
+
+/**
+ * The facility order detail (#3046 residual): the screen showed patient +
+ * service + total and accept/reject for EVERY job, including already-confirmed
+ * ones the orders tab would not even open. The queue row already carries the
+ * patient profile, complaint, schedule, payment/insurance and the
+ * privacy-gated address/phone — this surfaces them, and canDecide keeps the
+ * decision buttons on incoming jobs only.
+ */
+export function facilityJobView(order: any): FacilityJobView {
+  const o = order && typeof order === 'object' ? order : {};
+  const universal = str(o.universal_state);
+  const domain = str(o.domain_state) || str(o.state) || str(o.status);
+  const addr = typeof o.address === 'string' ? str(o.address) : str(o.address?.address);
+  return {
+    kind: str(o.kind) || str(o.type),
+    titleAr: str(o.title_ar) || str(o.svc) || str(o.service_name) || str(o.service_name_ar),
+    patientName: str(o.patient_name),
+    patientPhone: str(o.patient_phone),
+    patientAge: num(o.patient_age),
+    patientGender: str(o.patient_gender),
+    allergies: strList(o.patient_allergies),
+    chronic: strList(o.patient_chronic),
+    complaint: str(o.complaint) || str(o.notes),
+    scheduledAt: str(o.scheduled_at),
+    total: num(o.total),
+    address: addr,
+    approxArea: str(o.approx_area),
+    attachmentsCount: num(o.attachments_count) ?? 0,
+    canDecide: universal === 'REQUESTED' || universal === 'ASSIGNED'
+      || (!universal && ['NEW_REQUEST', 'PENDING', 'PROVIDER_ASSIGNED', 'PHARMACY_RECEIVED'].includes(String(domain || ''))),
+    payment: paymentView(o),
   };
 }

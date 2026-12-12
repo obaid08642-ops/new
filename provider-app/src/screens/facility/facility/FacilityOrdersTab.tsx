@@ -64,7 +64,7 @@ export function FacilityOrdersTab({ onNavigate, onRefresh }: any) {
   };
 
   const jobCard = (order: any, confirmed: boolean) => (
-    <NCard key={`${order.kind}:${order.id}`} style={{ marginBottom: SP.md }} onPress={() => (confirmed ? null : onNavigate('order_detail', order))}>
+    <NCard key={`${order.kind}:${order.id}`} style={{ marginBottom: SP.md }} onPress={() => onNavigate('order_detail', order)}>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{order.title_ar || order.kind}</Text>
         <NBadge label={confirmed ? (tt('rrbg.1cab1a63')) : (tt('rrbg.7a64641b'))} variant={confirmed ? 'success' : 'info'} size="xs" />

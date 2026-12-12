@@ -11,6 +11,7 @@ import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from '../../components/UploadsUnavailable';
 import { announceScan } from '../../components/ScanStatusBadge';
 import { scanOfStored, scanStateOfRequestError } from '../../utils/scanRegistry';
+import { nursingVisitView } from '../../utils/orderDetail';
 
 /**
  * THE single home-visit flow of the nursing app. Every entry point (home cards, quick actions, orders tab, checklist)
@@ -222,8 +223,26 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
     return () => clearInterval(timer);
   }, [state, visitId]);
 
-  const patientName = String(order?.patient_name || order?.patient || '');
-  const addr = typeof order?.address === 'string' ? order.address : (order?.address?.address || '');
+  // Order detail depth (#3046 residual): service/duration/notes/payment/total the
+  // nurse decides on, from the fetched visit with the queue row as fallback.
+  const detail = nursingVisitView(visit, order);
+  const patientName = detail.patientName || '';
+  const addr = detail.address || detail.approxArea || '';
+  const payLabel = detail.payment.kind === 'insurance'
+    ? `${tt('odetail.insurance')}${detail.payment.insuranceProvider ? ` · ${detail.payment.insuranceProvider}` : ''}${detail.payment.insuranceMemberId ? ` · ${tt('odetail.memberId')}: ${detail.payment.insuranceMemberId}` : ''}`
+    : detail.payment.kind === 'cash' ? tt('odetail.cash')
+    : detail.payment.kind === 'cod' ? tt('odetail.cod')
+    : detail.payment.kind === 'card' ? `${tt('odetail.card')} · ${detail.payment.paid ? tt('odetail.paid') : tt('odetail.unpaid')}`
+    : null;
+  const detailRows: Array<[string, string]> = [
+    ...((AR ? detail.serviceAr : detail.serviceEn || detail.serviceAr) ? [[tt('odetail.service'), (AR ? detail.serviceAr : detail.serviceEn || detail.serviceAr) as string] as [string, string]] : []),
+    ...(detail.duration ? [[tt('odetail.duration'), detail.duration] as [string, string]] : []),
+    ...(detail.sessionsCount && detail.sessionsCount > 1 ? [[tt('odetail.sessions'), String(detail.sessionsCount)] as [string, string]] : []),
+    ...(payLabel ? [[tt('odetail.payment'), payLabel] as [string, string]] : []),
+    ...(detail.total != null ? [[tt('odetail.total'), `${detail.total} ${tt('labdash.0e39e6ca')}`] as [string, string]] : []),
+    ...(detail.patientPhone ? [[tt('odetail.phone'), detail.patientPhone] as [string, string]] : []),
+    ...(detail.notes ? [[tt('odetail.patientNotes'), detail.notes] as [string, string]] : []),
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -248,6 +267,12 @@ export function NursingFieldOps({ order, onBack, onRefresh, onNavigate }: { orde
               {visit?.scheduled_at ? (
                 <Text style={{ color: theme.textSub }}>{new Date(visit.scheduled_at).toLocaleString(AR ? 'ar-SA' : 'en-US')}</Text>
               ) : null}
+              {detailRows.map(([label, value]) => (
+                <View key={label} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', gap: SP.md }}>
+                  <Text style={{ color: theme.textSub }}>{label}</Text>
+                  <Text style={{ color: theme.text, flex: 1, textAlign: AR ? 'left' : 'right' }}>{value}</Text>
+                </View>
+              ))}
             </NCard>
 
             <NSecHeader title={tt('nfo.0d7ee11c')} />
