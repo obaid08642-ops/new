@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requirePatientAccess } from "@/lib/auth/session";
@@ -19,6 +20,7 @@ type Props = { params: Promise<{ locale: string }> };
 
 /** `/returns`: the patient's return requests (GET /pharmacy/returns), restyled on the shared rows; every value is the server's. */
 export default async function ReturnsPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -55,7 +57,7 @@ export default async function ReturnsPage({ params }: Props) {
                   icon="arrows-left-right"
                   tone="amber"
                   title={item.reason || item.id}
-                  sub={item.amount !== undefined ? formatMoney(locale, item.amount) : undefined}
+                  sub={item.amount !== undefined ? formatMoney(locale, item.amount, currency) : undefined}
                   extra={
                     <>
                       {item.createdAt ? <LocalDate iso={item.createdAt} locale={locale} /> : null}

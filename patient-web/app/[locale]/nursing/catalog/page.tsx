@@ -1,4 +1,5 @@
 import { SUGGEST_SCOPES } from "@/lib/search/suggest";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { notFound } from "next/navigation";
 import { StaleWhileRevalidate } from "@/components-next/nav/stale-while-revalidate";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -57,6 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * when the booking call answered, so the service page and its booking page (/home-care/services/:id/book) are the way in.
  */
 export default async function NursingCatalogPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   const { q = "" } = (await searchParams) ?? {};
   if (!isLocale(locale)) notFound();
@@ -92,7 +94,7 @@ export default async function NursingCatalogPage({ params, searchParams }: Props
             const name = pickName(locale, item.names) ?? "";
             const description = pickTexts(locale, item.descriptions);
             const duration = localDuration(locale, item.durationValue, item.duration);
-            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price });
+            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price, currency });
             return (
               <li key={item.id} className={styles.rowWithAdd}>
                 <RowCard
