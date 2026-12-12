@@ -136,3 +136,28 @@ describe('NotificationsService delivery queue (F33)', () => {
     expect(direct).not.toHaveBeenCalled();
   });
 });
+
+describe('NotificationsService payment_received currency (EG-10 follow-up)', () => {
+  const make = () => {
+    const svc = new NotificationsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const create = jest.fn().mockResolvedValue({ id: 'n1' });
+    (svc as any).create = create;
+    return { svc, create };
+  };
+
+  it('stores the event currency (booking-market stamp) in params for the template', async () => {
+    const { svc, create } = make();
+    await svc.onPaymentCompletedInApp({ patient_id: 'p1', amount: 150, currency: 'EGP', booking_kind: 'lab', booking_id: 'b1' });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      title_key: 'notif.payment_received.title',
+      body_key: 'notif.payment_received.body',
+      params: { amount: 150, currency: 'EGP' },
+    }));
+  });
+
+  it('keeps legacy events without a currency byte-identical in params', async () => {
+    const { svc, create } = make();
+    await svc.onPaymentCompletedInApp({ patient_id: 'p1', amount: 150, booking_kind: 'lab', booking_id: 'b1' });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ params: { amount: 150 } }));
+  });
+});
