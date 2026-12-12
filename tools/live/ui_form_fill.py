@@ -70,7 +70,7 @@ def login(page):
     if SITE == 'admin':
         page.goto(BASE + '/login'); t0 = time.time()
         page.locator('form input:not([type])').first.fill('admin@nabd.test')
-        page.fill('input[type="password"]', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass'))
+        page.fill('input[type="password"]', os.environ['LIVE_ADMIN_PASSWORD'])
         page.click('button[type="submit"]'); page.wait_for_selector('input[inputmode="numeric"]', timeout=20000)
         page.fill('input[inputmode="numeric"]', mail_code('admin@nabd.test', t0)); page.click('button[type="submit"]')
         page.wait_for_url('**/admin**', timeout=20000)

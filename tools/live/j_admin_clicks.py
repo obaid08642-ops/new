@@ -77,7 +77,7 @@ def main():
     # login form fields: identifier (plain input) + password (see admin/src/pages/login.tsx)
     try:
         page.locator('form input:not([type])').first.fill(EMAIL)
-        page.fill('input[type="password"]', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass'))
+        page.fill('input[type="password"]', os.environ['LIVE_ADMIN_PASSWORD'])
         # The admin login allows 10 a minute per IP; the journeys before this one sign in too. A 429 is waited out
         # once, as lib.Client does (NABD_LIVE_WAIT_429), instead of reading it as a changed form.
         with page.expect_response(lambda r: r.request.method == 'POST' and 'login' in r.url, timeout=20000) as sent:
