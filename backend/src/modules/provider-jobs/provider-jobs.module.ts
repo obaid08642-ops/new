@@ -138,8 +138,11 @@ export class ProviderJobsService {
       title_ar: x.items?.[0]?.name_ar || x.service_name_ar || (kind === 'pharmacy' ? 'طلب صيدلية' : kind === 'lab' ? 'تحاليل' : kind === 'radiology' ? 'أشعة' : kind === 'nursing' ? 'رعاية منزلية' : 'استشارة'),
       payment_method: x.payment_method || 'cash',
       payment_status: x.payment_status || (x.payment_method === 'cash' ? 'cash_on_delivery' : 'pending'),
-      insurance_provider: x.insurance_provider || null,
-      insurance_member_id: x.insurance_member_id || null,
+      // Nursing/facility detail depth: a home-care booking carries its insurer in
+      // insurance_details (no top-level provider/member), so the queue fell back to
+      // null and the nurse/facility decided blind on coverage.
+      insurance_provider: x.insurance_provider || x.insurance_details?.company_name_ar || x.insurance_details?.company_name_en || null,
+      insurance_member_id: x.insurance_member_id || x.insurance_details?.member_id || x.insurance_details?.memberId || null,
       insurance_status: x.insurance_status || null,
       // Order-detail deepening (owner 2026-12-11): the doctor's card/detail shows cash vs
       // insurance AND why the patient booked. title_ar alone was the service name, never the
@@ -150,6 +153,19 @@ export class ProviderJobsService {
       address: x.address || x.delivery_address || null,
       contact: x.contact || null,
       service_type: x.service_type || null, // consultation: clinic/video/home
+      // Nursing order detail (the #3046 residual): what the visit IS — service in
+      // both languages, its duration and the booking choice the patient made —
+      // instead of title_ar alone. Absent on other kinds (null, screen hides).
+      service_name_ar: x.service_name_ar || null,
+      service_name_en: x.service_name_en || null,
+      duration: x.duration || null,
+      sessions_count: x.sessions_count ?? null,
+      booking_mode: x.booking_mode || null,
+      recurrence: x.recurrence || null,
+      hours: x.hours ?? null,
+      shift: x.shift || null,
+      period: x.period || null,
+      days: x.days ?? null,
       createdAt: x.createdAt,
       updatedAt: x.updatedAt,
     });
