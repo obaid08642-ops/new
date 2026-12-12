@@ -27,6 +27,11 @@ export const COD_AB_ATTRIBUTION_EN =
 export const COD_AB_ATTRIBUTION_AR =
   'تتضمن الحدود الإدارية والتوزيع الرسمي للمناطق بيانات من OCHA COD-AB لمصر (المصدر: الجهاز المركزي للتعبئة العامة والإحصاء CAPMAS؛ SALB) عبر منصة البيانات الإنسانية، بموجب ترخيص CC BY-IGO.';
 
+export const CAPMAS_ATTRIBUTION_EN =
+  'Official administrative structure (governorates, qism/markaz units and codes) from CAPMAS, Administrative Units Directory, January 2023 edition (Central Agency for Public Mobilization and Statistics, Egypt).';
+export const CAPMAS_ATTRIBUTION_AR =
+  'الهيكل الإداري الرسمي (المحافظات والأقسام/المراكز والأكواد) من الجهاز المركزي للتعبئة العامة والإحصاء، دليل الوحدات الإدارية، إصدار يناير 2023.';
+
 export const OSM_ATTRIBUTION_EN =
   'District names and points include data from OpenStreetMap contributors, licensed under the ODbL.';
 export const OSM_ATTRIBUTION_AR =
@@ -90,6 +95,14 @@ export const LOCATION_LAYER_PROVENANCE: LocationLayerProvenance[] = [
     attribution_en: OSM_ATTRIBUTION_EN,
     attribution_ar: OSM_ATTRIBUTION_AR,
     activation: 'ops-run districts import (dry-run default, production confirmation gate); not auto-seeded',
+  },
+  {
+    layer: 'egypt-official-core',
+    source: 'CAPMAS Administrative Units Directory Jan-2023 (Arabic names, qism/markaz kinds, official codes; PDF retrieved 2026-12-12) + OCHA COD-AB Egypt adm1/adm2/points (HDX cod-ab-egy, dataset_source CAPMAS; SALB) + GeoNames Egypt dump (governorate Arabic names/points, English-name cross-check), derived by scripts/geo/derive-egypt-official.mjs',
+    licence: 'CAPMAS directory: no open licence — administrative facts + codes with the attribution the directory itself requires; bulk verbatim republication pending legal review. COD-AB CC BY-IGO; GeoNames CC BY 4.0',
+    attribution_en: CAPMAS_ATTRIBUTION_EN,
+    attribution_ar: CAPMAS_ATTRIBUTION_AR,
+    activation: 'never seeded directly — clean replacement core for the QA-fixed tree, wired at market-activation cutover after legal attribution review',
   },
   {
     layer: 'egypt-seed-tree',
