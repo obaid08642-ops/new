@@ -25,7 +25,7 @@ export class CompositeRepository<T extends IBaseEntity> extends BaseRepository<T
         }
         return remoteEntity;
       } catch (e) {
-        console.warn(`[CompositeRepository] Failed to fetch remote entity ${id}`, e);
+        if (__DEV__) console.warn(`[CompositeRepository] Failed to fetch remote entity ${id}`, e);
       }
     }
     return null;

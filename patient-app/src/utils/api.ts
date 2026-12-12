@@ -196,7 +196,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         if (wasPatient && !afterRefresh && (await refreshStoredSession())) {
           return await apiFetch<T>(endpoint, { ...options, timeoutMs }, true);
         }
-        console.warn(`[apiFetch] Auth error for endpoint: ${endpoint}`);
+        if (__DEV__) console.warn(`[apiFetch] Auth error for endpoint: ${endpoint}`);
         await clearStoredSession();
         await clearLegacyTokenMirror();
         // The session is over (it cannot be renewed): the app signs out and opens the login screen. A guest token is simply dropped.

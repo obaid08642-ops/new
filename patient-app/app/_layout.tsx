@@ -159,7 +159,7 @@ if (!isExpoGo) {
     const Sentry = require('@sentry/react-native');
     RootComponent = Sentry.wrap(RootLayout);
   } catch (e) {
-    console.warn('[Sentry] Failed to wrap root component with Sentry:', e);
+    if (__DEV__) console.warn('[Sentry] Failed to wrap root component with Sentry:', e);
   }
 }
 

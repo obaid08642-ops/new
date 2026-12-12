@@ -47,7 +47,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
           provider = 'fcm';
         }
       } catch (e) {
-        console.warn('Native FCM token unavailable, falling back to Expo token:', e);
+        if (__DEV__) console.warn('Native FCM token unavailable, falling back to Expo token:', e);
       }
     }
     if (!token) {
@@ -62,7 +62,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       try {
         tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
       } catch (e) {
-        console.warn('Could not get push token:', e);
+        if (__DEV__) console.warn('Could not get push token:', e);
         return null;
       }
       token = tokenData?.data;

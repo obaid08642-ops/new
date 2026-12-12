@@ -37,7 +37,7 @@ export function FacilityLeaveRequestsScreen({ onBack }: { onBack: () => void }) 
       const res = await client.get('/provider/leave-requests');
       setRequests(res.data || []);
     } catch (e) {
-      console.warn('Failed to fetch leave requests', e);
+      if (__DEV__) console.warn('Failed to fetch leave requests', e);
       setLoadFailed(true);   // told below instead of looking like "no leave requests"
     } finally {
       setLoading(false);

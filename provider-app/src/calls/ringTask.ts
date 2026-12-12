@@ -92,6 +92,6 @@ export async function registerCallRingTask(): Promise<void> {
   try {
     await m.Notifications.registerTaskAsync(CALL_RING_TASK);
   } catch (e) {
-    console.warn('[CallRing] could not register the background task', e);
+    if (__DEV__) console.warn('[CallRing] could not register the background task', e);
   }
 }
