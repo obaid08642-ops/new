@@ -1,4 +1,5 @@
 import { DiagArt } from "@/components-next/diagnostics/diag-art";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { ItemPicture } from "@/components-next/diagnostics/item-picture";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 /** Ord03 (canvas/Ord03-ItemPage): preparation, result time and sample from the catalogue; the price, provider count and coverage from a quote for this one item. */
 export default async function OrderingItemPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, testSlug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -119,12 +121,12 @@ export default async function OrderingItemPage({ params, searchParams }: Props) 
         <SectionCard id="item-included" title={t("pkgCount", { n: item.included.length })}><BulletList items={included} /></SectionCard>
       ) : null}
 
-      <OffersSection locale={locale} t={w} kind={kind} serviceId={item.id} offer={item.offer} offers={item.offers} price={item.price} />
+      <OffersSection currency={currency} locale={locale} t={w} kind={kind} serviceId={item.id} offer={item.offer} offers={item.offers} price={item.price} />
 
       {unoffered ? null : <SectionCard id="item-price" title={t("secPrice")}>
         {group?.fromPrice ? (
           <>
-            <p><strong><bdi>{moneyText(locale, group.fromPrice.total)}</bdi></strong> · {t("providers", { m: group.fromPrice.providersCount })}</p>
+            <p><strong><bdi>{moneyText(locale, group.fromPrice.total, currency)}</bdi></strong> · {t("providers", { m: group.fromPrice.providersCount })}</p>
             <p>{t("fromWhere")}{place === "home" ? ` · ${t("homeFeeNote")}` : ""}</p>
           </>
         ) : group?.empty ? (
@@ -139,7 +141,7 @@ export default async function OrderingItemPage({ params, searchParams }: Props) 
         {pay === "insurance" && line?.coverage ? (
           <>
             <p><CoverageChip coverage={line.coverage} /></p>
-            {line.coverage === "not_covered" ? <p>{t("covCash", { p: moneyText(locale, line.price) })}</p> : <p>{t("covShare", { p: moneyText(locale, best?.patientShare ?? line.price) })}</p>}
+            {line.coverage === "not_covered" ? <p>{t("covCash", { p: moneyText(locale, line.price, currency) })}</p> : <p>{t("covShare", { p: moneyText(locale, best?.patientShare ?? line.price, currency) })}</p>}
             <Notice>{t("covNote")}</Notice>
           </>
         ) : null}

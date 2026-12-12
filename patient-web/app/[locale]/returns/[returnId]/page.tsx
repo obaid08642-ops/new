@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requirePatientAccess } from "@/lib/auth/session";
 import { isLocale } from "@/lib/i18n";
@@ -15,6 +16,7 @@ type Props = { params: Promise<{ locale: string; returnId: string }> };
 
 /** `/returns/[returnId]`: one return request (GET /pharmacy/returns/:id) as the server holds it. */
 export default async function ReturnDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, returnId } = await params;
   if (!isLocale(locale) || !/^[A-Za-z0-9_-]{1,128}$/.test(returnId)) notFound();
   setRequestLocale(locale);
@@ -44,7 +46,7 @@ export default async function ReturnDetailPage({ params }: Props) {
   const status = str(item.status) ? returnStatus(str(item.status)) : undefined;
   const rows: FactRow[] = [
     ...(status ? [{ label: w("fieldStatus"), value: <ReturnStatusChip status={status} label={w(`status.${status}`)} /> }] : []),
-    ...(amount !== undefined ? [{ label: w("fieldAmount"), value: <bdi>{formatMoney(locale, amount)}</bdi> }] : []),
+    ...(amount !== undefined ? [{ label: w("fieldAmount"), value: <bdi>{formatMoney(locale, amount, currency)}</bdi> }] : []),
     ...(created ? [{ label: w("fieldDate"), value: <LocalDate iso={created} locale={locale} /> }] : []),
   ];
 

@@ -1,4 +1,5 @@
 import { LocalizedField } from "@/components-next/ui/localized-field";
+import { getMarketConfig } from "@/lib/market/market-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 /** The lab packages (canvas/ServiceHub, "باقات الفحوصات"): a search and a category in the URL, one package card per live package. */
 export default async function LabsPackagesPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   const query = (await searchParams) ?? {};
   if (!isLocale(locale)) notFound();
@@ -88,8 +90,8 @@ export default async function LabsPackagesPage({ params, searchParams }: Props) 
                 title={<LocalizedField locale={locale} ar={item.names.ar} en={item.names.en} />}
                 sub={pickTexts(locale, item.descriptions) ? <LocalizedField locale={locale} ar={item.descriptions.ar} en={item.descriptions.en} perLocale={perLocaleOf(item.descriptions)} /> : undefined}
                 count={item.includedServices?.length ? t("tests", { count: item.includedServices.length }) : undefined}
-                price={item.price !== undefined ? money(locale, item.price) : undefined}
-                was={item.oldPrice !== undefined && item.price !== undefined && item.oldPrice > item.price ? money(locale, item.oldPrice) : undefined}
+                price={item.price !== undefined ? money(locale, item.price, currency) : undefined}
+                was={item.oldPrice !== undefined && item.price !== undefined && item.oldPrice > item.price ? money(locale, item.oldPrice, currency) : undefined}
                 cta={w("details")}
               />
             </li>
