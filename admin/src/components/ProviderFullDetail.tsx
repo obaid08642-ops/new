@@ -4,6 +4,7 @@ import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import PharmacyOwnDeliveryAdmin from '@/components/PharmacyOwnDeliveryAdmin';
+import { licenceProblemLabel, licenceReviewView } from '@/components/licence-review-labels';
 import { marketCurrencyLabel } from '../lib/market-switch';
 
 const DAY_AR: Record<string, string> = {
@@ -101,8 +102,8 @@ function Field({ label, value, mono, bool, span }: { label: string; value: any; 
   );
 }
 
-function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' }) {
-  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700' };
+function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' | 'success' | 'warning' }) {
+  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700', success: 'bg-[var(--nabd-color-status-success-fill)]', warning: 'bg-[var(--nabd-color-status-warning-fg)]' };
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
       <div className={`${tones[tone]} text-white px-4 py-2.5 font-bold text-sm`}>{title}</div>
@@ -355,8 +356,38 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
     ['طاقم الأشعة', ob.radiology_roster], ['طاقم التمريض', ob.nursing_roster],
   ].filter(([, v]) => Array.isArray(v) && v.length > 0) as any;
 
+  const licenceReview = licenceReviewView(detail?.licence_review);
+
   return (
     <div className="space-y-6">
+      {/* ═══ 0) اكتمال ملف الترخيص — ما يمنع القبول قبل الضغط على اعتماد ═══ */}
+      {licenceReview && (
+        <Section title="اكتمال ملف الترخيص" tone={licenceReview.complete ? 'success' : 'warning'}>
+          {licenceReview.complete ? (
+            <p className="text-sm font-bold text-[var(--nabd-color-status-success-fg)]">ملف الترخيص مكتمل: رقم الترخيص مسجل، والمستندات المطلوبة مرفوعة وغير مرفوضة، ولا يوجد ترخيص منتهٍ. يبقى الحكم على أصالة المستندات نفسها لمراجعتك للملفات أدناه.</p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm font-bold text-[var(--nabd-color-status-danger-fg)]">لا يمكن اعتماد هذا المزود أو إظهاره للمرضى قبل إصلاح ما يلي (الاعتماد سيرفض بنفس القائمة):</p>
+              <ul className="list-disc pr-5 space-y-1">
+                {licenceReview.problems.map((code) => (
+                  <li key={code} className="text-sm text-[var(--nabd-color-status-danger-fg)]">{licenceProblemLabel(code)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {licenceReview.requiredDocuments.length > 0 && (
+            <div>
+              <label className="text-sm font-bold text-gray-500 block mb-2">المستندات المطلوبة لهذا النوع</label>
+              <div className="flex flex-wrap gap-2">
+                {licenceReview.requiredDocuments.map((d) => (
+                  <span key={d} className="text-xs bg-slate-100 border border-slate-300 rounded px-2 py-1 font-mono" dir="ltr">{d}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </Section>
+      )}
+
       {/* ═══ 1) الحساب ═══ */}
       <Section title="بيانات الحساب" tone="slate">
         <div className="grid grid-cols-2 gap-4">
