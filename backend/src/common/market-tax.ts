@@ -20,3 +20,14 @@ export function marketVatRateOverride(): number | null | undefined {
 export function marketCurrency(fallback: string): string {
   return currentMarketContext()?.currency ?? fallback;
 }
+
+/**
+ * For the number-returning VAT readers (billing `vatRate`, business-rules
+ * `readVatRate`): a non-SA market gets its own confirmed rate, or 0 while its
+ * scheme is unconfirmed (no VAT line — never the Saudi finance_config rate);
+ * SA / no market context runs the legacy reader untouched, byte-identical.
+ */
+export async function marketVatRate(legacy: () => Promise<number>): Promise<number> {
+  const override = marketVatRateOverride();
+  return override === undefined ? legacy() : override ?? 0;
+}

@@ -9,6 +9,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 import { CATALOG_COLLECTIONS } from './catalog-collections';
 import { toPublicMedicine } from '../medicines/public-medicine';
 import { toPublicCatalogRow } from './public-catalog-row';
+import { familyLabel, type CatalogueFamily } from '../markets/catalogue/family-labels';
 import { IsBoolean, IsDefined, IsNumber, IsOptional, IsString } from 'class-validator';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
@@ -48,7 +49,7 @@ export class CatalogsController {
   // 14.7: reference catalogues are anonymous and identical for every caller (both languages in one
   // body), so they keep the Redis/edge cache they had before the per-route policy.
   @Public()
-  @PublicCache(300, ['catalogs'])
+  @PublicCache(300, ['catalogs'], { varyMarket: true }) // family_label is market-scoped (EG-7): the shared cache must key by resolved market, never serve EG labels to SA
   @Get(':type')
   async getCatalog(@Param('type') type: string, @Query('sort') sort?: string) {
     if (!CATALOGS.includes(type as any)) throw new NotFoundException('catalog_not_found');
@@ -77,6 +78,8 @@ export class CatalogsController {
       is_active: true,
       // Issue 1555: public fields only, never the governance, audit or stock fields of the record.
       ...toPublicMedicine(r),
+      // EG-7: the pharmacy category family label for THIS market (missing = nulls; the row keeps its raw category)
+      family_label: familyLabel('pharma_category', r.category),
     }));
   }
 
@@ -104,6 +107,12 @@ export class CatalogsController {
       // The stored picture or none. This used to invent `https://cdn.nabd.plus/<type>/<code>.png`, a file that was never uploaded: on production
       // all 83 lab, 25 radiology and 15 nursing addresses it made answered 404 (QA 2026-10-26). From `null` the client draws its own icon.
       image_url: (typeof r.image_url === 'string' && r.image_url.trim()) || null,
+      // EG-7: family label for THIS market (specialty / lab category / radiology modality / nursing category);
+      // an unlabelled family resolves source:'missing' with nulls — never an invented term
+      family_label: familyLabel(
+        ({ specialties: 'specialty', labs: 'lab_category', radiology: 'radiology_modality', nursing: 'nursing_category' } as Record<string, CatalogueFamily>)[type],
+        type === 'specialties' ? r.code : type === 'radiology' ? r.modality : r.category,
+      ),
     }));
   }
 

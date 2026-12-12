@@ -20,6 +20,7 @@ import { UpdateSurgeDto, UpdateFeesDto, ValidateRulesDto } from './business-rule
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { marketParts } from '../../common/market-time';
+import { marketVatRate } from '../../common/market-tax';
 export type RuleContext = {
   kind: ServiceDomain;
   patient?: { id?: string; age?: number; sex?: 'male' | 'female'; chronic?: string[] };
@@ -32,8 +33,15 @@ export type RuleContext = {
   service_context?: 'home_visit' | 'online_consultation' | 'in_clinic' | 'pharmacy_delivery';
 };
 
-/** B4: single VAT reader — admin finance config wins, 15% KSA default stands. */
+/** B4: single VAT reader — admin finance config wins, 15% KSA default stands (SA path; non-SA markets are gated by market-tax, EG-7). */
 export async function readVatRate(db: { collection: (name: string) => any }): Promise<number> {
+  // EG-7 (money): a non-SA market never inherits the Saudi finance_config VAT —
+  // its own confirmed rate, or 0 (no VAT) while its scheme is unconfirmed.
+  // SA / no market context: the legacy reader below, unchanged.
+  return marketVatRate(() => readLegacyVatRate(db));
+}
+
+async function readLegacyVatRate(db: { collection: (name: string) => any }): Promise<number> {
   try {
     const cfg: any = await db.collection('finance_config').findOne({ key: 'commissions' });
     // tax.vat_percent is a percent (15); vat_rate, written by the old finance-suite form, is a fraction (0.15).

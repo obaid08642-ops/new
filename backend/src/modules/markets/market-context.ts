@@ -10,7 +10,7 @@ export interface MarketContext {
   timezone: string;
   config_version: number;
   /** How it was resolved (market-resolution.ts precedence: choice > account > ip > default; 'header' is the legacy explicit-hint label). */
-  source: 'default' | 'header' | 'choice' | 'account' | 'ip';
+  source: 'default' | 'header' | 'choice' | 'account' | 'ip' | 'event';
   config: MarketConfig;
 }
 
@@ -42,6 +42,11 @@ export function applyMarketContext(ctx: MarketContext): void {
 
 export function currentMarketContext(): MarketContext | undefined {
   return storage.getStore();
+}
+
+/** Run `fn` with NO market context (the legacy path), even inside a request that resolved one — for decisions that belong to a Saudi booking paid from another market's request (EG-10). */
+export function runWithoutMarketContext<T>(fn: () => T): T {
+  return storage.exit(fn);
 }
 
 /** For code that must not run without a market (money, orders, catalogue): throws instead of guessing. */
