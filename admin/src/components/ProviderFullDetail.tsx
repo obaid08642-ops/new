@@ -102,8 +102,8 @@ function Field({ label, value, mono, bool, span }: { label: string; value: any; 
   );
 }
 
-function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' }) {
-  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700' };
+function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' | 'success' | 'warning' }) {
+  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700', success: 'bg-[var(--nabd-color-status-success-fill)]', warning: 'bg-[var(--nabd-color-status-warning-fg)]' };
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
       <div className={`${tones[tone]} text-white px-4 py-2.5 font-bold text-sm`}>{title}</div>
@@ -362,15 +362,15 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
     <div className="space-y-6">
       {/* ═══ 0) اكتمال ملف الترخيص — ما يمنع القبول قبل الضغط على اعتماد ═══ */}
       {licenceReview && (
-        <Section title="اكتمال ملف الترخيص" tone={licenceReview.complete ? 'teal' : 'amber'}>
+        <Section title="اكتمال ملف الترخيص" tone={licenceReview.complete ? 'success' : 'warning'}>
           {licenceReview.complete ? (
-            <p className="text-sm font-bold text-emerald-700">ملف الترخيص مكتمل: رقم الترخيص مسجل، والمستندات المطلوبة مرفوعة وغير مرفوضة، ولا يوجد ترخيص منتهٍ. يبقى الحكم على أصالة المستندات نفسها لمراجعتك للملفات أدناه.</p>
+            <p className="text-sm font-bold text-[var(--nabd-color-status-success-fg)]">ملف الترخيص مكتمل: رقم الترخيص مسجل، والمستندات المطلوبة مرفوعة وغير مرفوضة، ولا يوجد ترخيص منتهٍ. يبقى الحكم على أصالة المستندات نفسها لمراجعتك للملفات أدناه.</p>
           ) : (
             <div className="space-y-2">
-              <p className="text-sm font-bold text-rose-700">لا يمكن اعتماد هذا المزود أو إظهاره للمرضى قبل إصلاح ما يلي (الاعتماد سيرفض بنفس القائمة):</p>
+              <p className="text-sm font-bold text-[var(--nabd-color-status-danger-fg)]">لا يمكن اعتماد هذا المزود أو إظهاره للمرضى قبل إصلاح ما يلي (الاعتماد سيرفض بنفس القائمة):</p>
               <ul className="list-disc pr-5 space-y-1">
                 {licenceReview.problems.map((code) => (
-                  <li key={code} className="text-sm text-rose-700">{licenceProblemLabel(code)}</li>
+                  <li key={code} className="text-sm text-[var(--nabd-color-status-danger-fg)]">{licenceProblemLabel(code)}</li>
                 ))}
               </ul>
             </div>
