@@ -8,6 +8,7 @@ import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { apiFetch } from '../../utils/api';
 import { pickLocalized } from '../../utils/localize';
 import { HealthScreen, HealthTabs, Panel, Pill, Row, rowsOf, useRemote, useTab } from './HealthKit';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * Records (board HealthHub "التقارير والنتائج", merge map row "Records"): the tabs Reports, Prescriptions and Timeline.
@@ -20,11 +21,12 @@ const TABS = ['reports', 'prescriptions', 'timeline'] as const;
 
 export function RecordsView() {
   const { k, theme } = useScreenUi();
+  const { isHidden } = useModules();
   const [tab, setTab] = useTab(TABS, 'reports');
   return (
     <HealthScreen
       title={k('health.records.title')}
-      footer={tab === 'prescriptions' ? <Button label={k('health.records.uploadRx')} size="lg" fullWidth startIcon="camera" onPress={() => router.push('/pharmacy/rx-order' as Href)} theme={theme} testID="records-upload-rx" /> : undefined}
+      footer={tab === 'prescriptions' && !isHidden('/pharmacy/rx-order') ? <Button label={k('health.records.uploadRx')} size="lg" fullWidth startIcon="camera" onPress={() => router.push('/pharmacy/rx-order' as Href)} theme={theme} testID="records-upload-rx" /> : undefined}
       testID="records-screen"
     >
       <HealthTabs tabs={[{ key: 'reports', label: k('health.tab.reports') }, { key: 'prescriptions', label: k('health.tab.prescriptions') }, { key: 'timeline', label: k('health.tab.timeline') }]} value={tab} onChange={setTab} testID="records-tabs" />
@@ -110,6 +112,7 @@ interface Prescription { id: string; doctorName?: string; date?: string; medicat
 
 function PrescriptionsTab() {
   const { k, theme, t, c, flow } = useScreenUi();
+  const { isHidden } = useModules();
   const fmt = useConsultFormat();
   const { status, data, reload } = useRemote(async () => rowsOf<Prescription>(await apiFetch('/health/prescriptions')), [], 'health:prescriptions');
   const rows = data ?? [];
@@ -138,7 +141,7 @@ function PrescriptionsTab() {
               {(rx.medications ?? []).map((m, i) => <Text key={i} style={{ ...scale(t, 'small', 'regular'), color: c.text.primary, ...flow }}>{`• ${medName(m)}`}</Text>)}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {!rx.isPurchased ? <Button label={k('health.records.order')} size="sm" startIcon="package" onPress={() => router.push('/(tabs)/pharmacy' as Href)} theme={theme} /> : null}
+              {!rx.isPurchased && !isHidden('/(tabs)/pharmacy') ? <Button label={k('health.records.order')} size="sm" startIcon="package" onPress={() => router.push('/(tabs)/pharmacy' as Href)} theme={theme} /> : null}
               <Button label={k('health.records.share')} size="sm" variant="outline" onPress={() => share(rx)} theme={theme} />
             </View>
           </Card>
