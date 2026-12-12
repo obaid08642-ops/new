@@ -18,6 +18,8 @@ export interface OfferLine {
   offeredQty: number | null;
   unitPrice: number | null;
   alternative: string | null;
+  /** Priced by the pharmacist from the prescription/photo (server `entered`), not a line the patient typed. */
+  entered: boolean;
 }
 
 export interface OfferTotals {
@@ -81,6 +83,7 @@ function readLines(raw: unknown): OfferLine[] {
       offeredQty: num(l.offered_qty),
       unitPrice: num(l.unit_price),
       alternative: text(l.alternative),
+      entered: l.entered === true,
     }));
 }
 
