@@ -83,7 +83,7 @@ export function DoctorHomeTab({ onNavigate, onTriggerAlarm }: { onNavigate: (s: 
       player.play();
       setTimeout(() => { player.pause(); }, 45000);
     } catch (e) {
-      console.warn("Could not play ringtone", e);
+      if (__DEV__) console.warn("Could not play ringtone", e);
     }
   }
 

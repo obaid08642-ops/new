@@ -30,6 +30,6 @@ export function initProviderSentry() {
     ready = true;
     if (__DEV__) console.log('[Sentry] provider-app initialized');
   } catch (e: any) {
-    console.warn('[Sentry] provider init failed:', e?.message);
+    if (__DEV__) console.warn('[Sentry] provider init failed:', e?.message);
   }
 }
