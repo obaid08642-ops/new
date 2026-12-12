@@ -7,3 +7,19 @@ process.env.PASSWORD_BREACH_LOOKUP = 'off';
 // SEC-2: production hash paths fail closed without JWT_SECRET; unit tests run
 // with this clearly test-only value (never a real environment's secret).
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'unit-test-only-jwt-secret';
+// mongodb-memory-server's default launchTimeout is 10 s, and most suites call
+// MongoMemoryServer.create() bare (84 call sites; 37 already pass 60–120 s
+// explicitly). On a loaded shared CI runner mongod legitimately takes longer
+// than 10 s to accept connections inside a 22-suite chunk process, and the
+// suite then fails in beforeAll with "Instance failed to start within
+// 10000ms" (observed locally in radiology-packaged, chunk 15) — a timing
+// failure, not an assertion. Default every create() to the same 120 s the
+// explicit call sites use; an explicit launchTimeout always wins.
+try {
+  const { MongoMemoryServer } = require('mongodb-memory-server');
+  const create = MongoMemoryServer.create.bind(MongoMemoryServer);
+  MongoMemoryServer.create = (opts = {}) =>
+    create({ ...opts, instance: { launchTimeout: 120_000, ...(opts.instance || {}) } });
+} catch {
+  // mongodb-memory-server is a devDependency; suites that need it fail loudly on their own import.
+}
