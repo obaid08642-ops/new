@@ -3904,5 +3904,15 @@
   "odetail.duration": "المدة المتوقعة",
   "odetail.minutes": "دقيقة",
   "odetail.complaint": "الشكوى",
-  "odetail.manualRequest": "طلب يدوي من المريض"
+  "odetail.manualRequest": "طلب يدوي من المريض",
+  "odetail.service": "الخدمة",
+  "odetail.total": "الإجمالي",
+  "odetail.age": "العمر",
+  "odetail.gender": "الجنس",
+  "odetail.male": "ذكر",
+  "odetail.female": "أنثى",
+  "odetail.allergies": "الحساسية",
+  "odetail.chronic": "أمراض مزمنة",
+  "odetail.attachments": "المرفقات",
+  "odetail.sessions": "الجلسات"
 }
