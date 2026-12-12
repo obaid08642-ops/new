@@ -2,7 +2,7 @@ import { Body, Controller, Logger, Post, UseGuards, BadRequestException } from '
 import { Throttle } from '@nestjs/throttler';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import { JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
+import { JwtAuthGuard, CurrentUser, SelfService } from '../../common/auth.guard';
 import { ShedOnOverload } from '../../common/load-shedding.guard';
 import { connectionFlagSource, shouldDegrade } from '../../common/killswitches/killswitches.helper';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -48,6 +48,8 @@ export class EngagementController {
     private readonly notifications: NotificationsService,
   ) {}
 
+  // B14: own-account interest event; declared so WriteGuard does not 403 every track call.
+  @SelfService()
   @Post('events')
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @ShedOnOverload() // 14.17: nudges/analytics events shed first

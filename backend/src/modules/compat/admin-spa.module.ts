@@ -1450,8 +1450,11 @@ class AdminNursingPortalController extends AdminController {
     AdminLoyaltyController,
     AdminDeliveryController,
     DeliveryCheckController,
-    AdminPromotionsController,
+    // B12: PromotionsApplicableController (GET promotions/applicable, any signed-in user) must register
+    // BEFORE AdminPromotionsController (GET promotions/:id, admin+COUPONS_MANAGE) or Express matches
+    // "applicable" as a promotion id and the patient checkout route never answers.
     PromotionsApplicableController,
+    AdminPromotionsController,
     AdminNotificationsController,
     AdminNursingServicesController,
     AdminInsuranceClaimsController,
