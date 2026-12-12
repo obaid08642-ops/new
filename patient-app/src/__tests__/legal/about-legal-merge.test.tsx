@@ -30,38 +30,36 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-localize', () => ({ getLocales: () => [], findBestLanguageTag: () => undefined }));
 jest.mock('../../context/AppContext', () => ({ useApp: () => ({ isDark: false, lang: 'en', isRTL: false }) }));
 jest.mock('../../utils/api', () => ({ BASE_URL: 'http://test', apiFetch: jest.fn(() => Promise.resolve([])) }));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { apiFetch } = require('../../utils/api') as { apiFetch: jest.Mock };
 
 const k = (key: string) => message('en', key);
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } };
 const wrap = (ui: React.ReactElement) => <SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>;
-const answer = (body: unknown) => Promise.resolve({ json: () => Promise.resolve(body) } as Response);
 
 describe('About and legal', () => {
-  const realFetch = global.fetch;
   afterEach(() => {
-    global.fetch = realFetch;
     jest.clearAllMocks();
+    apiFetch.mockImplementation(() => Promise.resolve([]));
   });
 
   it('lists both documents as sections and opens one on its row', async () => {
-    const fetchMock = jest.fn(() => answer({ content: 'Test refund text' }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    apiFetch.mockImplementation((path: string) => Promise.resolve(path.startsWith('/legal/policy/') ? { content: 'Test refund text' } : []));
     await render(wrap(<HelpView />));
     expect(screen.getByText(k('legal.refund.title'))).toBeTruthy();
     expect(screen.getByText(k('legal.telehealth.title'))).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(apiFetch.mock.calls.some(([path]) => String(path).startsWith('/legal/policy/'))).toBe(false);
     await fireEvent.press(screen.getByTestId('legal-refund_policy-toggle'));
     expect(await screen.findByText('Test refund text')).toBeTruthy();
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toMatch(/\/legal\/policy\/refund_policy\?lang=en$/);
+    expect(apiFetch).toHaveBeenCalledWith('/legal/policy/refund_policy?lang=en');
   });
 
   it('opens the consent section from the deep-link anchor', async () => {
     mockParams = { tab: 'legal', doc: 'telehealth_consent' };
-    const fetchMock = jest.fn(() => answer({ content: 'Test consent text' }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    apiFetch.mockImplementation((path: string) => Promise.resolve(path.startsWith('/legal/policy/') ? { content: 'Test consent text' } : []));
     await render(wrap(<HelpView />));
     expect(await screen.findByText('Test consent text')).toBeTruthy();
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toMatch(/\/legal\/policy\/telehealth_consent/);
+    expect(apiFetch).toHaveBeenCalledWith('/legal/policy/telehealth_consent?lang=en');
     mockParams = { tab: 'legal' };
   });
 
