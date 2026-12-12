@@ -9,6 +9,8 @@ import { apiFetch } from '../../utils/api';
 import { getDeviceId } from '../../utils/deviceId';
 import { logError } from '../../utils/logger';
 import { parseLegal, type Policy } from './LegalKit';
+import { config } from '../../core/config';
+import { policyAnswersChoice } from './legalMarket';
 
 /**
  * D-38 (issue 1549): before the first online consultation the server refuses the booking or the call with
@@ -49,7 +51,8 @@ export function TelehealthConsentSheet({ open, onClose, onAccepted }: { open: bo
     apiFetch<Policy | null>(`/legal/policy/telehealth_consent?lang=${lang === 'ar' ? 'ar' : 'en'}`)
       .then((d) => {
         if (!live) return;
-        if (d?.content) setPolicy(d);
+        // A-48: never ask acceptance of another market's consent text.
+        if (d?.content && policyAnswersChoice(d, config.marketChoice)) setPolicy(d);
         else setLoadFailed(true);
       })
       .catch((e) => {
