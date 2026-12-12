@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CoreShell } from "@/components-next/core/core-shell";
@@ -33,6 +34,7 @@ import { FILL_STOREFRONT } from "@/components-next/ui-generated/icons/glyphs/sto
  * A part the API did not send (the arrival time, the courier, a step's time) is left out, never filled in.
  */
 export async function TrackingScreen({ locale, orderId }: { locale: Locale; orderId: string }) {
+  const currency = (await getMarketConfig()).currency.code;
   if (!parseOrderId(orderId).success) notFound();
   const t = await getTranslations({ locale, namespace: "OrderTracking" });
   const orders = await getTranslations({ locale, namespace: "Orders" });
@@ -84,7 +86,7 @@ export async function TrackingScreen({ locale, orderId }: { locale: Locale; orde
               <FIcon icon="storefront" glyph={FILL_STOREFRONT} tone={PHARMACY_TONE} size={40} />
               <span className={styles.summaryText}>
                 <span className={rx.rowTitle} dir="auto">{legacy.pharmacyName ?? orders("detailTitle")}</span>
-                {legacy.total !== undefined ? <span className={rx.rowSub}>{formatMoney(locale, legacy.total)}</span> : null}
+                {legacy.total !== undefined ? <span className={rx.rowSub}>{formatMoney(locale, legacy.total, currency)}</span> : null}
               </span>
             </div>
           </section>
