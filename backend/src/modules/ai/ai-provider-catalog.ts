@@ -138,7 +138,19 @@ export function validatedProviderBaseUrl(key: AiProviderName, baseUrl: string | 
   if (!raw) return null;
   let url: URL;
   try { url = new URL(raw); } catch { return null; }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null;
+  if (url.username || url.password || url.search || url.hash) return null;
+  // Live-gate stand-in (j_ai_scanner points the registry at a local OpenAI-compatible fake, like
+  // fake_moyasar): a loopback base is accepted ONLY when the operator explicitly opted in for a
+  // non-production process (tools/live/start-backend.sh sets the flag; production never does, and
+  // NODE_ENV=production refuses even if the flag leaks in). The key sent there is the journey's
+  // test key; a real key must never be pointed at loopback by a DB record alone.
+  if ((url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '::1')
+      && process.env.AI_PROVIDER_ALLOW_LOOPBACK_BASE_URL === 'true'
+      && process.env.NODE_ENV !== 'production') {
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+  }
+  if (url.protocol !== 'https:') return null;
   if (url.port && url.port !== '443') return null;
   if (url.hostname !== PROVIDER_BASE_HOSTS[key]) return null;
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;

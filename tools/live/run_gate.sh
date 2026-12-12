@@ -153,7 +153,12 @@ export NABD_PATIENT_WEB="${NABD_PATIENT_WEB:-${NABD_WEB_JOURNEYS_URL:-http://127
 # journey failed without downloading the job log. The log already holds the same lines.
 annotate_fail() {
   [[ -n ${GITHUB_ACTIONS:-} ]] || return 0
-  local first; first=$(grep -E '^\s+FAIL|Traceback' <<<"$3" | head -1 | sed -E 's/^\s+//' | cut -c1-200)
+  local first; first=$(grep -E '^\s+FAIL' <<<"$3" | head -1 | sed -E 's/^\s+//' | cut -c1-200)
+  # A crash annotation that only says "Traceback (most recent call last):" names no cause on the
+  # public checks page (the log needs owner 2FA): carry the exception line (last traceback line).
+  if [[ -z $first ]] && grep -q '^Traceback' <<<"$3"; then
+    first=$(grep -A100 '^Traceback' <<<"$3" | grep -vE '^\s*$' | tail -1 | sed -E 's/^\s+//' | cut -c1-200)
+  fi
   echo "::error title=live journey failed::$1: ${2:-no summary (crashed)} ${first:+| $first}"
 }
 [[ $SHARD -eq 1 ]] && { python3 gate_p1.py || fail=1; }

@@ -101,6 +101,23 @@ describe('nothing serves a file that has not been scanned', () => {
     expect(await service.publicProfileImage('img')).toBeNull();
   });
 
+  it('storage: a private S3 profile image is served as bytes, never a presigned link the website must refuse', async () => {
+    // j_doctor_photos (live shard 3): uploads are private S3 objects, so the media route
+    // redirected to a presigned storage URL; the website's doctor-media BFF only follows
+    // https links on its image hosts (SEC-5) and answered 404 for every such photo.
+    const saved = { ...process.env };
+    process.env.S3_BUCKET = 'nabd-live'; process.env.S3_ENDPOINT = 'http://127.0.0.1:9000';
+    process.env.S3_ACCESS_KEY_ID = 'live'; process.env.S3_SECRET_ACCESS_KEY = 'live-secret';
+    try {
+      const row = { id: 'img', mime: 'image/png', backend: 's3', visibility: 'private', external_key: 'abc-photo.png', scan_status: 'clean' };
+      const model: any = { findOne: jest.fn(() => ({ lean: async () => row })) };
+      const service: any = new StorageService(model, new UploadSecurityService());
+      service.adapter = { bytes: jest.fn(async () => Buffer.from('png-bytes')) };
+      await expect(service.publicProfileImage('img')).resolves.toEqual({ mime: 'image/png', data: Buffer.from('png-bytes') });
+      expect(service.adapter.bytes).toHaveBeenCalledWith(row);
+    } finally { process.env = saved; }
+  });
+
   it('media: no download link is ever made for a key under pending/ (the one place every module gets its links from)', async () => {
     const media = new MediaService();
     await expect(media.generatePresignedDownloadUrl('pending/chat/u1/a.png')).rejects.toMatchObject({ status: 423, response: { code: 'file_pending_scan' } });
