@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from lib import journey, step, mail_code, browser_passkey_authenticator
 
 ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://localhost:3001')
-EMAIL, PASSWORD = 'admin@nabd.test', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass')
+EMAIL, PASSWORD = 'admin@nabd.test', os.environ['LIVE_ADMIN_PASSWORD']
 EXPORT = 'a:has-text("تصدير CSV")'
 
 

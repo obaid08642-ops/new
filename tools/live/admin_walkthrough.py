@@ -21,7 +21,7 @@ from lib import mail_code  # noqa: E402
 
 ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
 ACCOUNTS = [
-    ('admin', 'admin@nabd.test', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass')),
+    ('admin', 'admin@nabd.test', os.environ['LIVE_ADMIN_PASSWORD']),
     ('super_admin', 'owner@nabd.test', os.environ['LIVE_OWNER_PASSWORD']),
 ]
 PAGES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'admin', 'src', 'pages')
