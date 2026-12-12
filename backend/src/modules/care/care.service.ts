@@ -3,7 +3,7 @@ import { averageWaitMinutes } from './wait-time';
 import { reviewerLabel } from '../ratings/reviewer-label';
 import { StorageService } from '../storage/storage.module';
 import { policyClass, policyCompanyKeys } from '../../common/insurance-policy';
-import { insuranceDisplayOf } from '../../common/insurance-display';
+import { insuranceDisplayOf, insurerKeysOf, resolveInsurerNames, withInsurerNames } from '../../common/insurance-display';
 import { BadRequestException, Injectable, NotFoundException, Inject, Optional } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
@@ -586,6 +586,7 @@ export class CareService {
       const s = d.toObject();
       return this.toPublicDoctor(s);
     });
+    await this.attachInsurerNames([obj, obj.facility, ...obj.similarDoctors]);
 
     return obj;
   }
@@ -640,6 +641,7 @@ export class CareService {
       .find({ facility_id: id, type: ProviderType.DOCTOR, ...publicProviderFilter() }, { _id: 0, __v: 0 })
       .limit(50);
     obj.doctors = doctors.map((d) => this.toPublicDoctor(d));
+    await this.attachInsurerNames([obj, ...obj.doctors]);
     return obj;
   }
 
@@ -660,6 +662,32 @@ export class CareService {
    * names (`facility_name_ar`, `facility_name_en`) so an English, Hindi, Bengali or Filipino page can show the English name.
    * One query for the whole page; an unknown or deactivated facility adds nothing.
    */
+  /**
+   * Resolve the stored insurer keys in each item's insurance_display block to
+   * catalogue names (name_ar/name_en), so clients draw «بوبا العربية» /
+   * "Bupa Arabia" instead of the raw slug or id the profile stores. One
+   * bounded catalogue query for the whole page; a catalogue failure leaves
+   * the blocks exactly as built (names are display polish, never a reason
+   * to fail a public detail page).
+   */
+  async attachInsurerNames(items: any[]): Promise<void> {
+    const present = (items ?? []).filter((d) => d?.insurance_display);
+    const keys = [...new Set(present.flatMap((d) => insurerKeysOf(d.insurance_display)))].slice(0, 500);
+    if (!keys.length) return;
+    try {
+      const rows: any[] = await this.providerModel.db.collection('insurance_companies')
+        .find(
+          { $or: [{ id: { $in: keys } }, { code: { $in: keys.map((k) => k.toLowerCase()) } }, { name_ar: { $in: keys } }, { name_en: { $in: keys } }] } as any,
+          { projection: { _id: 0, id: 1, code: 1, name_ar: 1, name_en: 1 } },
+        )
+        .limit(1000)
+        .toArray();
+      const names = resolveInsurerNames(keys, rows);
+      if (!names.size) return;
+      for (const d of present) d.insurance_display = withInsurerNames(d.insurance_display, names);
+    } catch { /* unresolved keys keep today's rendering */ }
+  }
+
   async attachFacilityNames(items: any[]): Promise<void> {
     const ids = [...new Set(items.map((d) => d?.facility_id).filter((x): x is string => typeof x === 'string' && x.length > 0))];
     if (!ids.length) return;
