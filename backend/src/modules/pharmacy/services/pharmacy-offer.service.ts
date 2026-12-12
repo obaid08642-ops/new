@@ -556,6 +556,8 @@ export class PharmacyOfferService {
       expected_copay: expectedCopay,
       lines: (offer.items || []).map((item: any) => ({
         order_item_id: item.order_item_id,
+        // entered: priced by the pharmacist from the Rx/photo, not a line the patient typed (order-detail 2026-12-11)
+        entered: item.entered === true,
         sku: item.sku,
         name: item.name_ar || item.name_en || item.sku || null,
         available: item.action !== 'unavailable',
