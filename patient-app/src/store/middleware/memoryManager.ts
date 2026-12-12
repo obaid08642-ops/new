@@ -32,7 +32,7 @@ export const memoryManagerMiddleware: Middleware = (store) => (next) => (action)
       if (queryKeys.length > MAX_CACHE_ENTRIES) {
         // Dispatch util.resetApiState() or manually clear cache if needed.
         // For standard use cases, RTK Query's built-in GC (keepUnusedDataFor) is sufficient.
-        console.warn(`[MemoryManager] High cache size detected: ${queryKeys.length} queries`);
+        if (__DEV__) console.warn(`[MemoryManager] High cache size detected: ${queryKeys.length} queries`);
       }
     }
   }

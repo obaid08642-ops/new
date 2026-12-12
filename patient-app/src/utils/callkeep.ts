@@ -19,7 +19,7 @@ const getCallKeep = () => {
         RNCallKeep = require('react-native-callkeep').default;
       }
     } catch (e: any) {
-      console.warn('[CallKeep] Failed to load callkeep native module:', e.message);
+      if (__DEV__) console.warn('[CallKeep] Failed to load callkeep native module:', e.message);
     }
   }
   return RNCallKeep;
@@ -95,12 +95,12 @@ export const initCallKeep = async () => {
       try {
         await apiFetch(`/calls/${callUUID}/reject`, { method: 'POST' }).catch(() => null);
       } catch (err) {
-        console.warn('CallKeep reject endpoint failed', err);
+        if (__DEV__) console.warn('CallKeep reject endpoint failed', err);
       }
     });
 
   } catch (e: any) {
-    console.warn('[CallKeep] Setup failed (likely in Expo Go):', e.message);
+    if (__DEV__) console.warn('[CallKeep] Setup failed (likely in Expo Go):', e.message);
   }
 };
 
@@ -139,7 +139,7 @@ export const displayNativeIncomingCall = async (sessionId: string, callerName: s
       hasVideo
     );
   } catch (e) {
-    console.warn('[CallKeep] Failed to display native call:', e);
+    if (__DEV__) console.warn('[CallKeep] Failed to display native call:', e);
     router.push({
       pathname: '/consultations/incoming-call' as any,
       params: {
@@ -180,7 +180,7 @@ export const ringNativeCall = async (sessionId: string, callerName: string, hasV
       trigger: Platform.OS === 'android' ? ({ channelId: 'calls' } as never) : null,
     });
   } catch (e) {
-    console.warn('[CallKeep] could not announce the call', e);
+    if (__DEV__) console.warn('[CallKeep] could not announce the call', e);
   }
   return 'notification';
 };
