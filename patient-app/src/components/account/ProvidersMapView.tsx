@@ -17,7 +17,8 @@ import { logError } from '../../utils/logger';
 import { pickLocalized } from '../../utils/localize';
 import { parseMapKind } from '../../utils/mapEntry';
 import { getSelectedAddress } from '../../utils/selectedAddress';
-import { cardWidth, filterProviders, mapPhase, pickViewable, resolveCentre, savedPoint, sortNearest, type Point } from '../map-explorer';
+import { KIND_ROUTES, cardWidth, filterProviders, mapPhase, pickViewable, resolveCentre, savedPoint, sortNearest, visibleKinds, visibleProviders, type Point } from '../map-explorer';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * The providers map (`/map`, restyle): GET /providers/map?type&lat&lng&radius around the phone's position, and GET /user/insurance for the
@@ -137,6 +138,7 @@ function ProviderCard({ p, width, on, onPress }: { p: Provider; width: number | 
 
 export function ProvidersMapView() {
   const insets = useSafeAreaInsets();
+  const { disabled, isHidden } = useModules();
   const { k, theme, t, c, flow, isRTL, num, money } = useScreenUi();
   const mapRef = useRef<MapView>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -228,8 +230,12 @@ export function ProvidersMapView() {
   }, [fetchProviders]);
 
   const centre = useMemo(() => resolveCentre(position, saved).point, [position, saved]);
-  const shown = useMemo(() => sortNearest(filterProviders(providers, kind, query), centre), [providers, kind, query, centre]);
-  const phase = mapPhase({ loading, failed, total: providers.length, shown: shown.length, filtered: kind !== 'all' || query.trim() !== '' });
+  // a switched-off module's providers, chips and booking route are not drawn (the route gate would only refuse them)
+  const visible = useMemo(() => visibleProviders(providers, disabled), [providers, disabled]);
+  const kinds = useMemo(() => visibleKinds(KINDS, disabled), [disabled]);
+  const effectiveKind = kind !== 'all' && isHidden(KIND_ROUTES[kind]) ? 'all' : kind;
+  const shown = useMemo(() => sortNearest(filterProviders(visible, effectiveKind, query), centre), [visible, effectiveKind, query, centre]);
+  const phase = mapPhase({ loading, failed, total: visible.length, shown: shown.length, filtered: effectiveKind !== 'all' || query.trim() !== '' });
   const results = query.trim() ? shown.slice(0, 6) : [];
   const features = useMemo(() => toFeatureCollection(shown), [shown]);
   const viewDelta = useRef(START.latitudeDelta);
@@ -298,13 +304,14 @@ export function ProvidersMapView() {
     else router.push('/(tabs)/nursing' as Href);
   };
 
+  const openDetail = detail && !isHidden(KIND_ROUTES[detail.kind]) ? detail : null;
   const panel = tint(c.bg.surface, 0.96);
-  const stats: { icon: FillIconName; value: string; label: string }[] = detail
+  const stats: { icon: FillIconName; value: string; label: string }[] = openDetail
     ? [
-        ...(detail.distance !== null ? [{ icon: 'map-pin' as FillIconName, value: k('map.km', { n: num(detail.distance, { maximumFractionDigits: 1 }) }), label: k('map.distance') }] : []),
-        ...(detail.eta !== null ? [{ icon: 'clock-counter-clockwise' as FillIconName, value: k('map.min', { n: num(detail.eta) }), label: k('map.eta') }] : []),
-        ...(detail.rating !== null ? [{ icon: 'star' as FillIconName, value: num(detail.rating, { maximumFractionDigits: 1 }), label: k('map.reviews', { n: num(detail.reviews) }) }] : []),
-        ...(detail.price !== null && detail.price > 0 ? [{ icon: 'receipt' as FillIconName, value: `${money(detail.price)} ${k('pharmacy.currency')}`, label: k('map.price') }] : []),
+        ...(openDetail.distance !== null ? [{ icon: 'map-pin' as FillIconName, value: k('map.km', { n: num(openDetail.distance, { maximumFractionDigits: 1 }) }), label: k('map.distance') }] : []),
+        ...(openDetail.eta !== null ? [{ icon: 'clock-counter-clockwise' as FillIconName, value: k('map.min', { n: num(openDetail.eta) }), label: k('map.eta') }] : []),
+        ...(openDetail.rating !== null ? [{ icon: 'star' as FillIconName, value: num(openDetail.rating, { maximumFractionDigits: 1 }), label: k('map.reviews', { n: num(openDetail.reviews) }) }] : []),
+        ...(openDetail.price !== null && openDetail.price > 0 ? [{ icon: 'receipt' as FillIconName, value: `${money(openDetail.price)} ${k('pharmacy.currency')}`, label: k('map.price') }] : []),
       ]
     : [];
 
@@ -314,10 +321,10 @@ export function ProvidersMapView() {
         <HologramLayer
           data={features}
           selectedId={selected?.id ?? null}
-          onSelect={(id) => { const p = providers.find((row) => row.id === id); if (p) pick(p); }}
+          onSelect={(id) => { const p = visible.find((row) => row.id === id); if (p) pick(p); }}
           onCluster={([lng, lat]) => mapRef.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: viewDelta.current / 3, longitudeDelta: viewDelta.current / 3 }, 500)}
         />
-        {selected && selected.lat !== null && selected.lng !== null ? (
+        {selected && !isHidden(KIND_ROUTES[selected.kind]) && selected.lat !== null && selected.lng !== null ? (
           <Marker coordinate={{ latitude: selected.lat, longitude: selected.lng }} tracksViewChanges={false} onPress={() => setDetail(selected)}>
             <HologramPin kind={selected.kind} name={selected.name} />
           </Marker>
@@ -349,9 +356,9 @@ export function ProvidersMapView() {
         ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="tablist" contentContainerStyle={{ gap: 8 }}>
           <Chip label={k(view === 'map' ? 'map.viewList' : 'map.viewMap')} selected={false} onPress={() => setView(view === 'map' ? 'list' : 'map')} theme={theme} testID="map-view-toggle" />
-          <Chip label={k('map.kind.all')} selected={kind === 'all'} onPress={() => setKind('all')} theme={theme} testID="map-kind-all" />
-          {KINDS.map((key) => (
-            <Chip key={key} label={k(`map.kind.${key}`)} selected={kind === key} onPress={() => setKind(key)} theme={theme} testID={`map-kind-${key}`} />
+          <Chip label={k('map.kind.all')} selected={effectiveKind === 'all'} onPress={() => setKind('all')} theme={theme} testID="map-kind-all" />
+          {kinds.map((key) => (
+            <Chip key={key} label={k(`map.kind.${key}`)} selected={effectiveKind === key} onPress={() => setKind(key)} theme={theme} testID={`map-kind-${key}`} />
           ))}
         </ScrollView>
         {failed ? (
@@ -416,10 +423,10 @@ export function ProvidersMapView() {
         </View>
       ) : null}
 
-      <Sheet open={detail !== null} title={detail?.name ?? ''} onClose={() => setDetail(null)} closeLabel={k('consult.close')}>
-        {detail ? (
+      <Sheet open={openDetail !== null} title={openDetail?.name ?? ''} onClose={() => setDetail(null)} closeLabel={k('consult.close')}>
+        {openDetail ? (
           <>
-            <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{[k(`map.kind.${detail.kind}`), detail.specialties.join(' · ')].filter(Boolean).join(' · ')}</Text>
+            <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{[k(`map.kind.${openDetail.kind}`), openDetail.specialties.join(' · ')].filter(Boolean).join(' · ')}</Text>
             {stats.length > 0 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                 {stats.map((stat) => (
@@ -431,7 +438,7 @@ export function ProvidersMapView() {
                 ))}
               </View>
             ) : null}
-            {insurance && detail.insurance.includes(insurance) ? (
+            {isHidden('/profile/insurance') ? null : insurance && openDetail.insurance.includes(insurance) ? (
               <Notice tone="success" text={k('map.insuranceOk', { name: insurance })} />
             ) : (
               <Pressable accessibilityRole="button" accessibilityLabel={k('map.insuranceSetup')} onPress={() => { setDetail(null); router.push('/profile/insurance' as Href); }}>
@@ -439,13 +446,13 @@ export function ProvidersMapView() {
               </Pressable>
             )}
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              {detail.lat !== null && detail.lng !== null ? (
+              {openDetail.lat !== null && openDetail.lng !== null ? (
                 <View style={{ flex: 1 }}>
-                  <Button label={k('map.directions')} variant="outline" size="lg" fullWidth onPress={() => directions(detail)} theme={theme} testID="map-directions" />
+                  <Button label={k('map.directions')} variant="outline" size="lg" fullWidth onPress={() => directions(openDetail)} theme={theme} testID="map-directions" />
                 </View>
               ) : null}
               <View style={{ flex: 1 }}>
-                <Button label={k(`map.book.${detail.kind}`)} size="lg" fullWidth onPress={() => book(detail)} theme={theme} testID="map-book" />
+                <Button label={k(`map.book.${openDetail.kind}`)} size="lg" fullWidth onPress={() => book(openDetail)} theme={theme} testID="map-book" />
               </View>
             </View>
           </>
