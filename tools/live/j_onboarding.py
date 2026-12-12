@@ -34,6 +34,33 @@ def upload(c, name, mime='image/png'):
     return ref
 
 
+# Licence-review gate (#3034, owner model 2026-12-11): approval is refused
+# 409 licence_review_incomplete until the required typed documents exist as
+# provider_documents rows. Rows are created at submit from
+# license_documents_typed entries whose storage object really exists, so the
+# journeys must upload a real file per required type (mirrors
+# REQUIRED_DOCS_BY_PROVIDER_TYPE in backend provider.enums.ts) instead of the
+# fabricated storage_id the generic payload builder used to send.
+REQUIRED_DOCS = {
+    'pharmacy': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'hospital': ['commercial_registration', 'facility_license', 'vat_certificate', 'iban_letter'],
+    'clinic': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'doctor': ['national_id', 'medical_license', 'professional_cv', 'iban_letter'],
+    'lab': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'laboratory': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'radiology': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'home_care': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'nursing': ['national_id', 'medical_license', 'iban_letter'],
+}
+
+def upload_required_docs(c, ptype):
+    typed = [{'doc_type': t, 'storage_id': upload(c, f'{t}.png')} for t in REQUIRED_DOCS.get(ptype, [])]
+    r = c.post('/provider-onboarding/step2', {'license_number': '1010123456', 'license_documents_typed': typed,
+                                              'license_documents': [d['storage_id'] for d in typed]})
+    step(f'required licence documents uploaded ({ptype})', r.ok, r)
+    return typed
+
+
 def register_pharmacy():
     journey('onboarding: pharmacy registers in the provider app')
     email = f'{uniq("pharm")}@nabd.test'
@@ -83,6 +110,7 @@ def register_pharmacy():
     step('verify email', r.ok, r)
     r = c.post('/legal/accept/provider_agreement', {})
     step('the provider reads and accepts the provider agreement', r.ok, r)
+    upload_required_docs(c, 'pharmacy')
     r = c.post('/provider-onboarding/submit', {'signer_name': 'مدير صيدلية اختبار', 'signer_role': 'owner', 'lat': loc['lat'], 'lng': loc['lng'], 'signature_url': sig, 'full_data': {'nameAr': 'صيدلية الاختبار الحي', 'city': 'الرياض'}})
     step('submit for review', r.ok, r)
     r = c.get('/provider-onboarding/progress')
@@ -252,6 +280,7 @@ def register_type(ptype, overrides=None):
         body = {**body, **{k: v for k, v in (overrides or {}).items() if k in body or k in sent}}
         r = c.post(url, body)
         step(f"{url.split('/')[-1]} as sent by {at.split('/')[-1]}", r.ok, f'{r} body_keys={sorted(body)}')
+    upload_required_docs(c, ptype)
     sig = upload(c, 'signature.png', 'image/png')
     t0 = time.time()
     r = c.post('/provider/auth/send-otp', {'email': email, 'purpose': 'email_verification'})

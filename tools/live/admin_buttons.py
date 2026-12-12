@@ -47,7 +47,7 @@ def main():
     page.goto(f'{ADMIN_WEB}/login', wait_until='load', timeout=45000)
     t0 = time.time()
     page.locator('form input:not([type])').first.fill(EMAIL)
-    page.fill('input[type="password"]', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass'))
+    page.fill('input[type="password"]', os.environ['LIVE_ADMIN_PASSWORD'])
     page.click('button[type="submit"]')
     page.wait_for_selector('input[inputmode="numeric"]', timeout=20000)
     page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))

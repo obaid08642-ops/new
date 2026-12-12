@@ -175,6 +175,7 @@ import { SeoController } from './seo.controller';
 import { SeoService } from './seo.service';
 import { IndexNowService } from './indexnow.service';
 import { SeoIndexingListener } from './seo-indexing.listener';
+import { OnEvent } from '@nestjs/event-emitter';
 import { SeoIndexingService } from './seo-indexing.service';
 import { publicIndexableFilter, siteOrigin } from './seo-public-urls';
 import { RedisCacheInterceptor } from '../../common/redis-cache.interceptor';
@@ -485,6 +486,19 @@ export class SeoSearchService {
    * would leak another market's catalogue, which is worse than a 503.
    */
   private offeredCache = new Map<string, { exp: number; ids: string[] }>();
+
+  /**
+   * A medicine approval registers the concept in the approving market and then emits
+   * catalog.publication.projected (medicines.service adminApproveCatalog). Without this the
+   * 60 s offered-id cache kept the just-approved item out of public search / product-by-slug
+   * until expiry (j_web_public_cache: admin publishes, immediate search answered total 0).
+   * Clearing every market is cheap (one re-read per market on next use) and can only narrow
+   * nothing: the re-read is the same fail-closed registration query.
+   */
+  @OnEvent('catalog.publication.projected')
+  onCatalogProjected(p: { entity_type?: string }): void {
+    if (p?.entity_type === 'medicine') this.offeredCache.clear();
+  }
   private async offeredMedicineIds(marketId: string): Promise<string[]> {
     const hit = this.offeredCache.get(marketId);
     if (hit && hit.exp > Date.now()) return hit.ids;
