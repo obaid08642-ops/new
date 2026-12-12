@@ -1863,7 +1863,9 @@ export class SeoAdminController {
       { name: 'Article', schema: ArticleSchema },
     ]),
   ],
-  controllers: [SeoSearchController, SeoAdminController, SeoController],
+  // B12: SeoController first — its literal GET /seo/indexnow/submissions was swallowed by
+  // SeoSearchController's public GET /seo/:type/:id (type="indexnow", id="submissions").
+  controllers: [SeoController, SeoSearchController, SeoAdminController],
   providers: [
     SeoSearchService,
     // P5.3: merged from SeoModule (seo/ → seo-search/)

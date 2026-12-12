@@ -135,6 +135,10 @@ export class SeoController {
   /**
    * Audit recent IndexNow submissions.
    */
+  // B14: same declaration as the submit route above; submission history is admin SEO control data,
+  // not an any-authenticated read.
+  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.SEO_CONTROL)
   @Get('indexnow/submissions')
   async getIndexNowSubmissions() {
     return this.indexNowSvc.getRecentSubmissions();

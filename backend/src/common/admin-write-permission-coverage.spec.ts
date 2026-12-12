@@ -26,6 +26,11 @@ const OWN_ACCOUNT_ROUTES = new Set<string>([
   'AdminDevicesController.setLock',
   // Step-up: creates a passkey challenge for the caller's own credentials only (the user comes from the JWT, no body).
   'StepUpController.options',
+  // B14 (Phase 1 items 12+14): break-glass recovery codes are minted for the caller's own user.id only
+  // (no target id in body/params, step-up gated); requiring a permission would leave a plain admin
+  // (built-in role grants []) unable to create their own recovery codes — the same lockout the
+  // device-enrolment exemptions above exist to prevent.
+  'AdminRecoveryController.generate',
   // SEC-3: own-account reads — an admin lists only their own enrolled devices / device requests and reads
   // their own session; requiring a permission would lock a permissionless admin out of device enrolment.
   'AdminDevicesController.list',

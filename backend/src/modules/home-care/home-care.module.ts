@@ -46,7 +46,9 @@ import { MarketsModule } from '../markets/markets.module';
   ],
   // HomeCareContractController (bookings/:bookingId) goes LAST: registered first it swallowed the static
   // GET /home-care/bookings/my ("my" taken as a booking id -> 404 home_care_booking_not_found).
-  controllers: [NursingController, HomeCareTrackingController, HomeCareCompatController, NursingOpsController, ChatAliasController, NursingCompatController, PatientHomeCareController, PatientNurseProfileController, HomeCareContractController],
+  // B12: PatientHomeCareController goes before HomeCareCompatController for the same reason:
+  // GET /home-care/services/search was swallowed by compat GET /home-care/services/:id (id="search" -> 404).
+  controllers: [NursingController, HomeCareTrackingController, PatientHomeCareController, HomeCareCompatController, NursingOpsController, ChatAliasController, NursingCompatController, PatientNurseProfileController, HomeCareContractController],
   providers: [HomeCareSvc, { provide: 'CarePlanRepository', useClass: CarePlanRepository }, { provide: 'HomeCareBookingRepository', useClass: HomeCareBookingRepository }, { provide: 'HomeCareServiceRepository', useClass: HomeCareServiceRepository }, { provide: 'MedicalSupplyRequestRepository', useClass: MedicalSupplyRequestRepository }, { provide: 'NursingVisitReportRepository', useClass: NursingVisitReportRepository }],
   exports: [HomeCareSvc],
 })
