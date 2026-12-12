@@ -183,6 +183,7 @@ export class LabsController {
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ORDER_READ)
   adminAll(@Query() q: any, @CurrentUser() u: any) {
     return this.svc.adminListAll({ 
       status: q.status, 
@@ -216,7 +217,7 @@ export class LabsController {
 
   // --- Admin Catalog CRUD ---
   @Roles(UserRole.ADMIN)
-  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/catalog')
   adminCatalog(@CurrentUser() u: any) { return this.svc.adminCatalog(u); }
 

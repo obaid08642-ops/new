@@ -3,7 +3,13 @@ import { MarketsService, pickActiveVersion } from './markets.service';
 import { SA_CONFIG_V1 } from './sa-market.seed';
 import { MarketConfig } from './market-config.types';
 
-const cfg = (code: string): MarketConfig => ({ ...SA_CONFIG_V1, currency: { code, exponent: 2 } });
+// A config in another currency settles in that currency too: the validator refuses a settlement_currency
+// different from currency.code (no FX in v1), so a bare currency swap is an invalid config, not a publishable one.
+const cfg = (code: string): MarketConfig => ({
+  ...SA_CONFIG_V1,
+  currency: { code, exponent: 2 },
+  ...(SA_CONFIG_V1.payments ? { payments: { ...SA_CONFIG_V1.payments, settlement_currency: code } } : {}),
+});
 
 describe('pickActiveVersion', () => {
   const rows = [
