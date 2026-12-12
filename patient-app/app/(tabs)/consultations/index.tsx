@@ -424,6 +424,10 @@ export default function Consultations() {
         </View>
         <ScopedSuggest query={searchQuery} scope={SUGGEST_SCOPES.consultations} />
         <ActiveFilters items={activeItems} onClearAll={clearAll} tone={CONSULT_TONE} testIdPrefix="consult" />
+        {/* Display-only insurance (owner 2026-12-11): filtering by an insurer lists doctors who display it; coverage is never guaranteed. */}
+        {activePay === 'insurance' ? (
+          <Text testID="consult-insurance-disclaimer" style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('consult.doc.insuranceDisplayOnly')}</Text>
+        ) : null}
       </View>
     </View>
   );
