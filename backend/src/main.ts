@@ -32,6 +32,7 @@ const os = require('node:os');
 const mongoSanitize = require('express-mongo-sanitize');
 import { SentryExceptionFilter } from './common/sentry.filter';
 import { processRole } from './common/process-role';
+import { parseTrustProxyHops } from './common/client-ip';
 import { affordableWorkers, clusterAllowedForRole, requestedClusterWorkers, restartDelayMs, shouldFork } from './common/cluster-config';
 import { capListLimitValues, listLimitMiddleware, stripLineSeparatorsFromValues } from './common/list-limit.middleware';
 const cookieParser = require('cookie-parser');
@@ -168,8 +169,7 @@ async function bootstrap() {
     });
     logger.log('Fastify adapter enabled (USE_FASTIFY=true)');
   } else {
-    const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS || '2', 10);
-    app.getHttpAdapter().getInstance().set('trust proxy', Number.isFinite(trustProxyHops) ? trustProxyHops : 2);
+    app.getHttpAdapter().getInstance().set('trust proxy', parseTrustProxyHops(process.env.TRUST_PROXY_HOPS));
     // P14.25: no list endpoint can be asked for an unbounded page
     app.use(listLimitMiddleware);
     app.use((req: any, _res: any, next: any) => {
