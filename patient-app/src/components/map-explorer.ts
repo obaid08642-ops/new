@@ -2,6 +2,8 @@
  * The pure parts of the providers map screen (`/map`): which providers a filter shows, how the bottom carousel is ordered, which card a
  * swipe settled on, where the map is centred, and which state the screen is in. No React, no native modules, so each rule is unit tested.
  */
+import { isRouteHidden, type DisabledModules } from '../utils/moduleSwitches';
+
 export interface Point { lat: number; lng: number }
 
 export interface MapRow {
@@ -75,4 +77,24 @@ export function mapPhase(input: { loading: boolean; failed: boolean; total: numb
   if (input.loading && input.total === 0) return 'loading';
   if (input.shown > 0) return 'ready';
   return input.total > 0 && input.filtered ? 'emptyFiltered' : 'empty';
+}
+
+/** The route each provider kind's booking button opens, so the map asks the same module-switch table as every entry point. */
+export const KIND_ROUTES: Record<string, string> = {
+  doctor: '/consultations',
+  hospital: '/consultations',
+  pharmacy: '/pharmacy',
+  lab: '/diagnostics',
+  radiology: '/diagnostics',
+  nursing: '/nursing',
+};
+
+/** Providers whose kind belongs to a switched-off module are not drawn (pins, cards, list, search hits). */
+export function visibleProviders<T extends MapRow>(rows: readonly T[], disabled: DisabledModules): T[] {
+  return disabled.size === 0 ? [...rows] : rows.filter((p) => !isRouteHidden(KIND_ROUTES[p.kind], disabled));
+}
+
+/** The type chips that remain: a switched-off kind loses its chip too. */
+export function visibleKinds<T extends string>(kinds: readonly T[], disabled: DisabledModules): T[] {
+  return disabled.size === 0 ? [...kinds] : kinds.filter((kind) => !isRouteHidden(KIND_ROUTES[kind], disabled));
 }
