@@ -66,7 +66,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
             });
           await removeOfflineMessage(m.id);
         } catch (err) {
-          console.warn('Syncing offline message failed, halting queue processing', err);
+          if (__DEV__) console.warn('Syncing offline message failed, halting queue processing', err);
           break;
         }
       }

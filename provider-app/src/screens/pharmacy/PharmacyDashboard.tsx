@@ -213,7 +213,7 @@ function PharmacyHomeTab({ onNavigate, onSwitchTab, onToggleOnline }: any) {
       setSound(player);
       player.play();
     } catch (e) {
-      console.warn("Could not play alarm sound", e);
+      if (__DEV__) console.warn("Could not play alarm sound", e);
     }
   }
 
