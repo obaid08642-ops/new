@@ -195,7 +195,7 @@ describe("D: the lab-choice step lists every lab with its own price", () => {
   it("the step draws the price of each row", () => {
     const step = code("components-next/ordering/providers-client.tsx");
     expect(step).toContain("providerPriceList(g, { inNetworkOnly }, sort)");
-    expect(step).toContain("moneyText(locale, r.total)");
+    expect(step).toContain("moneyText(locale, r.total, currency)");
   });
 });
 

@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
 import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
@@ -36,6 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ packageId
 
 /** A lab package (canvas/ServiceHub, the package card opened): the tile, the name, the price and the facts the catalogue sent, the tests it includes, the preparation, then booking or adding it to the order. */
 export default async function LabPackageDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, packageId } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -67,8 +69,8 @@ export default async function LabPackageDetailPage({ params }: Props) {
     ...(pkg.fastingRequired ? [{ label: w("tagFasting"), tone: DIAG_TONES.warn } as Tag] : []),
   ];
   const rows: FactRow[] = [
-    ...(pkg.price !== undefined ? [{ label: t("priceLabel"), value: <bdi>{money(locale, pkg.price)}</bdi>, icon: "tag", tone: LAB.tone } as FactRow] : []),
-    ...(pkg.oldPrice !== undefined && pkg.oldPrice > (pkg.price ?? 0) ? [{ label: t("previousPrice"), value: <bdi>{money(locale, pkg.oldPrice)}</bdi>, icon: "tag", tone: DIAG_TONES.warn } as FactRow] : []),
+    ...(pkg.price !== undefined ? [{ label: t("priceLabel"), value: <bdi>{money(locale, pkg.price, currency)}</bdi>, icon: "tag", tone: LAB.tone } as FactRow] : []),
+    ...(pkg.oldPrice !== undefined && pkg.oldPrice > (pkg.price ?? 0) ? [{ label: t("previousPrice"), value: <bdi>{money(locale, pkg.oldPrice, currency)}</bdi>, icon: "tag", tone: DIAG_TONES.warn } as FactRow] : []),
     ...(pkg.includedServices?.length ? [{ label: t("testsLabel"), value: t("tests", { count: pkg.includedServices.length }), icon: "test-tube", tone: LAB.tone } as FactRow] : []),
     ...(pkg.turnaroundHours !== undefined ? [{ label: t("turnaround"), value: hoursText(locale, pkg.turnaroundHours), icon: "file-text", tone: DIAG_TONES.info } as FactRow] : []),
     ...(pkg.fastingRequired ? [{ label: t("preparation"), value: pkg.fastingHours ? t("fastingHours", { value: pkg.fastingHours }) : t("fasting"), icon: "clock-counter-clockwise", tone: DIAG_TONES.warn } as FactRow] : []),

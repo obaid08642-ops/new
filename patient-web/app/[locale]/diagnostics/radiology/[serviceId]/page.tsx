@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CatalogueViewBeacon } from "@/components-next/diagnostics/catalogue-view-beacon";
 import { service as serviceLd, breadcrumbList, medicalWebPage, offerRange } from "@/lib/seo/structured-data";
 import { faqJsonLd } from "@/lib/seo/json-ld";
@@ -53,6 +54,7 @@ const IMAGING: Record<string, string> = { ct: "CT", mri: "MRI", ultrasound: "Ult
 
 /** A radiology service (canvas/ServiceHub, the detail): the tile, the name, the facts the catalogue sent, the preparation, and the one action the web has for it, adding it to the diagnostics order. */
 export default async function RadiologyServiceDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, serviceId } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -93,7 +95,7 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
   ];
   const rows: FactRow[] = [
     // with the offer summary the price is what the centres below charge; the catalogue's base price is the fallback of an older answer
-    ...(service.price !== undefined && service.offer === undefined ? [{ label: w("factPrice"), value: <bdi>{money(locale, service.price)}</bdi>, icon: "tag", tone: RADIOLOGY.tone } as FactRow] : []),
+    ...(service.price !== undefined && service.offer === undefined ? [{ label: w("factPrice"), value: <bdi>{money(locale, service.price, currency)}</bdi>, icon: "tag", tone: RADIOLOGY.tone } as FactRow] : []),
     ...(service.modality ? [{ label: w("factModality"), value: service.modality.toUpperCase(), icon: "scan", tone: RADIOLOGY.tone } as FactRow] : []),
     ...(service.bodyPart ? [{ label: w("factBodyPart"), value: service.bodyPart, icon: "heartbeat", tone: DIAG_TONES.health } as FactRow] : []),
     ...(service.durationMinutes !== undefined ? [{ label: w("factDuration"), value: minutesText(locale, service.durationMinutes), icon: "clock-counter-clockwise", tone: DIAG_TONES.facility } as FactRow] : []),
@@ -110,7 +112,7 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
     ...(preparation.items.length ? [{ q: faqT("radiologyPrepQ", { name: displayName }), a: preparation.items.join(" ") }] : []),
     ...(service.durationMinutes !== undefined ? [{ q: faqT("radiologyDurationQ", { name: displayName }), a: minutesText(locale, service.durationMinutes) }] : []),
     ...(service.turnaroundHours !== undefined ? [{ q: faqT("radiologyResultQ", { name: displayName }), a: hoursText(locale, service.turnaroundHours) }] : []),
-    ...(faqPrice !== undefined ? [{ q: faqT("radiologyPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice) }) }] : []),
+    ...(faqPrice !== undefined ? [{ q: faqT("radiologyPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice, currency) }) }] : []),
   ];
 
   return (
@@ -145,7 +147,7 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
           ))}
         </div>
       </SectionCard>
-      <OffersSection locale={locale} t={w} kind="radiology" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={w("addToOrderCta")} />
+      <OffersSection currency={currency} locale={locale} t={w} kind="radiology" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={w("addToOrderCta")} />
       {/* a scan no centre offers yet shows the order button disabled inside the section above, with the line and "Notify me" */}
       {service.offer?.providersCount === 0 ? null : <ActionLinks actions={[{ href: addHref, label: w("addToOrderCta") }]} />}
     </ConsultPage>
