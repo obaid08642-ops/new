@@ -8,6 +8,7 @@ import { dateLocaleFor } from '../../utils/dates';
 import { apiFetch } from '../../utils/api';
 import { HealthScreen, Notice, Panel, Pill, Row, SheetForm, rowsOf, useRemote } from './HealthKit';
 import { ArticleCard, type ArticleRow } from '../articles/ArticlesViews';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * Sleep (board HealthHub, merge map row "Sleep"): last night's score and hours, the last seven days, the log and the
@@ -25,6 +26,7 @@ const SLEEP_ARTICLES = '/articles?tag=sleep&limit=4';
 
 export function SleepView() {
   const { k, theme, t, c, flow, lang } = useScreenUi();
+  const { isHidden } = useModules();
   const fmt = useConsultFormat();
   const [sheet, setSheet] = useState(false);
   const { status, data, reload } = useRemote(async () => rowsOf<Night>(await apiFetch('/health/sleep?limit=30')), [], 'health:sleep');
@@ -116,7 +118,7 @@ export function SleepView() {
           </>
         )}
 
-        {articles.length > 0 ? (
+        {!isHidden('/articles') && articles.length > 0 ? (
           <Section title={k('health.sleep.tips')}>
             {articles.map((a) => <ArticleCard key={a.id || a.slug} article={a} testID={`sleep-article-${a.slug}`} />)}
           </Section>
