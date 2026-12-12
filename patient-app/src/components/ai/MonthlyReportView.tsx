@@ -11,6 +11,7 @@ import { dateLocaleFor, numberingFor } from '../../utils/dates';
 import { pickLocalized } from '../../utils/localize';
 import { appointmentStart, parseReportCollection } from '../../utils/monthly-health-report-contract';
 import { AiScreen } from './AssistantKit';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * The monthly report (merge map section 4: it stays a separate screen). Every number is derived from the patient's own data:
@@ -25,6 +26,7 @@ const HISTORY = '/health/vitals?tab=trends' as Href;
 
 export function MonthlyReportView() {
   const { k, lang, num, theme } = useScreenUi();
+  const { isHidden } = useModules();
   const fmt = useConsultFormat();
   const { status, data, reload } = useRemote(async () => {
     const results = await Promise.allSettled([
@@ -124,7 +126,7 @@ export function MonthlyReportView() {
             ) : null}
             <View style={{ gap: 10 }}>
               <CardAction label={k('ai.mr.history')} onPress={() => router.push(HISTORY)} />
-              <CardAction label={k('ai.mr.followUp')} tone="outline" onPress={() => router.push('/(tabs)/consultations' as Href)} />
+              {!isHidden('/(tabs)/consultations') ? <CardAction label={k('ai.mr.followUp')} tone="outline" onPress={() => router.push('/(tabs)/consultations' as Href)} /> : null}
             </View>
           </>
         )}
