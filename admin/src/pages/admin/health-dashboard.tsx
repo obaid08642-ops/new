@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
@@ -48,7 +49,7 @@ export default function HealthDashboardPage() {
   return (
     <div className="p-8" dir="rtl">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">لوحة صحة النظام</h1>
+        <Head><title>لوحة صحة النظام | نبض بلس</title></Head><h1 className="text-2xl font-bold">لوحة صحة النظام</h1>
         <span className="text-xs text-gray-400">تحديث تلقائي كل 30 ثانية</span>
       </div>
 

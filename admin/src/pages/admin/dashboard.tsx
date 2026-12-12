@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import React, { useEffect, useState } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
@@ -111,7 +112,7 @@ export default function MasterDashboard() {
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">مركز القيادة (Master Command Center)</h1>
+          <Head><title>مركز القيادة | نبض بلس</title></Head><h1 className="text-3xl font-bold text-slate-900">مركز القيادة (Master Command Center)</h1>
           <p className="text-slate-500 mt-1">المقاييس الطبية ومراقبة النظام الحيّة (Live Telemetry KPIs)</p>
         </div>
         {healthData && (

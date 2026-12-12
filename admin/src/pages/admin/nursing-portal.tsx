@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { useCan } from '@/components/AdminGuard';
@@ -68,7 +69,7 @@ export default function NursingPortalPage() {
 
   return (
     <div className="p-4 sm:p-8">
-      <h1 className="text-2xl font-bold mb-6">إدارة طلبات التمريض المنزلي (Home Nursing Control)</h1>
+      <Head><title>إدارة طلبات التمريض المنزلي | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-6">إدارة طلبات التمريض المنزلي (Home Nursing Control)</h1>
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {loading ? (
         <div className="p-8 text-center text-gray-500">جاري التحميل...</div>

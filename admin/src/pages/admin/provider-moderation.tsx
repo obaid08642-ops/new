@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import ProviderFullDetail, { StorageFileLink } from '@/components/ProviderFullDetail';
@@ -342,7 +343,7 @@ export default function ProviderModeration() {
     <div className="p-8 h-full flex flex-col">
       <div className="mb-6 flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
+          <Head><title>إدارة المزودين | نبض بلس</title></Head><h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
           <p className="text-gray-500 mt-1">مركز التحقق من الوثائق ومعاينة التعديلات الحيوية</p>
         </div>
         <a href="/api/admin/admin/providers/export?status=pending" className="nabd-btn-outline self-center px-4 py-2 font-bold">تصدير CSV</a>

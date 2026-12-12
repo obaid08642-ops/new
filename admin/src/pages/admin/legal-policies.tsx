@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
@@ -56,7 +57,7 @@ export default function LegalPoliciesPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">السياسات القانونية</h1>
+      <Head><title>السياسات القانونية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">السياسات القانونية</h1>
       <p className="text-sm text-gray-500 mb-6">تحرير كامل بدون كود — كل تعديل يرفع رقم الإصدار، والإصدار الجوهري وحده يطلب من المستخدمين القبول من جديد.</p>
 
       {/* Policies */}

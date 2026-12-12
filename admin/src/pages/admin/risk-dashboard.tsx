@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { dateLocale } from '../../utils/dates';
@@ -95,7 +96,7 @@ export default function RiskDashboard() {
   return (
     <div className="p-8 h-full flex flex-col gap-6" dir="rtl">
       <div className="border-b border-gray-200 pb-4">
-        <h1 className="text-3xl font-bold text-gray-900">لوحة المخاطر</h1>
+        <Head><title>لوحة المخاطر | نبض بلس</title></Head><h1 className="text-3xl font-bold text-gray-900">لوحة المخاطر</h1>
         <p className="text-gray-500 mt-1">من يحتاج إلى مراجعة ولماذا. النتيجة لا تحظر أحدًا؛ تضع الشخص في هذه القائمة فقط.</p>
       </div>
 

@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
@@ -90,7 +91,7 @@ export default function ShortageReportsPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">بلاغات نقص الأدوية</h1>
+      <Head><title>بلاغات نقص الأدوية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">بلاغات نقص الأدوية</h1>
       <p className="text-sm text-gray-500 mb-6">
         سير العمل: بلاغ المزود ← اعتمادك ← تظهر شارة "قد يكون غير متوفر" على المنتج (يبقى قابلاً للشراء مع تحذير).
       </p>

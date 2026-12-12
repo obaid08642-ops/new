@@ -171,7 +171,7 @@ export default function AdminSecurity() {
 
   return (
     <>
-      <Head><title>الأمان ومفاتيح الدخول</title></Head>
+      <Head><title>الأمان ومفاتيح الدخول | نبض بلس</title></Head>
       <div dir="rtl" data-theme="dark" style={{ padding: 24, maxWidth: 720, margin: '0 auto', color: 'var(--nabd-color-text-primary)' }}>
         <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 8 }}>الأمان — مفاتيح الدخول (Passkey)</h1>
         <p style={{ color: 'var(--nabd-color-text-secondary)', fontSize: 14, lineHeight: 1.9, marginBottom: 24 }}>

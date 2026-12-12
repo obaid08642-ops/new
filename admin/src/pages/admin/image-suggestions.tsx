@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { StorageImage } from '../../components/ProviderFullDetail';
@@ -83,7 +84,7 @@ export default function ImageSuggestionsPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">اقتراحات صور الأدوية</h1>
+      <Head><title>اقتراحات صور الأدوية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">اقتراحات صور الأدوية</h1>
       <p className="text-sm text-gray-500 mb-6">
         سير العمل: الصيدلية تقترح صورة ← اعتمادك ← تصبح الصورة الرسمية وتُحذف القديمة من R2 تلقائياً.
       </p>

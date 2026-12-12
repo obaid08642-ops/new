@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../utils/api';
 import { WINDOWS, expiryState, expiryText, type LicenseExpiryRow } from '@/lib/license-expiry';
@@ -18,7 +19,7 @@ export default function LicenseExpiryPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">تراخيص قاربت على الانتهاء</h1>
+      <Head><title>تراخيص قاربت على الانتهاء | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">تراخيص قاربت على الانتهاء</h1>
       <p className="text-sm opacity-70 mb-4">المنتهية تظهر دائماً. الترخيص المنتهي يوقف الحساب تلقائياً، ويُعاد التفعيل بعد إدخال التاريخ الجديد.</p>
       <div className="flex gap-2 mb-4" role="group" aria-label="النافذة الزمنية">
         {WINDOWS.map((w) => (
