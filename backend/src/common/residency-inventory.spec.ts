@@ -11,6 +11,7 @@ const INTERNAL: Record<string, string> = {
   NABD_PUBLIC_URL: 'own public URL', API_PUBLIC_URL: 'own public URL', API_BASE_URL: 'own public URL', PUBLIC_APP_URL: 'own public URL', WEB_PUBLIC_URL: 'own public URL',
   PROVIDER_APP_BASE_URL: 'own public URL', MCP_PUBLIC_URL: 'own public URL', PAYMENT_RESULT_URL: 'own return page', NEXT_REVALIDATE_URL: 'own web container', RUNBOOK_BASE_URL: 'link to this repository',
   MONGO_URI: 'alias of MONGO_URL for scripts', MONGO_ANALYTICS_URI: 'second member of our own replica set (R17)',
+  AI_PROVIDER_ALLOW_LOOPBACK_BASE_URL: 'boolean opt-in flag (non-production live tests only), not an endpoint',
 };
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -31,18 +31,22 @@ async function proxy(request: NextRequest, context: Context) {
 
   const store = await cookies();
   let token = store.get(authCookieNames.access)?.value;
-  if (!token) return NextResponse.json({ message: "authentication_required" }, { status: 401 });
+  // GET /config/market is public on the backend (@Public): a guest's market/currency
+  // read must not 401 in the BFF (live j_web_guest_services*). A token, when present,
+  // still rides so a signed-in client resolves its account market.
+  const isPublicMarketRead = request.method === "GET" && path === "/config/market" && !request.nextUrl.search;
+  if (!token && !isPublicMarketRead) return NextResponse.json({ message: "authentication_required" }, { status: 401 });
   const target = `${path}${request.nextUrl.search}`;
   const init = { method: request.method, headers, body };
   let upstream = await callPatientApi(target, init, token);
   let rotated: Awaited<ReturnType<typeof refreshSession>> = null;
-  if (upstream.status === 401) {
+  if (upstream.status === 401 && token) {
     rotated = await refreshSession();
     if (rotated) { token = rotated.tokens.accessToken; upstream = await callPatientApi(target, init, token); }
   }
   const response = await forwardApiResponse(upstream);
   if (rotated) setSessionCookies(response, rotated.tokens, rotated.deviceId);
-  if (upstream.status === 401 && !rotated) clearSessionCookies(response);
+  if (upstream.status === 401 && token && !rotated) clearSessionCookies(response);
   return response;
 }
 export const GET = proxy; export const POST = proxy; export const PUT = proxy; export const PATCH = proxy; export const DELETE = proxy;
