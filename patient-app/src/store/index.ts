@@ -95,7 +95,7 @@ try {
   const eventBus = container.resolve<EventBus>('EventBus');
   integrateEventBusWithRedux(store, eventBus);
 } catch (e) {
-  console.warn('Could not resolve EventBus for Redux integration', e);
+  if (__DEV__) console.warn('Could not resolve EventBus for Redux integration', e);
 }
 
 // 7. Enable automatic refetching for RTK Query on focus/reconnect

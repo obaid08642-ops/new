@@ -209,7 +209,7 @@ export function routeFromNotificationData(data: any): void {
       }
     }
   } catch (e) {
-    console.warn('Deep-link routing failed:', e);
+    if (__DEV__) console.warn('Deep-link routing failed:', e);
   }
 }
 
@@ -259,7 +259,7 @@ export const usePushNotifications = (): PushNotificationState => {
         finalStatus = status;
       }
       if (finalStatus !== 'granted') {
-        console.warn('Failed to get push token for push notification!');
+        if (__DEV__) console.warn('Failed to get push token for push notification!');
         return;
       }
 
@@ -295,7 +295,7 @@ export const usePushNotifications = (): PushNotificationState => {
         // Expo Go / missing native config — Expo channel above already covers us
       }
     } else {
-      console.warn('Must use physical device for Push Notifications');
+      if (__DEV__) console.warn('Must use physical device for Push Notifications');
     }
 
     return token;

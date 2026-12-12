@@ -90,7 +90,7 @@ export class MigrationRunner {
    * Attempt database recovery if a migration critically corrupts the connection.
    */
   private async attemptRecovery(): Promise<void> {
-    console.warn('[MigrationRunner] Entering recovery mode...');
+    if (__DEV__) console.warn('[MigrationRunner] Entering recovery mode...');
     // In a real recovery scenario, this might involve deleting the DB file 
     // or restoring from a remote backup if the SQLite file is totally corrupted.
     // Since Expo SQLite doesn't natively expose vacuum/repair easily without opening,
