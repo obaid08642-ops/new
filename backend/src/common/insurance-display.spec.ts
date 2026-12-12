@@ -47,6 +47,33 @@ describe('insuranceDisplayOf', () => {
   });
 });
 
+describe('insuranceDisplayOf with resolved insurer names', () => {
+  it('attaches catalogue names to contracts and the flat list; keys stay stored keys', () => {
+    const names = new Map([
+      ['bupa', { name_ar: 'بوبا العربية', name_en: 'Bupa Arabia' }],
+      ['tawuniya', { name_ar: 'التعاونية للتأمين', name_en: 'Tawuniya' }],
+    ]);
+    const out = insuranceDisplayOf({
+      accepted_insurance: ['tawuniya', 'unknown-co'],
+      insurance_class_contracts: [{ company_id: 'bupa', classes: ['gold'], active: true }],
+    }, names);
+    expect(out.insurance_contracts).toEqual([
+      { company_id: 'bupa', name_ar: 'بوبا العربية', name_en: 'Bupa Arabia', classes: ['gold'] },
+    ]);
+    expect(out.accepted_insurance).toEqual(['tawuniya', 'unknown-co', 'bupa']);
+    expect(out.insurer_names).toEqual({
+      tawuniya: { name_ar: 'التعاونية للتأمين', name_en: 'Tawuniya' },
+      bupa: { name_ar: 'بوبا العربية', name_en: 'Bupa Arabia' },
+    });
+  });
+
+  it('no resolved names = the exact previous shape (no insurer_names field)', () => {
+    const out = insuranceDisplayOf({ accepted_insurance: ['bupa'] }, new Map());
+    expect(out).not.toHaveProperty('insurer_names');
+    expect(out.insurance_contracts).toEqual([]);
+  });
+});
+
 describe('insuranceDisplayFilter', () => {
   it('matches the flat list or an active contract for a company-only search', () => {
     expect(insuranceDisplayFilter('bupa')).toEqual({
