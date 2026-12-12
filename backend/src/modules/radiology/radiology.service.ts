@@ -12,6 +12,7 @@ import { SearchService } from '../search/search.service';
 import { RADIOLOGY_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
 import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { stampMarketFields } from '../markets/market-scope';
 import { randomUUID } from 'crypto';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
@@ -544,7 +545,9 @@ export class RadiologyOpsService {
         requested_changes: { settings_key: 'radiology_schedule', value },
         status: 'pending', createdAt: new Date(), updatedAt: new Date(),
       };
-      await this.conn.collection('provider_deltas').insertOne(delta as any);
+      // SEC-3: raw insert bypasses the Mongoose stamping plugin; stamp the request market at the insert
+      // site like every other provider_deltas writer, or the row vanishes from market-scoped admin reads.
+      await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
       return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target: 'settings' } };
     }
     if (!String(body?.name_en || body?.name_ar || '').trim()) throw new BadRequestException('name_required');

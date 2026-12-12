@@ -40,11 +40,17 @@ describe('instant consultation: expiry fallback (U-38)', () => {
   beforeAll(async () => {
     server = await MongoMemoryServer.create();
     conn = await mongoose.createConnection(server.getUri(), { dbName: 'instant_fallback' }).asPromise();
+    // Eligible = the licensed/approved gate isEligible enforces (active, publicly eligible, medical
+    // review approved, verified unlapsed licence); a bare active profile is never offered a fallback slot.
+    const eligible = {
+      type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved',
+      license_verified: true, license_expiry_date: new Date(Date.now() + 365 * 24 * 3600_000),
+    };
     await conn.collection('provider_profiles').insertMany([
-      { id: 'doc-a', specialty: 'cardiology', status: 'active', price_video: 100, price_audio: 80 },
-      { id: 'doc-b', specialty: 'cardiology', status: 'active', price_video: 120, price_audio: 90 },
-      { id: 'doc-c', specialty: 'cardiology', status: 'active', price_video: 110, price_audio: 85 },
-      { id: 'doc-derm', specialty: 'dermatology', status: 'active', price_video: 100, price_audio: 80 },
+      { id: 'doc-a', specialty: 'cardiology', price_video: 100, price_audio: 80, ...eligible },
+      { id: 'doc-b', specialty: 'cardiology', price_video: 120, price_audio: 90, ...eligible },
+      { id: 'doc-c', specialty: 'cardiology', price_video: 110, price_audio: 85, ...eligible },
+      { id: 'doc-derm', specialty: 'dermatology', price_video: 100, price_audio: 80, ...eligible },
     ]);
     svc = new InstantConsultationService(conn, slotsStub as any);
     svcNoSlots = new InstantConsultationService(conn, emptyStub as any);
