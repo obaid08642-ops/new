@@ -16,6 +16,21 @@ const freePort = () => new Promise<number>((resolve) => {
 });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Poll until the throw-away redis accepts TCP connections (a fixed sleep races a loaded CI runner). */
+const waitForRedis = async (port: number): Promise<void> => {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const s = net.createConnection(port, '127.0.0.1');
+      s.once('connect', () => { s.destroy(); resolve(true); });
+      s.once('error', () => { s.destroy(); resolve(false); });
+    });
+    if (ok) return;
+    if (Date.now() > deadline) throw new Error(`redis-server on port ${port} did not accept connections within 10 s`);
+    await wait(50);
+  }
+};
+
 // F-A10: locally (no redis-server binary) the suite skips, as before. In CI it
 // must NOT skip silently — a green run there used to mean "never executed".
 // So in CI the suite is registered unconditionally and beforeAll fails loudly
@@ -35,7 +50,7 @@ registerSuite('Socket.IO across processes (Redis adapter)', () => {
     const port = await freePort();
     redis = spawn('redis-server', ['--port', String(port), '--save', '', '--appendonly', 'no'], { stdio: 'ignore' });
     url = `redis://127.0.0.1:${port}`;
-    await wait(400);
+    await waitForRedis(port);
   });
   afterEach(async () => { while (open.length) await open.pop()!(); });
   afterAll(() => { redis?.kill(); });
@@ -47,7 +62,7 @@ registerSuite('Socket.IO across processes (Redis adapter)', () => {
     const adapter = new ConfiguredIoAdapter(httpServer as any, true);
     if (withRedis) expect(await adapter.connectToRedis(url)).toBe(true);
     const io: any = adapter.createIOServer(0);
-    io.on('connection', (s: any) => s.on('join', (room: string) => s.join(room)));
+    io.on('connection', (s: any) => s.on('join', async (room: string) => { await s.join(room); s.emit('joined', room); }));
     open.push(async () => { await adapter.close(io); httpServer.close(); });
     return { io, port };
   }
@@ -65,10 +80,11 @@ registerSuite('Socket.IO across processes (Redis adapter)', () => {
     const c = await client(b.port);
     const got: unknown[] = [];
     c.on('order.updated', (p) => got.push(p));
+    const joined = new Promise<void>((r) => c.on('joined', () => r()));
     c.emit('join', 'user:u1');
-    await wait(300);
+    await joined;   // the room membership is real before A emits — no fixed sleep racing a loaded runner
     a.io.to('user:u1').emit('order.updated', { id: 'o1' });
-    await wait(500);
+    for (let i = 0; i < 100 && got.length === 0; i++) await wait(50);   // poll up to 5 s for the cross-process delivery
     expect(got).toEqual([{ id: 'o1' }]);
   });
 
@@ -78,8 +94,9 @@ registerSuite('Socket.IO across processes (Redis adapter)', () => {
     const c = await client(b.port);
     const got: unknown[] = [];
     c.on('order.updated', (p) => got.push(p));
+    const joined = new Promise<void>((r) => c.on('joined', () => r()));
     c.emit('join', 'user:u1');
-    await wait(300);
+    await joined;
     a.io.to('user:u1').emit('order.updated', { id: 'o1' });
     await wait(500);
     expect(got).toEqual([]);
