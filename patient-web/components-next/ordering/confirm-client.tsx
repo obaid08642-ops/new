@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
@@ -35,6 +36,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * used once: the server answers 409 `quote_already_booked` to a repeat) and each payment tap is guarded against a second submit.
  */
 export function ConfirmClient({ locale, kind, place, pay, who, item, orders, prep }: Props) {
+  const currency = useMarketCurrency();
   const t = useTranslations("OrderingFlow");
   const router = useRouter();
   // a one-item order ("Order now") leaves the cart alone: `remove` does nothing then
@@ -137,7 +139,7 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
         <section className={styles.card} aria-label={t("payCreatedTitle")} aria-live="polite">
           <h2 className={styles.title}>{t("payCreatedTitle")}</h2>
           {insured ? <p className={styles.sub}>{t("payDispatch")}</p> : <p className={styles.sub}>{t("payCreatedSub")}</p>}
-          {!insured ? <div className={styles.lineTotal}><span>{t("payDueNow")}</span><bdi>{moneyText(locale, result.payment.amount)}</bdi></div> : null}
+          {!insured ? <div className={styles.lineTotal}><span>{t("payDueNow")}</span><bdi>{moneyText(locale, result.payment.amount, currency)}</bdi></div> : null}
           <ul className={styles.items}>
             {result.bookings.map((b, i) => (
               <li key={b.id}>
@@ -146,7 +148,7 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
                   <span className={styles.sub}>{b.status === "awaiting_approval" ? t("payStatusApproval") : t("payStatusPending")}</span>
                 </span>
                 <Link href={bookingPath(locale, b)} className={`${styles.linkBtn} ${styles.removeBtn}`}>{t("trackOpen")}</Link>
-                {!insured && payableNow(b) ? <span className={styles.price}><bdi>{moneyText(locale, b.total)}</bdi></span> : null}
+                {!insured && payableNow(b) ? <span className={styles.price}><bdi>{moneyText(locale, b.total, currency)}</bdi></span> : null}
                 {!insured && payableNow(b) && payable.length > 1 ? (
                   <button type="button" className={`${styles.linkBtn} ${styles.cta}`} disabled={phase === "paying"} onClick={() => startPayment(b.id)}>{t("payBookingBtn")}</button>
                 ) : null}
@@ -170,7 +172,7 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
   }
 
   const modeTitle = (m: OrderMode) => (m === "home" ? t("payB1") : t("payB2"));
-  const btn = insured ? t("payConfirmIns") : dueTotal !== null ? t("payBtn", { amount: moneyText(locale, dueTotal) }) : t("payBtnGeneric");
+  const btn = insured ? t("payConfirmIns") : dueTotal !== null ? t("payBtn", { amount: moneyText(locale, dueTotal, currency) }) : t("payBtnGeneric");
 
   return (
     <div className={styles.stack}>
@@ -198,7 +200,7 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
                       <span className={styles.itemName}>{nameOf(id) ?? t("unnamedItem")}</span>
                       {insured && line?.coverage ? <span className={styles.chips}><CoverageChip coverage={line.coverage} /></span> : null}
                     </span>
-                    {line ? <span className={styles.price}><bdi>{moneyText(locale, line.price)}</bdi></span> : null}
+                    {line ? <span className={styles.price}><bdi>{moneyText(locale, line.price, currency)}</bdi></span> : null}
                   </li>
                 );
               })}
@@ -211,10 +213,10 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
             ) : null}
             {g ? (
               <div className={styles.stack}>
-                {itemsTotal !== null ? <div className={styles.line}><span>{t("payLItems", { n: ids.length })}</span><bdi>{moneyText(locale, itemsTotal)}</bdi></div> : null}
-                {g.homeFee !== undefined && g.homeFee > 0 ? <div className={styles.line}><span>{t("sumFee")}</span><bdi>{moneyText(locale, g.homeFee)}</bdi></div> : null}
-                {insured && g.estimatedInsuranceShare !== undefined ? <div className={styles.line}><span>{t("payLIns")}</span><bdi>{moneyText(locale, g.estimatedInsuranceShare)}</bdi></div> : null}
-                <div className={styles.lineTotal}><span>{t("payLBooking")}</span><bdi>{moneyText(locale, insured ? g.patientShare ?? g.total : g.total)}</bdi></div>
+                {itemsTotal !== null ? <div className={styles.line}><span>{t("payLItems", { n: ids.length })}</span><bdi>{moneyText(locale, itemsTotal, currency)}</bdi></div> : null}
+                {g.homeFee !== undefined && g.homeFee > 0 ? <div className={styles.line}><span>{t("sumFee")}</span><bdi>{moneyText(locale, g.homeFee, currency)}</bdi></div> : null}
+                {insured && g.estimatedInsuranceShare !== undefined ? <div className={styles.line}><span>{t("payLIns")}</span><bdi>{moneyText(locale, g.estimatedInsuranceShare, currency)}</bdi></div> : null}
+                <div className={styles.lineTotal}><span>{t("payLBooking")}</span><bdi>{moneyText(locale, insured ? g.patientShare ?? g.total : g.total, currency)}</bdi></div>
               </div>
             ) : null}
           </section>
@@ -261,7 +263,7 @@ export function ConfirmClient({ locale, kind, place, pay, who, item, orders, pre
 
       <section className={styles.card} aria-label={t("payLines")}>
         <h2 className={styles.title}>{t("payLines")}</h2>
-        {dueTotal !== null ? <div className={styles.lineTotal}><span>{t("payDueNow")}</span><bdi>{moneyText(locale, dueTotal)}</bdi></div> : null}
+        {dueTotal !== null ? <div className={styles.lineTotal}><span>{t("payDueNow")}</span><bdi>{moneyText(locale, dueTotal, currency)}</bdi></div> : null}
         {insured ? <p className={styles.sub}>{t("payEstNote")}</p> : null}
         {insured ? <p className={styles.sub}>{t("cashNote")}</p> : null}
         {insured && modes.includes("home") ? <p className={styles.sub}>{t("payDispatch")}</p> : null}

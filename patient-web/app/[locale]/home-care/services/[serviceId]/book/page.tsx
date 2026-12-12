@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { pickName } from "@/lib/i18n/localized";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -33,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * gender filter, the prescription notice for services that need one, and "Select", which opens the nurse's page where the day, time, address and payment are chosen.
  */
 export default async function HomeCareBookPage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, serviceId } = await params;
   if (!isLocale(locale) || !parseHomeCareServiceId(serviceId).success) notFound();
   setRequestLocale(locale);
@@ -85,7 +87,7 @@ export default async function HomeCareBookPage({ params, searchParams }: Props) 
   const filterCount = nurseFilterCount({ sort, gender, availableNow, nationality });
   return (
     <ConsultPage locale={locale} title={t("bookTitle")} backHref={back}>
-      <Hero icon={serviceIcon(service.nameAr, service.nameEn)} tone={NURSING.tone} title={name} sub={service.price !== undefined ? money(locale, service.price) : t("eyebrow")} />
+      <Hero icon={serviceIcon(service.nameAr, service.nameEn)} tone={NURSING.tone} title={name} sub={service.price !== undefined ? money(locale, service.price, currency) : t("eyebrow")} />
       {/* Injections and drips need a prescription the nurse can see (the catalogue says which services do); an unknown answer asks for it too, as the app does. */}
       {service.requiresPrescription !== false ? <Notice warn>{t("rxNotice")}</Notice> : null}
       {filterCount > 0 ? (
@@ -123,7 +125,7 @@ export default async function HomeCareBookPage({ params, searchParams }: Props) 
               nurse.rating !== undefined ? t("ratingLine", { rating: number.format(nurse.rating), count: number.format(nurse.reviewCount ?? 0) }) : "",
               nurse.distanceKm !== undefined ? t("distanceLine", { km: number.format(nurse.distanceKm) }) : "",
               nurse.years !== undefined ? t("yearsLine", { count: nurse.years }) : "",
-              nurse.price !== undefined ? money(locale, nurse.price) : t("priceAtBooking"),
+              nurse.price !== undefined ? money(locale, nurse.price, currency) : t("priceAtBooking"),
             ].filter(Boolean);
             return (
               <li key={nurse.id}>

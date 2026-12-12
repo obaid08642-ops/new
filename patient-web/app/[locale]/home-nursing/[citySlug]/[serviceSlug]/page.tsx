@@ -1,4 +1,5 @@
 import { resolveWithMark } from "@/lib/i18n/localized-field";
+import { getMarketConfig } from "@/lib/market/market-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -62,6 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function HomeNursingServiceCityPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, citySlug: citySlugRaw, serviceSlug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -83,7 +85,7 @@ export default async function HomeNursingServiceCityPage({ params }: Props) {
   // renders — the price range only exists when a nurse priced the service, and the provider
   // count only when nurses offer it here. Nothing is asked that the page does not already state.
   const faqT = await getTranslations("SeoFaq");
-  const priceSentence = range ? (range.low === range.high ? t("nursingService.priceFrom", { price: money(locale, range.low) }) : t("nursingService.priceRange", { low: money(locale, range.low), high: money(locale, range.high) })) : null;
+  const priceSentence = range ? (range.low === range.high ? t("nursingService.priceFrom", { price: money(locale, range.low, currency) }) : t("nursingService.priceRange", { low: money(locale, range.low, currency), high: money(locale, range.high, currency) })) : null;
   const faqs: Array<{ q: string; a: string }> = [
     ...(priceSentence ? [{ q: faqT("nursingCityPriceQ", vars), a: priceSentence }] : []),
     ...(providers > 0 ? [{ q: faqT("nursingCityProvidersQ", vars), a: t("nursingService.providers", { count: providers }) }] : []),
@@ -113,7 +115,7 @@ export default async function HomeNursingServiceCityPage({ params }: Props) {
       {range || providers > 0 ? (
         <LandingSection id="price" title={t("nursingService.priceTitle")}>
           {range ? (
-            <p>{range.low === range.high ? t("nursingService.priceFrom", { price: money(locale, range.low) }) : t("nursingService.priceRange", { low: money(locale, range.low), high: money(locale, range.high) })}</p>
+            <p>{range.low === range.high ? t("nursingService.priceFrom", { price: money(locale, range.low, currency) }) : t("nursingService.priceRange", { low: money(locale, range.low, currency), high: money(locale, range.high, currency) })}</p>
           ) : null}
           {providers > 0 ? <p>{t("nursingService.providers", { count: providers })}</p> : null}
           <ButtonLink href={`/${locale}/home-care/services/${encodeURIComponent(service.id)}/book`} label={t("nursingService.book")} />
