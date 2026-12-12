@@ -22,6 +22,9 @@ if [[ "${KEEP_OTHER_BACKENDS:-}" != 1 ]]; then
   sleep 1
 fi
 export NODE_ENV="${NODE_ENV:-development}" PORT="${PORT:-8002}"
+# j_ai_scanner points the AI registry at a local OpenAI-compatible stand-in (:9101); SEC-5 F5
+# refuses a non-catalogue base_url unless this explicit non-production opt-in is set.
+export AI_PROVIDER_ALLOW_LOOPBACK_BASE_URL="${AI_PROVIDER_ALLOW_LOOPBACK_BASE_URL:-true}"
 export JWT_SECRET="${JWT_SECRET:-live-test-secret-0123456789abcdef-0123456789}"
 export MONGO_URL="${MONGO_URL:-mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true}"
 export DB_NAME="${DB_NAME:-nabd_live}"

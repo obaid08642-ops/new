@@ -53,6 +53,9 @@ def run():
             page.click('button[type="submit"]')
     # Whichever second factor the account is on: the passkey step (the enrolled gate admin —
     # a button the virtual authenticator answers) or the OTP step (no passkey enrolled).
+    if sent.value.status >= 400:
+        step('admin browser login accepted', False, f'login answered {sent.value.status}')
+        browser.close(); pw.stop(); return
     page.wait_for_selector('input[inputmode="numeric"], button:has-text("تأكيد بمفتاح الأمان")', timeout=20000)
     if page.locator('input[inputmode="numeric"]').count():
         page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))
@@ -82,5 +85,11 @@ def run():
 
 if __name__ == '__main__':
     from lib import summary
-    run()
+    try:
+        run()
+    except Exception as e:
+        # A Playwright timeout / login refusal must read as a named FAIL step with a summary,
+        # never a bare traceback crash whose annotation names no cause (run_gate.sh truncates
+        # it to the Traceback header). j_admin_clicks already guards its login this way.
+        step('admin locations: journey completed without an exception', False, f'{type(e).__name__}: {e}'[:400])
     summary()
