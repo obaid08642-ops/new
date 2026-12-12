@@ -25,6 +25,8 @@ jest.mock('../../context/AppContext', () => ({
 let mockDiagItems: Array<{ id: string; name?: string; provider?: string; kind: 'lab' | 'radiology'; qty: number }> = [];
 jest.mock('../../context/DiagnosticsCartContext', () => ({ useDiagnosticsCart: () => ({ items: mockDiagItems }) }));
 jest.mock('../../store/middleware/listenerMiddleware', () => ({ startAppListening: () => () => undefined }));
+let mockHidden = new Set<string>();
+jest.mock('../../context/ModulesContext', () => ({ useModules: () => ({ isHidden: (route: string) => mockHidden.has(route) }) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const mockRouter = (require('expo-router') as { router: { push: jest.Mock } }).router;
@@ -49,6 +51,16 @@ const wrap = (ui: React.ReactElement) => (
 );
 
 describe('cart button', () => {
+  it('does not draw the favourites button when the pharmacy module is switched off', async () => {
+    mockHidden = new Set(['/pharmacy/wishlist']);
+    try {
+      const view = await render(wrap(<HomeTopRow name="Test" />));
+      expect(view.queryByTestId('home-wishlist-button')).toBeNull();
+    } finally {
+      mockHidden = new Set();
+    }
+  });
+
   it('has a favourites button next to the cart that opens the wishlist screen', async () => {
     const view = await render(wrap(<HomeTopRow name="Test" />));
     const button = await view.findByTestId('home-wishlist-button');

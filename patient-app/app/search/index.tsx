@@ -25,6 +25,7 @@ import {
   iconFor,
   routeFor,
   rowNote,
+  visibleResults,
   type ResultBlock,
   type SearchResult,
 } from '../../src/utils/searchResults';
@@ -358,12 +359,14 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
     };
   }, [term, nonce, saveRecent, lang]);
 
-  const counts = useMemo(() => countByFilter(rows), [rows]);
+  // results of a switched-off module are not drawn (GET /search itself is not module-governed)
+  const visible = useMemo(() => visibleResults(rows, modules.disabled), [rows, modules.disabled]);
+  const counts = useMemo(() => countByFilter(visible), [visible]);
   // a chip whose kind is gone from the new results falls back to "All"
   useEffect(() => {
     if (filter !== 'all' && !counts[filter]) setFilter('all');
   }, [counts, filter]);
-  const blocks = useMemo(() => blocksFor(rows, filter), [rows, filter]);
+  const blocks = useMemo(() => blocksFor(visible, filter), [visible, filter]);
   const chips = FILTERS.filter((f) => f.key === 'all' || counts[f.key] > 0);
 
   const open = (r: SearchResult) => {
@@ -401,7 +404,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
           <Text style={{ ...scale(t, 'body', 'regular'), color: c.text.primary }}>{k('search.screen.cancel')}</Text>
         </Pressable>
       </View>
-      {term && answered === term && rows.length && !failed ? (
+      {term && answered === term && visible.length && !failed ? (
         <View style={COLUMN}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingStart: 16 + startInset, paddingEnd: 16 + endInset }}>
             {chips.map((f) => (
@@ -435,7 +438,7 @@ function SearchScreen({ initialQuery }: { initialQuery: string }) {
         <ResultsSkeleton />
       </ScrollView>
     );
-  } else if (!rows.length) {
+  } else if (!visible.length) {
     body = (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...COLUMN, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 22 }}>
         <EmptyState icon="magnifying-glass" tone="blue" title={k('search.screen.emptyTitle')} body={k('search.screen.emptyBody')} theme={theme} />
