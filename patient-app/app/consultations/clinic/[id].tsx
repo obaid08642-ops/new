@@ -14,6 +14,7 @@ import { logError } from '../../../src/utils/logger';
 import { pickLocalized } from '../../../src/utils/localize';
 import { optimizedImageUri } from '../../../src/utils/optimizedImage';
 import { facilityHoursRows, facilityPoint, type FacilityHoursRow } from '../../../src/utils/facilityPage';
+import { insuranceDisplayRows, type InsuranceDisplayBlock } from '../../../src/utils/insuranceDisplay';
 
 /**
  * Clinic or hospital page — board DoctorFull's clinic card (canvas/DoctorFull.dc.html) as a page. It reads GET /care/facilities/:id
@@ -47,6 +48,9 @@ interface GraphFacility {
     lat?: number | null;
     lng?: number | null;
     working_hours?: FacilityHoursRow[] | null;
+    accepts_insurance?: boolean;
+    accepted_insurance?: unknown[];
+    insurance_display?: InsuranceDisplayBlock;
   } | null;
   relationships?: { doctors?: GraphDoctor[] | null; departments?: string[] | null } | null;
 }
@@ -57,6 +61,9 @@ interface Facility {
   city?: string;
   description_ar?: string;
   description_en?: string;
+  accepts_insurance?: boolean;
+  accepted_insurance?: unknown[];
+  insurance_display?: InsuranceDisplayBlock;
   doctors?: FacilityDoctor[];
 }
 
@@ -109,6 +116,12 @@ export default function ClinicProfile() {
   const point = facilityPoint(entity?.lat, entity?.lng);
   const hours = facilityHoursRows(lang, entity?.working_hours ?? [], k('consult.clinicPage.closed'));
   const phone = entity?.phone || '';
+  // Display-only insurance (owner 2026-12-11): the care record's block first, then the entity graph's; a flat
+  // accepted list from either still draws rows, and the disclaimer shows whenever insurance is claimed at all.
+  const insuranceRows = insuranceDisplayRows(
+    data?.insurance_display ?? entity?.insurance_display ?? { accepted_insurance: data?.accepted_insurance ?? entity?.accepted_insurance },
+  );
+  const claimsInsurance = insuranceRows.length > 0 || Boolean(data?.accepts_insurance ?? entity?.accepts_insurance);
   const openDirections = () => {
     if (!point) return;
     const url = Platform.select({
@@ -184,6 +197,22 @@ export default function ClinicProfile() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {departments.map((d) => <Chip key={d} label={d} theme={theme} />)}
                 </View>
+              </Section>
+            ) : null}
+
+            {claimsInsurance ? (
+              <Section title={k('consult.doc.insurance')}>
+                <Card theme={theme}>
+                  {insuranceRows.map((row, i) => (
+                    <View key={row.company} testID="clinic-insurance-row" style={{ paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: c.border.hairline, gap: 2 }}>
+                      <Text style={{ ...scale(t, 'small', 'medium'), color: c.text.primary, ...flow }}>{row.company}</Text>
+                      {row.classes.length > 0 ? (
+                        <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{row.classes.join(' · ')}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                  <Text testID="clinic-insurance-disclaimer" style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow, paddingTop: 8 }}>{k('consult.doc.insuranceDisplayOnly')}</Text>
+                </Card>
               </Section>
             ) : null}
 
