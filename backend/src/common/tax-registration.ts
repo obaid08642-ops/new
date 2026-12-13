@@ -7,7 +7,12 @@
  * registering later never turns an old receipt into a tax invoice.
  *
  * Prices and charges do not depend on this: only the breakdown that is shown and the document that is issued.
+ *
+ * A placeholder value (pending, __NAME__, changeme — see isPlaceholderValue) is NOT registration:
+ * it reads as empty here, from the database exactly as from the environment, so a deploy
+ * placeholder can never switch documents to tax invoices naming a bogus seller.
  */
+import { isPlaceholderValue } from '../config/env.validation';
 export interface InvoiceConfig {
   name: string | null;
   vatNumber: string | null;
@@ -24,7 +29,13 @@ export type DocumentKind = 'tax_invoice' | 'receipt';
 export async function readInvoiceConfig(conn: { collection(name: string): any }): Promise<InvoiceConfig> {
   let cfg: any = null;
   try { cfg = await conn.collection('finance_config').findOne({ key: 'invoice' }); } catch { /* no config store: the environment */ }
-  const pick = (field: string, env: string) => String(cfg?.[field] || process.env[env] || '').trim() || null;
+  const pick = (field: string, env: string) => {
+    for (const raw of [cfg?.[field], process.env[env]]) {
+      const value = String(raw || '').trim();
+      if (value && !isPlaceholderValue(value)) return value;
+    }
+    return null;
+  };
   const name = pick('seller_name', 'ZATCA_SELLER_NAME');
   const vatNumber = pick('vat_number', 'ZATCA_VAT_NUMBER');
   return {
