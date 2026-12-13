@@ -29,7 +29,7 @@ export async function GET(req?: Request) {
     // EG-9: Egypt reads its own scoped feeds; labs/radiology/nursing list
     // feeds have no market selector yet, so Egypt's document omits those
     // sections instead of listing Saudi services as Egyptian.
-    const [doctors, facilities, pharmacies, conditions, articles, labs, radiology, nursing] = await Promise.all([
+    const [doctors, facilities, pharmacies, conditions, articles, labs, radiology, nursing, specialties] = await Promise.all([
       backendList<Slugged>("/public/sitemaps/doctors/ar", 21600, market),
       backendList<Slugged>("/public/sitemaps/facilities/ar", 21600, market),
       backendList<Slugged>("/public/sitemaps/pharmacies/ar", 21600, market),
@@ -38,6 +38,9 @@ export async function GET(req?: Request) {
       eg ? Promise.resolve([] as Named[]) : allCatalogueRows<Named>("/labs/services"),
       eg ? Promise.resolve([] as Named[]) : allCatalogueRows<Named>("/radiology/services"),
       eg ? Promise.resolve([] as Named[]) : backendList<Named>("/home-care/services"),
+      // Specialties: the same public feed the specialties hub reads; Egypt omits it until the feed
+      // is market-scoped, rather than listing the Saudi taxonomy as Egyptian.
+      eg ? Promise.resolve([] as Named[]) : backendList<Named & { slug?: string }>("/care/specialties"),
     ]);
     const section = (title: string, lines: string[]) => (lines.length ? [`## ${title}`, "", ...lines, ""] : []);
     const bySlug = (rows: Slugged[], prefix: string) => rows.filter((r) => r.slug).map((r) => localeLinks(String(r.slug), `${prefix}/${encodeURIComponent(String(r.slug))}`, CONTENT_LOCALES, origin));
@@ -56,6 +59,8 @@ export async function GET(req?: Request) {
       "",
       ...(eg ? (["ar", "en"] as const) : LLMS_LOCALES).map((l) => `- [Products in ${l}](${origin}/llms-full/${l}.txt)`),
       "",
+      // Each specialty's doctors list declares all six locales (hub), so its links claim all six.
+      ...section("Medical specialties (doctors by specialty)", specialties.filter((s) => s.slug).map((s) => localeLinks(name(s), `/consultations/doctors?specialty=${encodeURIComponent(String(s.slug))}`, LLMS_LOCALES, origin))),
       ...section("Doctors", bySlug(doctors, "/doctor")),
       ...section("Hospitals and clinics", bySlug(facilities, "/facility")),
       ...section("Pharmacies", bySlug(pharmacies, "/pharmacy")),

@@ -23,6 +23,7 @@ const FEEDS: Record<string, unknown> = {
   "/radiology/services?page=1&limit=100": { data: [{ id: "r1", short_code: "MRI Brain", name_en: "MRI brain" }], total: 1, total_pages: 1 },
   "/public/ai-catalog/services": { items: [{ id: "svc-1" }] },
   "/home-care/services": [{ id: "h1", name_en: "Wound care" }],
+  "/care/specialties": { data: [{ slug: "cardiology", name_en: "Cardiology", name_ar: "قلب", count: 7 }] },
 };
 
 function stubBackend(up = true) {
@@ -143,6 +144,9 @@ describe("llms-full: entities in ar/en, products in six languages", () => {
     expect(text).toContain("https://nabd.plus/ar/articles/arabic-only-a2");
     expect(text).not.toContain("https://nabd.plus/en/articles/arabic-only-a2");
     expect(text).toContain("CBC");
+    // specialties are a citable section: the hub declares all six locales, so its links claim all six
+    expect(text).toContain("## Medical specialties (doctors by specialty)");
+    for (const l of LOCALES) expect(text).toContain(`https://nabd.plus/${l}/consultations/doctors?specialty=cardiology`);
     for (const l of LOCALES) expect(text).toContain(`https://nabd.plus/llms-full/${l}.txt`);
     expect(text).not.toContain("www.nabd.plus");
   });

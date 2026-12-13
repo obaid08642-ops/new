@@ -39,7 +39,8 @@ export const PUBLIC_MEDICINE = { public_eligibility: true, medical_review_status
  * facility likewise; `logo_url` and `logo` are the two spellings of the logo.
  */
 function facilityPlace(source: any) {
-  const loc = source?.location;
+  // A provider profile keeps its pin in `location`; `geo` is the synced mirror some writers set instead.
+  const loc = source?.location?.lat != null ? source.location : source?.geo;
   const lat = Number(loc?.lat), lng = Number(loc?.lng);
   const hours = Array.isArray(source?.working_hours) ? source.working_hours.filter((h: any) => h && typeof h.day === 'string') : [];
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -304,6 +305,10 @@ export class EntityGraphService implements OnModuleInit {
         district: pharmacy.district,
         address: pharmacy.address || pharmacy.clinic_address,
         phone: pharmacy.phone,
+        // The pharmacy's own map pin, when the record carries one (never invented): the page's
+        // Pharmacy JSON-LD geo reads lat/lng exactly like the facility page does.
+        lat: facilityPlace(pharmacy).lat,
+        lng: facilityPlace(pharmacy).lng,
         working_hours: pharmacy.working_hours || [],
         accepted_insurance: pharmacy.accepted_insurance || [],
       },

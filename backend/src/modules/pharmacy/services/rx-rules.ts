@@ -72,9 +72,22 @@ async function hasPrescription(conn: Connection, patientId: string, order: any):
   if (!pid) return false;
   const rx = await conn.collection('prescriptions').findOne(
     { id: pid, $or: [{ patient_id: patientId }, { patient_account_id: patientId }] },
-    { projection: { _id: 1 } },
+    { projection: { _id: 0, state: 1, valid_until: 1 } },
   );
-  return !!rx;
+  if (!rx) return false;
+  // Validity, not just existence: a dispensed/archived prescription is spent, and one past its
+  // stated valid_until is expired. An unset valid_until is unknown and stays usable (the
+  // dispensing pharmacist still verifies before APPROVED); pharmacist verification is NOT
+  // required here — it happens downstream at the chosen pharmacy, so requiring it before
+  // broadcast would deadlock every Rx order.
+  if (rx.state === 'DISPENSED' || rx.state === 'ARCHIVED') {
+    throw new BadRequestException({ code: 'prescription_not_usable', message: 'prescription_not_usable' });
+  }
+  const until = rx.valid_until ? new Date(rx.valid_until) : null;
+  if (until && Number.isFinite(until.getTime()) && until.getTime() < Date.now()) {
+    throw new BadRequestException({ code: 'prescription_expired', message: 'prescription_expired' });
+  }
+  return true;
 }
 
 /**
