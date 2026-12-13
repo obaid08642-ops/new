@@ -13,6 +13,18 @@ export function validateEnvironment(env: Record<string, unknown>) {
   // is the admin feature flags). One stray variable in production would
   // silently disable all LiveKit room control, so refuse to
   // boot with one. See src/common/chaos-switches.ts.
+  // A mistyped PROCESS_ROLE falls back to `all` and a mistyped SCHEDULER
+  // keeps cron on: on a second worker either typo silently double-runs
+  // scheduled jobs. Refuse to boot in production instead (deploy/SCALING.md
+  // step 3: exactly one worker keeps SCHEDULER on, extra workers set off).
+  const role = String(env.PROCESS_ROLE || '').trim().toLowerCase();
+  if (role && !['api', 'worker', 'all'].includes(role)) {
+    throw new Error(`FATAL: PROCESS_ROLE must be api, worker or all in production (got "${role}")`);
+  }
+  const scheduler = String(env.SCHEDULER || '').trim().toLowerCase();
+  if (scheduler && !['on', 'off', 'true', 'false', '1', '0', 'yes', 'no'].includes(scheduler)) {
+    throw new Error(`FATAL: SCHEDULER must be on or off in production (got "${scheduler}")`);
+  }
   const chaos = ['CHAOS_FAIL_LIVEKIT'].filter(
     (name) => typeof env[name] === 'string' && String(env[name]).trim(),
   );

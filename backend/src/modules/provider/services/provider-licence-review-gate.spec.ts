@@ -36,7 +36,7 @@ function setup(profile: any, docs: any[]) {
 
 describe('ProviderAdminService.approve licence-completeness gate', () => {
   it('refuses an undocumented lab and changes nothing', async () => {
-    const { svc, account, profileCol } = setup({ id: 'p1', type: 'laboratory' }, []);
+    const { svc, account, profileCol } = setup({ id: 'p1', type: 'laboratory', vat_registration_status: 'not_registered' }, []);
     await expect(svc.approve(ADMIN, 'acc-1', {})).rejects.toBeInstanceOf(ConflictException);
     expect(account.status).toBe(ProviderAccountStatus.PENDING_ADMIN_APPROVAL);
     expect(account.save).not.toHaveBeenCalled();
@@ -46,7 +46,7 @@ describe('ProviderAdminService.approve licence-completeness gate', () => {
   it('refuses when the facility licence document was rejected in review', async () => {
     const docs = LAB_DOCS.map((d) => (d.doc_type === 'facility_license' ? { ...d, review_status: 'rejected' } : d));
     const { svc, account } = setup(
-      { id: 'p1', type: 'laboratory', moh_license_number: 'MOH-1', license_expiry_date: future() }, docs);
+      { id: 'p1', type: 'laboratory', vat_registration_status: 'not_registered', moh_license_number: 'MOH-1', license_expiry_date: future() }, docs);
     await expect(svc.approve(ADMIN, 'acc-1', {})).rejects.toMatchObject({
       response: { code: 'licence_review_incomplete', missing: ['document_rejected:facility_license'] },
     });
@@ -55,7 +55,7 @@ describe('ProviderAdminService.approve licence-completeness gate', () => {
 
   it('refuses a lapsed facility licence', async () => {
     const { svc } = setup(
-      { id: 'p1', type: 'laboratory', moh_license_number: 'MOH-1', license_expiry_date: '2020-01-01T00:00:00Z' },
+      { id: 'p1', type: 'laboratory', vat_registration_status: 'not_registered', moh_license_number: 'MOH-1', license_expiry_date: '2020-01-01T00:00:00Z' },
       LAB_DOCS);
     await expect(svc.approve(ADMIN, 'acc-1', {})).rejects.toMatchObject({
       response: { code: 'licence_review_incomplete', missing: ['licence_expired'] },
@@ -64,7 +64,7 @@ describe('ProviderAdminService.approve licence-completeness gate', () => {
 
   it('approves a complete, legal lab file', async () => {
     const { svc, account } = setup(
-      { id: 'p1', type: 'laboratory', moh_license_number: 'MOH-1', license_expiry_date: future() },
+      { id: 'p1', type: 'laboratory', vat_registration_status: 'not_registered', moh_license_number: 'MOH-1', license_expiry_date: future() },
       LAB_DOCS);
     await svc.approve(ADMIN, 'acc-1', {});
     expect(account.status).toBe(ProviderAccountStatus.APPROVED);
