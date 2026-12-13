@@ -65,7 +65,10 @@ Check after every deploy:
 
 1. Add an API node with the same image and `.env.production`, and `PROCESS_ROLE=api` only. There is exactly one
    `worker` across the fleet: cron jobs run once per worker process. More queue consumers come from a second worker
-   with `PROCESS_ROLE=worker` **and** `SCHEDULER=off` (not yet implemented: add that flag before running two workers).
+   with `PROCESS_ROLE=worker` **and** `SCHEDULER=off` (implemented in `backend/src/common/process-role.ts`:
+   queue consumers and background sync still run, but ScheduleModule is never imported so no `@Cron`/`@Interval`
+   fires; production boot refuses a mistyped `SCHEDULER` or `PROCESS_ROLE` value). Exactly one worker in the
+   fleet keeps the scheduler on; every extra worker sets `SCHEDULER=off`.
 2. Put the nodes behind the load balancer (an OVH LB, or nginx `upstream backend_pool` with both node addresses):
    - health check `GET /api/v1/health/liveness`;
    - **sticky sessions are not needed**: sessions are JWTs, Socket.IO state goes through the Redis adapter, and the
