@@ -48,10 +48,11 @@ def main():
         step('with its distance', isinstance(row.get('distance_km'), (int, float)) and row['distance_km'] < 1, row.get('distance_km'))
 
     journey('12-web#12: a registered hospital opens from the map')
-    h = j_onboarding.register_type('hospital')
-    Client(h['token'], 'hospital').post('/provider-onboarding/step2', {'location': {'lat': 24.72, 'lng': 46.68}, 'city': 'الرياض'})
-    j_onboarding.admin_review(admin, h)
+    # A11: hospital is closed to new registrations; an existing (pre-A11)
+    # approved hospital is the registered hospital on the map.
+    h = j_onboarding.existing_hospital()
     j_onboarding.provider_after_approval(h)
+    Client(h['token'], 'hospital').post('/provider-onboarding/step2', {'location': {'lat': 24.72, 'lng': 46.68}, 'city': 'الرياض'})
     hid = Client(h['token'], 'hospital').get('/provider-onboarding/my-profile').get('id')
     r = anon.get('/providers/map?type=hospital')
     rows = r.body if isinstance(r.body, list) else r.items()

@@ -54,8 +54,11 @@ export class User {
    * rows written before this field existed stay `undefined` (legacy allow —
    * ingestion keeps flowing until the user makes an explicit choice).
    */
-  @Prop({ type: { analytics: Boolean, marketing: Boolean, updated_at: Date }, _id: false, required: false })
-  consent_choices?: { analytics?: boolean; marketing?: boolean; updated_at?: Date };
+  // B2 (2026-12-13): health-data processing and cross-border transfer are
+  // SEPARATE purposes from analytics/marketing — each is its own explicit
+  // choice, never bundled into terms/privacy acceptance or each other.
+  @Prop({ type: { analytics: Boolean, marketing: Boolean, health_processing: Boolean, cross_border_transfer: Boolean, updated_at: Date }, _id: false, required: false })
+  consent_choices?: { analytics?: boolean; marketing?: boolean; health_processing?: boolean; cross_border_transfer?: boolean; updated_at?: Date };
   /** Opaque patient-facing identifier; never expose Mongo or account ids to clients. */
   @Prop({ unique: true, sparse: true, index: true }) health_id?: string;
   @Prop({ default: [] }) device_tokens: string[]; // Native push tokens (FCM/APNs/Expo)

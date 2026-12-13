@@ -74,7 +74,16 @@ export class ProviderOnboardingService {
     if (!String(body.full_name || '').trim()) throw new BadRequestException('full_name_required');
     const email = String(body.email || '').trim();
     if (email.length > 254 || !isEmail(email)) throw new BadRequestException('verified_contact_email_required');
+    // A11 (2026-12-13): five core verticals only at launch (doctor, lab,
+    // radiology, pharmacy, nursing incl. its home_care company form).
+    const LAUNCH_OPEN = [ProviderType.DOCTOR, ProviderType.LAB, ProviderType.RADIOLOGY, ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE];
     let user = await this.userModel.findOne({ phone: { $eq: body.phone } });
+    // A closed type with no existing wizard identity is refused BEFORE the
+    // identity is created: the refusal must not leave an orphan guest login
+    // behind or burn the email/phone for a later open-type registration.
+    if (!user && !LAUNCH_OPEN.includes(body.type)) {
+      throw new BadRequestException('provider_type_not_open');
+    }
     if (user) {
       // Resuming a wizard is allowed only with that account's password: this endpoint is public,
       // and without the check anyone knowing a phone number could re-type or reset its provider profile.
@@ -102,6 +111,12 @@ export class ProviderOnboardingService {
       }
     }
     let profile = await this.providerModel.findOne({ user_id: { $eq: user.id } });
+    // Hospital/clinic stay closed for NEW wizard registrations and for
+    // switching an unfinished wizard into them; an existing profile of a
+    // closed type may still resume/finish — it is not deleted or re-typed.
+    if (!LAUNCH_OPEN.includes(body.type) && (!profile || profile.type !== body.type)) {
+      throw new BadRequestException('provider_type_not_open');
+    }
     if (!profile) {
       profile = await this.providerModel.create({
         user_id: user.id, account_id: user.id, type: body.type, provider_type: body.type, status: ProviderStatus.PENDING,
@@ -145,7 +160,7 @@ export class ProviderOnboardingService {
     if (!profile) throw new NotFoundException('profile_not_started');
     const fields = ['name_ar', 'name_en', 'city', 'district', 'address', 'location', 'license_number', 'license_documents', 'license_documents_typed', 'coverage_radius_km', 'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'bio', 'languages', 'iban', 'bank_account_name', 'pharmacy_type', 'cr_number', 'moh_license_number', 'sfda_license_number', 'tax_number',
       // widened: fields the apps already sent but that were silently dropped
-      'clinic_images', 'scfhs_license_number', 'national_id', 'gender', 'clinic_name',
+      'clinic_images', 'scfhs_license_number', 'national_id', 'gender', 'clinic_name', 'vat_registration_status', 'vat_number',
       'display_name_ar', 'display_name_en', 'profile_photo', 'logo',
       // official full name (contracts/verification) — patients see display_name_* instead
       'legal_name', 'insurance_plans',
@@ -165,6 +180,12 @@ export class ProviderOnboardingService {
       }
       // LR-10: the clinic address and point typed at registration are what patients see on the doctor page.
       Object.assign(profile as any, clinicFromRegistration(profile, body));
+    }
+    // C5: the Saudi VAT-registration declaration is a closed vocabulary;
+    // anything else is refused rather than stored for the approval gate.
+    if (body.vat_registration_status !== undefined
+      && !['registered', 'not_registered'].includes(String(body.vat_registration_status))) {
+      throw new BadRequestException('invalid_vat_registration_status');
     }
     if (body.license_expiry_date !== undefined) {
       const d = new Date(body.license_expiry_date);

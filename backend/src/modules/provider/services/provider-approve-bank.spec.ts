@@ -4,7 +4,7 @@ import { ProviderAccountStatus } from '../provider.enums';
 /** Approving a provider reviews the provider and its documents; the payout bank is reviewed separately (approve-bank). */
 describe('ProviderAdminService.approve leaves the bank account to its own review', () => {
   it('approves pending documents but never touches the bank rows', async () => {
-    const profile = { id: 'p1', type: 'lab', license_number: 'L1' };
+    const profile = { id: 'p1', type: 'lab', vat_registration_status: 'not_registered', license_number: 'L1' };
     const profileCol = { findOne: jest.fn(async () => profile), updateMany: jest.fn(async () => ({ modifiedCount: 1 })) };
     const usersCol = { findOne: jest.fn(async () => null), updateOne: jest.fn(async () => ({})) };
     const db = { collection: jest.fn((n: string) => (n === 'users' ? usersCol : profileCol)) };

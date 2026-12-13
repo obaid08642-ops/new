@@ -5,6 +5,20 @@ export enum ProviderType {
   MEDICAL_SUPPLIER = 'medical_supplier', NUTRITION = 'nutrition',
   MENTAL_HEALTH = 'mental_health', TELEMEDICINE = 'telemedicine',
 }
+/** A11 (owner+lawyer decisions 2026-12-13): only the five core provider
+ * verticals open at launch — doctor, laboratory, radiology, pharmacy and
+ * nursing (home_care is the nursing-company form of the nursing vertical).
+ * Every other type stays closed for NEW registrations until it has its own
+ * licence path, admin review and role screens; existing accounts of a
+ * closed type are untouched. */
+export const LAUNCH_OPEN_PROVIDER_TYPES: readonly ProviderType[] = [
+  ProviderType.DOCTOR, ProviderType.LABORATORY, ProviderType.RADIOLOGY,
+  ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE,
+];
+export function isLaunchOpenProviderType(raw: unknown): boolean {
+  const t = normalizeProviderType(raw);
+  return !!t && LAUNCH_OPEN_PROVIDER_TYPES.includes(t);
+}
 export const HOSPITAL_SUB_MODULES = ['doctors', 'pharmacy', 'laboratory', 'radiology', 'home_care', 'emergency'] as const;
 
 /**

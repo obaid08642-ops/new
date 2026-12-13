@@ -19,6 +19,7 @@ import { CreateDto, DecideDto } from './approval-workflow.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { licenceReviewProblems, normalizeLicenceType } from '../../common/licence-review';
+import { saudiVatGateProblems } from '../../common/saudi-vat-gate';
 import { REQUIRED_DOCS_BY_PROVIDER_TYPE, normalizeProviderType, ProviderType } from '../provider/provider.enums';
 export type ApprovalEntityType = 'medicine' | 'provider' | 'facility' | 'service';
 
@@ -312,13 +313,17 @@ export class ApprovalWorkflowService {
         const docs = accountId
           ? await this.reqModel.db.collection('provider_documents').find({ account_id: accountId }).toArray().catch(() => [])
           : [];
-        const problems = licenceReviewProblems({
-          type: normalizeLicenceType(merged.type || merged.provider_type),
-          profile: merged,
-          documents: docs,
-          requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
-          expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
-        });
+        const problems = [
+          ...licenceReviewProblems({
+            type: normalizeLicenceType(merged.type || merged.provider_type),
+            profile: merged,
+            documents: docs,
+            requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+            expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
+          }),
+          // C5: same Saudi VAT-registration declaration gate as moderation approve.
+          ...saudiVatGateProblems(merged, merged.market_id),
+        ];
         if (problems.length) {
           throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: problems });
         }
