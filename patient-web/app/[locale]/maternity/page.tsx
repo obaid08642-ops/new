@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getOptionalPatientAccessToken } from "@/lib/auth/session";
@@ -15,6 +14,7 @@ import { ConsultPage } from "@/components-next/consult/consult-page";
 import { ConsultState } from "@/components-next/consult/consult-state";
 import { Notice, RowCard } from "@/components-next/consult/consult-parts";
 import { CareHero, RecordRow } from "@/components-next/care/care-kit";
+import { WeekImageViewer } from "@/components-next/care/week-image-viewer";
 import { HealthTabs, RowsCard, SectionHead } from "@/components-next/health/health-kit";
 import { ButtonLink } from "@/components-next/pharmacy/button-link";
 import { ARTICLE_TONE } from "@/components-next/articles/article-kit";
@@ -45,6 +45,7 @@ export default async function MaternityPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("MaternityWeb");
   const rs = await getTranslations("RouteState");
+  const hw = await getTranslations("HealthWeb");
   const token = await getOptionalPatientAccessToken();
   const base = `/${locale}/maternity`;
   if (!token) {
@@ -111,7 +112,7 @@ export default async function MaternityPage({ params, searchParams }: Props) {
         <span />
         <ButtonLink href={`${base}/maternity-setup`} label={t("updateProfile")} size="md" variant="outline" />
       </div>
-      {tab === "pregnancy" ? <PregnancyTab t={t} profile={profile} number={number} date={date} locale={locale} content={content} caret={caret} /> : null}
+      {tab === "pregnancy" ? <PregnancyTab t={t} profile={profile} number={number} date={date} locale={locale} content={content} caret={caret} closeLabel={hw("close")} /> : null}
       {tab === "baby" ? <BabyTab t={t} profile={profile} number={number} date={date} /> : null}
       {tab === "ovulation" ? <OvulationTab t={t} profile={profile} locale={locale} /> : null}
       <RowCard href={`/${locale}/consultations/doctors?specialty=gynecology`} icon="stethoscope" tone="blue" title={t("consultTitle")} sub={t("consultSub")} caret={<Icon name={caret} size={16} tone="secondary" />} />
@@ -127,7 +128,7 @@ export default async function MaternityPage({ params, searchParams }: Props) {
 type Tr = Awaited<ReturnType<typeof getTranslations>>;
 type TabProps = { t: Tr; profile: MaternityView; number: Intl.NumberFormat; date: (value: string | null) => string | null };
 
-function PregnancyTab({ t, profile, number, date, locale, content, caret }: TabProps & { locale: string; content: MaternityContentView | null; caret: "caret-left" | "caret-right" }) {
+function PregnancyTab({ t, profile, number, date, locale, content, caret, closeLabel }: TabProps & { locale: string; content: MaternityContentView | null; caret: "caret-left" | "caret-right"; closeLabel: string }) {
   if (!profile.pregnant) {
     return <ConsultState kind="empty" icon={MATERNITY.icon} tone={MATERNITY.tone} title={t("notPregnantTitle")} body={t("notPregnantBody")} />;
   }
@@ -147,7 +148,7 @@ function PregnancyTab({ t, profile, number, date, locale, content, caret }: TabP
       ) : due ? (
         <CareHero tone={MATERNITY.tone} icon={MATERNITY.icon} label={t("tabPregnancy")} title={t("tabPregnancy")} lines={[t("dueOn", { date: due })]} badge={t("estimate")} />
       ) : null}
-      {profile.week !== null ? <WeekContent t={t} locale={locale} content={content} number={number} caret={caret} /> : null}
+      {profile.week !== null ? <WeekContent t={t} locale={locale} content={content} number={number} caret={caret} closeLabel={closeLabel} /> : null}
       {/* issue 862: kicks and contractions are logged on the website too (POST /maternity/kicks, /maternity/contractions) */}
       <SectionHead id="log-kicks" title={t("kicksTitle")} />
       <QuickLogForm kind="kicks" />
@@ -192,7 +193,7 @@ function PregnancyTab({ t, profile, number, date, locale, content, caret }: TabP
 }
 
 /** The week's entry of the admin catalogue and "Read this week" (GET /maternity/content), each with an honest empty line. */
-function WeekContent({ t, locale, content, number, caret }: { t: Tr; locale: string; content: MaternityContentView | null; number: Intl.NumberFormat; caret: "caret-left" | "caret-right" }) {
+function WeekContent({ t, locale, content, number, caret, closeLabel }: { t: Tr; locale: string; content: MaternityContentView | null; number: Intl.NumberFormat; caret: "caret-left" | "caret-right"; closeLabel: string }) {
   if (content === null) {
     return (
       <>
@@ -207,11 +208,7 @@ function WeekContent({ t, locale, content, number, caret }: { t: Tr; locale: str
       <SectionHead id="this-week" title={t("weekTitle")} />
       {entry ? (
         <section className={care.week} aria-labelledby="this-week">
-          {entry.image ? (
-            <span className={care.weekMedia}>
-              <Image src={entry.image} alt={t("weekImageAlt", { week: number.format(entry.week) })} fill sizes="96px" />
-            </span>
-          ) : null}
+          {entry.image ? <WeekImageViewer src={entry.image} alt={t("weekImageAlt", { week: number.format(entry.week) })} closeLabel={closeLabel} /> : null}
           <div className={care.weekBody}>
             <p className={care.weekSize}>{entry.size}</p>
             <p className={care.weekText}>{entry.development}</p>

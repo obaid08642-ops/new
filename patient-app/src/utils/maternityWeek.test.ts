@@ -1,4 +1,4 @@
-import { cdnImage, parseMaternityContent, pickWeekText } from './maternityWeek';
+import { cdnImage, clampWeekImageZoom, doubleTapWeekImageZoom, parseMaternityContent, pickWeekText, pinchWeekImageZoom, WEEK_IMAGE_MAX_ZOOM, WEEK_IMAGE_MIN_ZOOM } from './maternityWeek';
 
 const answer = {
   week: 12,
@@ -31,5 +31,21 @@ describe('maternity week content (GET /maternity/content)', () => {
     expect(parseMaternityContent({ week: null, read_this_week: [{ slug: 'x', title_ar: 'x' }] }, 'ar')).toEqual({ week: null, entry: null, articles: [] });
     expect(parseMaternityContent('nope', 'en')).toEqual({ week: null, entry: null, articles: [] });
     expect(pickWeekText('ar', ' ', null)).toBeNull();
+  });
+});
+
+describe('week image viewer zoom', () => {
+  it('clamps pinch zoom between the fitted image and the maximum', () => {
+    expect(clampWeekImageZoom(0.5)).toBe(WEEK_IMAGE_MIN_ZOOM);
+    expect(clampWeekImageZoom(99)).toBe(WEEK_IMAGE_MAX_ZOOM);
+    expect(clampWeekImageZoom(Number.NaN)).toBe(WEEK_IMAGE_MIN_ZOOM);
+    expect(pinchWeekImageZoom(1, 100, 200)).toBe(2);
+    expect(pinchWeekImageZoom(3, 100, 200)).toBe(WEEK_IMAGE_MAX_ZOOM);
+    expect(pinchWeekImageZoom(2, 0, 200)).toBe(2);
+  });
+
+  it('double-tap toggles between fitted and close-up', () => {
+    expect(doubleTapWeekImageZoom(1)).toBe(2.5);
+    expect(doubleTapWeekImageZoom(2.5)).toBe(WEEK_IMAGE_MIN_ZOOM);
   });
 });

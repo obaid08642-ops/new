@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Modal, PanResponder, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 
@@ -10,7 +10,7 @@ import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { maternityDateProblem } from '../../utils/maternityDates';
 import { apiFetch } from '../../utils/api';
 import { logError } from '../../utils/logger';
-import { parseMaternityContent } from '../../utils/maternityWeek';
+import { clampWeekImageZoom, doubleTapWeekImageZoom, parseMaternityContent, pinchWeekImageZoom, WEEK_IMAGE_MIN_ZOOM } from '../../utils/maternityWeek';
 import { CareHero, CareScreen, PrimaryAction } from './CareKit';
 import { optimizedImageUri } from '../../utils/optimizedImage';
 
@@ -60,6 +60,83 @@ export function cycleEstimate(profile: Profile | null) {
 
 const openArticle = (slug: string) => router.push({ pathname: '/articles/[slug]', params: { slug } } as unknown as Href);
 
+
+/**
+ * The week image, tappable into a fullscreen viewer with pinch zoom, pan while zoomed and double-tap to toggle
+ * (owner order 2026-12-13: images only, zoom/fullscreen; no 3D, no HTML). The thumbnail stays the 96 dp cover
+ * slot; the viewer requests the large CDN master. Labels reuse the existing week-image and close strings.
+ */
+function WeekImage({ uri, label, closeLabel }: { uri: string; label: string; closeLabel: string }) {
+  const { c } = useScreenUi();
+  const { width, height } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  const [scale, setScaleState] = useState(WEEK_IMAGE_MIN_ZOOM);
+  const [offset, setOffsetState] = useState({ x: 0, y: 0 });
+  const live = useRef({ scale: WEEK_IMAGE_MIN_ZOOM, offset: { x: 0, y: 0 } });
+  const setScale = (next: number) => { live.current.scale = next; setScaleState(next); };
+  const setOffset = (next: { x: number; y: number }) => { live.current.offset = next; setOffsetState(next); };
+  const gesture = useRef({ scale: WEEK_IMAGE_MIN_ZOOM, distance: 0, x: 0, y: 0, lastTap: 0 });
+  const reset = () => { setScale(WEEK_IMAGE_MIN_ZOOM); setOffset({ x: 0, y: 0 }); gesture.current = { scale: WEEK_IMAGE_MIN_ZOOM, distance: 0, x: 0, y: 0, lastTap: 0 }; };
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (event) => {
+        const touches = event.nativeEvent.touches;
+        gesture.current.distance = touches.length === 2 ? Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY) : 0;
+        gesture.current.x = live.current.offset.x;
+        gesture.current.y = live.current.offset.y;
+        gesture.current.scale = live.current.scale;
+      },
+      onPanResponderMove: (event, state) => {
+        const touches = event.nativeEvent.touches;
+        if (touches.length === 2) {
+          const distance = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+          if (!gesture.current.distance) gesture.current.distance = distance;
+          const next = pinchWeekImageZoom(gesture.current.scale, gesture.current.distance, distance);
+          setScale(next);
+          if (next <= WEEK_IMAGE_MIN_ZOOM) setOffset({ x: 0, y: 0 });
+        } else if (live.current.scale > WEEK_IMAGE_MIN_ZOOM) {
+          const limit = (Math.min(width, height) * (live.current.scale - 1)) / 2;
+          setOffset({ x: Math.max(-limit, Math.min(limit, gesture.current.x + state.dx)), y: Math.max(-limit, Math.min(limit, gesture.current.y + state.dy)) });
+        }
+      },
+      onPanResponderRelease: (event, state) => {
+        gesture.current.scale = clampWeekImageZoom(live.current.scale);
+        gesture.current.distance = 0;
+        const now = Date.now();
+        if (event.nativeEvent.touches.length === 0 && Math.abs(state.dx) < 8 && Math.abs(state.dy) < 8) {
+          if (now - gesture.current.lastTap < 300) {
+            const next = doubleTapWeekImageZoom(live.current.scale);
+            setScale(next);
+            gesture.current.scale = next;
+            if (next <= WEEK_IMAGE_MIN_ZOOM) setOffset({ x: 0, y: 0 });
+            gesture.current.lastTap = 0;
+          } else {
+            gesture.current.lastTap = now;
+          }
+        }
+      },
+    }),
+  ).current;
+  const side = Math.min(width, height);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { reset(); setOpen(true); }} testID="maternity-week-image">
+        <Image cachePolicy="memory-disk" source={{ uri: optimizedImageUri(uri, 96) }} accessibilityLabel={label} accessibilityIgnoresInvertColors contentFit="cover" style={{ width: 96, height: 96, borderRadius: 20, backgroundColor: c.bg.sunken }} />
+      </Pressable>
+      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)} testID="maternity-week-viewer">
+        <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: c.bg.inverse, alignItems: 'center', justifyContent: 'center' }} {...responder.panHandlers}>
+          <Image cachePolicy="memory-disk" source={{ uri: optimizedImageUri(uri, side) }} accessibilityLabel={label} accessibilityIgnoresInvertColors contentFit="contain" style={{ width: side, height: side, transform: [{ translateX: offset.x }, { translateY: offset.y }, { scale }] }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={() => setOpen(false)} testID="maternity-week-viewer-close" style={{ position: 'absolute', top: 48, insetInlineEnd: 20, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: c.bg.surface, paddingHorizontal: 16 }}>
+            <Text style={{ color: c.text.primary, fontWeight: '700' }}>{closeLabel}</Text>
+          </Pressable>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
 /** The week's entry of the admin catalogue and "Read this week" (GET /maternity/content), each with an honest empty line. */
 function WeekContent({ week }: { week: number }) {
   const { k, num, lang, theme, t, c, flow } = useScreenUi();
@@ -79,9 +156,7 @@ function WeekContent({ week }: { week: number }) {
         {entry ? (
           <Card theme={theme} testID="maternity-week">
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
-              {entry.image ? (
-                <Image cachePolicy="memory-disk" source={{ uri: optimizedImageUri(entry.image, 96) }} accessibilityLabel={k('care.mat.weekImageAlt', { week: num(entry.week) })} accessibilityIgnoresInvertColors contentFit="cover" style={{ width: 96, height: 96, borderRadius: 20, backgroundColor: c.bg.sunken }} />
-              ) : null}
+              {entry.image ? <WeekImage uri={entry.image} label={k('care.mat.weekImageAlt', { week: num(entry.week) })} closeLabel={k('common.close')} /> : null}
               <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
                 <Text style={{ ...scale(t, 'body', 'bold'), color: c.text.primary, ...flow }}>{entry.size}</Text>
                 <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{entry.development}</Text>
