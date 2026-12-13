@@ -78,6 +78,14 @@ def checks(root):
     yield 30, "CLUSTER_WORKERS defaults to one process", \
         "defaults to 1" in cluster and "MAX_CLUSTER_WORKERS = 8" in cluster, "owner decision"
 
+    # 30: SCHEDULER=off exists before a second worker can double-run cron
+    # (deploy/SCALING.md step 3); boot validation refuses mistyped values.
+    role_src = read(root, "backend/src/common/process-role.ts") or ""
+    scaling = read(root, "deploy/SCALING.md") or ""
+    yield 30, "SCHEDULER=off implemented for extra workers", \
+        "schedulerEnabled" in role_src and "not yet implemented" not in scaling, \
+        "one scheduler-on worker per fleet"
+
     # 27: staging override forces its own env file + APP_ENV, never prod env.
     staging = read(root, "deploy/docker-compose.staging.yml") or ""
     yield 27, "staging forces .env.staging only", \
