@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsDateString, IsDefined, IsEnum, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested, registerDecorator, ValidationOptions } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsDefined, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested, registerDecorator, ValidationOptions } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ProviderType } from '../../common/enums';
 import { parsePriceText } from '../../common/service-offers';
@@ -177,6 +177,16 @@ export class Step2Dto {
   @IsOptional()
   @IsString()
   tax_number?: string;
+
+  /** C5: Saudi VAT-registration declaration (closed vocabulary; approval gate reads it). */
+  @IsOptional()
+  @IsIn(['registered', 'not_registered'])
+  vat_registration_status?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  vat_number?: string;
 
   @IsOptional()
   @IsArray()
