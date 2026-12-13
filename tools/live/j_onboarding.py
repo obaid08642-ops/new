@@ -96,7 +96,7 @@ def register_pharmacy():
         'name_ar': 'صيدلية الاختبار الحي', 'name_en': 'Live Test Pharmacy', 'pharmacist_name': 'د. صيدلي',
         'city': 'الرياض', 'location': loc, 'district': 'العليا', 'address': 'شارع العليا 12', 'pharmacy_type': 'community',
         'cr_number': '1010123456', 'moh_license_number': 'MOH-PHR-12345', 'sfda_license_number': 'SFDA-12345',
-        'tax_number': '300000000000003', 'license_documents': docs2, 'logo': logo, 'languages': ['ar', 'en']})
+        'tax_number': '300000000000003', 'vat_registration_status': 'registered', 'vat_number': '300000000000003', 'license_documents': docs2, 'logo': logo, 'languages': ['ar', 'en']})
     step('step2: identity, location, documents, logo', r.ok, r)
     sig = upload(c, 'signature.png', 'image/png')
     r = c.post('/provider-onboarding/step2', {'iban': 'SA0380000000608010167519', 'bank_account_name': 'صيدلية الاختبار'})
@@ -281,6 +281,11 @@ def register_type(ptype, overrides=None):
         r = c.post(url, body)
         step(f"{url.split('/')[-1]} as sent by {at.split('/')[-1]}", r.ok, f'{r} body_keys={sorted(body)}')
     upload_required_docs(c, ptype)
+    # C5 (2026-12-13): a Saudi provider is not approved before declaring their
+    # VAT-registration status (deemed-supplier rule, saudi-vat-gate.ts). The
+    # journey provider declares not_registered, a complete declaration.
+    r = c.post('/provider-onboarding/step2', {'vat_registration_status': 'not_registered'})
+    step('step2: VAT-registration declaration (C5)', r.ok, r)
     sig = upload(c, 'signature.png', 'image/png')
     t0 = time.time()
     r = c.post('/provider/auth/send-otp', {'email': email, 'purpose': 'email_verification'})
