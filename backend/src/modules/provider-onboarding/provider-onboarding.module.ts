@@ -74,7 +74,16 @@ export class ProviderOnboardingService {
     if (!String(body.full_name || '').trim()) throw new BadRequestException('full_name_required');
     const email = String(body.email || '').trim();
     if (email.length > 254 || !isEmail(email)) throw new BadRequestException('verified_contact_email_required');
+    // A11 (2026-12-13): five core verticals only at launch (doctor, lab,
+    // radiology, pharmacy, nursing incl. its home_care company form).
+    const LAUNCH_OPEN = [ProviderType.DOCTOR, ProviderType.LAB, ProviderType.RADIOLOGY, ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE];
     let user = await this.userModel.findOne({ phone: { $eq: body.phone } });
+    // A closed type with no existing wizard identity is refused BEFORE the
+    // identity is created: the refusal must not leave an orphan guest login
+    // behind or burn the email/phone for a later open-type registration.
+    if (!user && !LAUNCH_OPEN.includes(body.type)) {
+      throw new BadRequestException('provider_type_not_open');
+    }
     if (user) {
       // Resuming a wizard is allowed only with that account's password: this endpoint is public,
       // and without the check anyone knowing a phone number could re-type or reset its provider profile.
@@ -102,12 +111,9 @@ export class ProviderOnboardingService {
       }
     }
     let profile = await this.providerModel.findOne({ user_id: { $eq: user.id } });
-    // A11 (2026-12-13): five core verticals only at launch (doctor, lab,
-    // radiology, pharmacy, nursing incl. its home_care company form).
     // Hospital/clinic stay closed for NEW wizard registrations and for
     // switching an unfinished wizard into them; an existing profile of a
     // closed type may still resume/finish — it is not deleted or re-typed.
-    const LAUNCH_OPEN = [ProviderType.DOCTOR, ProviderType.LAB, ProviderType.RADIOLOGY, ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE];
     if (!LAUNCH_OPEN.includes(body.type) && (!profile || profile.type !== body.type)) {
       throw new BadRequestException('provider_type_not_open');
     }
