@@ -8,6 +8,13 @@ import { ScheduleModule } from '@nestjs/schedule';
  *  - `worker`: runs cron jobs, queue consumers and the search sync, once, in its own container (compose `worker`).
  *  - `all` (default, dev and tests): both, as before.
  * Producers (Queue.add, events) work in every role; only consumers move.
+ *
+ * SCHEDULER=off (deploy/SCALING.md step 3): a second `worker` added for queue
+ * throughput must not become a second cron runner. With the scheduler off the
+ * process still registers queue consumers and background sync, but
+ * ScheduleModule is never imported, so every `@Cron`/`@Interval` is inert.
+ * Exactly one worker in the fleet keeps the scheduler on (the default).
+ * `@ScheduledOnce` leases remain the second line of defence, not the plan.
  */
 export type ProcessRole = 'api' | 'worker' | 'all';
 
@@ -21,9 +28,24 @@ export function runsBackgroundWork(env: NodeJS.ProcessEnv = process.env): boolea
   return processRole(env) !== 'api';
 }
 
-/** The scheduler, only where background work runs: without it `@Cron`/`@Interval` are inert metadata. */
+const SCHEDULER_OFF = new Set(['off', 'false', '0', 'no']);
+const SCHEDULER_ON = new Set(['on', 'true', '1', 'yes']);
+
+/** Accepted SCHEDULER values (empty = on). Anything else is a typo that production refuses to boot with. */
+export function schedulerValueValid(env: NodeJS.ProcessEnv = process.env): boolean {
+  const v = String(env.SCHEDULER || '').trim().toLowerCase();
+  return v === '' || SCHEDULER_OFF.has(v) || SCHEDULER_ON.has(v);
+}
+
+/** True unless SCHEDULER is explicitly off/false/0/no. An unrecognised value keeps the scheduler ON here;
+ *  production boot validation (env.validation) refuses it, so a typo can never silently double-run cron. */
+export function schedulerEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !SCHEDULER_OFF.has(String(env.SCHEDULER || '').trim().toLowerCase());
+}
+
+/** The scheduler, only where background work runs and SCHEDULER is not off: without it `@Cron`/`@Interval` are inert metadata. */
 export function backgroundImports(env: NodeJS.ProcessEnv = process.env): DynamicModule[] {
-  return runsBackgroundWork(env) ? [ScheduleModule.forRoot()] : [];
+  return runsBackgroundWork(env) && schedulerEnabled(env) ? [ScheduleModule.forRoot()] : [];
 }
 
 /** Queue consumers (`@Processor` classes), only where background work runs. */

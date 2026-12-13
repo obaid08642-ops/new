@@ -357,13 +357,29 @@ export class PdplService {
    * the banner always sends an explicit decision per purpose; anything else
    * is rejected rather than guessed.
    */
-  async setConsentChoices(userId: string, choices: { analytics: boolean; marketing: boolean }) {
+  async setConsentChoices(
+    userId: string,
+    choices: { analytics: boolean; marketing: boolean; health_processing?: boolean; cross_border_transfer?: boolean },
+  ) {
     if (typeof choices?.analytics !== 'boolean' || typeof choices?.marketing !== 'boolean') {
       throw new BadRequestException('consent_choice_invalid');
     }
+    // B2: health-processing and cross-border-transfer consents are separate
+    // purposes. When sent they must be explicit booleans; when omitted the
+    // stored choice for that purpose is preserved, never silently reset.
+    for (const k of ['health_processing', 'cross_border_transfer'] as const) {
+      if (choices[k] !== undefined && typeof choices[k] !== 'boolean') {
+        throw new BadRequestException('consent_choice_invalid');
+      }
+    }
     const user: any = await this.userModel.findOne({ id: { $eq: String(userId) } });
     if (!user) throw new BadRequestException('user_not_found');
-    const value = { analytics: choices.analytics, marketing: choices.marketing, updated_at: new Date() };
+    const prev = (user.consent_choices ?? {}) as Record<string, unknown>;
+    const value: Record<string, unknown> = { analytics: choices.analytics, marketing: choices.marketing, updated_at: new Date() };
+    for (const k of ['health_processing', 'cross_border_transfer'] as const) {
+      if (typeof choices[k] === 'boolean') value[k] = choices[k];
+      else if (typeof prev[k] === 'boolean') value[k] = prev[k];
+    }
     await this.userModel.updateOne({ id: { $eq: String(userId) } }, { $set: { consent_choices: value } });
     return { ok: true, choices: value };
   }
