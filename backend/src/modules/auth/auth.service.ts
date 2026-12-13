@@ -39,6 +39,7 @@ import { OtpAbuseGuard } from '../../common/otp-abuse.service';
 import { I18nService, resolveLang } from '../i18n/i18n.service';
 import { logEvent } from '../../common/structured-logger';
 import { DEFAULT_TIMEZONE } from '../../common/market-defaults';
+import { OTP_CHANNEL_ADAPTERS, deliverWhatsAppOtp, type OtpChannelAdapter } from './otp-channel';
 
 /** A device id is an opaque token of 8-128 plain characters; anything else is not a device. */
 export function normaliseGuestDeviceId(raw: unknown): string | null {
@@ -91,6 +92,8 @@ export class AuthService {
     @Optional() private killSwitches?: KillSwitchesService,
     // 16.2: progressive lockout of password sign-in.
     @Optional() private loginLock?: LoginLockService,
+    // A9: registered WhatsApp OTP adapters (empty until a provider is contracted).
+    @Optional() @Inject(OTP_CHANNEL_ADAPTERS) private otpChannels?: OtpChannelAdapter[],
   ) {}
 
   /**
@@ -455,11 +458,13 @@ export class AuthService {
   }
 
   /**
-   * Owner decision 2026-10-25: no SMS anywhere. A one-time code goes by push
-   * (every registered device of the account) AND by email (the identifier
-   * itself, or the account email for a phone identifier). Returns the list of
-   * channels that accepted the message. Never throws — callers answer
-   * `otp_no_channel` when the list is empty.
+   * A one-time code goes by push (every registered device of the account),
+   * by WhatsApp for a phone identifier (A9, 2026-12-13: WhatsApp-first
+   * ownership proof for guest conversion/registration — fail-closed until a
+   * provider is configured AND its adapter registered, see otp-channel.ts),
+   * AND by email (the identifier itself, or the account email for a phone
+   * identifier). Returns the list of channels that accepted the message.
+   * Never throws — callers answer `otp_no_channel` (503) when it is empty.
    */
   private async deliverOtp(user: any, identifier: string, code: string, isEmailIdentifier: boolean): Promise<string[]> {
     const delivered: string[] = [];
@@ -473,6 +478,11 @@ export class AuthService {
       );
       if (r && Number(r.sent) > 0) delivered.push('push');
     } catch { /* push must never break OTP delivery */ }
+    if (!isEmailIdentifier) {
+      // A9: the phone itself proves ownership over WhatsApp when a provider
+      // is live; unconfigured it delivers nothing and the 503 below stands.
+      if (await deliverWhatsAppOtp(this.otpChannels, identifier, code)) delivered.push('whatsapp');
+    }
     const emailTarget = isEmailIdentifier ? identifier : user?.email;
     if (emailTarget) {
       try {

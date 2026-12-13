@@ -39,4 +39,14 @@ export class ConsentChoicesDto {
 
   @IsBoolean()
   marketing!: boolean;
+
+  // B2: separate sensitive-data purposes, each optional on the banner call
+  // so updating analytics/marketing never rewrites a health/transfer choice.
+  @IsOptional()
+  @IsBoolean()
+  health_processing?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cross_border_transfer?: boolean;
 }
