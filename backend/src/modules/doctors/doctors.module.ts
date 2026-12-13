@@ -277,12 +277,19 @@ export class DoctorsController {
   @Get('appointments/mine') mine(@CurrentUser() user: any) { return this.svc.myAppointments(user); }
   @Get('appointments/inbox') inbox(@Query('status') s: string | undefined, @CurrentUser() user: any) { return this.svc.doctorInbox(user, s); }
   @Get('appointments/:id') ap(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.appointmentDetail(user, id); }
+  // B14: own-appointment writes (assertAppointmentAccess in the service); declared so WriteGuard lets them run.
+  @SelfService()
   @Patch('appointments/:id/state') tr(@Param('id') id: string, @Body() body: TrDto, @CurrentUser() user: any) { return this.svc.transition(user, id, body.state); }
 
   @Get('appointments/:id/messages') msgs(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.listMessages(user, id); }
+  @SelfService()
   @Post('appointments/:id/messages') postMsg(@Param('id') id: string, @Body() body: PostMsgDto, @CurrentUser() user: any) { return this.svc.postMessage(user, id, body.text); }
+  // Consultation note is doctor/admin only (service role check); declare it at the route too.
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('appointments/:id/note') note(@Param('id') id: string, @Body() body: ConsultationNoteDto, @CurrentUser() user: any) { return this.svc.upsertNote(user, id, body); }
 
+  // Availability is the doctor's own switch (service rejects non-doctor roles).
+  @Roles(UserRole.DOCTOR)
   @Patch('availability') avail(@Body() body: AvailDto, @CurrentUser() user: any) { return this.svc.setAvailability(user, body); }
 }
 

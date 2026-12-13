@@ -61,6 +61,9 @@ describe("structured-data builders (real data only)", () => {
     expect(bare).not.toHaveProperty("openingHoursSpecification");
     const ph = pharmacy({ name: "P", locale: "en", path: "/pharmacy/p", city: "Dammam", telephone: "  ", openingHours: [] });
     expect(ph).not.toHaveProperty("telephone");
+    expect(ph).not.toHaveProperty("geo");
+    const pinned = pharmacy({ name: "P", locale: "en", path: "/pharmacy/p", city: "Jeddah", geo: { lat: 21.5433, lng: 39.1728 } });
+    expect(pinned.geo).toEqual({ "@type": "GeoCoordinates", latitude: 21.5433, longitude: 39.1728 });
     expect(ph).not.toHaveProperty("openingHoursSpecification");
     expect(openingHoursSpecification(null)).toEqual([]);
   });

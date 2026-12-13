@@ -12,7 +12,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { IsDefined, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { JwtAuthGuard, NoGuestsGuard, CurrentUser, Public } from '../../common/auth.guard';
+import { JwtAuthGuard, NoGuestsGuard, CurrentUser, Public, SelfService } from '../../common/auth.guard';
 
 export const DEFERRED_ENTITY_TYPES = ['medicine', 'doctor', 'facility', 'article'] as const;
 export type DeferredEntityType = (typeof DEFERRED_ENTITY_TYPES)[number];
@@ -164,6 +164,9 @@ export class DeferredLinksController {
   constructor(private readonly svc: DeferredLinksService) {}
 
   /** Mint a deferred link (any signed-in, non-guest user; guests cannot share). */
+  // B14: @SelfService is the WriteGuard declaration for an own-account write; without it the
+  // deny-by-default guard 403'd every mint (role_declaration_missing).
+  @SelfService()
   @Post()
   @UseGuards(JwtAuthGuard, NoGuestsGuard)
   create(@CurrentUser() user: any, @Body() body: CreateDeferredLinkDto) {

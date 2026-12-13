@@ -93,6 +93,8 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
       streetAddress: text(ph.address),
       // the entity's own phone and working hours, when the record carries them
       telephone: text(ph.phone),
+      // the record's own pin only; the builder drops absent/invalid/0,0 coordinates
+      geo: typeof ph.lat === "number" && typeof ph.lng === "number" ? { lat: ph.lat, lng: ph.lng } : null,
       openingHours: Array.isArray(ph.working_hours) ? ph.working_hours : null,
     }),
     breadcrumbList([

@@ -31,6 +31,9 @@ describe("specialties SSR boundary", () => {
     expect(html).not.toContain(">Cardiology<");
     // the doctors list reads the specialty slug (#1708), not the Arabic name
     expect(html).toContain("/en/consultations/doctors?specialty=cardiology");
+    // citable ItemList: the shown specialty, named and linked, in JSON-LD
+    expect(html).toContain('"@type":"ItemList"');
+    expect(html).toContain('"name":"NAME(cardiology)"');
     expect(html).not.toContain("private-patient");
     expect(html).not.toContain("access-token");
   });

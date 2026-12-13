@@ -162,6 +162,7 @@ describe('attribution is wired for every derived layer', () => {
       'egypt-district-candidates',
       'gulf-adm1-skeletons',
       'saudi-osm-districts-extract',
+      'egypt-official-core',
       'egypt-seed-tree',
     ]);
     for (const l of LOCATION_LAYER_PROVENANCE) {
