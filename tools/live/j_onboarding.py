@@ -53,10 +53,19 @@ REQUIRED_DOCS = {
     'nursing': ['national_id', 'medical_license', 'iban_letter'],
 }
 
+# C5 (owner+lawyer decisions 2026-12-13): a Saudi provider is approved/listed
+# only with a declared VAT-registration status (deemed-supplier rule);
+# 'registered' needs the 15-digit VAT number. Every journey provider is a
+# Saudi business, so the declaration rides the same step2 that uploads the
+# required licence documents — approval then fails only for the reason a
+# negative journey intends (e.g. SCFHS), never vat_registration_status_missing.
+VAT_DECLARATION = {'vat_registration_status': 'registered', 'vat_number': '300000000000003'}
+
+
 def upload_required_docs(c, ptype):
     typed = [{'doc_type': t, 'storage_id': upload(c, f'{t}.png')} for t in REQUIRED_DOCS.get(ptype, [])]
     r = c.post('/provider-onboarding/step2', {'license_number': '1010123456', 'license_documents_typed': typed,
-                                              'license_documents': [d['storage_id'] for d in typed]})
+                                              'license_documents': [d['storage_id'] for d in typed], **VAT_DECLARATION})
     step(f'required licence documents uploaded ({ptype})', r.ok, r)
     return typed
 
@@ -96,7 +105,7 @@ def register_pharmacy():
         'name_ar': 'صيدلية الاختبار الحي', 'name_en': 'Live Test Pharmacy', 'pharmacist_name': 'د. صيدلي',
         'city': 'الرياض', 'location': loc, 'district': 'العليا', 'address': 'شارع العليا 12', 'pharmacy_type': 'community',
         'cr_number': '1010123456', 'moh_license_number': 'MOH-PHR-12345', 'sfda_license_number': 'SFDA-12345',
-        'tax_number': '300000000000003', 'vat_registration_status': 'registered', 'vat_number': '300000000000003', 'license_documents': docs2, 'logo': logo, 'languages': ['ar', 'en']})
+        'tax_number': '300000000000003', 'license_documents': docs2, 'logo': logo, 'languages': ['ar', 'en']})
     step('step2: identity, location, documents, logo', r.ok, r)
     sig = upload(c, 'signature.png', 'image/png')
     r = c.post('/provider-onboarding/step2', {'iban': 'SA0380000000608010167519', 'bank_account_name': 'صيدلية الاختبار'})
@@ -206,6 +215,10 @@ def _value(key, kind):
             return None
         if 'iban' in k:
             return 'SA0380000000608010167519'
+        if k == 'vat_registration_status':
+            return 'registered'  # C5 closed vocabulary; anything else is refused at step2
+        if k in ('vat_number', 'tax_number'):
+            return '300000000000003'  # a 15-digit Saudi VAT number (format the C5 gate checks)
         if k in ('specialty',):
             return 'cardiology'
         if k == 'academic_degree':
@@ -262,8 +275,37 @@ def screen_payloads(ptype):
     return out
 
 
+def existing_hospital():
+    """A hospital account as it existed before A11 closed hospital/clinic to
+    NEW registrations (owner+lawyer decisions 2026-12-13: only doctor, lab,
+    radiology, pharmacy, nursing/home_care open at launch; existing
+    closed-type accounts are untouched). Asserts the closure first — a new
+    hospital start is refused 400 provider_type_not_open — then seeds the
+    pre-A11 approved account (seed_existing_hospital.js; no admin endpoint
+    creates a facility account) for the facility surfaces. The caller signs
+    in with provider_after_approval; there is no admin_review, it was
+    approved before A11."""
+    journey('onboarding: hospital registration is closed at launch (A11), existing hospital still works')
+    email = f'{uniq("hospital")}@nabd.test'
+    pw = 'Prov-' + uniq('')[-6:] + 'x!'
+    # Throwaway identity for the refusal probe: the seeded account below is a
+    # different (pre-A11) identity, never the refused registration.
+    r = provider_client().post('/provider-onboarding/start',
+                               {'phone': phone(), 'password': pw, 'full_name': 'مسؤول hospital',
+                                'email': f'{uniq("hospital-closed")}@nabd.test', 'type': 'hospital'})
+    step('new hospital registration refused (provider_type_not_open)', r.status == 400 and 'provider_type_not_open' in str(r.body), r)
+    import os as _os2, subprocess as _sp2
+    here = _os2.path.dirname(_os2.path.abspath(__file__))
+    env = {**_os2.environ, 'LIVE_HOSPITAL_EMAIL': email, 'LIVE_HOSPITAL_PASSWORD': pw, 'LIVE_HOSPITAL_PHONE': phone()}
+    out = _sp2.run(['node', _os2.path.join(here, 'seed_existing_hospital.js')], capture_output=True, text=True, timeout=120, env=env)
+    step('existing (pre-A11) approved hospital seeded', out.returncode == 0, out.stderr[-400:] or out.stdout[-200:])
+    return {'email': email, 'password': pw, 'token': None, 'type': 'hospital'}
+
+
 def register_type(ptype, overrides=None):
     """overrides: {field: value} for choices the screen fills from live data (e.g. test_categories = catalog ids)."""
+    if ptype == 'hospital':
+        raise ValueError('hospital registration is closed at launch (A11) — use existing_hospital()')
     journey(f'onboarding: {ptype} registers in the provider app')
     email = f'{uniq(ptype)}@nabd.test'
     pw = 'Prov-' + uniq('')[-6:] + 'x!'
@@ -281,11 +323,6 @@ def register_type(ptype, overrides=None):
         r = c.post(url, body)
         step(f"{url.split('/')[-1]} as sent by {at.split('/')[-1]}", r.ok, f'{r} body_keys={sorted(body)}')
     upload_required_docs(c, ptype)
-    # C5 (2026-12-13): a Saudi provider is not approved before declaring their
-    # VAT-registration status (deemed-supplier rule, saudi-vat-gate.ts). The
-    # journey provider declares not_registered, a complete declaration.
-    r = c.post('/provider-onboarding/step2', {'vat_registration_status': 'not_registered'})
-    step('step2: VAT-registration declaration (C5)', r.ok, r)
     sig = upload(c, 'signature.png', 'image/png')
     t0 = time.time()
     r = c.post('/provider/auth/send-otp', {'email': email, 'purpose': 'email_verification'})
@@ -307,10 +344,15 @@ def onboard_all(admin):
     provider_after_approval(p)
     provs['pharmacy'] = p
     for ptype in SCREENS:
+        if ptype == 'hospital':
+            continue  # A11: closed to new registrations; the existing account below stands in
         p = register_type(ptype)
         admin_review(admin, p)
         provider_after_approval(p)
         provs[ptype] = p
+    p = existing_hospital()
+    provider_after_approval(p)
+    provs['hospital'] = p
     return provs
 
 

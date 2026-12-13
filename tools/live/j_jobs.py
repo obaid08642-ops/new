@@ -53,8 +53,7 @@ def run():
     step('second application from the same device refused', r.status == 400, r)
 
     journey('jobs: a facility posts and reviews applicants')
-    hosp = j_onboarding.register_type('hospital')
-    j_onboarding.admin_review(admin, hosp)
+    hosp = j_onboarding.existing_hospital()  # A11: closed to new registrations
     tok = j_onboarding.provider_after_approval(hosp)
     hc = Client(tok)
     r = hc.post('/recruitment/jobs', {'title': f'ممرض {tag}', 'description': 'مناوبات', 'scfhs_role': 'nurse', 'post_type': 'offer',

@@ -148,8 +148,7 @@ if __name__ == '__main__':
     d = j_onboarding.register_type('doctor', {'specialty': spec, 'academic_degree': 'consultant', 'consultation_modes': ['clinic', 'video', 'home']})
     j_onboarding.admin_review(admin, d)
     j_onboarding.provider_after_approval(d)
-    h = j_onboarding.register_type('hospital')
-    j_onboarding.admin_review(admin, h)
+    h = j_onboarding.existing_hospital()  # A11: closed to new registrations
     j_onboarding.provider_after_approval(h)
     admin_publishes_nursing(admin)
     catalog = Client(None, 'anon').get('/nursing/catalog')
