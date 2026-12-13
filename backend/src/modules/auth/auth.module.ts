@@ -32,6 +32,7 @@ import { GuestLifecycleService } from './guest-lifecycle.service';
 import { AccountLinkingService } from './account-linking.service';
 import { CheckoutContactService } from './checkout-contact.service';
 import { GuestCapabilityGuard, GuestPermissionMatrixService } from './permission-matrix.service';
+import { OTP_CHANNEL_ADAPTERS } from './otp-channel';
 import { GuestChatListInterceptor, GuestPolicyGuard } from './guest-policy';
 
 @Global()
@@ -62,7 +63,7 @@ import { GuestChatListInterceptor, GuestPolicyGuard } from './guest-policy';
     ]),
   ],
   controllers: [AuthController, PasskeyController, AdminDevicesController, AdminRecoveryController, StepUpController],
-  providers: [AuthService, PasskeyService, DeviceTrustService, AdminDeviceService, AdminDeviceApprovalService, AdminSessionService, AdminRecoveryService, StepUpService, StepUpGuard, JwtAuthGuard, GuestService, GuestLifecycleService, AccountLinkingService, CheckoutContactService, GuestPermissionMatrixService, GuestCapabilityGuard, GuestPolicyGuard, GuestChatListInterceptor, { provide: 'PatientProfileRepository', useClass: PatientProfileRepository }, { provide: 'UserRepository', useClass: UserRepository }],
+  providers: [AuthService, PasskeyService, DeviceTrustService, AdminDeviceService, AdminDeviceApprovalService, AdminSessionService, AdminRecoveryService, StepUpService, StepUpGuard, JwtAuthGuard, GuestService, GuestLifecycleService, AccountLinkingService, CheckoutContactService, GuestPermissionMatrixService, GuestCapabilityGuard, GuestPolicyGuard, GuestChatListInterceptor, { provide: OTP_CHANNEL_ADAPTERS, useValue: [] }, { provide: 'PatientProfileRepository', useClass: PatientProfileRepository }, { provide: 'UserRepository', useClass: UserRepository }],
   exports: [AuthService, JwtModule, JwtAuthGuard, MongooseModule, DeviceTrustService, AdminSessionService, GuestService, GuestLifecycleService, AccountLinkingService, CheckoutContactService, GuestPermissionMatrixService, GuestCapabilityGuard, GuestPolicyGuard, GuestChatListInterceptor],
 })
 export class AuthModule {}

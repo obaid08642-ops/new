@@ -4,7 +4,7 @@ import * as bcrypt from '../../../common/password-hash';
 import { isEmail } from 'class-validator';
 import { JwtService } from '@nestjs/jwt';
 import { ProviderAccount, ProviderProfile, ProviderAuditLog } from '../schemas';
-import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS , normalizeProviderType } from '../provider.enums';
+import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS , normalizeProviderType, isLaunchOpenProviderType } from '../provider.enums';
 import { ProviderOtpService } from './provider-otp.service';
 import { OtpPurpose } from '../schemas';
 import { ProviderAccountRepository } from "./repositories/provideraccount.repository";
@@ -52,6 +52,8 @@ export class ProviderAuthService {
     await this.validatePassword(input.password);
     if (input.password !== input.confirm_password) throw new BadRequestException('passwords do not match');
     if (!Object.values(ProviderType).includes(input.provider_type)) throw new BadRequestException('invalid provider_type');
+    // A11: five core verticals only at launch; closed types cannot register.
+    if (!isLaunchOpenProviderType(input.provider_type)) throw new BadRequestException('provider_type_not_open');
     const email = input.email.toLowerCase().trim();
     const exists = await this.accounts.findOne({ email });
     if (exists) throw new ConflictException('email already registered');

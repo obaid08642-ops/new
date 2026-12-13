@@ -45,6 +45,10 @@ export class ProviderProfile {
   @Prop() moh_license_number?: string; // Ministry of Health license
   @Prop() sfda_license_number?: string; // SFDA license (Pharmacies)
   @Prop() tax_number?: string; // VAT / Tax Number
+  // C5 (2026-12-13): declared Saudi VAT-registration status, required before
+  // a Saudi provider is approved/listed (marketplace deemed-supplier rule).
+  @Prop({ type: String, enum: ['registered', 'not_registered'] }) vat_registration_status?: string;
+  @Prop() vat_number?: string;
   @Prop() license_expiry_date?: Date;
   @Prop({ type: String, enum: ['pending_documents', 'pending_verification', 'verified', 'rejected', 'suspended', 'expired'], default: 'pending_documents' })
   license_status: string;

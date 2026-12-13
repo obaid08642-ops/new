@@ -6,6 +6,7 @@ import { Model } from 'mongoose';
 import { ProviderAccount, ProviderProfile, ProviderDocument, ProviderBankAccount, ProviderAuditLog, DocumentReviewStatus, BankReviewStatus } from '../schemas';
 import { ProviderAccountStatus, PROVIDER_STATUS_TRANSITIONS, REQUIRED_DOCS_BY_PROVIDER_TYPE, normalizeProviderType, ProviderType } from '../provider.enums';
 import { licenceReviewProblems } from '../../../common/licence-review';
+import { saudiVatGateProblems } from '../../../common/saudi-vat-gate';
 import { UserRole } from '../../../common/enums';
 import { isLicenceLapsed, licenceDaysLeft } from '../../../common/provider-licence';
 import { ManualLicenseCheck, requiresScfhs } from '../../../common/scfhs-license';
@@ -164,9 +165,13 @@ export class ProviderAdminService {
       requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
       expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
     });
+    // C5: a Saudi provider is not approved/listed before declaring their
+    // VAT-registration status (deemed-supplier rule); Egypt is unaffected.
+    const vatProblems = saudiVatGateProblems(profile, profile?.market_id ?? account?.market_id);
+    const all = [...problems, ...vatProblems];
     return {
-      complete: problems.length === 0,
-      problems,
+      complete: all.length === 0,
+      problems: all,
       required_documents: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
     };
   }

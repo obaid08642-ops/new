@@ -19,6 +19,14 @@ describe('production env validation (H-15)', () => {
     expect(() => validateEnvironment({ ...prod, ADMIN_PASSKEY_EMAIL: 'owner@example.test' })).not.toThrow();
   });
 
+  it('refuses mistyped PROCESS_ROLE / SCHEDULER in production (a typo would double-run cron on a second worker)', () => {
+    const full = { ...prod, ADMIN_PASSKEY_EMAIL: 'owner@example.test' };
+    expect(() => validateEnvironment({ ...full, PROCESS_ROLE: 'wroker' })).toThrow(/PROCESS_ROLE/);
+    expect(() => validateEnvironment({ ...full, SCHEDULER: 'of' })).toThrow(/SCHEDULER/);
+    expect(() => validateEnvironment({ ...full, PROCESS_ROLE: 'worker', SCHEDULER: 'off' })).not.toThrow();
+    expect(() => validateEnvironment({ ...full, PROCESS_ROLE: 'api' })).not.toThrow();
+  });
+
   it('does not require it outside production', () => {
     expect(() => validateEnvironment({ NODE_ENV: 'development' })).not.toThrow();
   });

@@ -62,7 +62,7 @@ describe('AgentToolsService (AC-3)', () => {
     const { svc, service } = mocks();
     const out: any = await service.dispatch(
       'create_pharmacy_request',
-      { idempotency_key: 'k-rx', items: [{ medicine_id: 'med-otc', qty: 1 }, { medicine_id: 'med-rx', qty: 1 }] },
+      { idempotency_key: 'k-rx', patient_explicit_approval: true, items: [{ medicine_id: 'med-otc', qty: 1 }, { medicine_id: 'med-rx', qty: 1 }] },
       PRINCIPAL as any, 1,
     );
     expect(out.error.data.error_code).toBe('RX_VERIFICATION_REQUIRED');
@@ -73,7 +73,7 @@ describe('AgentToolsService (AC-3)', () => {
 
   it('creates + submits an OTC-only request and replays the same key without a second order', async () => {
     const { svc, service } = mocks();
-    const args = { idempotency_key: 'k-otc', items: [{ medicine_id: 'med-otc', qty: 2 }], address_id: 'a1' };
+    const args = { idempotency_key: 'k-otc', patient_explicit_approval: true, items: [{ medicine_id: 'med-otc', qty: 2 }], address_id: 'a1' };
     const first: any = await service.dispatch('create_pharmacy_request', args, PRINCIPAL as any, 1);
     const second: any = await service.dispatch('create_pharmacy_request', args, PRINCIPAL as any, 2);
     expect(first.result.structuredContent.order_id).toBe('ord-1');
@@ -88,7 +88,7 @@ describe('AgentToolsService (AC-3)', () => {
     const nokey: any = await service.dispatch('create_pharmacy_request', { items: [{ medicine_id: 'med-otc', qty: 1 }] }, PRINCIPAL as any, 1);
     expect(nokey.error.data.error_code).toBe('IDEMPOTENCY_KEY_REQUIRED');
     const unknown: any = await service.dispatch(
-      'create_pharmacy_request', { idempotency_key: 'k-x', items: [{ medicine_id: 'nope', qty: 1 }] }, PRINCIPAL as any, 2,
+      'create_pharmacy_request', { idempotency_key: 'k-x', patient_explicit_approval: true, items: [{ medicine_id: 'nope', qty: 1 }] }, PRINCIPAL as any, 2,
     );
     expect(unknown.error.data.error_code).toBe('MEDICINE_NOT_FOUND');
     expect(svc.pharmacyOrders.create).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe('AgentToolsService (AC-3)', () => {
 
   it('cancel_hold refuses a hold another client created without touching the booking service', async () => {
     const { svc, service } = mocks();
-    const out: any = await service.dispatch('cancel_hold', { idempotency_key: 'k-c', booking_id: 'b1' }, PRINCIPAL as any, 1);
+    const out: any = await service.dispatch('cancel_hold', { idempotency_key: 'k-c', patient_explicit_approval: true, booking_id: 'b1' }, PRINCIPAL as any, 1);
     expect(out.error.data.error_code).toBe('CANCEL_NOT_ALLOWED');
     expect(svc.appts.cancel).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe('AgentToolsService (AC-3)', () => {
     const { svc, service } = mocks();
     const out: any = await service.dispatch(
       'hold_radiology',
-      { idempotency_key: 'k-r', service_id: 'xr-chest', provider_account_id: 'ctr-1', scheduled_at: '2099-01-01T07:00:00.000Z' },
+      { idempotency_key: 'k-r', patient_explicit_approval: true, service_id: 'xr-chest', provider_account_id: 'ctr-1', scheduled_at: '2099-01-01T07:00:00.000Z' },
       PRINCIPAL as any, 1,
     );
     expect(svc.radiology.book).toHaveBeenCalledWith(
@@ -129,14 +129,14 @@ describe('AgentToolsService (AC-3)', () => {
     );
     expect(out.result.structuredContent.checkout_url).toBe('https://nabd.plus/ar/diagnostics/bookings/radiology/rad-1');
     expect(out.result.structuredContent.payment_url).toBe(out.result.structuredContent.checkout_url);
-    const missing: any = await service.dispatch('hold_radiology', { idempotency_key: 'k-r2', service_id: 'xr' }, PRINCIPAL as any, 2);
+    const missing: any = await service.dispatch('hold_radiology', { idempotency_key: 'k-r2', patient_explicit_approval: true, service_id: 'xr' }, PRINCIPAL as any, 2);
     expect(missing.error.data.error_code).toBe('INVALID_PARAMS');
   });
 
   it('an OTC cart request returns a checkout_url the patient opens to pick an offer and pay', async () => {
     const { service } = mocks();
     const out: any = await service.dispatch(
-      'create_pharmacy_request', { idempotency_key: 'k-cart', items: [{ medicine_id: 'med-otc', qty: 3 }] }, PRINCIPAL as any, 1,
+      'create_pharmacy_request', { idempotency_key: 'k-cart', patient_explicit_approval: true, items: [{ medicine_id: 'med-otc', qty: 3 }] }, PRINCIPAL as any, 1,
     );
     expect(out.result.structuredContent.checkout_url).toContain('/ar/pharmacy/broadcast-status?orderId=ord-1');
   });
@@ -146,7 +146,7 @@ describe('AgentToolsService (AC-3)', () => {
     const marker = 'PII-MARKER-0555000111';
     // Success path: the result payload is what audit() receives.
     await service.dispatch(
-      'create_pharmacy_request', { idempotency_key: 'k-audit', items: [{ medicine_id: 'med-otc', qty: 1 }] },
+      'create_pharmacy_request', { idempotency_key: 'k-audit', patient_explicit_approval: true, items: [{ medicine_id: 'med-otc', qty: 1 }] },
       PRINCIPAL as any, 1,
     );
     // Failure path: the raw arguments are what audit() receives.
@@ -161,5 +161,22 @@ describe('AgentToolsService (AC-3)', () => {
     }
     expect(auditDocs[0].ok).toBe(true);
     expect(auditDocs[1].ok).toBe(false);
+  });
+
+  it('A10: a write without explicit patient approval creates nothing', async () => {
+    const { svc, service } = mocks();
+    const out: any = await service.dispatch(
+      'hold_lab', { idempotency_key: 'k-no-approval', service_id: 'cbc', scheduled_at: '2099-01-01T07:00:00.000Z' },
+      PRINCIPAL as any, 1,
+    );
+    expect(out.error.data.error_code).toBe('PATIENT_APPROVAL_REQUIRED');
+    expect(svc.labs.book).not.toHaveBeenCalled();
+    const refused: any = await service.dispatch(
+      'create_pharmacy_request',
+      { idempotency_key: 'k-approval-false', patient_explicit_approval: false, items: [{ medicine_id: 'med-otc', qty: 1 }] },
+      PRINCIPAL as any, 2,
+    );
+    expect(refused.error.data.error_code).toBe('PATIENT_APPROVAL_REQUIRED');
+    expect(svc.pharmacyOrders.create).not.toHaveBeenCalled();
   });
 });
