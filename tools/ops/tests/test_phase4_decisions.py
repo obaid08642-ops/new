@@ -13,7 +13,7 @@ GOOD = {
     "backend/src/modules/markets/eg-market.seed.ts": "status: 'draft',\n",
     "backend/src/modules/ratings/ratings.module.ts": "await this.killSwitches?.assertOn('reviews_enabled');\n",
     "backend/src/modules/auth/auth.controller.ts": "@Post('convert-guest')\n",
-    "backend/src/modules/auth/auth.service.ts": "// no SMS anywhere\n",
+    "backend/src/modules/auth/otp-channel.ts": "// otp_no_channel; empty until a provider is contracted\n",
     "backend/src/modules/ai-commerce/ai-commerce.controller.ts":
         "throw new GoneException('ai_checkout_session_not_available_use_mcp_ordering_tools');\n",
     "provider-app/app.json": '{ "expo": { "name": "Nabd Doctor" } }\n',
@@ -55,6 +55,10 @@ class Phase4DecisionsTest(unittest.TestCase):
     def test_ratings_ungated_bites(self):
         root = make_tree({"backend/src/modules/ratings/ratings.module.ts": "// always on\n"})
         self.assertIn(45, [i for i, _ in failures(root)])
+
+    def test_whatsapp_channel_not_fail_closed_bites(self):
+        root = make_tree({"backend/src/modules/auth/otp-channel.ts": "// always sends\n"})
+        self.assertIn(46, [i for i, _ in failures(root)])
 
     def test_fake_payment_link_bites(self):
         root = make_tree({"backend/src/modules/ai-commerce/ai-commerce.controller.ts":

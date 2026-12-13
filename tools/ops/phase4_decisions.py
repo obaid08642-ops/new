@@ -8,7 +8,7 @@ repo still matches the state each decision assumes, so the owner decides
 on facts and nothing has silently shipped ahead of the decision:
 insurer pages are not public/indexable (44, section H-1), Egypt is still
 draft and doctor ratings sit behind a kill switch (45), guest conversion
-exists but no SMS channel is wired (46), the AI checkout-session route
+exists and the approved WhatsApp channel is fail-closed without a provider (46), the AI checkout-session route
 answers an honest 410 instead of a dead payment link (47), the provider
 app carries the decided Nabd Doctor name (48). A green run does NOT make
 any decision: gated != decided, merged != live.
@@ -54,10 +54,10 @@ def checks(root):
     yield 46, "convert-guest endpoint present", \
         "@Post('convert-guest')" in src, \
         "channel choice (SMS/WhatsApp/email proof/drop) is owner"
-    src = read(root, "backend/src/modules/auth/auth.service.ts") or ""
-    yield 46, "no-SMS owner decision still recorded in auth", \
-        "no SMS anywhere" in src, \
-        "a new channel needs a new explicit owner decision"
+    src = read(root, "backend/src/modules/auth/otp-channel.ts") or ""
+    yield 46, "approved WhatsApp OTP channel fail-closed without provider", \
+        "otp_no_channel" in src and "empty until a provider is contracted" in src, \
+        "provider account/adapter is the external remainder"
     # 47: AI-agent payment link must not dead-end or fake a checkout:
     # the route answers 410 and stores nothing until the owner approves
     # a redeem surface (bookings first, token link).
@@ -75,7 +75,7 @@ def checks(root):
     for item, name in (
         (44, "H-1 public insurer pages decision (with item 35 licences)"),
         (45, "H-2 EG origin + H-4 ratings activation + description-word source"),
-        (46, "guest-conversion verification channel decision"),
+        (46, "WhatsApp OTP provider account/adapter (channel approved 2026-12-13)"),
         (47, "AI token payment-link approval (layers 2-3 break current rules)"),
         (49, "pregnancy style pick + SA->EG default flip timing + mobile tester tool"),
     ):
