@@ -1,6 +1,6 @@
-import { startOnboardingAccount, firstMissingDoc, insurancePlansOf, useStepSaver, documentsStepError } from '../registration/kit';
-import type { StepProps, Uploader, RequiredDoc } from '../registration/kit';
-import { DocCard, LicenseExpiryField, NoticeSection, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, firstMissingDoc, insurancePlansOf, useStepSaver, documentsStepError, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, Uploader, RequiredDoc, VatStatusChoice } from '../registration/kit';
+import { DocCard, LicenseExpiryField, NoticeSection, VatDeclarationField, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
@@ -34,6 +34,7 @@ interface DiagnosticsRegData {
   password: string; confirmPass: string;
   // Step 2
   crNumber: string; mohLicense: string; licenseExpiry: string; iban: string; accountHolderName: string;
+  /** C5 Saudi VAT declaration; taxNumber is the 15-digit VAT number when registered. */ vatStatus: VatStatusChoice;
   taxNumber: string;
   languages: string[];
   crUri: string; mohUri: string; logoUri: string;
@@ -76,7 +77,7 @@ const INIT: DiagnosticsRegData = {
   managerName: '', managerPhone: '', managerEmail: '',
   techOfficerName: '', techOfficerScfhs: '',
   password: '', confirmPass: '',
-  crNumber: '', mohLicense: '', licenseExpiry: '', iban: '', accountHolderName: '', taxNumber: '', languages: [],
+  crNumber: '', mohLicense: '', licenseExpiry: '', iban: '', accountHolderName: '', vatStatus: '', taxNumber: '', languages: [],
   crUri: '', mohUri: '', logoUri: '',
   city: '', location: { lat: 0, lng: 0 }, district: '', address: '',
   hasHomeSvc: false, homeRadius: 0, homeCollectorCount: '', homeCollectionFee: '', targetGenders: 'both', homeCollectorGender: 'both',
@@ -175,7 +176,8 @@ async function sendDiagnostics(data: DiagnosticsRegData, uploads: Uploader): Pro
     cr_number: data.crNumber,
     moh_license_number: data.mohLicense,
     license_expiry_date: data.licenseExpiry,
-    tax_number: data.taxNumber,
+    tax_number: data.vatStatus === 'registered' ? data.taxNumber : '',
+    ...vatStep2Fields(data.vatStatus, data.taxNumber),
     license_documents: docs,
     license_documents_typed: docsTyped,
     logo,
@@ -464,6 +466,9 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
     if (!data.mohLicense.trim()) e.moh = tt('labreg.b4bde92d');
     const expiryErr = licenseExpiryError(data.licenseExpiry, AR, tt); if (expiryErr) e.expiry = expiryErr;
     if (!Validate.iban(data.iban)) e.iban = tt('labreg.53935c75');
+    const vatErr = vatDeclarationError(data.vatStatus, data.taxNumber);
+    if (vatErr === 'status') e.vatStatus = tt('wizard.vatStatusRequired');
+    if (vatErr === 'number') e.vatNumber = tt('wizard.vatNumberInvalid');
     
     // Custom validation for Lab/Radiology separation
     const isLab = data.centerType === 'lab' || data.centerType === 'both';
@@ -497,6 +502,7 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
 
       await ProviderApi.step2({
         license_number: data.crNumber,
+        ...vatStep2Fields(data.vatStatus, data.taxNumber),
         license_documents: [crUrl, mohUrl],
         // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
         license_documents_typed: [
@@ -584,9 +590,9 @@ function LStep2({ data, update, submitRef, uploads }: StepProps<DiagnosticsRegDa
         required error={errs.iban} maxLen={24}
         hint={tt('labreg.f8a55b7b')} />
 
-      <NInput testID="reg-field-tax-number" label={tt('labreg.3c637c3b')}
-        placeholder={tt('phx.5dad8b41')} value={data.taxNumber}
-        onChange={v => update({ taxNumber: v })} maxLen={15} />
+      <VatDeclarationField status={data.vatStatus} number={data.taxNumber}
+        onStatus={v => update({ vatStatus: v })} onNumber={v => update({ taxNumber: v })}
+        statusError={errs.vatStatus} numberError={errs.vatNumber} />
 
       {/* Document upload */}
       <Text style={[st.sectionTitle, { color: theme.text, textAlign: AR ? 'right' : 'left' }]}>
