@@ -15,6 +15,7 @@ import { publicDoctorProfile } from "./public-doctor-profile";
 import { ProviderProfileRepository } from "./repositories/providerprofile.repository";
 import { UserRepository } from "./repositories/user.repository";
 import { FacilityRepository } from "./repositories/facility.repository";
+import { currentMarketContext } from '../markets/market-context';
 
 const MAX_PUBLIC_SEARCH_LENGTH = 80;
 /**
@@ -34,6 +35,28 @@ const PUBLIC_FACILITY_FILTER = {
   public_eligibility: true,
   medical_review_status: 'approved',
 };
+
+/**
+ * Market isolation for public discovery (same rule instant-consultation's
+ * inMarket already applies): a doctor/facility serves only its own market.
+ * Legacy unstamped rows belong to the launch market (SA) only, so an Egypt
+ * surface never lists an unstamped/Saudi provider and a Saudi surface keeps
+ * seeing correct-market legacy rows (a scoped read must not hide them).
+ * No request context (jobs, scripts, bare-constructed specs) keeps today's
+ * global behaviour exactly, as the bookings/pharmacy scope families do.
+ * The clause rides in `$and` so it intersects — never replaces — the
+ * caller's own `$or`/`$and` (search text, insurance contracts).
+ */
+function applyDiscoveryMarketScope<T extends Record<string, any>>(filter: T): T {
+  const marketId = currentMarketContext()?.market_id;
+  if (!marketId) return filter;
+  const clause = marketId === 'SA'
+    ? { $or: [{ market_id: 'SA' }, { market_id: { $exists: false } }, { market_id: null }] }
+    : { market_id: marketId };
+  const and: unknown[] = Array.isArray((filter as any).$and) ? (filter as any).$and : [];
+  (filter as any).$and = [...and, clause];
+  return filter;
+}
 
 function publicSearchRegex(value?: string): RegExp | null {
   const normalized = value?.trim().slice(0, MAX_PUBLIC_SEARCH_LENGTH);
@@ -59,7 +82,7 @@ export class CareService {
   /** ===== Specialties — merge master registry with live counts ===== */
   async specialties() {
     const live: any[] = await this.providerModel.aggregate([
-      { $match: { type: ProviderType.DOCTOR, ...publicProviderFilter() } },
+      { $match: applyDiscoveryMarketScope({ type: ProviderType.DOCTOR, ...publicProviderFilter() }) },
       { $group: { _id: '$specialty', count: { $sum: 1 } } },
     ]);
     const liveMap = new Map<string, number>(live.map((x) => [x._id, x.count]));
@@ -160,6 +183,10 @@ export class CareService {
         { name_ar: searchRegex }, { name_en: searchRegex }, { specialty: searchRegex }, { hospital: searchRegex },
       ];
     }
+    // Market scope last: the insurance branch above assigns q.$and outright,
+    // so scoping earlier would be clobbered. Every subpath below (available /
+    // nearest / availability / plain) inherits this one scoped filter.
+    applyDiscoveryMarketScope(q);
     // Q-13 "Available now": built on the existing SlotService engine (schedules,
     // approved leave, bookings) plus the 5-minute buffer and active slot holds.
     // No second slot engine: candidate slots come from slotsForDate.
@@ -523,12 +550,12 @@ export class CareService {
 
   /** ===== Doctor detail (with facility join) ===== */
   async doctorById(id: string) {
-    const doc = await this.providerModel.findOne({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() }, { _id: 0, __v: 0 });
+    const doc = await this.providerModel.findOne(applyDiscoveryMarketScope({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() }), { _id: 0, __v: 0 });
     if (!doc) throw new NotFoundException('doctor_not_found');
     const obj: any = this.toPublicDoctor(doc, await this.slots.nextAvailable(doc));
     await this.attachFacilityNames([obj]);
     if (obj.facility_id) {
-      const facility = await this.facilityModel.findOne({ id: obj.facility_id, ...PUBLIC_FACILITY_FILTER }, { _id: 0, __v: 0 });
+      const facility = await this.facilityModel.findOne(applyDiscoveryMarketScope({ id: obj.facility_id, ...PUBLIC_FACILITY_FILTER }), { _id: 0, __v: 0 });
       obj.facility = facility ? this.toPublicFacility(facility) : null;
     }
     
@@ -581,7 +608,7 @@ export class CareService {
     // addresses; the raw clinic_images (private file ids) are not part of the public model
 
     // Similar doctors — real fields only, no fabricated rating/price fallbacks
-    const similar = await this.providerModel.find({ type: ProviderType.DOCTOR, ...publicProviderFilter(), specialty: obj.specialty, id: { $ne: obj.id } }, { _id: 0, __v: 0 }).limit(3);
+    const similar = await this.providerModel.find(applyDiscoveryMarketScope({ type: ProviderType.DOCTOR, ...publicProviderFilter(), specialty: obj.specialty, id: { $ne: obj.id } }), { _id: 0, __v: 0 }).limit(3);
     obj.similarDoctors = similar.map(d => {
       const s = d.toObject();
       return this.toPublicDoctor(s);
@@ -593,7 +620,7 @@ export class CareService {
 
   /** ===== Slots ===== */
   async doctorSlots(id: string, date: string, service_type: 'clinic' | 'video' | 'home') {
-    const doc = await this.providerModel.findOne({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() });
+    const doc = await this.providerModel.findOne(applyDiscoveryMarketScope({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() }));
     if (!doc) throw new NotFoundException('doctor_not_found');
     return this.slots.slotsForDate(doc, date, service_type);
   }
@@ -605,14 +632,14 @@ export class CareService {
     const re = publicSearchRegex(q);
     if (!re) return out;
     const docs = await this.providerModel
-      .find({ type: ProviderType.DOCTOR, ...publicProviderFilter(),
-        $or: [{ name_ar: re }, { name_en: re }, { specialty: re }] }, { _id: 0, __v: 0 })
+      .find(applyDiscoveryMarketScope({ type: ProviderType.DOCTOR, ...publicProviderFilter(),
+        $or: [{ name_ar: re }, { name_en: re }, { specialty: re }] }), { _id: 0, __v: 0 })
       .limit(8);
     out.doctors = docs.map((d: any) => this.toPublicDoctor(d));
     const specs = await this.specialties();
     out.specialties = specs.filter((s: any) => re.test(s.specialty) || re.test(s.name_en));
     const facilities = await this.facilityModel
-      .find({ ...PUBLIC_FACILITY_FILTER, $or: [{ name_ar: re }, { name_en: re }] }, { _id: 0, __v: 0 })
+      .find(applyDiscoveryMarketScope({ ...PUBLIC_FACILITY_FILTER, $or: [{ name_ar: re }, { name_en: re }] }), { _id: 0, __v: 0 })
       .limit(5);
     out.facilities = facilities.map((f: any) => this.toPublicFacility(f));
     return out;
@@ -620,7 +647,7 @@ export class CareService {
 
   // ============= FACILITIES =============
   async listFacilities(opts: { city?: string; type?: string; specialty?: string; q?: string; limit?: number } = {}) {
-    const q: any = { ...PUBLIC_FACILITY_FILTER };
+    const q: any = applyDiscoveryMarketScope({ ...PUBLIC_FACILITY_FILTER });
     if (opts.city) q.city = opts.city;
     if (opts.type) q.type = opts.type;
     if (opts.specialty) q.departments = { $in: [opts.specialty] };
@@ -633,12 +660,12 @@ export class CareService {
   }
 
   async facilityById(id: string) {
-    const f = await this.facilityModel.findOne({ id, ...PUBLIC_FACILITY_FILTER }, { _id: 0, __v: 0 });
+    const f = await this.facilityModel.findOne(applyDiscoveryMarketScope({ id, ...PUBLIC_FACILITY_FILTER }), { _id: 0, __v: 0 });
     if (!f) throw new NotFoundException('facility_not_found');
     const obj: any = this.toPublicFacility(f);
     // Hydrate doctors of this facility
     const doctors = await this.providerModel
-      .find({ facility_id: id, type: ProviderType.DOCTOR, ...publicProviderFilter() }, { _id: 0, __v: 0 })
+      .find(applyDiscoveryMarketScope({ facility_id: id, type: ProviderType.DOCTOR, ...publicProviderFilter() }), { _id: 0, __v: 0 })
       .limit(50);
     obj.doctors = doctors.map((d) => this.toPublicDoctor(d));
     await this.attachInsurerNames([obj, ...obj.doctors]);
@@ -649,7 +676,7 @@ export class CareService {
 
   /** The image behind a doctor's public media address, only for a public doctor and only one of that doctor's own images. */
   async doctorMedia(id: string, mediaId: string) {
-    const doc: any = await this.providerModel.findOne({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() }, { _id: 0, profile_photo: 1, clinic_images: 1 }).lean();
+    const doc: any = await this.providerModel.findOne(applyDiscoveryMarketScope({ id, type: ProviderType.DOCTOR, ...publicProviderFilter() }), { _id: 0, profile_photo: 1, clinic_images: 1 }).lean();
     const own = [doc?.profile_photo, ...(Array.isArray(doc?.clinic_images) ? doc.clinic_images : [])].filter(Boolean).map(String);
     if (!doc || !own.includes(mediaId) || !this.storage) throw new NotFoundException('media_not_found');
     const image = await this.storage.publicProfileImage(mediaId);
@@ -692,7 +719,7 @@ export class CareService {
     const ids = [...new Set(items.map((d) => d?.facility_id).filter((x): x is string => typeof x === 'string' && x.length > 0))];
     if (!ids.length) return;
     // only the two names, for a facility a published doctor already names in `hospital`; a deactivated facility adds nothing
-    const rows: any[] = await this.facilityModel.find({ id: { $in: ids }, is_active: true }, { _id: 0, id: 1, name_ar: 1, name_en: 1 });
+    const rows: any[] = await this.facilityModel.find(applyDiscoveryMarketScope({ id: { $in: ids }, is_active: true }), { _id: 0, id: 1, name_ar: 1, name_en: 1 });
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const d of items) {
       const f = d?.facility_id ? byId.get(d.facility_id) : null;
