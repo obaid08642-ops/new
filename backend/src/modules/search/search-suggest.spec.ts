@@ -195,7 +195,7 @@ describe('issue 1544: Meilisearch path (prefix search, typo tolerance) and the M
     const spy = jest.spyOn(MeiliClient.prototype, 'suggest').mockResolvedValue([hit('u', 'Urban Clinic', 9), hit('b', 'Banadol Extra')] as any);
     const { svc, asked } = service([]);
     const out = (await svc.suggest('ban', 'en')).suggestions;
-    expect(spy).toHaveBeenCalledWith('ban', 200, null);
+    expect(spy).toHaveBeenCalledWith('ban', 200, null, undefined);
     expect(names(out)).toEqual(['Banadol Extra', 'Urban Clinic']);
     expect(out[0].highlights).toEqual([{ start: 0, length: 3 }]);
     // no MongoDB prefix pool: the only MongoDB query is the bounded inside-a-word one (fewer than 8 first-tier answers)
@@ -354,7 +354,7 @@ describe('scoped suggestions: each service screen asks for its own section (and 
     const spy = jest.spyOn(MeiliClient.prototype, 'suggest').mockResolvedValue([] as any);
     const { svc } = service([]);
     await svc.suggest('ban', 'en', { section: 'labs', types: ['radiology'] });
-    expect(spy).toHaveBeenCalledWith('ban', 200, ['radiology']);
+    expect(spy).toHaveBeenCalledWith('ban', 200, ['radiology'], undefined);
     spy.mockRestore();
     delete process.env.MEILI_URL;
   });

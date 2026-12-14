@@ -44,7 +44,7 @@ export class SearchController {
 
   // 16.12: search hits the search engine; an account (a visitor: an address) gets 120 searches and 600 suggestions a minute
   @Public() @Get()
-  @PublicCache(300, ['search'])
+  @PublicCache(300, ['search'], { varyMarket: true })
   @UseGuards(UserRateLimitGuard)
   @UserRateLimit('search', 120, 60)
   search(@Query() dto: SearchQueryDto) {
@@ -57,7 +57,7 @@ export class SearchController {
    * (SearchService.schedulePurge). A signed-in request gets `private, no-store` (CacheControlInterceptor).
    */
   @Public()
-  @PublicCache(3600, ['search'], { cacheControl: SUGGEST_CACHE_CONTROL })
+  @PublicCache(3600, ['search'], { cacheControl: SUGGEST_CACHE_CONTROL, varyMarket: true })
   @Get('suggest')
   @UseGuards(UserRateLimitGuard)
   @UserRateLimit('search_suggest', 600, 60)
