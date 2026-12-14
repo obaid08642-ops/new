@@ -1,7 +1,7 @@
 import { withAlpha } from '../../theme/tokens';
-import { startOnboardingAccount, useStepSaver, documentsStepError } from '../registration/kit';
-import type { StepProps, Uploader } from '../registration/kit';
-import { DocBtn, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, useStepSaver, documentsStepError, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, Uploader, VatStatusChoice } from '../registration/kit';
+import { DocBtn, VatDeclarationField, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
@@ -35,6 +35,7 @@ interface DoctorRegData {
   phone: string; password: string; confirmPass: string; gender: string;
   // Step 2
   scfhsNumber: string; nationalId: string; iban: string; accountHolderName: string;
+  /** C5 Saudi VAT declaration; approval is blocked until it is made. */ vatStatus: VatStatusChoice; vatNumber: string;
   /** SCFHS licence expiry, YYYY-MM-DD (required, not in the past) */ licenseExpiry: string;
   idFrontUri: string; scfhsDocUri: string; extraDocUri: string;
   // Step 3
@@ -63,7 +64,7 @@ interface DoctorRegData {
 
 const INITIAL: DoctorRegData = {
   legalName:'', nameAr:'', nameEn:'', email:'', phone:'', password:'', confirmPass:'', gender:'',
-  scfhsNumber:'', nationalId:'', iban:'', accountHolderName: '', licenseExpiry:'', idFrontUri:'', scfhsDocUri:'', extraDocUri:'',
+  scfhsNumber:'', nationalId:'', iban:'', accountHolderName: '', vatStatus:'', vatNumber:'', licenseExpiry:'', idFrontUri:'', scfhsDocUri:'', extraDocUri:'',
   specialty:'', subSpecialty:'', degree:'', yearsExp:'', bio:'', profilePhotoUri:'', clinicImagesUris: [],
   offersClinic:false, clinicPrice:'', clinicDuration:'',
   offersHome:false, homePrice:'', homeDuration:'', homeRadius: 0, homeTransportFee: false, homeTransportPrice: '',
@@ -201,6 +202,7 @@ async function sendDoctor(data: DoctorRegData, uploads: Uploader): Promise<void>
     clinic_images: images,
     profile_photo: profilePhoto,
     languages: data.languages,
+    ...vatStep2Fields(data.vatStatus, data.vatNumber),
   });
 }
 
@@ -348,7 +350,11 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
 
   const [loading, setLoading] = useState(false);
   const [showExpiryCal, setShowExpiryCal] = useState(false);
+  const [vatErrs, setVatErrs] = useState<Record<string, string>>({});
   const handleNext = async (): Promise<boolean> => {
+    const vatErr = vatDeclarationError(data.vatStatus, data.vatNumber);
+    setVatErrs(vatErr === 'status' ? { status: tt('wizard.vatStatusRequired') } : vatErr === 'number' ? { number: tt('wizard.vatNumberInvalid') } : {});
+    if (vatErr) return false;
     if (!data.nationalId || !data.scfhsNumber || !data.idFrontUri || !data.scfhsDocUri) {
       show(tt('docreg.000cf245'), 'error');
       return false;
@@ -372,6 +378,7 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
         license_expiry_date: data.licenseExpiry,
         iban: data.iban,
         bank_account_name: data.accountHolderName || data.legalName || undefined,
+        ...vatStep2Fields(data.vatStatus, data.vatNumber),
         license_documents: [idFrontUrl, scfhsUrl, extraUrl].filter(Boolean),
         // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
         license_documents_typed: [
@@ -409,7 +416,10 @@ function Step2KYC({ data, update, submitRef, uploads }: StepProps<DoctorRegData>
       />
       <NInput testID="reg-field-iban" label={tt('docreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} hint={tt('docreg.f8a55b7b')} />
       <NInput testID="reg-field-account-holder-name" label={tt('docreg.3f934541')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
-      
+      <VatDeclarationField status={data.vatStatus} number={data.vatNumber}
+        onStatus={v=>update({vatStatus:v})} onNumber={v=>update({vatNumber:v})}
+        statusError={vatErrs.status} numberError={vatErrs.number} />
+
       <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR ? 'right':'left' }}>{tt('docreg.821ad572')}</Text>
       <DocBtn testID="reg-doc-id-front-uri" label={tt('docreg.5125dcc5')} done={!!data.idFrontUri} onPress={() => pick('idFrontUri')} />
       <DocBtn testID="reg-doc-scfhs-doc-uri" label={tt('docreg.190277a4')} done={!!data.scfhsDocUri} onPress={() => pick('scfhsDocUri')} />

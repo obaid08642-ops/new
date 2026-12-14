@@ -1,6 +1,6 @@
-import { startOnboardingAccount, firstMissingDoc, useStepSaver, documentsStepError } from '../registration/kit';
-import type { StepProps, Uploader, RequiredDoc } from '../registration/kit';
-import { DocCard, LicenseExpiryField, NoticeSection, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, firstMissingDoc, useStepSaver, documentsStepError, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, Uploader, RequiredDoc, VatStatusChoice } from '../registration/kit';
+import { DocCard, LicenseExpiryField, NoticeSection, VatDeclarationField, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
@@ -42,6 +42,7 @@ interface PharmacyRegData {
   // Step 2
   crNumber: string; mohLicense: string; sfdaNumber: string; licenseExpiry: string;
   iban: string; accountHolderName: string; taxNumber: string;
+  /** C5 Saudi VAT declaration; taxNumber is the 15-digit VAT number when registered. */ vatStatus: VatStatusChoice;
   crUri: string; mohUri: string; sfdaUri: string; logoUri: string;
   // Step 3
   region: string; city: string; location: {lat: number; lng: number}; district: string; address: string;
@@ -69,7 +70,7 @@ const INIT: PharmacyRegData = {
   
   nameAr:'', nameEn:'', type:'', languages: [], managerName:'', managerPhone:'',
   managerEmail:'', password:'', confirmPass:'', pharmacistName:'',
-  crNumber:'', mohLicense:'', sfdaNumber:'', licenseExpiry:'', iban:'', taxNumber:'',
+  crNumber:'', mohLicense:'', sfdaNumber:'', licenseExpiry:'', iban:'', taxNumber:'', vatStatus:'',
   crUri:'', mohUri:'', sfdaUri:'', logoUri:'',
   region:'', city:'', district:'', address:'', deliveryRadius: 0, hasDelivery: false, ownDelivery: { ...EMPTY_OWN_DELIVERY },
   workDays:[], is24_7: false, vacationDate: '',
@@ -138,7 +139,8 @@ async function sendPharmacy(data: PharmacyRegData, uploads: Uploader): Promise<v
       moh_license_number: data.mohLicense,
       sfda_license_number: data.sfdaNumber,
       license_expiry_date: data.licenseExpiry,
-      tax_number: data.taxNumber,
+      tax_number: data.vatStatus === 'registered' ? data.taxNumber : '',
+      ...vatStep2Fields(data.vatStatus, data.taxNumber),
       license_documents: docs,
       license_documents_typed: docsTyped,
       logo,
@@ -336,6 +338,9 @@ function PStep2Legal({ data, update, submitRef, uploads }: StepProps<PharmacyReg
     if (!data.sfdaNumber.trim()) e.sfda = tt('phreg.cee7dc79');
     const expiryErr = licenseExpiryError(data.licenseExpiry, AR, tt); if (expiryErr) e.expiry = expiryErr;
     if (!Validate.iban(data.iban)) e.iban = tt('phreg.53935c75');
+    const vatErr = vatDeclarationError(data.vatStatus, data.taxNumber);
+    if (vatErr === 'status') e.vatStatus = tt('wizard.vatStatusRequired');
+    if (vatErr === 'number') e.vatNumber = tt('wizard.vatNumberInvalid');
     setErrs(e); return Object.keys(e).length === 0;
   };
 
@@ -353,6 +358,7 @@ function PStep2Legal({ data, update, submitRef, uploads }: StepProps<PharmacyReg
 
       await ProviderApi.step2({
         license_number: data.crNumber,
+        ...vatStep2Fields(data.vatStatus, data.taxNumber),
         license_documents: [crUrl, mohUrl, sfdaUrl],
         // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
         license_documents_typed: [
@@ -378,7 +384,9 @@ function PStep2Legal({ data, update, submitRef, uploads }: StepProps<PharmacyReg
       <NInput testID="reg-field-sfda-number" label={tt('phreg.b13a67b8')} placeholder={tt('phx.99185f24')} value={data.sfdaNumber} onChange={v=>update({sfdaNumber:v})} required error={errs.sfda} hint={tt('phreg.e1f1d5f7')} />
       <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
       <NInput testID="reg-field-iban" label={tt('phreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required error={errs.iban} maxLen={24} hint={tt('phreg.f8a55b7b')} />
-      <NInput testID="reg-field-tax-number" label={tt('phreg.3c637c3b')} placeholder={tt('phx.5dad8b41')} value={data.taxNumber} onChange={v=>update({taxNumber:v})} maxLen={15} />
+      <VatDeclarationField status={data.vatStatus} number={data.taxNumber}
+        onStatus={v=>update({vatStatus:v})} onNumber={v=>update({taxNumber:v})}
+        statusError={errs.vatStatus} numberError={errs.vatNumber} />
 
       <Text style={[s.sectionTitle, { color:theme.text, textAlign:AR?'right':'left', marginTop: SP.md }]}>{tt('phreg.79461c83')}</Text>
       <View style={s.docGrid}>

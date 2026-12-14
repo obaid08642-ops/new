@@ -12,7 +12,8 @@ import { FS, FW, R, SP } from '../../constants';
 import { useStepSaver } from './kit';
 import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from '../../components/UploadsUnavailable';
-import type { Saver, StepProps, Uploader } from './kit';
+import type { Saver, StepProps, Uploader, VatStatusChoice } from './kit';
+import { vatNumberDigits } from './kit';
 
 /** Camera, gallery or file picker for one document field; the picked uri goes into `data[field]`. */
 export function useDocumentPicker<T>(update: (patch: Partial<T>) => void) {
@@ -195,4 +196,47 @@ export function LicenseExpiryField({ value, onChange, error, label, testID }: { 
 export function licenseExpiryError(value: string, AR: boolean, tt: (k: TKey) => string): string | null {
   if (!value) return tt('rrck.826fbd55');
   return isFutureLicenseDate(value) ? null : (tt('rrck.0b68512b'));
+}
+
+/**
+ * The Saudi VAT-registration declaration (C5) every provider type makes in its legal/KYC step:
+ * registered or not, and — only when registered — the 15-digit VAT number. Approval is blocked
+ * server-side until this is declared, so the step cannot be passed without it.
+ */
+export function VatDeclarationField({ status, number, onStatus, onNumber, statusError, numberError }: {
+  status: VatStatusChoice; number: string;
+  onStatus: (v: VatStatusChoice) => void; onNumber: (v: string) => void;
+  statusError?: string; numberError?: string;
+}) {
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
+  const options = [
+    { val: 'registered' as const, label: tt('wizard.vatRegistered') },
+    { val: 'not_registered' as const, label: tt('wizard.vatNotRegistered') },
+  ];
+  return (
+    <View>
+      <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
+        {tt('wizard.vatStatus')}<Text style={{ color: theme.danger }}> *</Text>
+      </Text>
+      <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.sm }}>
+        {options.map((o) => (
+          <TouchableOpacity key={o.val} testID={`reg-vat-status-${o.val}`} accessibilityRole="button"
+            accessibilityState={{ selected: status === o.val }} onPress={() => onStatus(o.val)}
+            style={{ flex: 1, padding: SP.md, borderWidth: 1, borderRadius: R.md, alignItems: 'center',
+              borderColor: status === o.val ? theme.primary : theme.border,
+              backgroundColor: status === o.val ? theme.primaryLight : theme.bg }}>
+            <Text style={{ color: status === o.val ? theme.primary : theme.text, fontWeight: status === o.val ? FW.bold : FW.semi }}>{o.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {statusError
+        ? <Text style={{ fontSize: FS.xs, color: theme.danger, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>{statusError}</Text>
+        : <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.md, textAlign: AR ? 'right' : 'left', lineHeight: 18 }}>{tt('wizard.vatStatusHint')}</Text>}
+      {status === 'registered' && (
+        <NInput testID="reg-field-vat-number" label={tt('wizard.vatNumber')} placeholder="300000000000003"
+          value={number} onChange={(v) => onNumber(vatNumberDigits(v).slice(0, 15))}
+          required error={numberError} kbType="numeric" maxLen={15} hint={tt('wizard.vatNumberHint')} />
+      )}
+    </View>
+  );
 }

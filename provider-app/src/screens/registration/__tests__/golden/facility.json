@@ -61,7 +61,9 @@
             "ar",
             "en",
             "ur"
-          ]
+          ],
+          "vat_registration_status": "registered",
+          "vat_number": "300444555600003"
         }
       ]
     },
@@ -234,6 +236,8 @@
             "mohDocUri": "https://cdn.test/moh-old.jpg",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Nabd Hospital Co",
+            "vatStatus": "registered",
+            "vatNumber": "300444555600003",
             "region": "riyadh",
             "city": "riyadh_city",
             "district": "olaya",

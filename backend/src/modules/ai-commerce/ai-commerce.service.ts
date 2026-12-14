@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { escapeRegex } from '../../common/slug.util';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { randomBytes } from 'crypto';
@@ -163,7 +164,6 @@ export class AiCommerceService {
     ]);
 
     const formattedServices: any[] = [];
-    const insurance = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 
     for (const doc of doctors) {
       const slug = doc.slug || doc.id;
@@ -180,7 +180,13 @@ export class AiCommerceService {
         specialty: doc.specialty,
         city: doc.city,
         ...(price !== undefined && priceCurrency ? { priceRange: `${price} ${priceCurrency}`, ...(priceCurrency === DEFAULT_CURRENCY ? { price_sar: price } : { price_amount: price, price_currency: priceCurrency }) } : {}),
-        acceptedInsurance: insurance(doc.accepted_insurance),
+        // Display-only insurance (owner 2026-12-11, A6/B13): bare insurer ids in an AI feed read
+        // as a coverage promise, so the block travels with them — display_only,
+        // coverage_guaranteed: false, plan families; the flat list is the block's own.
+        ...(() => {
+          const block = insuranceDisplayOf(doc);
+          return { acceptedInsurance: block.accepted_insurance, insurance_display: block };
+        })(),
         ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/doctor/${slug}` } : {}),
         deepLink: `nabdplus://doctor/${slug}`,
       });
@@ -199,7 +205,10 @@ export class AiCommerceService {
         facilityType: fac.type,
         city: fac.city,
         district: fac.district,
-        acceptedInsurance: insurance(fac.accepted_insurance),
+        ...(() => {
+          const block = insuranceDisplayOf(fac);
+          return { acceptedInsurance: block.accepted_insurance, insurance_display: block };
+        })(),
         ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/facility/${slug}` } : {}),
         deepLink: `nabdplus://facility/${slug}`,
       });

@@ -192,7 +192,7 @@ export class EntityGraphService implements OnModuleInit {
       const facCol = this.connection.collection('facilities');
       facility = await facCol.findOne(
         { ...PUBLIC_FACILITY, $or: [{ id: doctor.facility_id }, { slug: doctor.facility_id }] },
-        { projection: { name_ar: 1, name_en: 1, slug: 1, city: 1, district: 1, address: 1, phone: 1, accepted_insurance: 1 } },
+        { projection: { name_ar: 1, name_en: 1, slug: 1, city: 1, district: 1, address: 1, phone: 1, accepted_insurance: 1, insurance_class_contracts: 1 } },
       );
     }
 
@@ -205,6 +205,18 @@ export class EntityGraphService implements OnModuleInit {
         .select({ code: 1, name_ar: 1, name_en: 1 })
         .lean();
     }
+
+    // Display-only insurance (owner 2026-12-11, A6/B13): the same block care and the facility
+    // branches below send, so the doctor page and AI readers never list insurers without the
+    // no-coverage-guarantee flag or the plan families. The doctor's own list wins; the
+    // practicing facility's is the fallback only when the doctor carries no insurance data
+    // at all (an explicit empty list stays empty — never filled from the facility).
+    const ownInsurance = Array.isArray(doctor.accepted_insurance)
+      || (Array.isArray(doctor.insurance_class_contracts) && doctor.insurance_class_contracts.length > 0);
+    const insuranceBlock = insuranceDisplayOf(ownInsurance ? doctor : facility);
+    // The facility's raw contracts were projected only to build that block; the public
+    // facility sub-object keeps its previous shape.
+    if (facility) delete facility.insurance_class_contracts;
 
     return {
       entity_type: 'doctor',
@@ -237,7 +249,8 @@ export class EntityGraphService implements OnModuleInit {
       },
       relationships: {
         facility,
-        accepted_insurance: doctor.accepted_insurance || facility?.accepted_insurance || [],
+        accepted_insurance: insuranceBlock.accepted_insurance,
+        insurance_display: insuranceBlock,
         treated_conditions: treatedConditions,
       },
     };
@@ -310,7 +323,12 @@ export class EntityGraphService implements OnModuleInit {
         lat: facilityPlace(pharmacy).lat,
         lng: facilityPlace(pharmacy).lng,
         working_hours: pharmacy.working_hours || [],
-        accepted_insurance: pharmacy.accepted_insurance || [],
+        // Display-only insurance block, as on the facility branches: insurers + plan families
+        // with the no-coverage-guarantee flag; the flat list is the block's own.
+        ...(() => {
+          const block = insuranceDisplayOf(pharmacy);
+          return { accepted_insurance: block.accepted_insurance, insurance_display: block };
+        })(),
       },
       relationships: { doctors: [], departments: [] },
     };
