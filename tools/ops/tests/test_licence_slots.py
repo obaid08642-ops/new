@@ -84,6 +84,26 @@ class ProbeTest(unittest.TestCase):
                              ("partial", "1/2 licence_no filled in content"))
 
 
+class EgCrEtaSlotTest(unittest.TestCase):
+    def test_placeholder_cr_and_eta_values_read_as_not_filled(self):
+        # Negative control: a placeholder in the new slots must never
+        # read as a real registry number / ETA registration.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_root(tmp, "EG_COMMERCIAL_REGISTRY_NUMBER=\n"
+                                  "ETA_CLIENT_ID=\nETA_CLIENT_SECRET=\n"
+                                  "ETA_ESEAL_CERTIFICATE_ID=\n")
+            for slot_id in ("eg-commercial-registry", "eg-eta-eseal"):
+                slot = next(s for s in ls.SLOTS if s["id"] == slot_id)
+                env = {k: "pending" for k in slot["keys"]}
+                state, _, ok = ls.probe_slot(root, slot, env)
+                self.assertEqual((state, ok), ("placeholder", True), slot_id)
+                env = {k: "__" + k + "__" for k in slot["keys"]}
+                state, _, _ = ls.probe_slot(root, slot, env)
+                self.assertEqual(state, "placeholder", slot_id)
+                state, _, _ = ls.probe_slot(root, slot, {})
+                self.assertEqual(state, "empty", slot_id)
+
+
 class RealRepoTest(unittest.TestCase):
     def test_registry_ids_unique_and_every_slot_documented(self):
         ids = [s["id"] for s in ls.SLOTS]
@@ -102,6 +122,11 @@ class RealRepoTest(unittest.TestCase):
         # Egypt stays draft/unserved with no invented legal identity.
         self.assertEqual(by_id["eg-market-status"]["state"], "empty")
         self.assertEqual(by_id["eg-operator-legal-name"]["state"], "empty")
+        # Dedicated EG commercial-registry + ETA e-seal slots exist and
+        # ship empty (named gaps from the 17-slot registry, now created).
+        self.assertEqual(by_id["eg-commercial-registry"]["state"], "empty")
+        self.assertEqual(by_id["eg-eta-eseal"]["state"], "empty")
+        self.assertEqual(len(rows), 19)
         # Insurer licence numbers are sourced in content; classes are not.
         self.assertIn("29/29", by_id["insurer-licences-sa"]["detail"])
         self.assertEqual(by_id["insurer-classes-sa"]["state"], "empty")
