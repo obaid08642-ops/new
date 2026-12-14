@@ -25,6 +25,8 @@
       "args": [
         {
           "license_number": "1010404040",
+          "vat_registration_status": "registered",
+          "vat_number": "300999888700003",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
@@ -143,6 +145,8 @@
           "moh_license_number": "MOH-C-9",
           "license_expiry_date": "2099-12-31",
           "tax_number": "300999888700003",
+          "vat_registration_status": "registered",
+          "vat_number": "300999888700003",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
@@ -203,6 +207,7 @@
             "licenseExpiry": "2099-12-31",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Nabd Center Co",
+            "vatStatus": "registered",
             "taxNumber": "300999888700003",
             "languages": [
               "ar",

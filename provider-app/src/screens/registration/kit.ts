@@ -124,6 +124,30 @@ export function documentsStepError(e: unknown, AR: boolean): string {
   return AR ? 'فشل رفع المستندات' : 'Failed to upload documents';
 }
 
+// ─── Saudi VAT-registration declaration (C5) ────────────────────────────────────
+// The approval gate refuses a Saudi provider whose VAT status was never declared
+// (registered => a 15-digit VAT number). Every wizard collects it in its legal/KYC
+// step and sends it in step2; `not_registered` is a complete declaration on its own.
+export type VatStatus = 'registered' | 'not_registered';
+export type VatStatusChoice = VatStatus | '';
+
+/** Digits only, as typed/pasted (spaces and dashes dropped, like the server's check). */
+export const vatNumberDigits = (raw: string | undefined): string => String(raw ?? '').replace(/\D/g, '');
+
+/** Which part of the declaration is missing/wrong, or null when it can be sent. */
+export function vatDeclarationError(status: string | undefined, number: string | undefined): 'status' | 'number' | null {
+  if (status !== 'registered' && status !== 'not_registered') return 'status';
+  if (status === 'registered' && !/^[0-9]{15}$/.test(vatNumberDigits(number))) return 'number';
+  return null;
+}
+
+/** The step2 fields of the declaration; the number rides only for a registered provider. */
+export function vatStep2Fields(status: string | undefined, number: string | undefined): { vat_registration_status: VatStatus; vat_number?: string } {
+  return status === 'registered'
+    ? { vat_registration_status: 'registered', vat_number: vatNumberDigits(number) }
+    : { vat_registration_status: 'not_registered' };
+}
+
 // ─── Payload fragments shared by several types (same shape the wizards sent) ─────
 
 export interface InsuranceChoice { companyId: string; plans: string[] }

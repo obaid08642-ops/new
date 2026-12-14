@@ -1,6 +1,6 @@
-import { startOnboardingAccount, apiMessage, useStepSaver } from '../registration/kit';
-import type { StepProps } from '../registration/kit';
-import { DocBtn, LicenseExpiryField, NoticeSection, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, apiMessage, useStepSaver, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, VatStatusChoice } from '../registration/kit';
+import { DocBtn, LicenseExpiryField, NoticeSection, VatDeclarationField, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
@@ -52,6 +52,7 @@ interface FacilityRegData {
   // them in a dedicated step; the facility wizard never did, so finishApplication
   // sent iban: undefined and no bank row was created at submit (payouts blocked).
   iban: string; accountHolderName: string;
+  /** C5 Saudi VAT declaration; approval is blocked until it is made. */ vatStatus: VatStatusChoice; vatNumber: string;
   region: string; city: string; district: string; fullAddress: string;
   location: {lat: number; lng: number};
   // Sub-accounts
@@ -67,7 +68,7 @@ const INIT: FacilityRegData = {
   
   facilityNameAr: '', facilityNameEn: '', facilityType: '',
   managerName: '', managerPhone: '', managerEmail: '', password: '', confirmPass: '',
-  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [], iban: '', accountHolderName: '',
+  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [], iban: '', accountHolderName: '', vatStatus: '', vatNumber: '',
   region: '', city: '', district: '', fullAddress: '', location: {lat: 0, lng: 0}, subProviders: [], cashOnly: false, acceptedInsurance: [], hasInsuranceCoordinator: false, signatureData: '', signerName: '', signerRole: '', termsAgreed: false, loading: false
 };
 
@@ -250,6 +251,9 @@ function Step2Legal({ data, update, submitRef }: StepProps<FacilityRegData>) {
     if (expiryErr) e.expiry = expiryErr;
     // F-1: same IBAN gate the other wizards apply in their bank step.
     if (!Validate.iban(data.iban)) e.iban = tt('common.invalidIban');
+    const vatErr = vatDeclarationError(data.vatStatus, data.vatNumber);
+    if (vatErr === 'status') e.vatStatus = tt('wizard.vatStatusRequired');
+    if (vatErr === 'number') e.vatNumber = tt('wizard.vatNumberInvalid');
     setErrs(e);
     return Object.keys(e).length === 0;
   };
@@ -261,6 +265,9 @@ return (
       <NInput testID="reg-field-moh-license" label={tt('facreg.796857a4')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
       <NInput testID="reg-field-iban" label={tt('common.iban')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} error={errs.iban} />
       <NInput testID="reg-field-account-holder-name" label={tt('review.9706b164')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
+      <VatDeclarationField status={data.vatStatus} number={data.vatNumber}
+        onStatus={v=>update({vatStatus:v})} onNumber={v=>update({vatNumber:v})}
+        statusError={errs.vatStatus} numberError={errs.vatNumber} />
       <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
       
       <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR?'right':'left' }}>{tt('facreg.821ad572')}</Text>
@@ -361,6 +368,7 @@ function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityR
         clinic_images: images,
         logo: logoUrl || undefined,
         languages: data.languages,
+        ...vatStep2Fields(data.vatStatus, data.vatNumber),
       });
       return true;
     } catch (e: any) {
