@@ -1,4 +1,4 @@
-import { IsArray, IsDefined, IsIn, IsMongoId, IsObject, IsString } from 'class-validator';
+import { IsArray, IsDefined, IsIn, IsMongoId, IsObject, IsOptional, IsString } from 'class-validator';
 
 export class ProvisionSubProviderDto {
   @IsMongoId() hospitalId: string;
@@ -12,4 +12,8 @@ export class ResolveLocationDto {
   @IsDefined()
   @IsString()
   text: string;
+
+  @IsOptional()
+  @IsString()
+  market?: string;
 }
