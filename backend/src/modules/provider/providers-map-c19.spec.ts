@@ -19,6 +19,6 @@ describe('OC C-19 provider map shape', () => {
   it('returns one shape with lat/lng and filters by type server-side', async () => {
     const rows: any[] = await serviceFor([ROW, { ...ROW, id: 'pr-2', type: 'pharmacy' }]).mapProviders('lab', 21.5, 39.1, 50);
     expect(rows).toHaveLength(1);
-    expect(Object.keys(rows[0]).sort()).toEqual(['accepted_insurance', 'city', 'distance_km', 'district', 'id', 'lat', 'lng', 'name_ar', 'name_en', 'rating', 'rating_count', 'type']);
+    expect(Object.keys(rows[0]).sort()).toEqual(['accepted_insurance', 'city', 'distance_km', 'district', 'id', 'insurance_display', 'lat', 'lng', 'name_ar', 'name_en', 'rating', 'rating_count', 'type']);
   });
 });

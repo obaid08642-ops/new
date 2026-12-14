@@ -500,10 +500,16 @@ export class SeoSearchService {
     if (p?.entity_type === 'medicine') this.offeredCache.clear();
   }
   private async offeredMedicineIds(marketId: string): Promise<string[]> {
-    const hit = this.offeredCache.get(marketId);
+    return this.offeredConceptIds('medicine', marketId);
+  }
+
+  /** Offered concept ids of one catalogue kind in one market (same fail-closed registration read, cached a minute). */
+  private async offeredConceptIds(kind: 'medicine' | 'nursing_service', marketId: string): Promise<string[]> {
+    const key = `${kind}:${marketId}`;
+    const hit = this.offeredCache.get(key);
     if (hit && hit.exp > Date.now()) return hit.ids;
-    const ids = await offeredConceptIdsForSeo(this.conn as never, 'medicine', marketId);
-    this.offeredCache.set(marketId, { exp: Date.now() + 60_000, ids });
+    const ids = await offeredConceptIdsForSeo(this.conn as never, kind, marketId);
+    this.offeredCache.set(key, { exp: Date.now() + 60_000, ids });
     return ids;
   }
 
@@ -1232,7 +1238,7 @@ export class SeoSearchService {
     };
   }
 
-  async globalSearch(q: string, limit = 5): Promise<any> {
+  async globalSearch(q: string, limit = 5, marketId?: string): Promise<any> {
     q = normalizeSearchText(q || '');
     const term = (q || '').trim();
     if (term.length < 2) return { query: q, results: {}, total: 0 };
@@ -1258,14 +1264,29 @@ export class SeoSearchService {
         { 'translations.tl.search_aliases': trx },
       );
     }
-    const medQuery = { ...this.publicProductFilter(), $or: medOrClauses };
+    // Market scope (named #3106 residual): medicines and nursing services by
+    // the market's offered-registration set, provider rows by their market
+    // stamp — a draft/unknown market answers empty, never SA rows.
+    const feed = await this.feedGate(marketId);
+    if (!feed) {
+      return {
+        query: term, total: 0, intent: 'general',
+        results: { medicines: [], doctors: [], pharmacies: [], hospitals: [], labs: [], services: [] },
+        boost_order: ['medicines', 'doctors', 'pharmacies'],
+      };
+    }
+    const medQuery = await this.publicProductFilterScoped(feed.marketId, { $or: medOrClauses });
+    const nursingQuery = applySeoMarketScope(
+      { $or: [{ name_ar: rx }, { name_en: rx }] } as Record<string, unknown>,
+      await this.offeredConceptIds('nursing_service', feed.marketId),
+    );
     const [medicines, doctors, pharmacies, hospitals, labs, services] = await Promise.all([
       this.conn.collection(CATALOG_COLLECTIONS.medicines).find(medQuery as any, { projection: medProj } as any).limit(limit).toArray(),
-      this.conn.collection('provider_profiles').find({ provider_type: 'doctor', $or: [{ name: rx }, { full_name: rx }, { specialty: rx }] } as any, { projection: docProj } as any).limit(limit).toArray(),
-      this.conn.collection('provider_profiles').find({ provider_type: 'pharmacy', $or: [{ name: rx }, { facility_name: rx }] } as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1, logo_url: 1 } } as any).limit(limit).toArray(),
-      this.conn.collection('provider_profiles').find({ provider_type: { $in: ['hospital', 'clinic', 'medical_center'] }, $or: [{ name: rx }, { facility_name: rx }] } as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1 } } as any).limit(limit).toArray(),
-      this.conn.collection('provider_profiles').find({ provider_type: { $in: ['lab', 'laboratory'] }, $or: [{ name: rx }, { facility_name: rx }] } as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1 } } as any).limit(limit).toArray(),
-      this.conn.collection(CATALOG_COLLECTIONS.nursing_services).find({ $or: [{ name_ar: rx }, { name_en: rx }] } as any, { projection: { _id: 0, id: 1, name_ar: 1, name_en: 1, price: 1 } } as any).limit(limit).toArray().catch(() => []),
+      this.conn.collection('provider_profiles').find(applyStampedMarketScope({ provider_type: 'doctor', $or: [{ name: rx }, { full_name: rx }, { specialty: rx }] }, feed.marketId) as any, { projection: docProj } as any).limit(limit).toArray(),
+      this.conn.collection('provider_profiles').find(applyStampedMarketScope({ provider_type: 'pharmacy', $or: [{ name: rx }, { facility_name: rx }] }, feed.marketId) as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1, logo_url: 1 } } as any).limit(limit).toArray(),
+      this.conn.collection('provider_profiles').find(applyStampedMarketScope({ provider_type: { $in: ['hospital', 'clinic', 'medical_center'] }, $or: [{ name: rx }, { facility_name: rx }] }, feed.marketId) as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1 } } as any).limit(limit).toArray(),
+      this.conn.collection('provider_profiles').find(applyStampedMarketScope({ provider_type: { $in: ['lab', 'laboratory'] }, $or: [{ name: rx }, { facility_name: rx }] }, feed.marketId) as any, { projection: { _id: 0, id: 1, name: 1, facility_name: 1, city: 1 } } as any).limit(limit).toArray(),
+      this.conn.collection(CATALOG_COLLECTIONS.nursing_services).find(nursingQuery as any, { projection: { _id: 0, id: 1, name_ar: 1, name_en: 1, price: 1 } } as any).limit(limit).toArray().catch(() => []),
     ]);
     const total = medicines.length + doctors.length + pharmacies.length + hospitals.length + labs.length + (services || []).length;
 
@@ -1309,10 +1330,17 @@ export class SeoSearchService {
    * Every candidate carries a weighted score so the client can sort/annotate,
    * and the structure is AI-ranking ready (score breakdown exposed).
    */
-  async medicineRecommendations(id: string, limit = 12): Promise<any> {
+  async medicineRecommendations(id: string, limit = 12, marketId?: string): Promise<any> {
     // P13-R8: internal links only from real, governed edges — the root and
     // every candidate must pass the same public rule as the entity pages.
-    const med: any = await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne({ id, ...PUBLIC_MEDICINE }, { projection: { _id: 0 } });
+    // Market scope: the anchor must be offered in the requested market and
+    // every candidate query below is intersected with that offered set; a
+    // draft/unknown market has no anchor and answers empty.
+    const feed = await this.feedGate(marketId);
+    if (!feed) return { strategy: 'none', items: [] };
+    const offered = await this.offeredMedicineIds(feed.marketId);
+    const scoped = (filter: Record<string, unknown>) => applySeoMarketScope({ ...filter }, offered);
+    const med: any = await this.conn.collection(CATALOG_COLLECTIONS.medicines).findOne(scoped({ id, ...PUBLIC_MEDICINE }) as any, { projection: { _id: 0 } });
     if (!med) return { strategy: 'none', items: [] };
     const card = { _id: 0, id: 1, name_ar: 1, name_en: 1, price: 1, old_price: 1, image: 1, manufacturer: 1, brand: 1, requires_prescription: 1, form: 1, strength: 1, active_ingredient: 1, category: 1, sub_category: 1, usage_count: 1, availability_status: 1 };
 
@@ -1329,25 +1357,25 @@ export class SeoSearchService {
     const queries: Array<Promise<any>> = [];
     // 1) Same active ingredient (strongest)
     if (med.active_ingredient) {
-      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find({ active_ingredient: med.active_ingredient, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER } as any, { projection: card } as any).limit(20).toArray()
+      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find(scoped({ active_ingredient: med.active_ingredient, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER }) as any, { projection: card } as any).limit(20).toArray()
         .then(rows => rows.forEach(r => add(r, 50, 'نفس المادة الفعالة'))));
     }
     // 2) Same strength/dosage (within ingredient match)
     if (med.active_ingredient && med.strength) {
-      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find({ active_ingredient: med.active_ingredient, strength: med.strength, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER } as any, { projection: card } as any).limit(10).toArray()
+      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find(scoped({ active_ingredient: med.active_ingredient, strength: med.strength, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER }) as any, { projection: card } as any).limit(10).toArray()
         .then(rows => rows.forEach(r => add(r, 15, 'نفس التركيز'))));
     }
     // 3) Same category + sub_category (usage similarity)
-    queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find({ category: med.category, sub_category: med.sub_category, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER } as any, { projection: card } as any).limit(20).toArray()
+    queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find(scoped({ category: med.category, sub_category: med.sub_category, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER }) as any, { projection: card } as any).limit(20).toArray()
       .then(rows => rows.forEach(r => add(r, med.active_ingredient ? 10 : 30, 'نفس الفئة والاستخدام'))));
     // 4) Same brand/manufacturer
     const brand = med.brand || med.manufacturer;
     if (brand) {
-      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find({ $or: [{ brand }, { manufacturer: brand }], ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER } as any, { projection: card } as any).limit(15).toArray()
+      queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find(scoped({ $or: [{ brand }, { manufacturer: brand }], ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER }) as any, { projection: card } as any).limit(15).toArray()
         .then(rows => rows.forEach(r => add(r, 8, 'نفس البراند'))));
     }
     // 5) Popularity boost (usage_count percentile)
-    queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find({ category: med.category, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER } as any, { projection: card } as any).sort({ usage_count: -1 }).limit(10).toArray()
+    queries.push(this.conn.collection(CATALOG_COLLECTIONS.medicines).find(scoped({ category: med.category, ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER }) as any, { projection: card } as any).sort({ usage_count: -1 }).limit(10).toArray()
       .then(rows => rows.forEach(r => add(r, Math.min(12, (r.usage_count || 0) / 10), 'الأكثر رواجاً'))));
     await Promise.all(queries);
 
@@ -1362,18 +1390,24 @@ export class SeoSearchService {
     return { strategy, items, ai_rank_ready: true };
   }
 
-  async doctorRecommendations(id: string, limit = 10): Promise<any> {
+  async doctorRecommendations(id: string, limit = 10, marketId?: string): Promise<any> {
     // P13-R8: internal links only from real, governed edges — same public
     // rule as the doctor pages (suspended or unreviewed doctors link nowhere).
-    const doc: any = await this.conn.collection('provider_profiles').findOne({ id, provider_type: 'doctor', ...PUBLIC_TYPED_PROVIDER } as any, { projection: { _id: 0 } });
+    // Market scope: provider rows carry their market stamp; the anchor and
+    // both candidate lists stay inside the requested market (the launch
+    // market keeps unstamped legacy rows). Draft/unknown answers empty.
+    const feed = await this.feedGate(marketId);
+    if (!feed) return { same_specialty: [], nearby: [] };
+    const stamped = (filter: Record<string, unknown>) => applyStampedMarketScope({ ...filter }, feed.marketId);
+    const doc: any = await this.conn.collection('provider_profiles').findOne(stamped({ id, provider_type: 'doctor', ...PUBLIC_TYPED_PROVIDER }) as any, { projection: { _id: 0 } });
     if (!doc) return { same_specialty: [], nearby: [] };
     const card = { _id: 0, id: 1, name: 1, full_name: 1, specialty: 1, photo_url: 1, rating: 1, city: 1, consultation_price: 1 };
     const [sameSpecialty, nearby] = await Promise.all([
       doc.specialty
-        ? this.conn.collection('provider_profiles').find({ provider_type: 'doctor', specialty: doc.specialty, id: { $ne: id }, ...PUBLIC_TYPED_PROVIDER } as any, { projection: card } as any).sort({ rating: -1 }).limit(limit).toArray()
+        ? this.conn.collection('provider_profiles').find(stamped({ provider_type: 'doctor', specialty: doc.specialty, id: { $ne: id }, ...PUBLIC_TYPED_PROVIDER }) as any, { projection: card } as any).sort({ rating: -1 }).limit(limit).toArray()
         : Promise.resolve([]),
       doc.city
-        ? this.conn.collection('provider_profiles').find({ provider_type: 'doctor', city: doc.city, id: { $ne: id }, ...PUBLIC_TYPED_PROVIDER } as any, { projection: card } as any).sort({ rating: -1 }).limit(limit).toArray()
+        ? this.conn.collection('provider_profiles').find(stamped({ provider_type: 'doctor', city: doc.city, id: { $ne: id }, ...PUBLIC_TYPED_PROVIDER }) as any, { projection: card } as any).sort({ rating: -1 }).limit(limit).toArray()
         : Promise.resolve([]),
     ]);
     return { same_specialty: sameSpecialty, nearby, ranking: 'specialty>nearby>rating (AI-rank ready)' };
@@ -1398,6 +1432,11 @@ export class SeoSearchController {
   /** Family feeds historically echo any locale on SA; a non-SA market still gets its own set enforced. */
   private assertFamilyLocale(locale: string, market?: string): void {
     if (resolveFeedMarketId(market) !== SEO_SURFACE_MARKET_ID) this.assertFeedLocale(locale, market);
+  }
+
+  /** A locale-less reader's market selector: unknown market is a 404, never the launch market under another name. */
+  private assertMarket(market?: string): void {
+    if (!seoMarketSurface(resolveFeedMarketId(market))) throw new NotFoundException('market_not_supported');
   }
 
   /**
@@ -1569,21 +1608,24 @@ export class SeoSearchController {
 
   @Public()
   @Get('search/global')
-  globalSearch(@Query('q') q: string, @Query('limit') limit?: string) {
-    return this.svc.globalSearch(q || '', parseInt(limit || '5'));
+  globalSearch(@Query('q') q: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    this.assertMarket(market);
+    return this.svc.globalSearch(q || '', parseInt(limit || '5'), market);
   }
 
   @Public()
   @Get('medicines/:id/recommendations')
-  async medicineRecommendations(@Param('id') id: string, @Query('limit') limit?: string) {
+  async medicineRecommendations(@Param('id') id: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    this.assertMarket(market);
     // Issue 1555: public fields only (no popularity counter, no old price on a prescription item).
-    return toPublicMedicine(await this.svc.medicineRecommendations(id, parseInt(limit || '12')));
+    return toPublicMedicine(await this.svc.medicineRecommendations(id, parseInt(limit || '12'), market));
   }
 
   @Public()
   @Get('doctors/:id/recommendations')
-  doctorRecommendations(@Param('id') id: string, @Query('limit') limit?: string) {
-    return this.svc.doctorRecommendations(id, parseInt(limit || '10'));
+  doctorRecommendations(@Param('id') id: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    this.assertMarket(market);
+    return this.svc.doctorRecommendations(id, parseInt(limit || '10'), market);
   }
 
   // ── Catalog v14 public product surface (SEO/AEO/GEO + AI-commerce) ──
