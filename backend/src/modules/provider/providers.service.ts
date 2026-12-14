@@ -15,6 +15,7 @@ import { CatalogPublicationService } from '../events/catalog-publication.service
 import { escapeRegex } from '../../common/slug.util';
 import { ScfhsLicenseService } from './services/scfhs-license.service';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 
 /**
  * Fields a provider may edit on their own profile (and, via the
@@ -253,12 +254,16 @@ export class ProvidersService {
     let out = rows.map((r: any) => {
       const o = r.toObject ? r.toObject() : r;
       const loc = o.location || {};
+      // A6/B13: insurance is display only; the block (with its disclaimer)
+      // travels with the flat list, as on care/entity-graph/AI-feed reads.
+      const insuranceDisplay = insuranceDisplayOf(o);
       const item: any = {
         id: o.id || o.user_id, type: o.type, name_ar: o.name_ar, name_en: o.name_en,
         city: o.city, district: o.district, rating: o.rating ?? null,
         // #766: one shape for the map: the rating count and the insurers the profile lists ride with the rating.
         rating_count: Number.isFinite(Number(o.rating_count)) ? Number(o.rating_count) : 0,
-        accepted_insurance: Array.isArray(o.accepted_insurance) ? o.accepted_insurance.filter((x: unknown) => typeof x === 'string') : [],
+        accepted_insurance: insuranceDisplay.accepted_insurance,
+        insurance_display: insuranceDisplay,
         lat: loc.lat, lng: loc.lng,
         distance_km: (lat != null && lng != null && isFinite(lat) && isFinite(lng))
           ? Math.round(hav(lat, lng, loc.lat, loc.lng) * 10) / 10 : null,
@@ -305,6 +310,15 @@ export class ProvidersService {
     if (type === 'nurse') { delete p.address; delete p.lat; delete p.lng; delete p.geo; delete p.location; }
     p.scfhs_license_no = p.scfhs_license_number || null;
     p.verified = p.medical_review_status === 'approved' && p.license_verified === true;
+    // A6/B13: insurance is display only. The public list/detail carried the
+    // bare accepted_insurance ids (and the raw class contracts, inactive
+    // ones included) with no disclaimer block; now the block travels with
+    // the data, the flat list is the block's own (deduped, active contracts
+    // included, inactive never show), and the raw contracts stay internal.
+    const insuranceDisplay = insuranceDisplayOf(p);
+    p.insurance_display = insuranceDisplay;
+    p.accepted_insurance = insuranceDisplay.accepted_insurance;
+    delete p.insurance_class_contracts;
     return p;
   }
   async myProfile(actor: any) {
