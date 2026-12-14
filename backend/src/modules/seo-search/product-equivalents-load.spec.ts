@@ -5,7 +5,8 @@ import { SeoSearchService } from './seo-search.module';
 describe('publicProductEquivalents under load', () => {
   function service(opts: { findOne?: any; find?: any }) {
     const col = { findOne: jest.fn(opts.findOne ?? (async () => ({ id: 'p1', active_ingredient: 'Paracetamol', strength: '500 mg', form: 'Tablets', category: 'Medicine' }))), find: jest.fn(opts.find ?? (() => chain([]))) };
-    return { svc: new SeoSearchService({ collection: () => col } as never), col };
+    const registrations = { find: () => ({ toArray: async () => [{ concept_id: 'p1' }] }) };
+    return { svc: new SeoSearchService({ collection: (name: string) => (name === 'catalogue_registrations' ? registrations : col) } as never), col };
   }
   const chain = (rows: any[], fail = false) => {
     const c: any = { sort: () => c, limit: () => c, maxTimeMS: jest.fn(() => c), toArray: async () => { if (fail) throw new Error('operation exceeded time limit'); return rows; } };

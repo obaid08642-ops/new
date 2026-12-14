@@ -69,6 +69,12 @@ describe('GET public/product-equivalents/:locale/:id (MongoDB)', () => {
       med('rx4', { active_ingredient: 'Sertraline', requires_prescription: true, category: 'Rx', sub_category: 'CNS', public_eligibility: false }),
       med('lonely', { category: 'Solo' }),
     ]);
+    // market scope: the fixture catalogue is offered in the launch market
+    await db.collection('catalogue_registrations').insertMany(
+      ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'rx1', 'rx2', 'rx3', 'rx4', 'lonely'].map((concept_id) => ({
+        kind: 'medicine', concept_id, market_id: 'SA', status: 'active', effective_from: new Date(0),
+      })),
+    );
     svc = new SeoSearchService({ collection: (name: string) => db.collection(name) } as never);
   }, 120_000);
 

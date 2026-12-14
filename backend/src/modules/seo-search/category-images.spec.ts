@@ -10,6 +10,7 @@ describe('publicCategoryProducts pictures', () => {
     const service: any = Object.create(SeoSearchService.prototype);
     service.conn = { collection: () => col };
     service.publicProductFilter = () => ({});
+    service.publicProductFilterScoped = async () => ({});
     service.publicListingCount = async () => rows.length;
     return service as SeoSearchService;
   };
