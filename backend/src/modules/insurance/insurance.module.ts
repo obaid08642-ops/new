@@ -35,6 +35,26 @@ import { AiGatewayService } from '../ai/ai-gateway.service';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { StepUp } from '../../common/step-up.guard';
 import { PublicCache } from '../../common/public-cache.decorator';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+
+/**
+ * Market isolation for the public insurance directory (same class as home /
+ * care / catalogue market-scope): insurance_companies, insurance_networks and
+ * insurance_coverage_rules are market-stamped collections (market-backfill.ts),
+ * and the connection plugin only stamps writes — its read guard is per-schema
+ * opt-in and this schema never opted in, so these public reads answered every
+ * market's insurers/tiers/rules on every surface. A request read now matches
+ * its own market only: the launch market keeps unstamped legacy rows (correct-
+ * market rows the backfill has not reached never vanish), a non-launch market
+ * matches its stamp exactly (unstamped is never Egypt's). No request context
+ * (jobs/scripts/bare specs) keeps today's global read exactly, as the other
+ * scoped families do. Admin reads (listAllCompaniesWithNetworks) stay global.
+ */
+function scoped<T extends Record<string, any>>(filter: T): T {
+  const ctx = currentMarketContext();
+  return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+}
 @Injectable()
 export class InsuranceService {
   private readonly logger = new Logger(InsuranceService.name);
@@ -73,11 +93,11 @@ export class InsuranceService {
    */
   async listCompanies(): Promise<any[]> {
     const [companies, networks] = await Promise.all([
-      this.companyModel.find({ is_active: true }).lean(),
+      this.companyModel.find(scoped({ is_active: true })).lean(),
       // Legacy network records remain in the database for audit/reactivation.
       // Only explicitly retired networks are excluded from the public catalog;
       // legacy records without catalog_status keep their current visible behavior.
-      this.networkModel.find({ catalog_status: { $ne: 'retired' } }, { _id: 0, company_id: 1, id: 1, code: 1, name_ar: 1, name_en: 1, tier_level: 1, copay_percent: 1, copay_cap_sar: 1 } as any).lean(),
+      this.networkModel.find(scoped({ catalog_status: { $ne: 'retired' } }), { _id: 0, company_id: 1, id: 1, code: 1, name_ar: 1, name_en: 1, tier_level: 1, copay_percent: 1, copay_cap_sar: 1 } as any).lean(),
     ]);
     const byCompany = new Map<string, any[]>();
     for (const n of networks as any[]) {
@@ -140,9 +160,9 @@ export class InsuranceService {
    * withheld while their records remain fully recoverable by administrators.
    */
   async listNetworks(companyId: string): Promise<InsuranceNetwork[]> {
-     const company = await this.companyModel.findOne({ id: { $eq: companyId }, is_active: true }, { _id: 1 } as any).lean();
+     const company = await this.companyModel.findOne(scoped({ id: { $eq: companyId }, is_active: true }), { _id: 1 } as any).lean();
     if (!company) return [];
-    return this.networkModel.find({ company_id: companyId, catalog_status: { $ne: 'retired' } }).lean();
+    return this.networkModel.find(scoped({ company_id: companyId, catalog_status: { $ne: 'retired' } })).lean();
   }
 
   async createNetwork(companyId: string, data: any): Promise<InsuranceNetwork> {
@@ -153,7 +173,14 @@ export class InsuranceService {
 
   // Coverage Rules
   async listRules(networkId: string): Promise<CoverageRule[]> {
-    return this.ruleModel.find({ network_id: networkId }).lean();
+    // A request read also proves the parent network belongs to its market, so
+    // another market's tier never answers here even if a rule row was stamped
+    // inconsistently; no-context reads keep today's behaviour exactly.
+    if (currentMarketContext()) {
+      const network = await this.networkModel.findOne(scoped({ id: { $eq: networkId } }), { _id: 1 } as any).lean();
+      if (!network) return [];
+    }
+    return this.ruleModel.find(scoped({ network_id: networkId })).lean();
   }
 
   async createRule(networkId: string, data: any): Promise<CoverageRule> {
@@ -463,7 +490,7 @@ export class InsuranceController {
   }
 
   @Public()
-  @PublicCache(300, ['insurance'])
+  @PublicCache(300, ['insurance'], { varyMarket: true })
   @Get('companies')
   @ApiBearerAuth(NABDAH_ACCESS_TOKEN_SECURITY_SCHEME)
   @ApiOperation({

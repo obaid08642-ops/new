@@ -523,10 +523,10 @@ export class SeoSearchService {
    * when there is no request context — crawlers and llms readers): a
    * product offered only in another market does not resolve here.
    */
-  private async publicProductFilterScoped(marketId?: string) {
+  private async publicProductFilterScoped(marketId?: string, extra: Record<string, unknown> = {}) {
     const feed = await this.feedGate(marketId);
-    if (!feed) return applySeoMarketScope(this.publicProductFilter(), []);
-    return applySeoMarketScope(this.publicProductFilter(), await this.offeredMedicineIds(feed.marketId));
+    if (!feed) return applySeoMarketScope({ ...this.publicProductFilter(), ...extra }, []);
+    return applySeoMarketScope({ ...this.publicProductFilter(), ...extra }, await this.offeredMedicineIds(feed.marketId));
   }
 
   /** Strict per-locale public product DTO by slug (v14 catalog URLs /{lang}/p/{slug}). */
@@ -566,13 +566,13 @@ export class SeoSearchService {
    * and the same per-locale projection (resolveMedicinePublicDto). Sorted for the picker: colour or shade, then power
    * (plano, minus from −0.25 down, then plus), then the stored order.
    */
-  async publicProductVariants(locale: string, id: string) {
+  async publicProductVariants(locale: string, id: string, marketId?: string) {
     const col = this.conn.collection(CATALOG_COLLECTIONS.medicines);
-    const med: any = await col.findOne({ ...this.publicProductFilter(), id }, { projection: { _id: 0, id: 1, variant_group: 1 } });
+    const med: any = await col.findOne(await this.publicProductFilterScoped(marketId, { id }), { projection: { _id: 0, id: 1, variant_group: 1 } });
     if (!med) throw new NotFoundException('product_not_found');
     if (!med.variant_group) return { id, variant_group: null, kind: null, variants: [] };
     const rows: any[] = await col
-      .find({ ...this.publicProductFilter(), variant_group: med.variant_group }, { projection: VARIANT_PROJECTION } as any)
+      .find(await this.publicProductFilterScoped(marketId, { variant_group: med.variant_group }), { projection: VARIANT_PROJECTION } as any)
       .limit(1000)
       .toArray();
     const variants = rows.map((m) => {
@@ -662,18 +662,18 @@ export class SeoSearchService {
    * sub-category, then of the same category, most used first. Both empty when there is nothing to show.
    * Unknown or unpublished product: 404. Prices and the Rx rule come from the public DTO (no old price on Rx).
    */
-  async publicProductEquivalents(locale: string, id: string, limit = 8) {
+  async publicProductEquivalents(locale: string, id: string, limit = 8, marketId?: string) {
     // Run 116 (2026-11-12): this page read is what piled up before each mongod kill: an unindexed regex over every public medicine and a
     // class-scope sort that took 25.8 s, once per crawler hit. Now: one computation per (locale, id, limit) per 30 min (single-flight, in
     // process), every query bounded by maxTimeMS, and a query that is too slow degrades to "nothing to show" for 60 s instead of 5xx.
-    const key = `${locale}:${id}:${limit}`;
+    const key = `${resolveFeedMarketId(marketId)}:${locale}:${id}:${limit}`;
     const hit = this.equivalentsCache.get(key);
     if (hit && hit.exp > Date.now()) return hit.val;
     const running = this.equivalentsRunning.get(key);
     if (running) return running;
     const work = (async () => {
       try {
-        const val = await this.computeProductEquivalents(locale, id, limit);
+        const val = await this.computeProductEquivalents(locale, id, limit, marketId);
         this.equivalentsPut(key, val, SeoSearchService.EQUIVALENTS_TTL_MS);
         return val;
       } catch (e: any) {
@@ -694,10 +694,10 @@ export class SeoSearchService {
     this.equivalentsCache.set(key, { exp: Date.now() + ttl, val });
   }
 
-  private async computeProductEquivalents(locale: string, id: string, limit: number) {
+  private async computeProductEquivalents(locale: string, id: string, limit: number, marketId?: string) {
     const col = this.conn.collection(CATALOG_COLLECTIONS.medicines);
     const med: any = await col.findOne(
-      { ...this.publicProductFilter(), id },
+      await this.publicProductFilterScoped(marketId, { id }),
       { projection: { _id: 0, id: 1, active_ingredient: 1, strength: 1, form: 1, category: 1, sub_category: 1, sub_sub_category: 1 } },
     );
     if (!med) throw new NotFoundException('product_not_found');
@@ -705,7 +705,7 @@ export class SeoSearchService {
     const fullProjection = { _id: 0, interactions: 0, change_requests: 0 };
     const cards = async (ids: string[]) => {
       if (!ids.length) return [];
-      const rows: any[] = await col.find({ ...this.publicProductFilter(), id: { $in: ids } } as any, { projection: fullProjection } as any).toArray();
+      const rows: any[] = await col.find(await this.publicProductFilterScoped(marketId, { id: { $in: ids } }) as any, { projection: fullProjection } as any).toArray();
       const byId = new Map(rows.map((r) => [r.id, r]));
       return ids.map((x) => byId.get(x)).filter(Boolean).map((m) => this.publicProductCard(m, locale));
     };
@@ -715,7 +715,7 @@ export class SeoSearchService {
     let equivalentIds: string[] = [];
     if (pattern) {
       const candidates: EquivalentRow[] = await col.find(
-        { ...this.publicProductFilter(), ...NOT_PROMOTABLE_FILTER, id: { $ne: id }, active_ingredient: { $regex: pattern, $options: 'i' }, price: { $gt: 0 } } as any,
+        await this.publicProductFilterScoped(marketId, { ...NOT_PROMOTABLE_FILTER, id: { $ne: id }, active_ingredient: { $regex: pattern, $options: 'i' }, price: { $gt: 0 } }) as any,
         { projection: { _id: 0, id: 1, active_ingredient: 1, strength: 1, form: 1, usage_count: 1, price: 1 } } as any,
       ).limit(500).maxTimeMS(SeoSearchService.EQUIVALENTS_MAX_TIME_MS).toArray() as any;
       equivalentIds = rankEquivalents(med, candidates, max).map((r) => r.id);
@@ -732,7 +732,7 @@ export class SeoSearchService {
     for (const scope of scopes) {
       if (similarIds.length >= max) break;
       const rows: any[] = await col.find(
-        { ...this.publicProductFilter(), ...NOT_PROMOTABLE_FILTER, ...scope, id: { $nin: [id, ...similarIds] }, price: { $gt: 0 } } as any,
+        await this.publicProductFilterScoped(marketId, { ...NOT_PROMOTABLE_FILTER, ...scope, id: { $nin: [id, ...similarIds] }, price: { $gt: 0 } }) as any,
         { projection: { _id: 0, id: 1 } } as any,
       ).sort({ usage_count: -1, id: 1 }).limit(max - similarIds.length).maxTimeMS(SeoSearchService.EQUIVALENTS_MAX_TIME_MS).toArray();
       similarIds.push(...rows.map((r) => r.id));
@@ -1074,16 +1074,16 @@ export class SeoSearchService {
   }
 
   /** Equality clauses for a category name that matches exactly one tree entry in both the locale and Arabic trees, else null. */
-  private async exactCategoryClauses(locale: string, name: string, escaped: string, field: string) {
+  private async exactCategoryClauses(locale: string, name: string, escaped: string, field: string, marketId?: string) {
     const rx = new RegExp(escaped, 'i');
     const only = (tree: { categories: { name: string }[] }) => {
       const hits = tree.categories.filter((c) => rx.test(c.name));
       return hits.length === 1 && hits[0].name === name;
     };
     try {
-      if (!only(await this.publicCategories(locale))) return null;
+      if (!only(await this.publicCategories(locale, marketId))) return null;
       if (field === 'category') return [{ category: name }];
-      if (!only(await this.publicCategories('ar'))) return null;
+      if (!only(await this.publicCategories('ar', marketId))) return null;
       return [{ [field]: name }, { category: name }];
     } catch {
       return null;
@@ -1091,10 +1091,10 @@ export class SeoSearchService {
   }
 
   /** Paginated products inside a localized category cluster. */
-  async publicCategoryProducts(locale: string, category: string, sub?: string, page = 1, limit = 24, q?: string, sort: CatalogueSort = 'popular', extra: CatalogueFilterInput = {}) {
+  async publicCategoryProducts(locale: string, category: string, sub?: string, page = 1, limit = 24, q?: string, sort: CatalogueSort = 'popular', extra: CatalogueFilterInput = {}, marketId?: string) {
     const db = productLocaleToDb(locale);
     const key = (f: string) => db === 'ar' ? f : `translations.${db}.${f === 'category' ? 'main_category' : f}`;
-    const filter: any = { ...this.publicProductFilter() };
+    const filter: any = { ...(await this.publicProductFilterScoped(marketId)) };
 
     const CANONICAL_CATEGORY_MAP: Record<string, string> = {
       'all': 'all',
@@ -1146,7 +1146,7 @@ export class SeoSearchService {
       const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       // Fast path: when the name is a real category and no other category name contains the term, the regex
       // branches add nothing, and plain equality lets the category-led covering index answer the query.
-      const exact = await this.exactCategoryClauses(locale, resolvedCat, escaped, key('category'));
+      const exact = await this.exactCategoryClauses(locale, resolvedCat, escaped, key('category'), marketId);
       filter.$or = exact ?? [
         { [key('category')]: resolvedCat },
         { [key('category')]: { $regex: escaped, $options: 'i' } },
@@ -1616,9 +1616,9 @@ export class SeoSearchController {
   /** Issue 1547: the product page's equivalents (same normalized active ingredient), or similar products when none. */
   @Public()
   @Get('public/product-equivalents/:locale/:id')
-  publicProductEquivalents(@Param('locale') locale: string, @Param('id') id: string, @Query('limit') limit?: string) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
-    return this.svc.publicProductEquivalents(locale, id, Number.parseInt(limit ?? '', 10) || 8);
+  publicProductEquivalents(@Param('locale') locale: string, @Param('id') id: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    this.assertFeedLocale(locale, market);
+    return this.svc.publicProductEquivalents(locale, id, Number.parseInt(limit ?? '', 10) || 8, market);
   }
 
   /** Legacy id-based lookup (redirects legacy /medicines/:id pages to /p/{slug}). */
@@ -1632,9 +1632,9 @@ export class SeoSearchController {
   /** Decision D (issue 1556): the variants (powers, colours, shades) of a published product, for the picker. */
   @Public()
   @Get('public/product-variants/:locale/:id')
-  publicProductVariants(@Param('locale') locale: string, @Param('id') id: string) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
-    return this.svc.publicProductVariants(locale, String(id || '').slice(0, 120));
+  publicProductVariants(@Param('locale') locale: string, @Param('id') id: string, @Query('market') market?: string) {
+    this.assertFeedLocale(locale, market);
+    return this.svc.publicProductVariants(locale, String(id || '').slice(0, 120), market);
   }
 
   /** AI-commerce: canonical SKU lookup. */
@@ -1675,8 +1675,9 @@ export class SeoSearchController {
     @Query('rx') rx?: string,
     @Query('price_min') priceMin?: string,
     @Query('price_max') priceMax?: string,
+    @Query('market') market?: string,
   ) {
-    if (!(PUBLIC_CATALOG_LOCALES as readonly string[]).includes(locale)) throw new NotFoundException('locale_not_supported');
+    this.assertFeedLocale(locale, market);
     const cat = category || 'all';
     const order: CatalogueSort = (CATALOGUE_SORTS as readonly string[]).includes(sort || '') ? sort as CatalogueSort : 'popular';
     // parseInt('garbage') is NaN, and NaN reaches Mongo as skip/limit and
@@ -1685,7 +1686,7 @@ export class SeoSearchController {
       const n = Number.parseInt(raw ?? '', 10);
       return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback;
     };
-    return this.svc.publicCategoryProducts(locale, cat, sub, bounded(page, 1, 10_000), bounded(limit, 24, 100), q, order, { form, brand, rx, price_min: priceMin, price_max: priceMax });
+    return this.svc.publicCategoryProducts(locale, cat, sub, bounded(page, 1, 10_000), bounded(limit, 24, 100), q, order, { form, brand, rx, price_min: priceMin, price_max: priceMax }, market);
   }
 
   /** Product sitemap page as JSON (the web app renders same-host XML). */

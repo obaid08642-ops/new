@@ -12,6 +12,23 @@ import { PublicCache } from '../../common/public-cache.decorator';
 import { PurgeBus } from '../../common/purge-bus';
 import { TrDto, PostMsgDto, AvailDto, ConsultationNoteDto } from './doctors.dto';
 import { marketTime, marketClock, marketDayStart, marketWeekdayKey } from '../../common/market-time';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+
+/**
+ * Market restriction for the public doctor reads. `doctors` is a
+ * market-stamped collection (market-backfill.ts), so a request resolved to
+ * one market must never list, open or slot-check another market's doctor:
+ * a non-launch market matches its stamp exactly (unstamped is never
+ * Egypt's), launch SA keeps unstamped legacy rows so correct-market rows
+ * the backfill has not reached never vanish. No request context (jobs,
+ * scripts, bare specs) keeps today's global read, as the home/care scope
+ * families do.
+ */
+function scopedDoctorFilter<T extends Record<string, any>>(filter: T): T {
+  const ctx = currentMarketContext();
+  return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+}
 
 export const SEED_DOCTORS = [
   { name_ar: 'د. أحمد السالم', name_en: 'Dr. Ahmed Al-Salem', specialty: 'general_medicine', specialty_ar: 'طب عام', gender: 'male', languages: ['ar', 'en'], consultation_fee: 80, home_visit_fee: 180, video_consultation_fee: 60, home_visit_enabled: true, video_enabled: true, voice_enabled: true, rating: 4.7, reviews_count: 128, insurance_supported: ['بوبا', 'التعاونية'], biography: 'استشاري طب أسرة بخبرة 15 سنة في الأمراض الشائعة والمزمنة.', tags: ['family', 'general'], clinic_location: { city: 'الرياض', name: 'مجمع نبض الطبي', lat: 24.7136, lng: 46.6753 } },
@@ -85,28 +102,28 @@ export class DoctorsService implements OnModuleInit {
       const s = escapeRegex(String(filter.search));
       q.$or = [{ name_ar: { $regex: s, $options: 'i' } }, { name_en: { $regex: s, $options: 'i' } }, { specialty_ar: { $regex: s, $options: 'i' } }];
     }
-    return this.doctors.find(q, { _id: 0, __v: 0 }).sort({ rating: -1, reviews_count: -1 }).limit(100).lean();
+    return this.doctors.find(scopedDoctorFilter(q), { _id: 0, __v: 0 }).sort({ rating: -1, reviews_count: -1 }).limit(100).lean();
   }
 
   async doctorDetail(id: string) {
-    const d = await this.doctors.findOne({ id: { $eq: id }, is_deleted: { $ne: true }, status: 'published' }, { _id: 0, __v: 0 }).lean();
+    const d = await this.doctors.findOne(scopedDoctorFilter({ id: { $eq: id }, is_deleted: { $ne: true }, status: 'published' }), { _id: 0, __v: 0 }).lean();
     if (!d) throw new NotFoundException();
     return d;
   }
 
   async specialties() {
-    const list = await this.doctors.distinct('specialty');
+    const list = await this.doctors.distinct('specialty', scopedDoctorFilter({}));
     const out: any[] = [];
     for (const sp of list) {
-      const sample: any = await this.doctors.findOne({ specialty: sp }, { specialty_ar: 1 }).lean();
-      const count = await this.doctors.countDocuments({ specialty: sp });
+      const sample: any = await this.doctors.findOne(scopedDoctorFilter({ specialty: sp }), { specialty_ar: 1 }).lean();
+      const count = await this.doctors.countDocuments(scopedDoctorFilter({ specialty: sp }));
       out.push({ key: sp, label_ar: sample?.specialty_ar || sp, count });
     }
     return out;
   }
 
   async availableSlots(doctorId: string, date: string) {
-    const doctor: any = await this.doctors.findOne({ id: { $eq: doctorId } }).lean();
+    const doctor: any = await this.doctors.findOne(scopedDoctorFilter({ id: { $eq: doctorId } })).lean();
     if (!doctor) throw new NotFoundException();
     if (doctor.blocked_dates?.includes(date)) return [];
     const schedule = (doctor.weekly_schedule || DEFAULT_SCHEDULE)[marketWeekdayKey(date)] || [];
@@ -256,21 +273,23 @@ export class DoctorsService implements OnModuleInit {
 export class DoctorsController {
   constructor(private svc: DoctorsService) {}
 
-  // 2026-10-27 (edge cache): the public doctor reads are shared-cacheable (no user is read; the response is the same for everyone).
+  // 2026-10-27 (edge cache): the public doctor reads are shared-cacheable (no user is read).
+  // The body now depends on the resolved market (market-scoped doctor reads), so every
+  // route varies by market — a shared copy must never answer another market's request.
   // Online/accepting flags and the lists are at most a minute old, the specialties five; the slots only 20 s (a booking is checked again on the server).
-  @PublicCache(60, ['doctors'])
+  @PublicCache(60, ['doctors'], { varyMarket: true })
   @Public() @Get('')
   list(@Query() q: any) { return this.svc.listDoctors(q); }
 
-  @PublicCache(300, ['doctors'])
+  @PublicCache(300, ['doctors'], { varyMarket: true })
   @Public() @Get('specialties')
   specs() { return this.svc.specialties(); }
 
-  @PublicCache(120, ['doctors'])
+  @PublicCache(120, ['doctors'], { varyMarket: true })
   @Public() @Get(':id')
   detail(@Param('id') id: string) { return this.svc.doctorDetail(id); }
 
-  @PublicCache(20, ['doctor-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['doctor-slots'], { varyMarket: true, cacheControl: 'public, s-maxage=20' })
   @Public() @Get(':id/slots')
   slots(@Param('id') id: string, @Query('date') date: string) { return this.svc.availableSlots(id, date); }
 
