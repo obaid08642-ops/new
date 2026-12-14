@@ -50,22 +50,49 @@ SLOTS = [
                      "operator_legal_name_missing; branding operated_by null",
          unblocks="EG pilot flip, contracts, legal pages naming the operator"),
     dict(id="eg-operator-registry-tax", market="EG", blocking=True,
-         name="Egypt commercial registry + tax card numbers",
-         drop_in="DB markets.tax_registration (seeded null); NOTE: no "
-                 "dedicated commercial-registry field exists yet — add one "
-                 "with the paper, do not overload tax_registration",
+         name="Egypt tax card / tax registration number",
+         drop_in="DB markets.tax_registration (seeded null); the commercial "
+                 "registry number has its own slot below — never overload "
+                 "tax_registration with it",
          keys=[], probe=("needle", EG_SEED, "tax_registration: null"),
          fail_closed="draft/unserved; operator_tax_registration_missing blocker",
          unblocks="EG invoicing identity, gateway KYC, legal pages"),
+    dict(id="eg-commercial-registry", market="EG", blocking=True,
+         name="Egypt commercial registry number (dedicated slot)",
+         drop_in="env EG_COMMERCIAL_REGISTRY_NUMBER (ships empty in "
+                 "deploy/.env.production.example, mirroring ZATCA_CR_NUMBER); "
+                 "fill only from the issued registry paper",
+         keys=["EG_COMMERCIAL_REGISTRY_NUMBER"],
+         probe=("env_example", ENV_EXAMPLE),
+         fail_closed="empty/placeholder reads as no registry number: Egypt "
+                     "stays draft/unserved and no document, legal page or "
+                     "gateway KYC may name a registry number; placeholders "
+                     "are stripped at boot (env.validation.ts)",
+         unblocks="EG legal identity on contracts/legal pages, gateway KYC, "
+                  "ETA seller identity"),
     dict(id="eg-vat-eta-eseal", market="EG", blocking=True,
-         name="Egypt VAT treatment + ETA e-invoice/e-receipt e-seal",
+         name="Egypt VAT treatment (commission)",
          drop_in="market config tax.scheme (today 'eg-vat-unconfirmed'); "
-                 "NO ETA credential env slot exists yet — create it only "
-                 "with the accountant's ETA registration in hand",
+                 "the ETA e-seal credentials have their own slot below",
          keys=[], probe=("needle", EG_SEED, "eg-vat-unconfirmed"),
          fail_closed="no eg-vat plugin; nothing computes tax from the draft "
                      "row; market unserved",
          unblocks="EG tax documents; commission VAT treatment per counsel"),
+    dict(id="eg-eta-eseal", market="EG", blocking=True,
+         name="Egypt ETA e-invoice/e-receipt e-seal credentials",
+         drop_in="env ETA_CLIENT_ID / ETA_CLIENT_SECRET / "
+                 "ETA_ESEAL_CERTIFICATE_ID (ship empty in "
+                 "deploy/.env.production.example); certificate/key material "
+                 "itself stays in the secret store, never in this repo",
+         keys=["ETA_CLIENT_ID", "ETA_CLIENT_SECRET",
+               "ETA_ESEAL_CERTIFICATE_ID"],
+         probe=("env_example", ENV_EXAMPLE),
+         fail_closed="empty/placeholder reads as no ETA registration: no EG "
+                     "e-invoice/e-receipt is issued or sealed under a fake "
+                     "seller, Egypt stays draft/unserved, and placeholders "
+                     "are stripped at boot (env.validation.ts)",
+         unblocks="ETA e-invoice/e-receipt issuance once the accountant's "
+                  "ETA registration and e-seal exist"),
     dict(id="eg-market-status", market="EG", blocking=True,
          name="Egypt market status (draft -> pilot -> live)",
          drop_in="DB markets.status / EG_MARKET seed",
