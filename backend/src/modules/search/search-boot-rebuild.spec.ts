@@ -38,7 +38,7 @@ describe('bootRebuild', () => {
   });
 
   it('a current index with documents is not rebuilt', async () => {
-    const { svc } = service({ version: 3 }, 100);
+    const { svc } = service({ version: 4 }, 100);
     await svc['bootRebuild']();
     expect(svc.rebuild).not.toHaveBeenCalled();
   });
