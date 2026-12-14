@@ -9,31 +9,31 @@ import { LOCATION_LAYER_PROVENANCE } from './derivation/location-attribution';
 export class LocationController {
   constructor(private readonly locationService: LocationService) {}
 
-  @PublicCache(3600, ['locations'])
+  @PublicCache(3600, ['locations'], { varyMarket: true })
   @Public()
   @Get('regions')
   async getRegions(@Query('market') market?: string) {
     return this.locationService.getRegions(market);
   }
 
-  @PublicCache(3600, ['locations'])
+  @PublicCache(3600, ['locations'], { varyMarket: true })
   @Public()
   @Get('cities')
   async getCities(@Query('market') market?: string) {
     return this.locationService.getCities(market);
   }
 
-  @PublicCache(3600, ['locations'])
+  @PublicCache(3600, ['locations'], { varyMarket: true })
   @Public()
   @Get('districts')
-  async getDistricts(@Query('city') cityCode?: string) {
-    return this.locationService.getDistricts(cityCode);
+  async getDistricts(@Query('city') cityCode?: string, @Query('market') market?: string) {
+    return this.locationService.getDistricts(cityCode, market);
   }
 
   @Public()
   @Post('resolve')
   async resolve(@Body() body: ResolveLocationDto) {
-    return this.locationService.resolveFromText(body.text);
+    return this.locationService.resolveFromText(body.text, body.market);
   }
 
   // EG-6 licence duty: attribution for every derived layer (GeoNames
@@ -48,7 +48,7 @@ export class LocationController {
 
   @Public()
   @Get(':code')
-  async getByCode(@Param('code') code: string) {
-    return this.locationService.findByCode(code);
+  async getByCode(@Param('code') code: string, @Query('market') market?: string) {
+    return this.locationService.findByCode(code, market);
   }
 }
