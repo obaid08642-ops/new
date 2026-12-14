@@ -31,7 +31,8 @@ import { CreateBookingDto, RespondDto, AssignDto, CheckInDto, GpsDto, VisitRepor
 
 import { nurseFilterClauses, nearestOrigin, distanceKmTo, caseInsensitiveEq } from './nurse-list-filters';
 import { NAME_PROJECTION, withServiceNames } from '../../common/booking-names';
-import { applyCatalogueMarketScope, catalogueListGate, catalogueListMarketId, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 
 const ACTIVE_STATES = ['NEW_REQUEST', 'PROVIDER_ASSIGNED', 'ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'CARE_STARTED'];
 
@@ -88,7 +89,12 @@ export class HomeCareCompatController {
 
   @Public()
   @Get('services/:id') async serviceOne(@Param('id') id: string) {
-    const svc = await this.services.findOne({ id, ...{ active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' } }, { _id: 0, __v: 0 }).lean();
+    // Catalogue detail, same registration scope as the services list above: a
+    // service this market does not offer answers not-found, never the launch
+    // catalogue's row (the concept row itself carries no market stamp).
+    const filter: any = { id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.services.db as never, 'nursing_service'));
+    const svc = await this.services.findOne(filter, { _id: 0, __v: 0 }).lean();
     if (!svc) throw new NotFoundException('service not found');
     return withOffers(this.services.db as never, 'nursing', svc as any);
   }
@@ -108,9 +114,18 @@ export class HomeCareCompatController {
   @Get('providers') async providers(@Query() q: any) {
     // Approved home-care providers; `type` is the chosen service id (patient-app nursing/service-details).
     const filter: any = { type: { $in: NURSE_TYPES }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null }, is_deleted: { $ne: true } };
+    // provider_profiles is market-stamped: the public nurse list answers only
+    // the request market's nurses (launch SA keeps unstamped legacy rows).
+    // No request context (jobs/scripts/bare specs) keeps the global read.
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId) applyStampedMarketFilter(filter, marketId);
     const serviceId = typeof q?.type === 'string' && q.type ? q.type : null;
-    // query values are coerced to plain strings and matched with $eq (never operator objects)
-    const svc: any = serviceId ? await this.services.findOne({ id: { $eq: String(serviceId) } }).lean() : null;
+    // query values are coerced to plain strings and matched with $eq (never operator objects);
+    // the chosen service is catalogue-scoped too, so an unregistered service
+    // carries no catalogue price/offers on this market's surface.
+    const svcFilter: any = serviceId ? { id: { $eq: String(serviceId) } } : null;
+    if (svcFilter) applyCatalogueMarketScope(svcFilter, await resolveCatalogueContextScopeFromDb(this.services.db as never, 'nursing_service'));
+    const svc: any = svcFilter ? await this.services.findOne(svcFilter).lean() : null;
     if (serviceId) filter['nursing_services.key'] = { $eq: String(serviceId) };
     const gender = typeof q?.gender === 'string' ? q.gender : '';
     if (gender && gender !== 'any') filter.gender = caseInsensitiveEq(gender.slice(0, 20));
@@ -152,9 +167,14 @@ export class HomeCareCompatController {
   @Public()
   @Get('providers/:id') async provider(@Param('id') id: string, @Query('serviceId') serviceId?: string) {
     const key = String(id);
-    const p = await this.profiles.findOne({ $or: [{ account_id: { $eq: key } }, { id: { $eq: key } }], type: { $in: NURSE_TYPES }, status: 'active', public_eligibility: true }).lean();
+    const filter: any = { $or: [{ account_id: { $eq: key } }, { id: { $eq: key } }], type: { $in: NURSE_TYPES }, status: 'active', public_eligibility: true };
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId) applyStampedMarketFilter(filter, marketId);
+    const p = await this.profiles.findOne(filter).lean();
     if (!p) throw new NotFoundException('provider not found');
-    const svc: any = typeof serviceId === 'string' && serviceId ? await this.services.findOne({ id: { $eq: serviceId } }).lean() : null;
+    const svcFilter: any = typeof serviceId === 'string' && serviceId ? { id: { $eq: serviceId } } : null;
+    if (svcFilter) applyCatalogueMarketScope(svcFilter, await resolveCatalogueContextScopeFromDb(this.services.db as never, 'nursing_service'));
+    const svc: any = svcFilter ? await this.services.findOne(svcFilter).lean() : null;
     const mine = svc ? (await loadOffers(this.services.db as never, 'nursing', [svc])).get(svc.id)?.find((o) => o.provider.id === (p as any).account_id) : undefined;
     return { ...this.nurseView(p, svc, mine?.price), ...(svc ? { insurance: mine?.insurance === true } : {}) };
   }

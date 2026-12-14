@@ -10,7 +10,8 @@ import { ownPrices } from '../../common/service-offers';
 import { SearchService } from '../search/search.service';
 import { NURSING_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
-import { applyCatalogueMarketScope, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 import { KillSwitchesService } from '../kill-switches/kill-switches.service';
 import { Model } from 'mongoose';
 import { HomeCareService, HomeCareBooking, NursingBookingState, HomeCareBookingState, NursingVisitReport, CarePlan, MedicalSupplyRequest } from '../../schemas/home-care.schema';
@@ -340,13 +341,18 @@ export class HomeCareSvc {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.svcModel.db.collection('provider_profiles').findOne({
+    // Public slots read the stamped profile: another market's nurse answers
+    // provider_not_found here (no request context keeps the global read).
+    const profileFilter: any = {
       account_id: providerAccountId,
       type: { $in: ['home_care', 'nursing', 'nurse'] },
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
-    });
+    };
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId) applyStampedMarketFilter(profileFilter, marketId);
+    const profile = await this.svcModel.db.collection('provider_profiles').findOne(profileFilter);
     if (!profile) throw new NotFoundException('provider_not_found');
     // journeys#60: a nurse only works at the patient's home, so the hours given at registration (provider-app
     // NursingRegistration sends them as working_hours) are the home-visit hours; schedule_home wins when it is set.
