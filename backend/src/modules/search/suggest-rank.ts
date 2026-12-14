@@ -99,6 +99,8 @@ export interface SuggestRow {
   boost?: number;
   slug?: string | null;
   code?: string | null;
+  /** Doctor rows only: the provider profile's market stamp (null/absent = unstamped legacy). */
+  market_id?: string | null;
 }
 
 export interface JudgedSuggestion {

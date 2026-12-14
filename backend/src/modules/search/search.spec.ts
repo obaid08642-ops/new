@@ -73,7 +73,7 @@ describe('D-29 Meilisearch adapter', () => {
     const settings = calls.find((c) => c.method === 'PATCH')!;
     expect(settings.url).toBe(`http://meili:7700/indexes/${MEILI_INDEX}/settings`);
     expect(settings.auth).toBe('Bearer master');
-    expect(settings.body.filterableAttributes).toEqual(['type', 'section']);
+    expect(settings.body.filterableAttributes).toEqual(['type', 'section', 'market_id']);
     expect(settings.body.rankingRules).toEqual(['words', 'typo', 'proximity', 'attribute', 'exactness']);
     expect(settings.body.typoTolerance.enabled).toBe(true);
     expect(settings.body.searchableAttributes).toEqual(expect.arrayContaining(['names.ar', 'names.en', 'names.ur', 'names.hi', 'names.bn', 'names.fil']));

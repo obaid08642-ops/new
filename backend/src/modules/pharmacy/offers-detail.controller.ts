@@ -2,6 +2,8 @@ import { Controller, Get, Param, NotFoundException, UseGuards } from '@nestjs/co
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { CurrentUser } from '../../common/auth.guard';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 
 const byStringOrObjectId = (id: string) => {
   const or: any[] = [{ id }, { _id: id }];
@@ -15,12 +17,22 @@ export class OffersDetailController {
 
   @Get(':id')
   async getOffer(@Param('id') id: string, @CurrentUser() user: any) {
-    const offer: any = await this.conn.collection('promotioncampaigns').findOne(byStringOrObjectId(id) as any);
+    // promotioncampaigns + provider_profiles are market-stamped: a stamped
+    // offer/provider from another market must not answer on this surface
+    // (launch SA keeps unstamped legacy; no context keeps the global read).
+    const marketId = currentMarketContext()?.market_id;
+    const offerFilter: any = byStringOrObjectId(id);
+    if (marketId) applyStampedMarketFilter(offerFilter, marketId);
+    const offer: any = await this.conn.collection('promotioncampaigns').findOne(offerFilter);
     if (!offer) throw new NotFoundException('العرض غير موجود');
     const provider = offer.provider_id
-      ? await this.conn.collection('provider_profiles').findOne({
-          $or: [{ id: offer.provider_id }, { user_id: offer.provider_id }, { account_id: offer.provider_id }],
-        } as any)
+      ? await this.conn.collection('provider_profiles').findOne((() => {
+          const providerFilter: any = {
+            $or: [{ id: offer.provider_id }, { user_id: offer.provider_id }, { account_id: offer.provider_id }],
+          };
+          if (marketId) applyStampedMarketFilter(providerFilter, marketId);
+          return providerFilter;
+        })())
       : null;
     return {
       id: offer.id || String(offer._id),

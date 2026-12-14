@@ -58,6 +58,15 @@ export interface SearchDocument {
   old_price?: number | null;
   specialty?: string | null;
   code?: string | null;
+  /**
+   * The market stamp of the source row, carried ONLY for doctor documents: `provider_profiles` is a
+   * market-stamped collection, so a doctor belongs to exactly one market (null = unstamped legacy row).
+   * Every other source (medicines, lab/radiology/nursing services, specialties, articles) is NOT
+   * market-stamped — catalogue-registration or global content — so its documents always carry null and
+   * are never stamped-scoped: a `market_id` clause on them would hide every correct-market row
+   * (the M-03b defect class). The query paths scope doctor documents by this field alone.
+   */
+  market_id?: string | null;
   requires_prescription: boolean;
   /** Decision 11: a medicine sold online only (the result row says so). */
   online_exclusive: boolean;
@@ -185,6 +194,7 @@ export function toSearchDocument(source: SearchSource, raw: any): SearchDocument
     slug: str(raw?.slug) || null,
     price: Number.isFinite(price) && price > 0 ? price : null,
     old_price: !rx && Number.isFinite(oldPrice) && oldPrice > price && price > 0 ? oldPrice : null,
+    market_id: source === 'provider_profiles' && str(raw?.market_id) ? str(raw.market_id) : null,
     specialty: str(raw?.specialty) || null,
     code: str(raw?.code) || str(raw?.short_code) || null,
     requires_prescription: rx,
@@ -225,4 +235,45 @@ export function escapeRegex(s: string): string {
 /** Typo-tolerant pattern: the query's letters in order inside one word (one missing or doubled letter). */
 export function tolerantPattern(term: string): string {
   return [...term.replace(/\s+/g, '')].map(escapeRegex).join('[^ |]{0,2}?');
+}
+
+/**
+ * Market visibility of one search document, same rules as the stamped-collection families
+ * (`applyStampedMarketFilter`): only doctor documents are market-bound. A non-launch market matches
+ * its stamp exactly (an unstamped legacy doctor is never Egypt's); the launch market (SA) also keeps
+ * unstamped legacy doctors so correct-market rows the backfill has not reached never vanish, while
+ * another market's stamped doctor is excluded. Non-doctor documents are always visible (their
+ * collections are not market-stamped), and no market (jobs/scripts/bare specs) keeps the global read.
+ */
+export function searchDocVisibleInMarket(doc: { type?: unknown; market_id?: unknown }, marketId?: string | null): boolean {
+  if (!marketId || doc?.type !== 'doctor') return true;
+  const stamp = typeof doc.market_id === 'string' && doc.market_id ? doc.market_id : null;
+  return marketId === 'SA' ? stamp === 'SA' || stamp === null : stamp === marketId;
+}
+
+/**
+ * The MongoDB clause for the same rule over a mixed-type index query, merged alongside the caller's
+ * own filter (implicit AND, so it can only narrow): every non-doctor document passes, a doctor
+ * document must satisfy the stamped rule. Never a bare `market_id` clause on the whole index — that
+ * would hide every medicine/article/catalogue row, none of which carry a stamp.
+ */
+export function searchMarketMongoClause(marketId: string): Record<string, unknown> {
+  const doctor = marketId === 'SA'
+    ? { type: 'doctor', $or: [{ market_id: 'SA' }, { market_id: { $exists: false } }, { market_id: null }] }
+    : { type: 'doctor', market_id: marketId };
+  return { $or: [{ type: { $ne: 'doctor' } }, doctor] };
+}
+
+/**
+ * The Meilisearch filter expression for the same rule (`market_id` is a filterable attribute).
+ * The market id is server-resolved, never client input; anything that is not a two-letter code
+ * fails closed to "no doctor documents" rather than leaking across markets. Documents indexed
+ * before this field existed have no `market_id`: NOT EXISTS keeps them on the launch surface only.
+ */
+export function searchMarketMeiliFilter(marketId?: string | null): string | undefined {
+  if (!marketId) return undefined;
+  if (!/^[A-Z]{2}$/.test(marketId)) return 'type != "doctor"';
+  return marketId === 'SA'
+    ? '(type != "doctor" OR market_id = "SA" OR market_id IS NULL OR market_id NOT EXISTS)'
+    : `(type != "doctor" OR market_id = "${marketId}")`;
 }
