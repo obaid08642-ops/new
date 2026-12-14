@@ -41,9 +41,19 @@ export function validateEnvironment(env: Record<string, unknown>) {
  * 503 payment_gateway_not_configured. Treat them as unset.
  */
 const SECRET_NAME = /(KEY|SECRET|TOKEN|PASSWORD|DSN)/;
+// Licence/legal-value slots are not secret-named, but a placeholder in one is
+// just as dangerous: ZATCA_VAT_NUMBER=pending would switch documents to tax
+// invoices naming a bogus seller, and ADMIN_PASSKEY_EMAIL=pending would pass
+// the production boot gate with no designated account. Same rule: unset.
+// Full slot registry: tools/ops/licence_slots.py.
+const LEGAL_SLOT_NAME = /^(ZATCA_|INVOICE_SUPPORT_|ADMIN_PASSKEY_EMAIL$|APPLE_TEAM_ID$|ANDROID_SHA256_FINGERPRINT$|PAYMOB_)/;
 const PLACEHOLDER_VALUE = /^(pending([_-]?real)?([_-]?key)?|changeme|change[_-]me|placeholder|todo|xxx+|__[A-Z0-9_]+__|your[_-][\w-]*)$/i;
+/** True when a configured value is a deploy placeholder, i.e. not a real value at all. */
+export function isPlaceholderValue(value: unknown): boolean {
+  return PLACEHOLDER_VALUE.test(String(value ?? '').trim());
+}
 export function stripPlaceholderSecrets(env: NodeJS.ProcessEnv = process.env): string[] {
-  const stripped = Object.keys(env).filter((name) => SECRET_NAME.test(name) && PLACEHOLDER_VALUE.test(String(env[name] ?? '').trim()));
+  const stripped = Object.keys(env).filter((name) => (SECRET_NAME.test(name) || LEGAL_SLOT_NAME.test(name)) && isPlaceholderValue(env[name]));
   for (const name of stripped) delete env[name];
   return stripped;
 }
