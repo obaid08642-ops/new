@@ -3,7 +3,7 @@ jest.mock('../../../api/provider', () => ({
 }));
 
 import { ProviderApi } from '../../../api/provider';
-import { apiMessage, createUploader, fileKind, firstMissingDoc, startOnboardingAccount } from '../kit';
+import { apiMessage, createUploader, fileKind, firstMissingDoc, startOnboardingAccount, vatDeclarationError, vatStep2Fields } from '../kit';
 
 const api = ProviderApi as unknown as Record<'start' | 'onboardingLogin' | 'uploadFile' | 'uploadSignature', jest.Mock>;
 
@@ -75,6 +75,23 @@ describe('startOnboardingAccount', () => {
     api.start.mockRejectedValue({ response: { data: { message: ['phone taken'] } } });
     api.onboardingLogin.mockRejectedValue(new Error('bad login'));
     expect(await startOnboardingAccount(p, 'pharmacy')).toEqual({ ok: false, message: 'phone taken' });
+  });
+});
+
+describe('the Saudi VAT declaration (C5)', () => {
+  it('needs a status, and a 15-digit number only when registered', () => {
+    expect(vatDeclarationError('', '')).toBe('status');
+    expect(vatDeclarationError(undefined, '300000000000003')).toBe('status');
+    expect(vatDeclarationError('exempt', '')).toBe('status');
+    expect(vatDeclarationError('not_registered', '')).toBeNull();
+    expect(vatDeclarationError('registered', '')).toBe('number');
+    expect(vatDeclarationError('registered', '30000000000003')).toBe('number'); // 14 digits
+    expect(vatDeclarationError('registered', '300000000000003')).toBeNull();
+    expect(vatDeclarationError('registered', '3000 0000 0000 003')).toBeNull(); // pasted with spaces
+  });
+  it('sends the number only for a registered provider', () => {
+    expect(vatStep2Fields('registered', '3000-0000-0000-003')).toEqual({ vat_registration_status: 'registered', vat_number: '300000000000003' });
+    expect(vatStep2Fields('not_registered', '300000000000003')).toEqual({ vat_registration_status: 'not_registered' });
   });
 });
 

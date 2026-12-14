@@ -45,7 +45,8 @@
           "languages": [
             "ar",
             "fil"
-          ]
+          ],
+          "vat_registration_status": "not_registered"
         }
       ]
     },
@@ -152,7 +153,8 @@
               "storage_id": "https://cdn.test/scfhs.jpg"
             }
           ],
-          "profile_photo": "https://cdn.test/photo.jpg"
+          "profile_photo": "https://cdn.test/photo.jpg",
+          "vat_registration_status": "not_registered"
         }
       ]
     },
@@ -199,6 +201,8 @@
             "mohLicense": "MOH-N-5",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Huda Salem",
+            "vatStatus": "not_registered",
+            "vatNumber": "",
             "enabledServices": [
               "injection",
               "wound_care"

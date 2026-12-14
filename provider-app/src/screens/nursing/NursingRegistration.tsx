@@ -1,6 +1,6 @@
-import { startOnboardingAccount, firstMissingDoc, useStepSaver, documentsStepError } from '../registration/kit';
-import type { StepProps, Uploader, RequiredDoc } from '../registration/kit';
-import { DocCard, LicenseExpiryField, NoticeSection, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, firstMissingDoc, useStepSaver, documentsStepError, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, Uploader, RequiredDoc, VatStatusChoice } from '../registration/kit';
+import { DocCard, LicenseExpiryField, NoticeSection, VatDeclarationField, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
@@ -51,6 +51,7 @@ interface NurseRegData {
   // KYC
   scfhsNumber: string; scfhsExpiry: string; nationalId: string;
   crNumber: string; mohLicense: string; iban: string; accountHolderName: string;
+  /** C5 Saudi VAT declaration (individual and company alike); approval is blocked until it is made. */ vatStatus: VatStatusChoice; vatNumber: string;
   scfhsUri: string; crUri: string; mohUri: string; photoUri: string;
   // Services
   enabledServices: string[];
@@ -73,7 +74,7 @@ interface NurseRegData {
 
 const INIT: NurseRegData = {
   mode: 'individual', nameAr: '', nameEn: '', gender: '', managerName: '', managerPhone: '', managerEmail: '', password: '', confirmPass: '',
-  scfhsNumber: '', scfhsExpiry: '', nationalId: '', crNumber: '', languages: [], mohLicense: '', iban: '', accountHolderName: '',
+  scfhsNumber: '', scfhsExpiry: '', nationalId: '', crNumber: '', languages: [], mohLicense: '', iban: '', accountHolderName: '', vatStatus: '', vatNumber: '',
   scfhsUri: '', crUri: '', mohUri: '', photoUri: '',
   enabledServices: [], servicePrices: {},
   pricingModels: [], priceVisit: '', priceHour: '', priceDay: '', priceMonth: '',
@@ -139,6 +140,7 @@ async function sendNursing(data: NurseRegData, uploads: Uploader): Promise<void>
     license_documents: docs,
     license_documents_typed: docsTyped,
     profile_photo: data.photoUri ? photoUrl : undefined,
+    ...vatStep2Fields(data.vatStatus, data.vatNumber),
   });
 }
 
@@ -375,6 +377,9 @@ function NS2({ data, update, submitRef, uploads }: StepProps<NurseRegData>) {
     if (!isIndiv && !Validate.cr(data.crNumber)) e.cr = tt('nurreg.52d01160');
     const expiryErr = licenseExpiryError(data.scfhsExpiry, AR, tt); if (expiryErr) e.expiry = expiryErr;
     if (!Validate.iban(data.iban)) e.iban = tt('nurreg.20b4266b');
+    const vatErr = vatDeclarationError(data.vatStatus, data.vatNumber);
+    if (vatErr === 'status') e.vatStatus = tt('wizard.vatStatusRequired');
+    if (vatErr === 'number') e.vatNumber = tt('wizard.vatNumberInvalid');
     setErrs(e); return Object.keys(e).length === 0;
   };
 
@@ -408,6 +413,7 @@ function NS2({ data, update, submitRef, uploads }: StepProps<NurseRegData>) {
         moh_license_number: !isIndiv ? data.mohLicense : undefined,
         gender: data.gender || undefined,
         languages: data.languages,
+        ...vatStep2Fields(data.vatStatus, data.vatNumber),
       });
       return true;
     } catch (e: any) {
@@ -447,6 +453,10 @@ function NS2({ data, update, submitRef, uploads }: StepProps<NurseRegData>) {
       <LicenseExpiryField testID="reg-field-scfhs-expiry" value={data.scfhsExpiry} onChange={v => update({ scfhsExpiry: v })} error={errs.expiry} />
 
       <NInput testID="reg-field-iban" label={tt('nurreg.730b8353')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v => update({ iban: v.toUpperCase().replace(/\s/g, '') })} required error={errs.iban} maxLen={24} />
+
+      <VatDeclarationField status={data.vatStatus} number={data.vatNumber}
+        onStatus={v => update({ vatStatus: v })} onNumber={v => update({ vatNumber: v })}
+        statusError={errs.vatStatus} numberError={errs.vatNumber} />
 
       <Text style={[st.secTitle, { color: theme.text, textAlign: AR ? 'right' : 'left', marginTop: SP.md }]}>{tt('nurreg.523c377d')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.xl }}>
