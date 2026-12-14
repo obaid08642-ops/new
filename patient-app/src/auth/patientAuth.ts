@@ -1,4 +1,5 @@
 import { config } from '../core/config/ConfigManager';
+import { policyAnswersChoice } from '../components/legal/legalMarket';
 
 /** The patient sign-in calls: the canonical endpoints the web uses (otp/request, otp/verify, session/exchange-native, register with consents, password/forgot, password/reset). */
 export type AuthApi = (endpoint: string, options?: { method?: 'POST' | 'GET' | 'PUT' | 'PATCH' | 'DELETE'; body?: string; skipAuth?: boolean }) => Promise<any>;
@@ -39,14 +40,20 @@ export function isValidIdentifier(raw: string): boolean {
 /**
  * The consents the backend checks at sign-up: patient_terms and privacy_policy at their current versions (GET /legal/policies).
  * No policy configured: both at v1 (the backend then skips the check). Null: policies exist but neither required one does.
+ * A-48: with an explicit country choice, a required row stamped for another market (or unstamped) is refused as null —
+ * sign-up must never record consent to the Saudi terms version for a patient who chose Egypt, the same stamp check the
+ * legal screens apply before showing a text (#3066). The read itself rides apiFetch, so the choice goes as x-market;
+ * a draft market answers 4xx and registration fails honestly instead of consenting to another market's law.
  */
 export async function currentConsents(api: AuthApi): Promise<Consent[] | null> {
   const data = await api('/legal/policies', { skipAuth: true });
   const list: unknown[] = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
-  const pick = (key: string) => list.find((p): p is { key: string; version: string } =>
+  const pick = (key: string) => list.find((p): p is { key: string; version: string; market_id?: string | null } =>
     !!p && typeof p === 'object' && (p as { key?: unknown }).key === key && typeof (p as { version?: unknown }).version === 'string'
     && (p as { requires_acceptance?: unknown }).requires_acceptance !== false);
-  const chosen = ['patient_terms', 'privacy_policy'].map(pick).filter((p): p is { key: string; version: string } => !!p)
+  const rows = ['patient_terms', 'privacy_policy'].map(pick);
+  if (rows.some((p) => p && !policyAnswersChoice(p, config.marketChoice))) return null;
+  const chosen = rows.filter((p): p is { key: string; version: string } => !!p)
     .map((p) => ({ policy_id: p.key, version: p.version }));
   if (chosen.length) return chosen;
   return list.length ? null : [{ policy_id: 'patient_terms', version: 'v1' }, { policy_id: 'privacy_policy', version: 'v1' }];

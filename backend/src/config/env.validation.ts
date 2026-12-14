@@ -43,10 +43,12 @@ export function validateEnvironment(env: Record<string, unknown>) {
 const SECRET_NAME = /(KEY|SECRET|TOKEN|PASSWORD|DSN)/;
 // Licence/legal-value slots are not secret-named, but a placeholder in one is
 // just as dangerous: ZATCA_VAT_NUMBER=pending would switch documents to tax
-// invoices naming a bogus seller, and ADMIN_PASSKEY_EMAIL=pending would pass
+// invoices naming a bogus seller, EG_COMMERCIAL_REGISTRY_NUMBER=pending or
+// ETA_CLIENT_ID=pending would read as a registered Egyptian seller / ETA
+// e-seal that does not exist, and ADMIN_PASSKEY_EMAIL=pending would pass
 // the production boot gate with no designated account. Same rule: unset.
 // Full slot registry: tools/ops/licence_slots.py.
-const LEGAL_SLOT_NAME = /^(ZATCA_|INVOICE_SUPPORT_|ADMIN_PASSKEY_EMAIL$|APPLE_TEAM_ID$|ANDROID_SHA256_FINGERPRINT$|PAYMOB_)/;
+const LEGAL_SLOT_NAME = /^(ZATCA_|INVOICE_SUPPORT_|ADMIN_PASSKEY_EMAIL$|APPLE_TEAM_ID$|ANDROID_SHA256_FINGERPRINT$|PAYMOB_|EG_COMMERCIAL_REGISTRY_NUMBER$|ETA_)/;
 const PLACEHOLDER_VALUE = /^(pending([_-]?real)?([_-]?key)?|changeme|change[_-]me|placeholder|todo|xxx+|__[A-Z0-9_]+__|your[_-][\w-]*)$/i;
 /** True when a configured value is a deploy placeholder, i.e. not a real value at all. */
 export function isPlaceholderValue(value: unknown): boolean {
