@@ -159,6 +159,46 @@ describe('registration: a required file that was not picked', () => {
   });
 });
 
+describe('the Saudi VAT declaration gates the legal step (C5)', () => {
+  it('no status chosen: the step stops, nothing is uploaded or sent', async () => {
+    mockCalls.length = 0; mockToasts.length = 0;
+    await render(<PharmacyRegistration onBack={noop} onDone={noop} initialData={{ ...pharmacyFixture, vatStatus: '' as const }} />);
+    await fireEvent.press(screen.getAllByText('Next').slice(-1)[0]);
+    await settle();
+    expect(screen.getByText('wizard.vatStatusRequired')).toBeTruthy();
+    expect(mockCalls.filter((c) => c.fn === 'uploadFile' || c.fn === 'step2')).toEqual([]);
+    expect(screen.getAllByText('Next').length).toBeGreaterThan(0); // still on the first page
+  });
+
+  it('registered with a short number: the step stops; fixing it to 15 digits lets it through', async () => {
+    mockCalls.length = 0; mockToasts.length = 0;
+    await render(<DoctorRegistration onBack={noop} onDone={noop} initialData={{ ...doctorFixture, vatNumber: '300111' }} />);
+    await fireEvent.press(screen.getAllByText('Next').slice(-1)[0]);
+    await settle();
+    expect(screen.getByText('wizard.vatNumberInvalid')).toBeTruthy();
+    expect(mockCalls.filter((c) => c.fn === 'step2')).toEqual([]);
+    await fireEvent.changeText(screen.getByTestId('reg-field-vat-number'), '300111222300003');
+    await fireEvent.press(screen.getAllByText('Next').slice(-1)[0]);
+    await settle();
+    const step2 = mockCalls.filter((c) => c.fn === 'step2');
+    expect(step2.length).toBe(1);
+    expect(step2[0].args[0]).toMatchObject({ vat_registration_status: 'registered', vat_number: '300111222300003' });
+  });
+
+  it('choosing not registered needs no number and sends the declaration', async () => {
+    mockCalls.length = 0; mockToasts.length = 0;
+    await render(<NursingRegistration onBack={noop} onDone={noop} initialData={{ ...nursingIndividualFixture, vatStatus: '' as const }} />);
+    await fireEvent.press(screen.getByTestId('reg-vat-status-not_registered'));
+    expect(screen.queryByTestId('reg-field-vat-number')).toBeNull();
+    await fireEvent.press(screen.getAllByText('Next').slice(-1)[0]);
+    await settle();
+    const step2 = mockCalls.filter((c) => c.fn === 'step2');
+    expect(step2.length).toBe(1);
+    expect(step2[0].args[0]).toMatchObject({ vat_registration_status: 'not_registered' });
+    expect(step2[0].args[0]).not.toHaveProperty('vat_number');
+  });
+});
+
 describe('the contract gates the submit', () => {
   it('without an accepted contract no code is sent and the provider is told to accept it', async () => {
     const c = CASES.find((x) => x.name === 'doctor')!;
