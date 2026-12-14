@@ -11,7 +11,8 @@ import { JwtAuthGuard, SelfService } from '../../common/auth.guard';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { HomeCareSvc } from './home-care.service';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
-import { applyCatalogueMarketScope, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { nearestFirst } from '../provider/services/nearest-first';
 
@@ -105,10 +106,17 @@ export class PatientHomeCareController {
     // a text search shows the best match first (the engine's relevance); `nearest` below still reorders by distance
     let list: any[] = matched ? byRelevance(services, matched) : services;
     if (Number.isFinite(latNum) && Number.isFinite(lngNum)) {
-      const nurses = await this.conn.db.collection('provider_profiles').find({
+      // Nearest-first joins stamped provider_profiles: only this market's
+      // nurses may rank a service (explicit selector, else request market;
+      // no context keeps today's global join).
+      const nurseFilter: any = {
         type: { $in: ['home_care', 'nursing', 'nurse'] }, status: 'active', public_eligibility: true,
         medical_review_status: 'approved', 'geo.lat': { $ne: null }, 'geo.lng': { $ne: null },
-      } as any, { projection: { _id: 0, account_id: 1, geo: 1, nursing_services: 1 } }).toArray();
+      };
+      const nurseMarket = gate.state === 'market' ? gate.market_id : currentMarketContext()?.market_id;
+      if (nurseMarket) applyStampedMarketFilter(nurseFilter, nurseMarket);
+      const nurses = await this.conn.db.collection('provider_profiles').find(
+        nurseFilter, { projection: { _id: 0, account_id: 1, geo: 1, nursing_services: 1 } }).toArray();
       list = nearestFirst(services, nurses as any[], { lat: latNum, lng: lngNum },
         (svc, p: any) => (p.nursing_services || []).some((n: any) => n?.key === svc.id));
     }
