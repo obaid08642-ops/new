@@ -30,6 +30,7 @@ describe('category listing filters (form, brand, rx, price)', () => {
     const svc: any = Object.create(SeoSearchService.prototype);
     svc.conn = { collection: () => col };
     svc.publicProductFilter = () => ({ approved: true });
+    svc.publicProductFilterScoped = async () => ({ approved: true });
     svc.publicListingCount = async () => 0;
     await svc.publicCategoryProducts('en', 'all', undefined, 1, 24, undefined, 'popular', { rx: 'true', price_max: '30' });
     expect(seen.$and).toEqual([{ $or: [{ requires_prescription: true }, { is_rx: true }] }]);
