@@ -10,6 +10,9 @@ import { CATALOG_COLLECTIONS } from './catalog-collections';
 import { toPublicMedicine } from '../medicines/public-medicine';
 import { toPublicCatalogRow } from './public-catalog-row';
 import { familyLabel, type CatalogueFamily } from '../markets/catalogue/family-labels';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
+import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.schema';
+import { currentMarketContext } from '../markets/market-context';
 import { IsBoolean, IsDefined, IsNumber, IsOptional, IsString } from 'class-validator';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
@@ -41,13 +44,42 @@ const DB_COLLECTIONS: Record<string, string> = {
 
 const CATALOGS = ['insurance', 'labs', 'radiology', 'nursing', 'specialties', 'medicines'] as const;
 
+/**
+ * Market isolation for the unified public catalogue (same class as the home /
+ * care / doctors / offers market-scope slices): this was the last public read
+ * answering every market's catalogue on every surface — the family_label was
+ * already market-scoped (EG-7, varyMarket cache), the ROWS were not.
+ * - Concept branches (medicines/labs/radiology/nursing/specialties) are global
+ *   rows; what a market offers is the registration layer, so the read is
+ *   restricted to the request market's offered concept ids
+ *   (`resolveCatalogueContextScopeFromDb` + `applyCatalogueMarketScope`):
+ *   empty launch (SA) registrations = not configured, legacy unscoped so
+ *   correct-market rows never vanish; empty non-launch = offers nothing yet,
+ *   scoped to empty (this endpoint's existing empty answer,
+ *   `catalog_unavailable`) — a new market never inherits the Saudi catalogue.
+ * - Insurance companies/networks are market-STAMPED collections
+ *   (market-backfill.ts): non-launch matches its stamp exactly (unstamped is
+ *   never Egypt's), launch keeps unstamped legacy rows, another market's
+ *   stamped network never rides along as a plan.
+ * No request context (jobs/scripts/bare specs) keeps today's global read,
+ * exactly as the other scoped families do. Admin specialties stay global.
+ */
+const CATALOGUE_KIND_BY_TYPE: Record<string, CatalogueKind> = {
+  medicines: 'medicine',
+  labs: 'lab_test',
+  radiology: 'radiology_service',
+  nursing: 'nursing_service',
+  specialties: 'specialty',
+};
+
 @Controller('catalogs')
 @UseInterceptors(RedisCacheInterceptor, StripInternalReviewFieldsInterceptor)
 export class CatalogsController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
 
-  // 14.7: reference catalogues are anonymous and identical for every caller (both languages in one
-  // body), so they keep the Redis/edge cache they had before the per-route policy.
+  // 14.7: reference catalogues are anonymous (both languages in one body), so they keep the
+  // Redis/edge cache they had before the per-route policy — keyed by resolved market (varyMarket),
+  // because both the family labels and now the rows themselves are market-scoped.
   @Public()
   @PublicCache(300, ['catalogs'], { varyMarket: true }) // family_label is market-scoped (EG-7): the shared cache must key by resolved market, never serve EG labels to SA
   @Get(':type')
@@ -61,13 +93,15 @@ export class CatalogsController {
   private async medicinesCatalog() {
     // P5.1: medicines read ONLY the canonical medicines collection through the
     // same governance gate as the public catalog (no static fallback).
+    const filter: Record<string, any> = {
+      is_deleted: { $ne: true },
+      public_eligibility: true,
+      indexing_eligibility: true,
+      medical_review_status: 'approved',
+    };
+    applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.conn as never, 'medicine'));
     const rows = await this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find({
-        is_deleted: { $ne: true },
-        public_eligibility: true,
-        indexing_eligibility: true,
-        medical_review_status: 'approved',
-      } as any)
+      .find(filter as any)
       .limit(2000).toArray().catch(() => []);
     if (!rows.length) throw new NotFoundException('catalog_unavailable');
     return (rows as any[]).map(({ _id, ...r }: any) => ({
@@ -86,8 +120,10 @@ export class CatalogsController {
   private async dbCatalog(type: string, collection: string, sort?: string) {
     // P5.1: DB is the single source of truth — no static fallback.
     // Boot seeds (CatalogsSeedService, insert-only) populate fresh envs.
+    const filter: Record<string, any> = { $or: [{ is_active: true }, { active: { $ne: false } }, { is_active: { $exists: false } }], is_deleted: { $ne: true } };
+    applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.conn as never, CATALOGUE_KIND_BY_TYPE[type]));
     const rows = await this.conn.collection(collection)
-      .find({ $or: [{ is_active: true }, { active: { $ne: false } }, { is_active: { $exists: false } }], is_deleted: { $ne: true } } as any)
+      .find(filter as any)
       .limit(500).toArray().catch(() => []);
     const live = (rows as any[]).filter((r: any) => r.is_active !== false && r.active !== false);
     if (!live.length) throw new NotFoundException('catalog_unavailable');
@@ -118,9 +154,16 @@ export class CatalogsController {
 
   private async insuranceCatalog() {
     // P5.1: DB-only (companies + networks); empty → 404, never static.
+    const marketId = currentMarketContext()?.market_id;
+    const companyFilter: Record<string, any> = { is_active: true };
+    const networkFilter: Record<string, any> = { catalog_status: { $ne: 'retired' } };
+    if (marketId) {
+      applyStampedMarketFilter(companyFilter, marketId);
+      applyStampedMarketFilter(networkFilter, marketId);
+    }
     const [companies, networks] = await Promise.all([
-      this.conn.collection(CATALOG_COLLECTIONS.insurance_companies).find({ is_active: true }).sort({ name_en: 1 }).toArray().catch(() => []),
-      this.conn.collection('insurance_networks').find({ catalog_status: { $ne: 'retired' } }).toArray().catch(() => []),
+      this.conn.collection(CATALOG_COLLECTIONS.insurance_companies).find(companyFilter).sort({ name_en: 1 }).toArray().catch(() => []),
+      this.conn.collection('insurance_networks').find(networkFilter).toArray().catch(() => []),
     ]);
     if (!companies.length) throw new NotFoundException('catalog_unavailable');
     const byCompany = new Map<string, any[]>();
