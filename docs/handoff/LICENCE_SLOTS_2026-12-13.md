@@ -3,7 +3,9 @@
 Direction: build everything now, papers later. Every licence, registry and
 legal value is an **empty slot that fails closed** until the real paper
 arrives. Nothing is invented. This file is the human summary; the machine
-registry is `tools/ops/licence_slots.py` (17 slots), which verifies each
+registry is `tools/ops/licence_slots.py` (19 slots; the two named gaps —
+dedicated EG commercial-registry field and ETA slot — were created as
+empty fail-closed env slots on 2026-12-14), which verifies each
 slot's fail-closed evidence in the repo and classifies a real env file
 without ever printing a value:
 
@@ -22,8 +24,10 @@ everywhere. That rule is now enforced for legal slots too (see Defects).
 | Slot | Drops in | State | Empty ⇒ | Paper unblocks |
 |---|---|---|---|---|
 | EG operator legal name | DB `markets.legal_name` (seed null) | empty | EG draft/unserved, `operator_legal_name_missing` blocker | EG pilot, contracts, legal pages |
-| EG commercial registry + tax card | DB `markets.tax_registration` (seed null); **no dedicated CR field yet — add with the paper** | empty | draft/unserved, blocker | EG invoicing identity, gateway KYC |
-| EG VAT + ETA e-seal | config `tax.scheme='eg-vat-unconfirmed'`; **no ETA env slot yet** | empty | no eg-vat plugin, nothing computes EG tax, unserved | EG tax documents |
+| EG tax card | DB `markets.tax_registration` (seed null) | empty | draft/unserved, blocker | EG invoicing identity, gateway KYC |
+| EG commercial registry | env `EG_COMMERCIAL_REGISTRY_NUMBER` (ships empty, mirrors `ZATCA_CR_NUMBER`) | empty | no registry number may be named; draft/unserved; placeholder stripped at boot | EG legal identity, gateway KYC, ETA seller identity |
+| EG VAT treatment | config `tax.scheme='eg-vat-unconfirmed'` | empty | no eg-vat plugin, nothing computes EG tax, unserved | EG tax documents |
+| EG ETA e-seal | env `ETA_CLIENT_ID`/`ETA_CLIENT_SECRET`/`ETA_ESEAL_CERTIFICATE_ID` (ship empty; cert/key material in secret store only) | empty | no EG e-invoice/e-receipt issued or sealed under a fake seller; placeholder stripped at boot | ETA issuance once registration + e-seal exist |
 | EG market status | DB `markets.status` | `draft` | middleware refuses draft; never stamped | any Egypt traffic |
 | EG Paymob-class gateway | env (no `PAYMOB_*` slot yet) + config `payments.gateways=[]` | empty | cash-on-service only, no EG adapter | EG card/wallet collection |
 | SA operator legal/tax | DB `markets.*` (seed null) | empty | launch blockers, `operated_by` null | SA legal identity |
@@ -40,8 +44,10 @@ everywhere. That rule is now enforced for legal slots too (see Defects).
 | `ADMIN_PASSKEY_EMAIL` | backend env | empty in example | production boot refuses without a real value | designated admin passkey |
 
 Notes: `APNS_TEAM_ID` ships filled in the example (push, not a legal slot;
-owner to confirm it is the real team). Egypt legal texts, operator naming
-and the CR field land with the papers — the slots above are where they go.
+owner to confirm it is the real team). Egypt legal texts and operator naming
+land with the papers — the slots above are where they go. Filling the EG
+registry/ETA env slots alone serves no traffic: Egypt stays draft until the
+governed flip.
 
 ## Defects found and fixed in this slice
 
