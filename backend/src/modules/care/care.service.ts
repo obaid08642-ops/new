@@ -104,6 +104,14 @@ export class CareService {
 
   /** ===== Insurance companies ===== */
   insuranceCompanies() {
+    // INSURANCE_COMPANIES is the static SAUDI slug list (common/enums) —
+    // display-only, but serving it to another market claims Saudi insurers
+    // as that market's own. Same rule as the Saudi FAQ defaults (slice X):
+    // the launch market and context-less calls keep the list exactly; a
+    // non-launch market answers empty (fail-closed, no invented insurers)
+    // until its own companies are configured.
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId && marketId !== 'SA') return [];
     return INSURANCE_COMPANIES.map((slug) => ({ slug }));
   }
 
