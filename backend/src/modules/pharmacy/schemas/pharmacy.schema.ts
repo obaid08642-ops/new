@@ -526,6 +526,9 @@ export class DrugShortageFlag extends Document {
   @Prop() approved_by?: string;
   @Prop() approved_at?: Date;
   @Prop() resolved_at?: Date;
+  // Market the flag was raised in (stamped at create from the request
+  // context). Absent on pre-slice rows = launch-market legacy.
+  @Prop({ index: true }) market_id?: string;
 }
 export const DrugShortageFlagSchema = SchemaFactory.createForClass(DrugShortageFlag);
 

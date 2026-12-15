@@ -12,6 +12,7 @@ import { SearchService } from '../search/search.service';
 import { LAB_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
 import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -194,8 +195,27 @@ export class LabsService {
     return withOffers(this.svcModel.db as never, 'lab', typeof s.toObject === 'function' ? s.toObject() : s);
   }
 
+  /**
+   * Market scope for the public detail/provider reads below (the list/categories reads were scoped
+   * first): a catalogue concept answers only where the request market's registrations offer it
+   * (empty SA registrations = not configured, empty non-SA = offers nothing — the list rule), and a
+   * stamped provider profile answers only in its own market (SA keeps unstamped legacy rows, so a
+   * correct-market lab never vanishes). No request context (jobs/scripts/bare specs) keeps today's
+   * global read, as the doctors/recruitment/home-care scope families do.
+   */
+  private async publicCatalogueScope() {
+    return resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+  }
+
+  private scopedProfileFilter<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
   async getById(id: string) {
-    const s = await this.svcModel.findOne({ id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, __v: 0 });
+    const q: Record<string, any> = { id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(q, await this.publicCatalogueScope());
+    const s = await this.svcModel.findOne(q, { _id: 0, __v: 0 });
     if (!s) throw new NotFoundException();
     return s;
   }
@@ -203,10 +223,12 @@ export class LabsService {
   async compatibleProviders(testIds: string[], filters: { home?: boolean; insurance?: boolean } = {}) {
     const ids = [...new Set((testIds || []).filter(Boolean))];
     if (!ids.length) return [];
-    const services = await this.svcModel.find({ id: { $in: ids }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, category: 1, short_code: 1, name_ar: 1, price: 1 });
+    const serviceQuery: Record<string, any> = { id: { $in: ids }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(serviceQuery, await this.publicCatalogueScope());
+    const services = await this.svcModel.find(serviceQuery, { _id: 0, id: 1, category: 1, short_code: 1, name_ar: 1, price: 1 });
     if (services.length !== ids.length) return [];
     const categories = [...new Set(services.map((service: any) => service.category).filter(Boolean))];
-    const profiles = await this.providerProfiles.find({
+    const profiles = await this.providerProfiles.find(this.scopedProfileFilter({
       type: { $in: ['lab', 'hospital'] },
       status: 'active',
       public_eligibility: true,
@@ -215,7 +237,7 @@ export class LabsService {
       // The lab registration stores the tests it runs (catalog service ids) in test_categories;
       // older profiles may hold category names. Either must cover every requested test.
       $or: [{ test_categories: { $all: ids } }, ...(categories.length ? [{ test_categories: { $all: categories } }] : [])],
-    }, { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
+    } as Record<string, any>), { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
     const prices = await this.labPrices(profiles.map((p: any) => p.account_id), services as any[]);
     // Filters (QA PS gaps 4 and 5): a lab stays only when it offers EVERY requested test the asked way (home collection, insurance), by what the lab chose or registered per test.
     let kept = profiles;
@@ -248,7 +270,7 @@ export class LabsService {
   /** The public profile of an approved lab by account id (GET /labs/:id); its priced tests from its capabilities. */
   async publicLab(id: string) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new NotFoundException('lab_not_found');
-    const p: any = await this.providerProfiles.findOne(publicLabFilter(id), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
+    const p: any = await this.providerProfiles.findOne(this.scopedProfileFilter(publicLabFilter(id) as Record<string, any>), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     if (!p) throw new NotFoundException('lab_not_found');
     const items: any[] = await this.svcModel.db.collection('provider_capabilities_lab').find(
       { provider_account_id: { $eq: p.account_id }, available: true, price: { $gt: 0 } },
@@ -256,7 +278,9 @@ export class LabsService {
     ).limit(100).toArray();
     // the tests the lab runs and has priced itself (its own choice or the price it registered with), next to its older capability rows
     const runs: string[] = Array.isArray(p.test_categories) ? p.test_categories.filter((t: unknown) => typeof t === 'string') : [];
-    const catalogue: any[] = runs.length ? await this.svcModel.find({ id: { $in: runs }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1 }).lean() : [];
+    const catalogueQuery: Record<string, any> = { id: { $in: runs }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(catalogueQuery, await this.publicCatalogueScope());
+    const catalogue: any[] = runs.length ? await this.svcModel.find(catalogueQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1 }).lean() : [];
     const mine = (await ownPrices(this.svcModel.db as never, 'lab', [p.account_id], catalogue)).get(p.account_id);
     const known = new Set(items.map((i) => i.code));
     const registered = catalogue.filter((c) => mine?.has(c.id) && !known.has(c.id) && !known.has(c.short_code))
@@ -293,16 +317,25 @@ export class LabsService {
 
   // #624 carousel: popular approved tests, each with the approved labs that run it (the lab's
   // test_categories hold the test id or its category, the rule compatibleProviders uses).
-  async getCarousel(category?: string, limit = 20) {
+  async getCarousel(category?: string, limit = 20, market?: string) {
     const lim = Math.min(Math.max(Number.isFinite(limit) ? limit : 20, 1), 50);
+    // Same selector/scope as the list (and as the radiology carousel): a closed selector is an
+    // empty carousel, never the launch catalogue; the labs under each test are the list market's.
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const listMarket = catalogueListMarketId(gate);
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
     const q: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: { $ne: true },
       $and: [{ category: { $ne: 'imaging' } }, { sample_type: { $ne: 'imaging' } }] };
     if (category) q.category = String(category);
+    applyCatalogueMarketScope(q, marketScope);
     const services: any[] = await this.svcModel.find(q, { _id: 0, id: 1, name_ar: 1, name_en: 1, category: 1, price: 1, short_code: 1, image_url: 1 })
       .sort({ popularity: -1, name_ar: 1 }).limit(lim).lean();
-    const labs: any[] = await this.providerProfiles.find({
+    const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
       type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null },
-    }, { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
+    } as Record<string, any>, listMarket), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     return services.map((svc) => {
       const runs = labs.filter((p) => {
         const cats: unknown[] = Array.isArray(p.test_categories) ? p.test_categories : [];
@@ -315,7 +348,9 @@ export class LabsService {
   // #631 price comparison: each approved lab's own price for this test - its own per-test choice, else its capability row, else the price it registered with - with whether
   // it collects at home and takes insurance FOR THIS TEST (registration maps or its own choice). Labs with no price for the test are not listed.
   async priceComparison(serviceId: string) {
-    const svc: any = await this.svcModel.findOne({ id: { $eq: String(serviceId) }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1, price: 1 }).lean();
+    const conceptQuery: Record<string, any> = { id: { $eq: String(serviceId) }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(conceptQuery, await this.publicCatalogueScope());
+    const svc: any = await this.svcModel.findOne(conceptQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1, price: 1 }).lean();
     if (!svc) throw new NotFoundException('service_not_found');
     const db = this.svcModel.db as never;
     const codes = [svc.id, svc.short_code].filter(Boolean);
@@ -1340,13 +1375,13 @@ export class LabsService {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.providerProfiles.findOne({
+    const profile = await this.providerProfiles.findOne(this.scopedProfileFilter({
       account_id: providerAccountId,
       type: { $in: ['lab', 'hospital'] },
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
-    }).lean();
+    } as Record<string, any>)).lean();
     if (!profile) throw new NotFoundException('provider_not_found');
     // The lab's own hours: `schedule_lab` when one was saved, else the working hours it gave at registration (nothing else ever writes schedule_lab, so without this
     // fallback a registered lab offered no slots at all; the home-care picker does the same).
