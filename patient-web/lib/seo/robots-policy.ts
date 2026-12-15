@@ -1,4 +1,4 @@
-import { locales } from "@/lib/i18n";
+import { locales, type Locale } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/seo";
 
 export type RobotsRule = { userAgent: string | string[]; allow?: string[]; disallow?: string[] };
@@ -14,7 +14,15 @@ export const AI_CRAWLERS = [
 /** Content Signals (contentsignals.org): the site grants search, AI answers (ai-input) and AI training. */
 export const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=yes";
 
-export default function robots(): RobotsPolicy {
+/**
+ * The crawl policy for one market surface. No argument is the shipped
+ * Saudi surface (six locales, nabd.plus sitemap) byte-for-byte; a market
+ * surface (lib/seo-market.ts) narrows the locale trees and the sitemap
+ * origin to that market, so the Egypt host never advertises the Saudi
+ * sitemap or invites crawling of locale trees Egypt does not serve.
+ */
+export default function robots(surface?: { locales: readonly Locale[]; origin: string }): RobotsPolicy {
+  const surfaceLocales = surface?.locales ?? locales;
   // Auth-gated trees (whole families) — patient areas must never be indexed.
   const privateTreeFamilies = [
     "login", "register", "forgot-password", "password-reset", "otp",
@@ -32,7 +40,7 @@ export default function robots(): RobotsPolicy {
     "/consultations/video-call",
   ];
   // Public children below the auth-gated /diagnostics index must stay crawlable.
-  const publicExplicitAllows = locales.flatMap((locale) =>
+  const publicExplicitAllows = surfaceLocales.flatMap((locale) =>
     // the public home-care service pages sit under the private /home-care tree
     ["/diagnostics/labs", "/diagnostics/radiology", "/diagnostics/packages", "/home-care/services/"].map((path) => `/${locale}${path}`),
   );
@@ -44,7 +52,7 @@ export default function robots(): RobotsPolicy {
         allow: ["/", ...publicExplicitAllows],
         disallow: [
           "/api/",
-          ...locales.flatMap((locale) => [
+          ...surfaceLocales.flatMap((locale) => [
             ...privateTreeFamilies.map((route) => `/${locale}/${route}`),
             ...privateLeafSuffixes.map((suffix) => `/${locale}${suffix}`),
           ]),
@@ -58,13 +66,13 @@ export default function robots(): RobotsPolicy {
         allow: ["/", "/llms.txt", ...publicExplicitAllows],
         disallow: [
           "/api/",
-          ...locales.flatMap((locale) => [
+          ...surfaceLocales.flatMap((locale) => [
             ...privateTreeFamilies.map((route) => `/${locale}/${route}`),
             ...privateLeafSuffixes.map((suffix) => `/${locale}${suffix}`),
           ]),
         ],
       },
     ],
-    sitemap: `${siteOrigin()}/sitemap.xml`,
+    sitemap: `${surface?.origin ?? siteOrigin()}/sitemap.xml`,
   };
 }
