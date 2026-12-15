@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 const origin = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 
@@ -33,7 +34,9 @@ const index = {
   ]
 } as const;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   return NextResponse.json(index, {
     headers: {
       "Access-Control-Allow-Origin": "*",
