@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 const authMd = `# Auth.md
 
@@ -26,7 +27,9 @@ An authenticated MCP tool called without a valid token answers HTTP 401 with \`W
 Patient records, prescriptions, appointments, orders and messages are private. They are never public content, and the patient web serves them only to the signed-in patient. Automated scraping of private pages or bypassing sign-in (OTP) is not allowed.
 `;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   return new NextResponse(authMd, {
     headers: {
       "Access-Control-Allow-Origin": "*",

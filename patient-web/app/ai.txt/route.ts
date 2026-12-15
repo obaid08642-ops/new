@@ -1,4 +1,8 @@
-export async function GET() {
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
+
+export async function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   const body = [
     "# Nabd Plus — AI usage",
     "Preferred machine-readable catalog: /llms.txt",
