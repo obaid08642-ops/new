@@ -63,13 +63,14 @@ export class SeoController {
    * every medicine, doctor, lab service, home-care service and facility.
    */
   @Public()
-  @PublicCache(3600, ['seo', 'sitemap'])
+  @PublicCache(3600, ['seo', 'sitemap'], { varyMarket: true })
   @Get('sitemap.xml')
   async sitemap(@Res() res: Response, @Query('market') market?: string) {
     const xml = await this.svc.sitemap(market);
     if (xml === null) return this.closedDocument(res);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600'); // 1h cache
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(xml);
   }
 
@@ -78,13 +79,14 @@ export class SeoController {
    * generated from live catalogue data.
    */
   @Public()
-  @PublicCache(3600, ['seo'])
+  @PublicCache(3600, ['seo'], { varyMarket: true })
   @Get('llms.txt')
   async llmsTxt(@Res() res: Response, @Query('market') market?: string) {
     const txt = await this.svc.llmsTxt(market);
     if (txt === null) return this.closedDocument(res);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(txt);
   }
 
@@ -92,12 +94,13 @@ export class SeoController {
    * robots.txt — references the sitemap so crawlers can discover everything.
    */
   @Public()
-  @PublicCache(86400, ['seo'])
+  @PublicCache(86400, ['seo'], { varyMarket: true })
   @Get('robots.txt')
   async robots(@Res() res: Response, @Query('market') market?: string) {
     const txt = await this.svc.robots(market);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400'); // 24h cache
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(txt);
   }
 

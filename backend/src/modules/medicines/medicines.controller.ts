@@ -78,7 +78,7 @@ export class MedicinesController {
   }
 
   @Public()
-  @PublicCache(300, ['medicines'])
+  @PublicCache(300, ['medicines'], { varyMarket: true })
   @Get('autocomplete')
   async autocomplete(@Query('q') q: string) {
     return toPublicMedicine(await this.svc.autocomplete(q));
@@ -102,14 +102,14 @@ export class MedicinesController {
   }
 
   @Public()
-  @PublicCache(300, ['medicines', 'public-catalogue'])
+  @PublicCache(300, ['medicines', 'public-catalogue'], { varyMarket: true })
   @Get('categories')
   categoriesList() {
     return this.svc.categories();
   }
 
   @Public()
-  @PublicCache(300, ['medicines', 'public-catalogue'])
+  @PublicCache(300, ['medicines', 'public-catalogue'], { varyMarket: true })
   @Get('filters')
   filters() {
     return this.svc.filters();
@@ -126,7 +126,7 @@ export class MedicinesController {
 
   /** Smart Cache: Top 50 hot medicines (daily cron, weighted 50/30/20) */
   @Public()
-  @PublicCache(300, ['medicines'])
+  @PublicCache(300, ['medicines'], { varyMarket: true })
   @Get('hot')
   async hot() {
     return toPublicMedicine(await this.svc.hot());
@@ -601,7 +601,7 @@ export class PublicMedicinesController {
   constructor(private svc: MedicinesService) {}
 
   @Public()
-  @PublicCache(300, ['catalog', 'medicines'], { cacheControl: 'public, s-maxage=300, stale-while-revalidate=600' })
+  @PublicCache(300, ['catalog', 'medicines'], { varyMarket: true, cacheControl: 'public, s-maxage=300, stale-while-revalidate=600' })
   @Get('medicines')
   list(
     @Query('search') search?: string,
