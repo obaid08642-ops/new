@@ -19,6 +19,8 @@ import { Article, ArticleSchema } from '../../schemas/article.schema';
 import { buildSlug, slugify, escapeRegex } from '../../common/slug.util';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
 // R4-2: explicit allowlist for article updates (mirrors UpdateDto keys;
 // id/slug/status are never writable through this path).
 const ARTICLE_UPDATE_FIELDS = [
@@ -42,9 +44,24 @@ export class ArticlesService {
     return result;
   }
 
+  /**
+   * Public article reads are market-scoped (content is per market + locale).
+   * `articles` carries no backfill stamp yet, so an unstamped row is
+   * launch-market legacy under the stamped-family rules: SA keeps it, a
+   * non-launch market matches its stamp exactly and never inherits the
+   * Saudi catalogue of articles. No request context (jobs/scripts/bare
+   * specs) keeps today's global read. Admin CMS reads stay global.
+   */
+  private publicFilter(extra: Record<string, any> = {}): any {
+    const filter: any = { status: 'PUBLISHED', is_deleted: { $ne: true }, ...extra };
+    const ctx = currentMarketContext();
+    if (ctx) applyStampedMarketFilter(filter, ctx.market_id);
+    return filter;
+  }
+
   list(query: any) {
     const { category, q, tag, limit = '20', page = '1' } = query;
-    const filter: any = { status: 'PUBLISHED', is_deleted: { $ne: true } };
+    const filter: any = this.publicFilter();
     if (category) filter.category = category;
     // ?tag=sleep: the articles carrying that tag (the sleep screen's advice, decision B8). Compared as a plain string.
     if (typeof tag === 'string' && tag) filter.tags = { $eq: tag };
@@ -55,23 +72,23 @@ export class ArticlesService {
     const lim = Math.min(Number(limit) || 20, 50);
     const skip = (Math.max(Number(page) || 1, 1) - 1) * lim;
     return this.model
-      .find(filter, { _id: 0, __v: 0, body_ar: 0, body_en: 0 })
+      .find(filter, { _id: 0, __v: 0, body_ar: 0, body_en: 0, market_id: 0 })
       .sort({ published_at: -1 }).skip(skip).limit(lim).lean();
   }
 
   categories() {
-    return this.model.distinct('category', { status: 'PUBLISHED', is_deleted: { $ne: true } });
+    return this.model.distinct('category', this.publicFilter());
   }
 
   async bySlug(slug: string) {
-    const doc: any = await this.model.findOne({ slug, status: 'PUBLISHED', is_deleted: { $ne: true } }, { _id: 0, __v: 0 }).lean();
+    const doc: any = await this.model.findOne(this.publicFilter({ slug }), { _id: 0, __v: 0, market_id: 0 }).lean();
     if (!doc) throw new NotFoundException('article not found');
     this.model.updateOne({ id: doc.id }, { $inc: { views: 1 } }).exec().catch(() => null);
     return doc;
   }
 
   async publishedById(id: string) {
-    const article: any = await this.model.findOne({ id, status: 'PUBLISHED', is_deleted: { $ne: true } }, { id: 1 }).lean();
+    const article: any = await this.model.findOne(this.publicFilter({ id }), { id: 1 }).lean();
     if (!article) throw new NotFoundException('article_not_found');
     return article;
   }
@@ -101,6 +118,10 @@ export class ArticlesService {
       pregnancy_week: body.pregnancy_week,
       slug,
       status: 'DRAFT',
+      // Stamp the creating request's market so new correct-market content
+      // is visible on its own surface under the scoped public reads; no
+      // context leaves the row unstamped (launch-market legacy), as today.
+      ...(currentMarketContext() ? { market_id: currentMarketContext()!.market_id } : {}),
     });
     return this.changed(doc?.id, doc);
   }
@@ -145,7 +166,7 @@ export class ArticlesService {
   async adminList(status?: string) {
     const filter: any = { is_deleted: { $ne: true } };
     if (typeof status === 'string' && ADMIN_STATUSES.includes(status)) filter.status = { $eq: status };
-    const rows = await this.model.find(filter, { _id: 0, __v: 0, body_ar: 0, body_en: 0 }).sort({ createdAt: -1 }).limit(200).lean();
+    const rows = await this.model.find(filter, { _id: 0, __v: 0, body_ar: 0, body_en: 0, market_id: 0 }).sort({ createdAt: -1 }).limit(200).lean();
     return this.withDoctorNames(rows as any[]);
   }
 
