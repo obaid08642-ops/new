@@ -14,7 +14,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 export class RadiologyController {
   constructor(private readonly svc: RadiologyOpsService) {}
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('services')
   services(
     @Query('modality') m?: string,
@@ -54,7 +54,7 @@ export class RadiologyController {
     });
   }
 
-  @Public() @PublicCache(120, ['radiology', 'public-catalogue']) @Get('carousel')
+  @Public() @PublicCache(120, ['radiology', 'public-catalogue'], { varyMarket: true }) @Get('carousel')
   carousel(@Query('modality') modality?: string, @Query('limit') limit?: string, @Query('market') market?: string) {
     return this.svc.getCarousel(modality, parseInt(limit || '20', 10), market);
   }
@@ -81,7 +81,7 @@ export class RadiologyController {
     return this.svc.setSlotCapacity(user, body.slot_capacity);
   }
 
-  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20', varyMarket: true })
   @Public() @Get('providers/:providerAccountId/slots')
   providerSlots(
     @Param('providerAccountId') providerAccountId: string,
@@ -95,11 +95,11 @@ export class RadiologyController {
     return this.svc.slotsForProvider(providerAccountId, date, dur);
   }
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('modalities')
   modalities(@Query('market') market?: string) { return this.svc.modalities(market); }
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('services/:id')
   one(@Param('id') id: string) { return this.svc.getByIdWithOffers(id); }
 
