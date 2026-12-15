@@ -37,6 +37,9 @@ export class Article {
   @Prop() seo_description_en?: string;
   @Prop({ default: 0 }) views: number;
   @Prop({ default: false }) is_deleted: boolean;
+  // Market the article belongs to (content is per market + locale). Absent on
+  // legacy rows = launch-market content; public reads scope on it.
+  @Prop({ index: true }) market_id?: string;
 }
 export const ArticleSchema = SchemaFactory.createForClass(Article);
 ArticleSchema.index({ status: 1, published_at: -1 });
