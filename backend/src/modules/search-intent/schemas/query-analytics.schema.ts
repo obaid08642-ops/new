@@ -23,6 +23,10 @@ export class QueryAnalytics {
   @Prop({ required: false, index: true })
   resolved_location_code?: string;
 
+  /** Request market stamp: unstamped rows are launch-market legacy. */
+  @Prop({ required: false, index: true })
+  market_id?: string;
+
   @Prop({ required: false, default: 0 })
   results_count: number;
 

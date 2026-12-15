@@ -5,6 +5,8 @@ import { SearchIntent, SearchIntentDocument, IntentType, EntityType, ServiceMode
 import { QueryAnalytics, QueryAnalyticsDocument } from './schemas/query-analytics.schema';
 import { LocationService, ResolvedLocation } from '../location/location.service';
 import { normalizeSearchText } from '../seo-search/seo-search.module';
+import { currentMarketContext } from '../markets/market-context';
+import { CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 
 export interface ExtractedSearchIntent {
   raw_query: string;
@@ -87,6 +89,10 @@ export class SearchIntentService {
     clientType = 'web',
   ): Promise<ExtractedSearchIntent> {
     const normalized = normalizeSearchText(rawQuery);
+    // The request market governs the Saudi-only answers below (capital-city fallback,
+    // Saudi insurer dictionary, analytics stamp). No context = legacy launch behaviour.
+    const marketId = currentMarketContext()?.market_id;
+    const isLaunchMarket = !marketId || marketId === CATALOGUE_LAUNCH_MARKET;
     let entityType: EntityType = 'service';
     let intentType: IntentType = 'discovery';
     let detectedSpecialty: string | undefined;
@@ -156,8 +162,9 @@ export class SearchIntentService {
       }
     }
 
-    // 7. Check Insurance
-    for (const ins of INSURANCES) {
+    // 7. Check Insurance (the dictionary is the Saudi insurer list: launch market only,
+    // a non-launch surface must never answer with Saudi insurers)
+    for (const ins of isLaunchMarket ? INSURANCES : []) {
       for (const pat of ins.patterns) {
         if (normalized.includes(normalizeSearchText(pat))) {
           detectedInsurance = ins.code;
@@ -178,19 +185,21 @@ export class SearchIntentService {
       }
     }
 
-    // 9. Build Canonical Path
-    const citySlug = resolvedLoc?.city?.code?.replace(/^sa-/, '').replace(/-city$/, '') || 'riyadh';
+    // 9. Build Canonical Path. The capital-city fallback is launch-market only: a
+    // non-launch query with no resolved city gets the generic search page, never a
+    // Saudi city page (location resolution above is already market-scoped).
+    const citySlug = resolvedLoc?.city?.code?.replace(/^[a-z]{2}-/, '').replace(/-city$/, '') || (isLaunchMarket ? 'riyadh' : null);
     let canonicalPath = `/${locale}`;
 
-    if (entityType === 'doctor' && detectedSpecialty) {
+    if (entityType === 'doctor' && detectedSpecialty && citySlug) {
       canonicalPath = `/${locale}/doctors/${detectedSpecialty}/${citySlug}`;
       if (resolvedLoc?.district) {
-        const distSlug = resolvedLoc.district.code.replace(/^sa-[a-z]+-/, '');
+        const distSlug = resolvedLoc.district.code.replace(/^[a-z]{2}-[a-z]+-/, '');
         canonicalPath += `/${distSlug}`;
       }
     } else if (entityType === 'medicine') {
       canonicalPath = `/${locale}/medicine-catalog`;
-    } else if (entityType === 'nursing') {
+    } else if (entityType === 'nursing' && citySlug) {
       canonicalPath = `/${locale}/home-nursing/${citySlug}`;
     } else if (entityType === 'lab') {
       canonicalPath = `/${locale}/diagnostics/labs`;
@@ -201,7 +210,7 @@ export class SearchIntentService {
     }
 
     // Asynchronously log analytics
-    this.recordAnalytics(rawQuery, normalized, locale, intentType, entityType, resolvedLoc?.city?.code, clientType).catch(() => {});
+    this.recordAnalytics(rawQuery, normalized, locale, intentType, entityType, resolvedLoc?.city?.code, clientType, marketId).catch(() => {});
 
     return {
       raw_query: rawQuery,
@@ -226,10 +235,10 @@ export class SearchIntentService {
     const since = new Date(Date.now() - days * 86400000);
     return this.analyticsModel.aggregate([
       { $match: { created_at: { $gte: since } } },
-      { $group: { _id: { q: '$normalized_query', locale: '$locale' }, hits: { $sum: 1 }, zero: { $sum: { $cond: [{ $eq: ['$results_count', 0] }, 1, 0] } } } },
+      { $group: { _id: { q: '$normalized_query', locale: '$locale', market_id: { $ifNull: ['$market_id', CATALOGUE_LAUNCH_MARKET] } }, hits: { $sum: 1 }, zero: { $sum: { $cond: [{ $eq: ['$results_count', 0] }, 1, 0] } } } },
       { $sort: { zero: -1, hits: -1 } },
       { $limit: limit },
-      { $project: { _id: 0, query: '$_id.q', locale: '$_id.locale', hits: 1, zero_result_hits: '$zero' } },
+      { $project: { _id: 0, query: '$_id.q', locale: '$_id.locale', market_id: '$_id.market_id', hits: 1, zero_result_hits: '$zero' } },
     ]);
   }
 
@@ -241,6 +250,7 @@ export class SearchIntentService {
     entityType: string,
     locationCode?: string,
     clientType = 'web',
+    marketId?: string,
   ) {
     try {
       await this.analyticsModel.create({
@@ -251,6 +261,7 @@ export class SearchIntentService {
         detected_entity_type: entityType,
         resolved_location_code: locationCode,
         client_type: clientType,
+        ...(marketId ? { market_id: marketId } : {}),
       });
     } catch {
       // Non-blocking telemetry
