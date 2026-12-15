@@ -33,6 +33,15 @@ export const MARKET_BACKFILL_COLLECTIONS: readonly string[] = [
   // backfill never made legacy rows explicit. Unstamped articles are launch-market (SA) legacy by the read
   // rules, so the backfill stamps exactly that; the raw CMS/doctor writers stamp at insert themselves.
   'articles',
+  // Stamped-family residuals join (2026-12-15): these four families are already read market-scoped
+  // (support/SEO FAQs, provider reviews, pharmacy shortage flags) and their writers stamp new rows
+  // (faqs $setOnInsert, ratings insert/edit, shortage create) — except `reviews`, whose Mongoose
+  // upsert writer could not stamp at all while the family was absent here. Unstamped rows are
+  // launch-market (SA) legacy by the read rules, so the backfill stamps exactly that; joining also
+  // lets the runtime plugin stamp Mongoose writes (Review derived -> reviews, DrugShortageFlag
+  // explicit) and brings raw `ratings` inserts under the SEC-3 stamp ratchet. `faqs`/`ratings`
+  // have no Mongoose schema (raw writers stamp themselves) — see RAW_ONLY in the plugin-coverage spec.
+  'faqs', 'ratings', 'reviews', 'pharmacy_drug_shortage_flags',
 ];
 
 export interface MarketBackfillRow { collection: string; missing: number }
