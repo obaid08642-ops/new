@@ -12,12 +12,12 @@ jest.setTimeout(120_000);
  * and articles (`articles`, market-stamped since the writer stamp + backfill join). An Egypt-stamped
  * doctor/article must never answer on the Saudi surface (and a Saudi or unstamped-legacy one never
  * on the Egypt surface), while unstamped legacy rows stay visible on SA so correct-market rows are
- * never hidden — the same rules the public article reads already apply. Every other indexed type
- * (medicines, lab/radiology/nursing services, specialties) comes from a collection that is NOT
- * market-stamped — catalogue-registration or global content — so those documents carry no stamp
- * and must keep answering in either market: a `market_id` clause over the whole index would hide
- * every correct-market row (the M-03b defect class). No request context (jobs/scripts) keeps
- * today's global read.
+ * never hidden — the same rules the public article reads already apply. Catalogue types
+ * (medicines, lab/radiology/nursing services) carry no stamp either: they are registration-scoped
+ * at query time (search-catalogue-market-scope.spec.ts), and the medicine below is registered in
+ * both markets so it keeps answering in either — a `market_id` clause over the whole index would
+ * hide every correct-market row (the M-03b defect class). Specialties are the global master
+ * registry and answer everywhere. No request context (jobs/scripts) keeps today's global read.
  */
 describe('search: public search/suggest market scope (doctor + article documents)', () => {
   let mongo: MongoMemoryServer;
@@ -47,6 +47,10 @@ describe('search: public search/suggest market scope (doctor + article documents
       { id: 'a-legacy', title_en: 'Ahmed legacy guide', slug: 'ahmed-legacy-guide', status: 'PUBLISHED' },
       { id: 'a-eg', title_en: 'Ahmed Egypt guide', slug: 'ahmed-eg-guide', status: 'PUBLISHED', market_id: 'EG' },
     ]);
+    await db.collection('catalogue_registrations').insertMany([
+      { kind: 'medicine', concept_id: 'm-1', market_id: 'SA', status: 'active', effective_from: new Date('2020-01-01') },
+      { kind: 'medicine', concept_id: 'm-1', market_id: 'EG', status: 'active', effective_from: new Date('2020-01-01') },
+    ]);
     await db.collection('specialties').insertMany([
       { id: 's-1', name_en: 'Ahmed specialty', code: 'ahmed-spec', active: true },
     ]);
@@ -70,7 +74,7 @@ describe('search: public search/suggest market scope (doctor + article documents
     expect((med as any).market_id).toBeNull();
   });
 
-  it('EG search: only the Egypt doctor and Egypt article, unstamped medicine/specialty still answer', async () => {
+  it('EG search: only the Egypt doctor and Egypt article, both-market medicine/specialty still answer', async () => {
     const r: any = await inMarket('EG', () => svc.search('ahmed', { locale: 'en' }));
     expect(doctorIds(r)).toEqual(['d-eg']);
     expect(typeIds(r, 'medicine')).toEqual(['m-1']);
