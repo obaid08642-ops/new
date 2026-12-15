@@ -3,12 +3,16 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { ClamavService } from '../storage/clamav.service';
 import { StaleCache } from '../../common/stale-cache';
+import { currentMarketContext } from '../markets/market-context';
 
 /**
  * The Council of Health Insurance's own page for a beneficiary to look up their insurance (checked on chi.gov.sa on
  * 2026-10-25: "الاستعلام عن معلومات التأمين الصحي"; it asks for the document number and a verification code, no fee).
  * The clients read it from /config, so a change of address needs no app release. Only an https chi.gov.sa address is
- * accepted from the environment; anything else falls back to this one.
+ * accepted from the environment; anything else falls back to this one. It is a Saudi regulator's
+ * page, so it is served only to the launch market (and context-less internal reads, as today):
+ * another market's clients draw no button rather than a Saudi insurance lookup — the same rule
+ * the static Saudi insurer list follows. Insurance stays display-only.
  */
 export const CHI_INQUIRY_URL = 'https://www.chi.gov.sa/ServicesDirectory/Pages/CheckInsurance.aspx';
 
@@ -97,13 +101,14 @@ export class ConfigService {
         ['support_email', process.env.SUPPORT_EMAIL],
       ].filter(([, value]) => Boolean(value)),
     );
+    const marketId = currentMarketContext()?.market_id;
     return {
       version: process.env.APP_VERSION || null,
       features: featureFlags,
       feature_rollouts: featureRollouts,
       pricing,
       contact,
-      links: { chi_inquiry: chiInquiryUrl() },
+      links: marketId && marketId !== 'SA' ? {} : { chi_inquiry: chiInquiryUrl() },
       app_versions,
     };
   }
