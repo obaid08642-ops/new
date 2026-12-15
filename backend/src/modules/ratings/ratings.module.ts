@@ -54,18 +54,23 @@ export class RatingsService {
     if (provider_id !== verified.providerId) throw new BadRequestException('provider_mismatch');
 
     const existing = await this.ratings.findOne({ user_id: user.id, entity_type, entity_id });
+    // Stamp-at-write: new ratings carry the request market so market reads
+    // need not rely on the provider stamp alone. An unstamped legacy rating
+    // is stamped once on edit; a stamped rating is never re-homed.
+    const marketId = currentMarketContext()?.market_id;
     // Written reviews are moderated (owner decision 2026-10-24): a review with text waits for an admin; a stars-only rating
     // counts at once. Changing the text sends the review back to the admin.
     const written = typeof comment === 'string' && comment.trim().length > 0;
     if (existing) {
       const textChanged = (existing.comment || null) !== (comment || null);
       const status = written ? (textChanged || existing.status === 'pending' ? 'pending' : existing.status) : 'published';
-      await this.ratings.updateOne({ _id: existing._id }, { $set: { score, comment: comment || null, sub_ratings: subRatings ?? existing.sub_ratings ?? null, status, updated_at: new Date() } });
+      await this.ratings.updateOne({ _id: existing._id }, { $set: { score, comment: comment || null, sub_ratings: subRatings ?? existing.sub_ratings ?? null, status, updated_at: new Date(), ...(marketId && !existing.market_id ? { market_id: marketId } : {}) } });
       await this.recompute(provider_id);
       return { ok: true, updated: true, entity_id, status };
     }
 
     await this.ratings.insertOne({
+      ...(marketId ? { market_id: marketId } : {}),
       id: randomUUID(),
       user_id: user.id,
       user_name: user.full_name || null,
@@ -188,9 +193,9 @@ export class RatingsService {
   }
 
   /**
-   * Market gate for the public provider-reviews read. `ratings` itself is not
-   * market-stamped (not in MARKET_BACKFILL_COLLECTIONS, and its writer stamps
-   * nothing), so a `market_id` clause on the ratings would hide every
+   * Market gate for the public provider-reviews read. Legacy `ratings` rows
+   * are not market-stamped (not in MARKET_BACKFILL_COLLECTIONS; the writer
+   * stamps new rows only), so a `market_id` clause on the ratings would hide every
    * correct-market review in a non-launch market — the M-03b hiding defect.
    * The provider, though, lives in the stamped `provider_profiles`, so the
    * read is gated on the provider's stamp instead, under the family rules
