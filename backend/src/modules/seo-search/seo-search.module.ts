@@ -1456,13 +1456,15 @@ export class SeoSearchController {
 
 
   @Public()
-  @PublicCache(3600, ['seo', 'sitemap'])
+  @PublicCache(3600, ['seo', 'sitemap'], { varyMarket: true })
   /** The public sitemap is the patient web's (six locales, hreflang, paginated catalogue). */
   @Get('sitemap.xml')
   async sitemap(@Res() res: Response, @Query('market') market?: string) {
     const feed = await this.documentFeed(res, market);
     if (!feed) return;
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    // @Res bypasses CacheControlInterceptor: without Vary the edge serves one market's redirect to all.
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     // SA keeps its configured origin byte-identical; EG redirects to its own.
     res.redirect(301, `${feed.marketId === SEO_SURFACE_MARKET_ID ? siteOrigin() : feed.surface.origin}/sitemap.xml`);
   }
@@ -1603,6 +1605,7 @@ export class SeoSearchController {
     });
     res.setHeader('Content-Type', 'application/xml');
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>`);
   }
 

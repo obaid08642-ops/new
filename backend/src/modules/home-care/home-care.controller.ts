@@ -105,7 +105,9 @@ export class NursingController {
   }
 
   // 1. SERVICES CATALOG (Pillar 2)
-  @PublicCache(120, ['catalog', 'nursing'])
+  // Body depends on the resolved market (context leg when no ?market=): the shared cache must vary by it,
+  // or one market's nursing catalogue is served to another from the edge.
+  @PublicCache(120, ['catalog', 'nursing'], { varyMarket: true })
   @Public() @Get('catalog')
   async getCatalog(@Query('sort') sort?: string, @Query('market') market?: string) {
     // Same market scope as /home-care/services (was unscoped): ?market= selector, else request
