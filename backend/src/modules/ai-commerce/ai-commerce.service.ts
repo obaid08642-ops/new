@@ -10,7 +10,7 @@ import { readQuoteVatRate } from '../../common/quote';
 import { platformVatOf } from '../../common/tax-registration';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { currentMarketContext } from '../markets/market-context';
-import { applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 
 export interface ProductFeedQuery {
   page?: number;
@@ -19,6 +19,8 @@ export interface ProductFeedQuery {
   search?: string;
   requires_prescription?: boolean;
   locale?: string;
+  /** Explicit market selector (?market=EG): served markets only, else an empty feed. */
+  market?: string;
 }
 
 export interface ServiceFeedQuery {
@@ -58,8 +60,26 @@ export class AiCommerceService {
     const skip = (page - 1) * limit;
     const locale = query.locale || 'ar';
 
+    // Market selector (was unscoped: the Saudi catalogue answered every
+    // market, priced in SAR on the launch origin): explicit ?market=, else
+    // the request market; an unserved or unknown selector closes the feed
+    // empty — never the launch catalogue. Same gate as the service feed.
+    const gate = await catalogueListGate(this.connection as never, query.market);
+    if (gate.state === 'closed') {
+      return { feed_type: 'ai_product_catalog', spec_version: '1.0.0', total_items: 0, page, limit, total_pages: 0, items: [] };
+    }
+    const listMarket = catalogueListMarketId(gate);
+    // Medicines are global concepts; what a market offers is the
+    // registration layer. Scope the read to the list market's registered
+    // medicines (empty non-launch set = offers nothing, never inherits the
+    // Saudi catalogue; empty launch set = not configured, legacy unscoped
+    // so correct-market rows never vanish).
+    const scope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScopeFromDb(this.connection as never, 'medicine', listMarket)
+      : await resolveCatalogueContextScopeFromDb(this.connection as never, 'medicine');
+
     // A public feed for AI agents: medically approved, public items only.
-    const filter: Record<string, any> = { ...publicMedicineFilter() };
+    const filter: Record<string, any> = applyCatalogueMarketScope({ ...publicMedicineFilter() }, scope);
 
     if (query.category) {
       filter.category = query.category;
@@ -97,8 +117,11 @@ export class AiCommerceService {
         isPrescriptionRequired: Boolean(item.requires_prescription),
         offers: {
           '@type': 'Offer',
-          price,
-          priceCurrency: DEFAULT_CURRENCY,
+          // The catalogue price is denominated in the launch market's
+          // currency; it is only claimed there. Another market's feed never
+          // relabels a SAR price as its own — no price claim until that
+          // market has its own priced registrations.
+          ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { price, priceCurrency: DEFAULT_CURRENCY } : {}),
           availability: 'https://schema.org/InStock',
           priceValidUntil: new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0],
           seller: {
@@ -106,7 +129,9 @@ export class AiCommerceService {
             name: 'Nabd Plus Pharmacy Network',
           },
         },
-        url: `https://nabd.plus/${locale}/p/${slug}`,
+        // The launch origin is only advertised on the launch market's feed
+        // (same rule as the service feed's doctor/facility urls).
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/p/${slug}` } : {}),
         deepLink: `nabdplus://p/${slug}`,
       };
     });
