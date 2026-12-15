@@ -33,7 +33,9 @@ export class PatientHomeCareController {
   // SEC-6 (DS-03) duplicate-route dedupe: GET home-care/services is served by HomeCareCompatController (registered first; public,
   // medical-review-filtered, offer summary). The copy here was shadowed and is removed.
 
-  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20' })
+  // Slots answer only for a nurse of the request market (slotsForProvider market gate): vary the shared
+  // cache by market, or a cached Saudi nurse's slots answer an Egypt request for the same URL.
+  @PublicCache(20, ['provider-slots'], { varyMarket: true, cacheControl: 'public, s-maxage=20' })
   @Public() @Get('providers/:providerAccountId/slots')
   providerSlots(
     @Param('providerAccountId') providerAccountId: string,
