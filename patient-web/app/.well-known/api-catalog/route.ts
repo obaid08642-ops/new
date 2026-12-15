@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiCommerceDocumentClosedForHost } from "@/lib/seo/commerce-discovery-gate";
 
 const origin = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 const apiOrigin = "https://api.nabd.plus/api/v1";
@@ -34,7 +35,9 @@ const catalog = {
   ]
 } as const;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiCommerceDocumentClosedForHost(req);
+  if (closed) return closed;
   return NextResponse.json(catalog, {
     headers: {
       "Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
@@ -45,7 +48,9 @@ export function GET() {
   });
 }
 
-export function HEAD() {
+export function HEAD(req?: Request) {
+  const closed = saudiCommerceDocumentClosedForHost(req);
+  if (closed) return closed;
   return new NextResponse(null, {
     status: 200,
     headers: {
