@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 const skill = `# Nabd Plus public-content discovery
 
@@ -16,7 +17,9 @@ This skill does not create bookings, orders, payments, cancellations, reschedule
 - https://nabd.plus/.well-known/api-catalog
 `;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   return new NextResponse(skill, {
     headers: {
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
