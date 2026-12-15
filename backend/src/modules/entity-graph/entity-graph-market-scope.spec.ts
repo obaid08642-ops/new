@@ -14,10 +14,11 @@ jest.setTimeout(120_000);
  * facility or typed provider, and a Saudi request must never see an
  * Egypt-stamped one — while unstamped legacy rows stay visible on SA
  * (correct-market rows are never hidden). `medicines`/`conditions` are not
- * market-stamped collections, so they are deliberately not stamped-scoped:
- * a medicine page still answers in either market context (its market
- * handling is the catalogue-registration scope, not a `market_id` clause
- * that would hide every row). No request context keeps the global read.
+ * market-stamped collections, so they are never stamped-scoped; medicine
+ * reads are catalogue-registration-scoped instead (own spec:
+ * entity-graph-medicine-market-scope) — with no registrations seeded here,
+ * Egypt offers no medicines and SA keeps the legacy read. Conditions stay
+ * the global seed. No request context keeps the global read.
  */
 describe('entity graph: public reads market scope (stamped collections only)', () => {
   let mongo: MongoMemoryServer;
@@ -86,14 +87,19 @@ describe('entity graph: public reads market scope (stamped collections only)', (
     await expect(inMarket('SA', () => svc.getRelated('facility', 'hosp-eg'))).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('condition doctors are scoped; the global condition and catalogue medicine still answer', async () => {
+  it('condition doctors are scoped; medicines follow the registration scope, condition stays global', async () => {
     const eg: any = await inMarket('EG', () => svc.getRelated('condition', 'chest-pain'));
     expect(eg.relationships.doctors.map((d: any) => d.id)).toEqual(['d-eg']);
-    expect(eg.relationships.relevant_medicines.map((m: any) => m.slug)).toEqual(['panadol']);
+    // No Egypt medicine registrations seeded: Egypt offers nothing, it does
+    // not inherit the launch catalogue (registration scope, AD/#3135).
+    expect(eg.relationships.relevant_medicines).toEqual([]);
+    await expect(inMarket('EG', () => svc.getRelated('medicine', 'panadol'))).rejects.toBeInstanceOf(NotFoundException);
     const sa: any = await inMarket('SA', () => svc.getRelated('condition', 'chest-pain'));
     expect(sa.relationships.doctors.map((d: any) => d.id).sort()).toEqual(['d-legacy', 'd-sa']);
-    // Not stamped-scoped: hiding this would be the wrong-market defect.
-    expect(((await inMarket('EG', () => svc.getRelated('medicine', 'panadol'))) as any).entity.slug).toBe('panadol');
+    // Empty SA registrations = not configured: the legacy read is kept, so
+    // correct-market rows are never hidden.
+    expect(sa.relationships.relevant_medicines.map((m: any) => m.slug)).toEqual(['panadol']);
+    expect(((await inMarket('SA', () => svc.getRelated('medicine', 'panadol'))) as any).entity.slug).toBe('panadol');
   });
 
   it('explore doctors/facilities/typed providers are scoped in both directions', async () => {

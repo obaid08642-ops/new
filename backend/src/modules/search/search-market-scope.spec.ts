@@ -8,17 +8,18 @@ import { runWithMarketContext } from '../markets/market-context';
 jest.setTimeout(120_000);
 
 /**
- * Public search/suggest are market-scoped for DOCTOR documents only. Doctors are indexed from
- * `provider_profiles`, a market-stamped collection, so an Egypt-stamped doctor must never answer
- * on the Saudi surface (and a Saudi or unstamped-legacy doctor never on the Egypt surface), while
- * unstamped legacy doctors stay visible on SA so correct-market rows are never hidden. Every other
- * indexed type (medicines, lab/radiology/nursing services, specialties, articles) comes from a
- * collection that is NOT market-stamped — catalogue-registration or global content — so those
- * documents carry no stamp and must keep answering in either market: a `market_id` clause over the
- * whole index would hide every correct-market row (the M-03b defect class). No request context
- * (jobs/scripts) keeps today's global read.
+ * Public search/suggest are market-scoped for market-bound documents: doctors (`provider_profiles`)
+ * and articles (`articles`, market-stamped since the writer stamp + backfill join). An Egypt-stamped
+ * doctor/article must never answer on the Saudi surface (and a Saudi or unstamped-legacy one never
+ * on the Egypt surface), while unstamped legacy rows stay visible on SA so correct-market rows are
+ * never hidden — the same rules the public article reads already apply. Every other indexed type
+ * (medicines, lab/radiology/nursing services, specialties) comes from a collection that is NOT
+ * market-stamped — catalogue-registration or global content — so those documents carry no stamp
+ * and must keep answering in either market: a `market_id` clause over the whole index would hide
+ * every correct-market row (the M-03b defect class). No request context (jobs/scripts) keeps
+ * today's global read.
  */
-describe('search: public search/suggest market scope (doctor documents only)', () => {
+describe('search: public search/suggest market scope (doctor + article documents)', () => {
   let mongo: MongoMemoryServer;
   let conn: Connection;
   let svc: SearchService;
@@ -42,7 +43,9 @@ describe('search: public search/suggest market scope (doctor documents only)', (
       { ...ok, id: 'm-1', name_en: 'Ahmedol', slug: 'ahmedol', active: true },
     ]);
     await db.collection('articles').insertMany([
-      { id: 'a-1', title_en: 'Ahmed health guide', slug: 'ahmed-guide', status: 'PUBLISHED' },
+      { id: 'a-sa', title_en: 'Ahmed Saudi guide', slug: 'ahmed-sa-guide', status: 'PUBLISHED', market_id: 'SA' },
+      { id: 'a-legacy', title_en: 'Ahmed legacy guide', slug: 'ahmed-legacy-guide', status: 'PUBLISHED' },
+      { id: 'a-eg', title_en: 'Ahmed Egypt guide', slug: 'ahmed-eg-guide', status: 'PUBLISHED', market_id: 'EG' },
     ]);
     await db.collection('specialties').insertMany([
       { id: 's-1', name_en: 'Ahmed specialty', code: 'ahmed-spec', active: true },
@@ -53,27 +56,32 @@ describe('search: public search/suggest market scope (doctor documents only)', (
   });
   afterAll(async () => { await conn?.close(); await mongo?.stop(); });
 
-  it('the index document carries the stamp for doctors only, never for catalogue/global rows', () => {
+  it('the index document carries the stamp for doctors and articles, never for catalogue/global rows', () => {
     const eg = toSearchDocument('provider_profiles', { ...ok, id: 'x', type: 'doctor', status: 'active', name_en: 'X', market_id: 'EG' })!;
     expect((eg as any).market_id).toBe('EG');
     const legacy = toSearchDocument('provider_profiles', { ...ok, id: 'y', type: 'doctor', status: 'active', name_en: 'Y' })!;
     expect((legacy as any).market_id).toBeNull();
+    const art = toSearchDocument('articles', { id: 'a', title_en: 'A', status: 'PUBLISHED', market_id: 'EG' })!;
+    expect((art as any).market_id).toBe('EG');
+    const artLegacy = toSearchDocument('articles', { id: 'b', title_en: 'B', status: 'PUBLISHED' })!;
+    expect((artLegacy as any).market_id).toBeNull();
     // Even if a catalogue row somehow carried a stamp, its document must not: it is not market-bound.
     const med = toSearchDocument('medicines', { ...ok, id: 'z', name_en: 'Zed', active: true, market_id: 'EG' })!;
     expect((med as any).market_id).toBeNull();
   });
 
-  it('EG search: only the Egypt doctor, and unstamped medicine/article/specialty still answer', async () => {
+  it('EG search: only the Egypt doctor and Egypt article, unstamped medicine/specialty still answer', async () => {
     const r: any = await inMarket('EG', () => svc.search('ahmed', { locale: 'en' }));
     expect(doctorIds(r)).toEqual(['d-eg']);
     expect(typeIds(r, 'medicine')).toEqual(['m-1']);
-    expect(typeIds(r, 'article')).toEqual(['a-1']);
+    expect(typeIds(r, 'article')).toEqual(['a-eg']);
     expect(typeIds(r, 'specialty')).toEqual(['s-1']);
   });
 
-  it('SA search keeps Saudi + unstamped legacy doctors and excludes the Egypt-stamped one', async () => {
+  it('SA search keeps Saudi + unstamped legacy doctors/articles and excludes the Egypt-stamped ones', async () => {
     const r: any = await inMarket('SA', () => svc.search('ahmed', { locale: 'en' }));
     expect(doctorIds(r)).toEqual(['d-legacy', 'd-sa']);
+    expect(typeIds(r, 'article').sort()).toEqual(['a-legacy', 'a-sa']);
     expect(typeIds(r, 'medicine')).toEqual(['m-1']);
   });
 
@@ -87,9 +95,11 @@ describe('search: public search/suggest market scope (doctor documents only)', (
   it('suggestions never cross markets, and non-doctor suggestions still answer in EG', async () => {
     const eg = await inMarket('EG', () => svc.suggest('ahmed', 'en'));
     expect(eg.suggestions.filter((s) => s.type === 'doctor').map((s) => s.id)).toEqual(['d-eg']);
+    expect(eg.suggestions.filter((s) => s.type === 'article').map((s) => s.id)).toEqual(['a-eg']);
     expect(eg.suggestions.some((s) => s.type === 'medicine')).toBe(true);
     const sa = await inMarket('SA', () => svc.suggest('ahmed', 'en'));
     expect(sa.suggestions.filter((s) => s.type === 'doctor').map((s) => s.id).sort()).toEqual(['d-legacy', 'd-sa']);
+    expect(sa.suggestions.filter((s) => s.type === 'article').map((s) => s.id).sort()).toEqual(['a-legacy', 'a-sa']);
   });
 
   it('a cross-market doctor hit returned by the engine is still dropped', async () => {
@@ -109,7 +119,7 @@ describe('search: public search/suggest market scope (doctor documents only)', (
     }
   });
 
-  it('the engine filter scopes doctors only and fails closed on a malformed market', async () => {
+  it('the engine filter scopes market-bound types only and fails closed on a malformed market', async () => {
     const bodies: any[] = [];
     const fake = async (_url: string, init?: any) => {
       bodies.push(init?.body ? JSON.parse(init.body) : undefined);
@@ -117,11 +127,11 @@ describe('search: public search/suggest market scope (doctor documents only)', (
     };
     const client = new MeiliClient('http://meili:7700', 'k', fake as any);
     await (client as any).search('ahmed', ['doctor'], 5, [], 'EG');
-    expect(bodies[0].queries[0].filter).toBe('type = "doctor" AND (type != "doctor" OR market_id = "EG")');
+    expect(bodies[0].queries[0].filter).toBe('type = "doctor" AND ((type != "doctor" AND type != "article") OR market_id = "EG")');
     await (client as any).suggest('ahmed', 8, null, 'SA');
     expect(bodies[1].filter).toContain('market_id NOT EXISTS');
     await (client as any).suggest('ahmed', 8, null, 'eg"; DROP');
-    expect(bodies[2].filter).toBe('type != "doctor"');
+    expect(bodies[2].filter).toBe('type != "doctor" AND type != "article"');
     await (client as any).suggest('ahmed', 8, null, undefined);
     expect(bodies[3].filter).toBeUndefined();
   });
@@ -129,5 +139,6 @@ describe('search: public search/suggest market scope (doctor documents only)', (
   it("no request context keeps today's global read", async () => {
     const r: any = await svc.search('ahmed', { locale: 'en' });
     expect(doctorIds(r)).toEqual(['d-eg', 'd-legacy', 'd-sa']);
+    expect(typeIds(r, 'article').sort()).toEqual(['a-eg', 'a-legacy', 'a-sa']);
   });
 });
