@@ -7,6 +7,13 @@ import {
   ProductRankingMetrics,
   ProductRankingMetricsDocument,
 } from '../../schemas/product-ranking-metrics.schema';
+import { currentMarketContext } from '../markets/market-context';
+import { resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
+
+/** Signals a client may report; cart/wishlist/purchase are recorded by the server. */
+const CLIENT_EVENT_TYPES: ReadonlySet<RankingEventType> = new Set([
+  'product_viewed', 'product_searched', 'product_clicked',
+]);
 
 export type RankingEventType =
   | 'product_viewed'
@@ -54,7 +61,7 @@ export class ProductRankingEventService {
 
     // Engagement events: deduplicate per user/session/ip within window
     const identifier = userId || sessionId || ipAddress || 'anonymous';
-    const dedupeKey = `event:dedupe:${eventType}:${drugId}:${identifier}`;
+    const dedupeKey = `event:dedupe:${currentMarketContext()?.market_id ?? ''}:${eventType}:${drugId}:${identifier}`;
 
     // 10 minutes window for views, 5 minutes for search clicks
     const ttlSeconds = eventType === 'product_viewed' ? 600 : 300;
@@ -73,6 +80,23 @@ export class ProductRankingEventService {
    */
   async recordEvent(dto: RecordRankingEventDto): Promise<{ success: boolean; counted: boolean; newScore?: number }> {
     const { eventType, drugId, pharmacyId = 'global', category = 'general', quantity = 1 } = dto;
+
+    // A client signal counts only for a medicine the request market actually offers:
+    // an Egypt-surface view of a Saudi-only medicine must not inflate its ranking
+    // (and the reverse). Server-recorded events are not gated — the cart/order flow
+    // already validated the market upstream.
+    if (CLIENT_EVENT_TYPES.has(eventType)) {
+      const db = (this.metricsModel as any).db;
+      const scope = db
+        ? await resolveCatalogueContextScopeFromDb(
+            { collection: (name: string) => db.collection(name) },
+            'medicine',
+          )
+        : null;
+      if (scope && !scope.concept_ids.includes(drugId)) {
+        return { success: true, counted: false };
+      }
+    }
 
     const counted = await this.shouldCountEvent(dto);
     if (!counted) {
