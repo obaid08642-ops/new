@@ -656,13 +656,32 @@ export class RadiologyOpsService {
     return this.svcModel.distinct('modality', q);
   }
 
+  /**
+   * Market scope for the public detail/provider reads below (list/modalities/carousel were scoped
+   * first): a catalogue concept answers only where the request market's registrations offer it
+   * (empty SA registrations = not configured, empty non-SA = offers nothing — the list rule), and a
+   * stamped centre profile answers only in its own market (SA keeps unstamped legacy rows, so a
+   * correct-market centre never vanishes). No request context (jobs/scripts/bare specs) keeps
+   * today's global read, as the doctors/recruitment/home-care scope families do.
+   */
+  private async publicCatalogueScope() {
+    return resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
+  }
+
+  private scopedProfileFilter<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
   async getById(id: string) {
     // The legacy `id` field on catalog docs is stored as binary garbage, so
     // public detail lookup must use `_id` (or human `short_code`) instead.
     const base = { is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' } as const;
     const or: Record<string, unknown>[] = [{ id: { $eq: id } }, { short_code: { $eq: id } }];
     if (Types.ObjectId.isValid(id)) or.unshift({ _id: { $eq: new Types.ObjectId(id) } });
-    const svc = await this.svcModel.findOne({ ...base, $or: or }).lean();
+    const q: Record<string, any> = { ...base, $or: or };
+    applyCatalogueMarketScope(q, await this.publicCatalogueScope());
+    const svc = await this.svcModel.findOne(q).lean();
     if (!svc) throw new NotFoundException();
     return svc;
   }
@@ -678,14 +697,16 @@ export class RadiologyOpsService {
   async compatibleProviders(serviceIds: string[]) {
     const ids = [...new Set((serviceIds || []).filter(Boolean))];
     if (!ids.length) return [];
-    const services = await this.svcModel.find({ id: { $in: ids }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
+    const serviceQuery: Record<string, any> = { id: { $in: ids }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(serviceQuery, await this.publicCatalogueScope());
+    const services = await this.svcModel.find(serviceQuery, { _id: 0, id: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
     if (services.length !== ids.length) return [];
     const modalities = [...new Set((services as any[]).map((sv) => sv.modality).filter(Boolean))];
-    const profiles = await this.profileModel.find({
+    const profiles = await this.profileModel.find(this.scopedProfileFilter({
       type: { $in: ['radiology', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
       account_id: { $exists: true, $ne: null },
       $or: [{ equipment_list: { $all: ids } }, ...(modalities.length ? [{ equipment_list: { $all: modalities } }] : [])],
-    }, { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
+    } as Record<string, any>), { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
     // each centre's own total for the requested scans (its price per scan, a missing one at the catalogue price); null when some scan has no price at all
     const prices = await ownPrices(this.svcModel.db as never, 'radiology', (profiles as any[]).map((p) => p.account_id), services as any[]);
     return (profiles as any[]).map((profile) => {
@@ -733,7 +754,9 @@ export class RadiologyOpsService {
   // #631 price comparison: each approved centre's own price for this scan - its own per-scan choice, else its capability row, else the price it registered with - with whether it
   // takes insurance and does home visits FOR THIS SCAN. Centres with no price for the scan are not listed.
   async priceComparison(serviceId: string) {
-    const svc: any = await this.svcModel.findOne({ id: { $eq: String(serviceId) }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
+    const conceptQuery: Record<string, any> = { id: { $eq: String(serviceId) }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(conceptQuery, await this.publicCatalogueScope());
+    const svc: any = await this.svcModel.findOne(conceptQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
     if (!svc) throw new NotFoundException('service_not_found');
     if (!svc.modality) return { service_id: svc.id, name_ar: svc.name_ar, name_en: svc.name_en, catalog_price: svc.price ?? null, offers: [] };
     const offers = ((await loadOffers(this.svcModel.db as never, 'radiology', [svc])).get(svc.id) ?? []).filter((o) => o.price !== null);
@@ -1117,13 +1140,13 @@ export class RadiologyOpsService {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.profileModel.findOne({
+    const profile = await this.profileModel.findOne(this.scopedProfileFilter({
       account_id: providerAccountId,
       type: { $in: ['radiology', 'hospital'] },
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
-    }).lean();
+    } as Record<string, any>)).lean();
     if (!profile) throw new NotFoundException('provider_not_found');
     // The centre's own approved availability schedule wins; a centre that never saved one keeps the opening hours of its profile.
     const settings: any = this.conn
