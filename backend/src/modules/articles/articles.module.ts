@@ -62,12 +62,12 @@ export class ArticlesService {
   list(query: any) {
     const { category, q, tag, limit = '20', page = '1' } = query;
     const filter: any = this.publicFilter();
-    if (category) filter.category = category;
+    if (category) filter.category = { $eq: String(category) };
     // ?tag=sleep: the articles carrying that tag (the sleep screen's advice, decision B8). Compared as a plain string.
-    if (typeof tag === 'string' && tag) filter.tags = { $eq: tag };
+    if (typeof tag === 'string' && tag) filter.tags = { $eq: String(tag) };
     if (q) {
       const re = new RegExp(escapeRegex(String(q)), 'i');
-      filter.$or = [{ title_ar: re }, { title_en: re }, { tags: q }];
+      filter.$or = [{ title_ar: re }, { title_en: re }, { tags: { $eq: String(q) } }];
     }
     const lim = Math.min(Number(limit) || 20, 50);
     const skip = (Math.max(Number(page) || 1, 1) - 1) * lim;
@@ -81,14 +81,14 @@ export class ArticlesService {
   }
 
   async bySlug(slug: string) {
-    const doc: any = await this.model.findOne(this.publicFilter({ slug }), { _id: 0, __v: 0, market_id: 0 }).lean();
+    const doc: any = await this.model.findOne(this.publicFilter({ slug: { $eq: String(slug) } }), { _id: 0, __v: 0, market_id: 0 }).lean();
     if (!doc) throw new NotFoundException('article not found');
     this.model.updateOne({ id: doc.id }, { $inc: { views: 1 } }).exec().catch(() => null);
     return doc;
   }
 
   async publishedById(id: string) {
-    const article: any = await this.model.findOne(this.publicFilter({ id }), { id: 1 }).lean();
+    const article: any = await this.model.findOne(this.publicFilter({ id: { $eq: String(id) } }), { id: 1 }).lean();
     if (!article) throw new NotFoundException('article_not_found');
     return article;
   }
