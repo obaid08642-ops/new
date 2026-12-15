@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 /**
  * AC-2: the public copy of the MCP server card (the backend serves the same card at
@@ -6,7 +7,9 @@ import { NextResponse } from "next/server";
  * requirement and scopes, so an assistant knows which tools are anonymous and which
  * need a patient sign-in (AC-1). URLs here must all resolve (ai-discovery-contract).
  */
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   const mcpUrl = (process.env.MCP_PUBLIC_URL || "https://mcp.nabd.plus").replace(/\/$/, "");
   const site = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 
