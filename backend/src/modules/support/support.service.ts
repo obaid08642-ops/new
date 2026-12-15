@@ -5,6 +5,24 @@ import { Connection } from 'mongoose';
 import { SupportRequest, SupportStatus, SupportCategory, PatientSettings } from '../../schemas/support.schema';
 import { SupportRequestRepository } from "./repositories/supportrequest.repository";
 import { PatientSettingsRepository } from "./repositories/patientsettings.repository";
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+
+/**
+ * Market isolation for the public FAQ list (same stamped-family rule as
+ * articles/home content): `faqs` is not in MARKET_BACKFILL_COLLECTIONS and
+ * rows written before this slice carry no market_id, so unstamped rows are
+ * launch-market (SA) legacy content — SA keeps seeing them (a scoped read
+ * must never hide correct-market rows), a non-launch market matches only
+ * rows stamped with its own market and never inherits the launch FAQs.
+ * No request context (jobs/scripts/bare specs) keeps today's global read.
+ * Admin list/delete stay global by design; upsert stamps new rows with the
+ * creating market (insert-only, an existing row is never re-homed).
+ */
+function faqMarketFilter<T extends Record<string, any>>(filter: T): T {
+  const ctx = currentMarketContext();
+  return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+}
 
 
 /**
@@ -208,7 +226,7 @@ export class SupportService {
   // --- WP 1.6 Settings Methods ---
   async getFaqs() {
     try {
-      const rows: any[] = await this.conn.collection('faqs').find({ active: { $ne: false } }).sort({ sort: 1 }).limit(100).toArray();
+      const rows: any[] = await this.conn.collection('faqs').find(faqMarketFilter({ active: { $ne: false } })).sort({ sort: 1 }).limit(100).toArray();
       if (rows.length) return rows.map((r: any) => ({ id: r.id || String(r._id), question: r.question_ar, question_en: r.question_en || null, answer: r.answer_ar, answer_en: r.answer_en || null }));
     } catch { /* collection unavailable: the list is empty */ }
     // No placeholder questions: until the admin writes FAQs the list is empty and the app says so.
@@ -232,7 +250,12 @@ export class SupportService {
       active: dto.active !== false,
       updated_at: new Date(),
     };
-    await this.conn.collection('faqs').updateOne({ id: doc.id }, { $set: doc }, { upsert: true });
+    const ctx = currentMarketContext();
+    await this.conn.collection('faqs').updateOne(
+      { id: { $eq: doc.id } },
+      ctx ? { $set: doc, $setOnInsert: { market_id: ctx.market_id } } : { $set: doc },
+      { upsert: true },
+    );
     return doc;
   }
 

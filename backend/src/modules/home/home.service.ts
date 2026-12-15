@@ -16,7 +16,9 @@ import {
 /**
  * Market isolation for the home reads (same class as care discovery / seo-search):
  * promotioncampaigns, provider_profiles and insurance_companies are market-stamped
- * collections (market-backfill.ts), so a request read matches its own market only —
+ * collections (market-backfill.ts) and articles carry the same stamped-family
+ * classification (unstamped = launch-market legacy content), so a request read
+ * matches its own market only —
  * the launch market keeps unstamped legacy rows, a non-launch market never inherits
  * them. No request context (jobs/scripts/bare specs) keeps today's global read.
  */
@@ -172,15 +174,15 @@ export class HomeService {
           is_deleted: { $ne: true }, is_active: { $ne: false }, active: { $ne: false },
           $or: [{ name_ar: regex }, { name_en: regex }, { body_part: regex }],
         }, radiologyScope) as any).limit(5).toArray(),
-        db.collection('articles').find({
+        db.collection('articles').find(stamped({
           status: 'PUBLISHED',
           $or: [{ title_ar: regex }, { title_en: regex }, { excerpt_ar: regex }, { tags: regex }],
-        } as any).limit(5).toArray(),
+        }) as any).limit(5).toArray(),
         // Disease info = real published content in the chronic-diseases category
-        db.collection('articles').find({
+        db.collection('articles').find(stamped({
           status: 'PUBLISHED', category: 'أمراض مزمنة',
           $or: [{ title_ar: regex }, { excerpt_ar: regex }, { tags: regex }],
-        } as any).limit(3).toArray(),
+        }) as any).limit(3).toArray(),
         db.collection('insurance_companies').find(stamped({
           is_active: true,
           $or: [{ name_ar: regex }, { name_en: regex }, { code: regex }],
