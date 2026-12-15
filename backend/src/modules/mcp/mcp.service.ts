@@ -8,6 +8,36 @@ import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { AGENT_TOOL_SCOPES, issuer, mcpHost } from '../agent-oauth/agent-oauth.constants';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { resolveMedicinePublicDto, productLocaleToDb, textLanguage, PUBLIC_CATALOG_LOCALES } from '../medicines/med-i18n';
+import { currentMarketContext } from '../markets/market-context';
+import {
+  applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueContextScopeFromDb,
+  CATALOGUE_LAUNCH_MARKET,
+} from '../markets/catalogue/catalogue-market-scope';
+import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.schema';
+import { seoMarketSurface } from '../seo-search/seo-market-surface';
+
+/**
+ * Market isolation for the anonymous MCP discovery tools (same class as the
+ * search / catalogue / deferred-links slices): these reads were market-blind —
+ * an Egypt-surface agent got the Saudi catalogue, Saudi doctors/facilities,
+ * SAR price claims and nabd.plus canonicals. Catalogue concepts follow the
+ * registration layer (empty launch set = not configured/legacy, empty
+ * non-launch = offers nothing, fail-closed); doctors/facilities are
+ * market-stamped (unstamped = launch legacy). Origin/currency come from the
+ * request market's surface; a non-launch answer never relabels a launch
+ * catalogue price, so it carries no price claim. No request context keeps
+ * today's launch behaviour byte-identical. prepare_transaction (money) is
+ * deliberately untouched by this slice.
+ */
+function mcpMarketId(): string {
+  return currentMarketContext()?.market_id ?? CATALOGUE_LAUNCH_MARKET;
+}
+function mcpOrigin(): string {
+  return seoMarketSurface(mcpMarketId())?.origin ?? 'https://nabd.plus';
+}
+function mcpIsLaunch(): boolean {
+  return mcpMarketId() === CATALOGUE_LAUNCH_MARKET;
+}
 
 /** The six product locales the public catalogue is published in (Filipino is stored as `tl`). */
 export const MCP_LOCALES = PUBLIC_CATALOG_LOCALES;
@@ -62,8 +92,8 @@ export function mcpMedicineView(med: Record<string, any>, locale: McpLocale) {
     name: dto.name || med?.name_ar || med?.name_en || null,
     ...(Object.keys(dto.fallback_langs).length ? { fallback_langs: dto.fallback_langs } : {}),
     image: dto.image,
-    price: typeof med?.price === 'number' && Number.isFinite(med.price) ? med.price : null,
-    currency: DEFAULT_CURRENCY,
+    price: mcpIsLaunch() && typeof med?.price === 'number' && Number.isFinite(med.price) ? med.price : null,
+    currency: seoMarketSurface(mcpMarketId())?.currency ?? DEFAULT_CURRENCY,
     requires_prescription: !!med?.requires_prescription,
     active_ingredient: dto.active_ingredient,
     form: dto.form,
@@ -74,7 +104,7 @@ export function mcpMedicineView(med: Record<string, any>, locale: McpLocale) {
     side_effects: listOrNull(dto.side_effects),
     contraindications: strictContraindications(med, locale),
     last_reviewed: dto.last_reviewed,
-    canonical_url: `https://nabd.plus/${locale}/p/${encodeURIComponent(String(slug))}`,
+    canonical_url: `${mcpOrigin()}/${locale}/p/${encodeURIComponent(String(slug))}`,
     deep_link: `nabdplus://p/${encodeURIComponent(String(slug))}`,
   };
 }
@@ -578,9 +608,20 @@ export class McpService {
     }
   }
 
+  /** Registration-scope a catalogue filter for the request market (no context = unchanged). */
+  private async scopeCatalogue<T extends Record<string, any>>(filter: T, kind: CatalogueKind): Promise<T> {
+    return applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.connection as never, kind));
+  }
+
+  /** Stamp-scope a provider/facility filter for the request market (no context = unchanged). */
+  private scopeStamped<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
   private async toolCheckPrescription(args: Record<string, any>) {
     const { medicine_slug_or_id } = args;
-    const med: any = await this.connection.collection(CATALOG_COLLECTIONS.medicines).findOne({
+    const med: any = await this.connection.collection(CATALOG_COLLECTIONS.medicines).findOne(await this.scopeCatalogue({
       $or: [
         { id: medicine_slug_or_id },
         { slug: medicine_slug_or_id },
@@ -593,15 +634,20 @@ export class McpService {
       public_eligibility: true,
       indexing_eligibility: true,
       medical_review_status: 'approved',
-    });
+    }, 'medicine'));
     if (!med) throw new NotFoundException(`Medicine '${medicine_slug_or_id}' not found`);
     return {
       medicine_id: med.id,
       name: med.name_ar || med.name_en,
       requires_prescription: !!med.requires_prescription,
-      regulation_notice: med.requires_prescription
-        ? 'SFDA: Requires verified medical prescription before fulfillment'
-        : 'SFDA: Over-The-Counter (OTC) medication, eligible for direct order',
+      // SFDA is the launch market's regulator; another market never inherits its notice.
+      regulation_notice: mcpIsLaunch()
+        ? (med.requires_prescription
+          ? 'SFDA: Requires verified medical prescription before fulfillment'
+          : 'SFDA: Over-The-Counter (OTC) medication, eligible for direct order')
+        : (med.requires_prescription
+          ? 'Requires verified medical prescription before fulfillment'
+          : 'Over-The-Counter (OTC) medication, eligible for direct order'),
     };
   }
 
@@ -617,14 +663,14 @@ export class McpService {
   /** Approved catalogue medicines matching a text (name in any published language, or active ingredient). */
   private async searchMedicineRows(query: string, limit: number) {
     const regex = new RegExp(String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    return this.connection.collection(CATALOG_COLLECTIONS.medicines).find({
+    return this.connection.collection(CATALOG_COLLECTIONS.medicines).find(await this.scopeCatalogue({
       $or: [
         { name_ar: regex }, { name_en: regex }, { active_ingredient: regex },
         { 'translations.ur.name': regex }, { 'translations.hi.name': regex },
         { 'translations.bn.name': regex }, { 'translations.tl.name': regex },
       ],
       ...McpService.PUBLIC_MEDICINE_GATE,
-    }).limit(limit).toArray();
+    }, 'medicine')).limit(limit).toArray();
   }
 
   private async toolSearchMedicines(args: Record<string, any>) {
@@ -653,7 +699,7 @@ export class McpService {
     if (city) filter.city = city;
     if (insurance) filter.accepted_insurance = insurance;
 
-    const docs = await this.connection.collection('provider_profiles').find(filter).limit(10).toArray();
+    const docs = await this.connection.collection('provider_profiles').find(this.scopeStamped(filter)).limit(10).toArray();
     return {
       total: docs.length,
       items: docs.map((d: any) => ({
@@ -662,7 +708,7 @@ export class McpService {
         specialty: d.specialty,
         city: d.city,
         rating: d.rating || d.rating_avg || 0,
-        canonical_url: `https://nabd.plus/ar/doctor/${d.slug || d.id}`,
+        canonical_url: `${mcpOrigin()}/ar/doctor/${d.slug || d.id}`,
         deep_link: `nabdplus://doctor/${d.slug || d.id}`,
       })),
     };
@@ -682,11 +728,11 @@ export class McpService {
     }
 
     const [facs, providerFacs] = await Promise.all([
-      this.connection.collection('facilities').find(filter).limit(10).toArray(),
-      this.connection.collection('provider_profiles').find({
+      this.connection.collection('facilities').find(this.scopeStamped({ ...filter })).limit(10).toArray(),
+      this.connection.collection('provider_profiles').find(this.scopeStamped({
         ...filter,
         type: { $in: ['pharmacy', 'hospital', 'clinic', 'lab', 'radiology', 'laboratory'] },
-      }).limit(10).toArray(),
+      })).limit(10).toArray(),
     ]);
 
     const combined: any[] = [...facs];
@@ -714,7 +760,7 @@ export class McpService {
         name: f.name_ar || f.name_en,
         type: f.type,
         city: f.city,
-        canonical_url: f.type === 'pharmacy' ? `https://nabd.plus/ar/pharmacy/${f.slug || f.id}` : `https://nabd.plus/ar/facility/${f.slug || f.id}`,
+        canonical_url: f.type === 'pharmacy' ? `${mcpOrigin()}/ar/pharmacy/${f.slug || f.id}` : `${mcpOrigin()}/ar/facility/${f.slug || f.id}`,
         deep_link: `nabdplus://${f.type || 'facility'}/${f.slug || f.id}`,
       })),
     };
@@ -731,10 +777,11 @@ export class McpService {
       : kind === 'radiology'
         ? { col: CATALOG_COLLECTIONS.radiology_services, filter: { ...approved } }
         : { col: CATALOG_COLLECTIONS.nursing_services, filter: { is_deleted: { $ne: true }, active: true, merged_into: { $in: [null] }, medical_review_status: { $in: ['approved', null] } } };
+    const regKind: CatalogueKind = kind === 'lab' ? 'lab_test' : kind === 'radiology' ? 'radiology_service' : 'nursing_service';
     const rows = await this.connection.collection(spec.col)
-      .find({ ...spec.filter, ...(re ? { $or: name } : {}) }, { projection: { _id: 0, id: 1, slug: 1, short_code: 1, name_ar: 1, name_en: 1, price: 1 } })
+      .find(await this.scopeCatalogue({ ...spec.filter, ...(re ? { $or: name } : {}) }, regKind), { projection: { _id: 0, id: 1, slug: 1, short_code: 1, name_ar: 1, name_en: 1, price: 1 } })
       .limit(limit).toArray();
-    const origin = 'https://nabd.plus';
+    const origin = mcpOrigin();
     return rows.map((r: any) => {
       const token = r.slug || r.short_code || r.id;
       const path = kind === 'lab' ? `/labs/${encodeURIComponent(token)}/${citySlug}`
@@ -744,8 +791,8 @@ export class McpService {
         entity_type: kind,
         id: r.id,
         name: locale === 'ar' ? (r.name_ar || r.name_en) : (r.name_en || r.name_ar),
-        price: typeof r.price === 'number' ? r.price : undefined,
-        currency: typeof r.price === 'number' ? DEFAULT_CURRENCY : undefined,
+        price: mcpIsLaunch() && typeof r.price === 'number' ? r.price : undefined,
+        currency: mcpIsLaunch() && typeof r.price === 'number' ? DEFAULT_CURRENCY : undefined,
         canonical_url: `${origin}/${locale}${path}`,
         deep_link: `nabdplus://${path.replace(/^\//, '')}`,
       };
@@ -761,7 +808,7 @@ export class McpService {
 
     // 2. Discover entities based on resolved intent and arguments
     const resolvedSpecialty = intent.specialty;
-    const resolvedCity = location || intent.location?.city?.name_ar || 'الرياض';
+    const resolvedCity = location || intent.location?.city?.name_ar || (mcpIsLaunch() ? 'الرياض' : undefined);
     const resolvedInsurance = insurance || intent.insurance;
 
     const serviceKind = (['lab', 'radiology', 'nursing'] as const).find((k) => k === entity_type);
@@ -785,7 +832,7 @@ export class McpService {
         specialty: doc.specialty,
         city: doc.city,
         rating: doc.rating,
-        canonical_url: `https://nabd.plus/${locale}/doctor/${doc.slug || doc.id}`,
+        canonical_url: `${mcpOrigin()}/${locale}/doctor/${doc.slug || doc.id}`,
         deep_link: `nabdplus://doctor/${doc.slug || doc.id}`,
       });
     }
@@ -799,7 +846,7 @@ export class McpService {
         type: fac.type,
         city: fac.city,
         district: fac.district,
-        canonical_url: `https://nabd.plus/${locale}/facility/${fac.slug || fac.id}`,
+        canonical_url: `${mcpOrigin()}/${locale}/facility/${fac.slug || fac.id}`,
         deep_link: `nabdplus://facility/${fac.slug || fac.id}`,
       });
     }
@@ -813,7 +860,7 @@ export class McpService {
 
     // Lab tests, radiology scans and nursing services of the approved catalogue (also the ones no provider offers yet: the page offers "notify me").
     const kinds = serviceKind ? [serviceKind] : (!entity_type || entity_type === 'all' ? (['lab', 'radiology', 'nursing'] as const) : []);
-    const citySlug = /^[a-z][a-z-]*$/i.test(String(location || '')) ? String(location).toLowerCase() : 'riyadh';
+    const citySlug = /^[a-z][a-z-]*$/i.test(String(location || '')) ? String(location).toLowerCase() : (mcpIsLaunch() ? 'riyadh' : 'all');
     for (const kind of kinds) results.push(...await this.catalogueServices(kind, String(query || ''), locale, citySlug, serviceKind ? 20 : 3));
 
     return {
@@ -838,17 +885,17 @@ export class McpService {
       // The product page is /{locale}/p/{slug} (never /medicine/{slug}). Enrich the graph entity
       // with the citable medicine fields from the governed catalogue row; when that row is not
       // indexable the graph entity still answers, with the corrected canonical URL.
-      const med: any = await this.connection.collection(CATALOG_COLLECTIONS.medicines).findOne({
+      const med: any = await this.connection.collection(CATALOG_COLLECTIONS.medicines).findOne(await this.scopeCatalogue({
         $or: [{ slug: slug_or_id }, { id: slug_or_id }, { sku: Number(slug_or_id) || -1 }],
         ...McpService.PUBLIC_MEDICINE_GATE,
-      });
+      }, 'medicine'));
       const slug = related.entity?.slug || med?.slug || slug_or_id;
       const view = med ? mcpMedicineView(med, locale) : null;
       return {
         ...related,
         entity: { ...related.entity, ...(view ?? {}), slug },
         locale,
-        canonical_url: view?.canonical_url ?? `https://nabd.plus/${locale}/p/${encodeURIComponent(String(slug))}`,
+        canonical_url: view?.canonical_url ?? `${mcpOrigin()}/${locale}/p/${encodeURIComponent(String(slug))}`,
         deep_link: view?.deep_link ?? `nabdplus://p/${encodeURIComponent(String(slug))}`,
       };
     }
@@ -856,7 +903,7 @@ export class McpService {
     return {
       ...related,
       locale,
-      canonical_url: `https://nabd.plus/${locale}/${entity_type}/${slug_or_id}`,
+      canonical_url: `${mcpOrigin()}/${locale}/${entity_type}/${slug_or_id}`,
       deep_link: `nabdplus://${entity_type}/${slug_or_id}`,
     };
   }
@@ -874,7 +921,7 @@ export class McpService {
         ...alt,
         name: locale === 'ar' ? (alt.name_ar || alt.name_en) : (alt.name_en || alt.name_ar),
         image: alt.image ?? null,
-        canonical_url: `https://nabd.plus/${locale}/p/${alt.slug}`,
+        canonical_url: `${mcpOrigin()}/${locale}/p/${alt.slug}`,
         deep_link: `nabdplus://p/${alt.slug}`,
       })),
     };
@@ -885,7 +932,7 @@ export class McpService {
 
     if (entity_type === 'doctor') {
       const docCol = this.connection.collection('provider_profiles');
-      const doctor = await docCol.findOne({
+      const doctor = await docCol.findOne(this.scopeStamped({
         $and: [
           { $or: [{ id: entity_id }, { slug: entity_id }] },
           { $or: [{ type: 'doctor' }, { provider_type: 'doctor' }] },
@@ -893,7 +940,7 @@ export class McpService {
         status: { $in: ['active', 'verified'] },
         is_active: { $ne: false },
         is_deleted: { $ne: true },
-      });
+      }));
       if (!doctor) throw new NotFoundException(`Doctor '${entity_id}' not found`);
       // Honest availability: verified status + mode support only. Specific
       // times are NEVER invented here — callers must query live slots per date.
@@ -910,21 +957,21 @@ export class McpService {
         slots_note: modeOk
           ? 'Live times must be fetched per date from the booking flow; no specific time is guaranteed by this response.'
           : `Doctor does not offer ${service_mode} consultations.`,
-        booking_url: `https://nabd.plus/ar/consultations/doctors/${doctor.id}`,
+        booking_url: `${mcpOrigin()}/ar/consultations/doctors/${doctor.id}`,
         deep_link: `nabdplus://consultations/doctor-profile?id=${doctor.id}`,
       };
     }
 
     if (entity_type === 'medicine') {
       const medCol = this.connection.collection(CATALOG_COLLECTIONS.medicines);
-      const med = await medCol.findOne({
+      const med = await medCol.findOne(await this.scopeCatalogue({
         $or: [{ slug: entity_id }, { id: entity_id }, { sku: Number(entity_id) || -1 }],
         is_deleted: { $ne: true },
         active: { $ne: false },
         public_eligibility: true,
         indexing_eligibility: true,
         medical_review_status: 'approved',
-      });
+      }, 'medicine'));
       if (!med) throw new NotFoundException(`Medicine '${entity_id}' not found`);
 
       // Honest stock: there is no global stock — availability, branch and
