@@ -12,7 +12,7 @@ import { publicDoctorProfile } from '../care/public-doctor-profile';
 import { insuranceDisplayOf } from '../../common/insurance-display';
 import { RatingsService } from '../ratings/ratings.module';
 import { currentMarketContext } from '../markets/market-context';
-import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
 
 export interface RelatedGraphResponse {
   entity_type: string;
@@ -81,16 +81,33 @@ export class EntityGraphService implements OnModuleInit {
    * context (jobs/scripts/bare specs) keeps today's global read, as the
    * home/care/doctors/recruitment scope families do.
    *
-   * Deliberately NOT applied to `medicines` or `conditions`: neither is a
-   * market-stamped collection (medicines is catalogue-registration scoped,
-   * conditions is the global seed) — stamping a `market_id` clause onto them
-   * would hide every correct-market row, the exact defect the reviewer
-   * flagged on M-03b. Their market handling belongs to the catalogue
-   * registration scope, not this stamped filter.
+   * Deliberately NOT applied to `conditions` (the global seed) or
+   * `medicines`: neither is a market-stamped collection, so stamping a
+   * `market_id` clause onto them would hide every correct-market row, the
+   * exact defect the reviewer flagged on M-03b. Medicines are scoped by
+   * the catalogue registration layer instead (`catalogueScoped` below).
    */
   private stamped<T extends Record<string, any>>(filter: T): T {
     const ctx = currentMarketContext();
     return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
+  /**
+   * Catalogue-registration scope for the public medicine reads in this
+   * graph (related-medicine detail + alternatives, condition relevant
+   * medicines): concepts are global rows, what a market offers is the
+   * registration layer — the same scope the medicines detail family
+   * applies (#3121). Without it this public graph answered another
+   * market's medicine (with its launch price) by direct slug/id and
+   * listed launch alternatives on a non-launch surface whose own
+   * catalogue is still empty. Same empty rules as every catalogue read:
+   * empty SA registrations = not configured (legacy read kept, correct-
+   * market rows never hidden), empty non-SA = offers nothing (detail
+   * 404, lists empty), no request context keeps the global read.
+   */
+  private async catalogueScoped<T extends Record<string, any>>(filter: T): Promise<T> {
+    const scope = await resolveCatalogueContextScopeFromDb(this.connection as never, 'medicine');
+    return applyCatalogueMarketScope(filter, scope);
   }
 
   async seedConditions(): Promise<void> {
@@ -136,10 +153,10 @@ export class EntityGraphService implements OnModuleInit {
 
   private async getRelatedMedicine(identifier: string): Promise<RelatedGraphResponse> {
     const medCol = this.connection.collection(CATALOG_COLLECTIONS.medicines);
-    const medicine = await medCol.findOne({
+    const medicine = await medCol.findOne(await this.catalogueScoped({
       ...PUBLIC_MEDICINE,
       $or: [{ slug: identifier }, { sku: Number(identifier) || -1 }, { id: identifier }],
-    });
+    }));
 
     if (!medicine) {
       throw new NotFoundException(`Medicine '${identifier}' not found`);
@@ -149,12 +166,12 @@ export class EntityGraphService implements OnModuleInit {
     let alternatives: any[] = [];
     if (activeIng) {
       alternatives = await medCol
-        .find({
+        .find(await this.catalogueScoped({
           ...PUBLIC_MEDICINE,
           ...NOT_PROMOTABLE_FILTER,
           active_ingredient: activeIng,
           _id: { $ne: medicine._id },
-        })
+        }))
         .project({ _id: 0, name_ar: 1, name_en: 1, slug: 1, price: 1, form: 1, strength: 1, sku: 1, image: 1 })
         .limit(6)
         .toArray();
@@ -303,7 +320,7 @@ export class EntityGraphService implements OnModuleInit {
     if (condition.relevant_ingredients?.length) {
       const ingRegexes = condition.relevant_ingredients.map(ing => new RegExp(escapeRegex(String(ing)), 'i'));
       medicines = await medCol
-        .find({ ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER, active_ingredient: { $in: ingRegexes } })
+        .find(await this.catalogueScoped({ ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER, active_ingredient: { $in: ingRegexes } }))
         .project({ _id: 0, id: 1, sku: 1, slug: 1, name_ar: 1, name_en: 1, price: 1, form: 1, strength: 1, active_ingredient: 1 })
         .limit(6)
         .toArray();
