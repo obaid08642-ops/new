@@ -51,7 +51,7 @@ export class PharmacyCompatController {
     // Phase-6 workflow: a provider report NEVER shows the public badge by itself —
     // the report waits 'pending' until an admin approves it in the medicines module.
     const reportId = `shr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const ins = await this.conn.collection('pharmacy_shortage_reports').insertOne({
+    const ins = await this.conn.collection('pharmacy_shortage_reports').insertOne({ ...stampMarketFields({}),
       id: reportId,
       pharmacy_id: u, reporter_id: u, reporter_role: 'pharmacy',
       medicine_id: body?.medicine_id || null, medicine_name: name || null, product_name: name || null,

@@ -1306,7 +1306,16 @@ export class MedicinesService {
   }
 
   async getPublicById(id: string) {
-    const m = await this.model.findOne({ id, ...this.publicCatalogFilter() }, { _id: 0, __v: 0 });
+    // M-02 detail family: the list reads are scoped to what the request's market offers, so a
+    // direct-id read is scoped the same way — another market's medicine answers not-found here,
+    // never the launch catalogue on a non-launch surface. No context / launch market with no
+    // registrations configured keeps today's read (resolveCatalogueMarketScope's own rules), so
+    // a correct-market medicine is never hidden.
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+    const m = await this.model.findOne(
+      applyCatalogueMarketScope({ id, ...this.publicCatalogFilter() }, marketScope),
+      { _id: 0, __v: 0 },
+    );
     if (!m) throw new NotFoundException();
     return m;
   }
@@ -1322,10 +1331,14 @@ export class MedicinesService {
       this.conn.collection('product_views').insertOne({ medicine_id: id, user_id: userId || null, createdAt: new Date() }).catch(() => {});
       this.model.updateOne({ id }, { $inc: { usage_count: 1 } }).catch(() => {});
     } catch { /* analytics must never break details */ }
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
     const [alts, stock] = await Promise.all([
       med.active_ingredient
         ? this.model.find(
-            { active_ingredient: med.active_ingredient, id: { $ne: id }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER },
+            applyCatalogueMarketScope(
+              { active_ingredient: med.active_ingredient, id: { $ne: id }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER },
+              marketScope,
+            ),
             // Needs-review issue 460: the alternative cards also need a picture, the pack and the name in every language.
             {
               _id: 0, id: 1, name_ar: 1, name_en: 1, price: 1, manufacturer: 1, requires_prescription: 1, online_exclusive: 1,
@@ -1398,8 +1411,12 @@ export class MedicinesService {
   async alternatives(id: string) {
     const med = await this.getPublicById(id);
     if (!med.active_ingredient) return [];
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
     return this.model.find(
-      { active_ingredient: med.active_ingredient, id: { $ne: id }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER },
+      applyCatalogueMarketScope(
+        { active_ingredient: med.active_ingredient, id: { $ne: id }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER },
+        marketScope,
+      ),
       { _id: 0, __v: 0 },
     ).limit(20);
   }
@@ -1419,11 +1436,15 @@ export class MedicinesService {
     if (!cachedIds && this.redis) await this.redis.setJson(cacheKey, pairs.map((p) => ({ id: String(p._id), orders: p.orders })), 3600).catch(() => undefined);
     if (!pairs.length) return [];
     const counts = new Map<string, number>(pairs.map((p) => [String(p._id), p.orders]));
+    const marketScope = await resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
     const rows: any[] = await this.model.find(
-      {
-        id: { $in: [...counts.keys()] }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER,
-        active: { $ne: false }, availability_status: { $ne: 'discontinued' },
-      },
+      applyCatalogueMarketScope(
+        {
+          id: { $in: [...counts.keys()] }, ...this.publicCatalogFilter(), ...NOT_PROMOTABLE_FILTER,
+          active: { $ne: false }, availability_status: { $ne: 'discontinued' },
+        },
+        marketScope,
+      ),
       { _id: 0, __v: 0 },
     ).limit(50);
     const sourceNames = medicineNames(source);

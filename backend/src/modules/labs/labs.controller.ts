@@ -15,7 +15,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 export class LabsController {
   constructor(private readonly svc: LabsService) {}
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('services')
   services(
     @Query('category') cat?: string,
@@ -51,15 +51,15 @@ export class LabsController {
     });
   }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('packages')
   packages(@Query('market') market?: string) { return this.svc.list({ packages_only: true, market }); }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('categories')
   categories(@Query('market') market?: string) { return this.svc.categoryCounts(market); }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('services/:id')
   one(@Param('id') id: string) { return this.svc.getByIdWithOffers(id); }
 
@@ -281,9 +281,9 @@ export class LabsController {
     return this.svc.getById(id);
   }
 
-  @Public() @PublicCache(120, ['labs', 'public-catalogue']) @Get('carousel')
-  carousel(@Query('category') category?: string, @Query('limit') limit?: string) {
-    return this.svc.getCarousel(category, parseInt(limit || '20', 10));
+  @Public() @PublicCache(120, ['labs', 'public-catalogue'], { varyMarket: true }) @Get('carousel')
+  carousel(@Query('category') category?: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    return this.svc.getCarousel(category, parseInt(limit || '20', 10), market);
   }
 
   @Public() @Get('price-comparison')
@@ -299,7 +299,7 @@ export class LabsController {
     return this.svc.compatibleProviders(ids, { home: location === 'home', insurance: insurance === '1' || insurance === 'true' });
   }
 
-  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20', varyMarket: true })
   @Public() @Get('providers/:providerAccountId/slots')
   providerSlots(
     @Param('providerAccountId') providerAccountId: string,
