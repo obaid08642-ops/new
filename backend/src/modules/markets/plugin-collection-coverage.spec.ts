@@ -85,6 +85,8 @@ import { RefundRequestSchema as RefundRequestSchemaPatientUx } from '../../schem
 import { TransactionSchema } from '../../schemas/transaction.schema';
 import { UserSchema } from '../../schemas/user.schema';
 import { ArticleSchema } from '../../schemas/article.schema';
+import { ReviewSchema } from '../../schemas/review.schema';
+import { DrugShortageFlagSchema } from '../pharmacy/schemas/pharmacy.schema';
 import { WalletTransactionSchema, WalletSchema } from '../../schemas/wallet.schema';
 
 jest.setTimeout(300_000);
@@ -170,6 +172,7 @@ const ROWS: RegistryRow[] = [
   { model: 'PharmacyOffer', schema: PharmacyOfferSchema, collection: 'pharmacy_offers', kind: 'explicit' },
   { model: 'PharmacyOrder', schema: PharmacyOrderSchema, collection: 'pharmacy_orders', kind: 'explicit' },
   { model: 'PrescriptionIntake', schema: PrescriptionIntakeSchema, collection: 'pharmacy_prescription_intakes', kind: 'explicit' },
+  { model: 'DrugShortageFlag', schema: DrugShortageFlagSchema, collection: 'pharmacy_drug_shortage_flags', kind: 'explicit' },
   { model: 'PlatformLedgerEntry', schema: PlatformLedgerEntrySchema, collection: 'platformledgerentries', kind: 'derived' },
   { model: 'Prescription', schema: PrescriptionSchema, collection: 'prescriptions', kind: 'explicit' },
   { model: 'PromotionCampaign', schema: PromotionCampaignSchema, collection: 'promotioncampaigns', kind: 'explicit' },
@@ -200,6 +203,7 @@ const ROWS: RegistryRow[] = [
   { model: 'ReferralReward', schema: ReferralRewardSchema, collection: 'referral_rewards', kind: 'explicit' },
   { model: 'RefundRequest', schema: RefundRequestSchemaEngine, collection: 'refundrequests', kind: 'derived' },
   { model: 'PatientUxRefund', schema: RefundRequestSchemaPatientUx, collection: 'refundrequests', kind: 'collarg', collectionArg: 'refundrequests' },
+  { model: 'Review', schema: ReviewSchema, collection: 'reviews', kind: 'derived' },
   { model: 'RewardClaim', schema: RewardClaimSchema, collection: 'reward_claims', kind: 'explicit' },
   { model: 'SharedCalendarEvent', schema: SharedCalendarEventSchema, collection: 'shared_calendar_events', kind: 'explicit' },
   { model: 'Attendance', schema: AttendanceSchema, collection: 'staff_attendance', kind: 'explicit' },
@@ -254,8 +258,16 @@ describe('plugin resolution: every scoped schema resolves under the app wiring',
   });
 
   it('completeness: the registry covers every collection in MARKET_BACKFILL_COLLECTIONS', () => {
+    // RAW_ONLY: scoped families with no Mongoose schema at all — their raw writers stamp at the
+    // write site (faqs admin upsert $setOnInsert, ratings insert/legacy-edit) and raw inserts are
+    // guarded by the SEC-3 ratchet (raw-write-market-stamp.spec). They join the backfill set so
+    // legacy unstamped rows are made explicit SA, exactly what the scoped reads already assume;
+    // there is no schema for the plugin to resolve, so no registry row can exist for them.
+    const RAW_ONLY = new Set(['faqs', 'ratings']);
     const covered = new Set(ROWS.map((r) => r.collection));
-    expect(MARKET_BACKFILL_COLLECTIONS.filter((c) => !covered.has(c))).toEqual([]);
+    expect(MARKET_BACKFILL_COLLECTIONS.filter((c) => !covered.has(c) && !RAW_ONLY.has(c))).toEqual([]);
+    // The exemption must stay honest: every RAW_ONLY name is really in the scoped set.
+    for (const c of RAW_ONLY) expect(MARKET_BACKFILL_COLLECTIONS).toContain(c);
   });
 
   it('pending set member: radiologycenterbookings already resolves by derivation', () => {

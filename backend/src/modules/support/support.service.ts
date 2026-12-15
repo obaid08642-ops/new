@@ -10,8 +10,9 @@ import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-
 
 /**
  * Market isolation for the public FAQ list (same stamped-family rule as
- * articles/home content): `faqs` is not in MARKET_BACKFILL_COLLECTIONS and
- * rows written before this slice carry no market_id, so unstamped rows are
+ * articles/home content): rows written before market stamping carry no
+ * market_id (`faqs` joined MARKET_BACKFILL_COLLECTIONS 2026-12-15, so the
+ * backfill makes them explicit), so unstamped rows are
  * launch-market (SA) legacy content — SA keeps seeing them (a scoped read
  * must never hide correct-market rows), a non-launch market matches only
  * rows stamped with its own market and never inherits the launch FAQs.
