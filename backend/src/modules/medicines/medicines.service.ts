@@ -243,6 +243,24 @@ export class MedicinesService {
     return applyCatalogueMarketScope(this.publicStreamFilter(search, category), marketScope);
   }
 
+  /**
+   * M-02 discovery family: the cached/public discovery reads (autocomplete, barcode, compare, hot,
+   * categories, filters, catalog fragment, did-you-mean pool, scan candidates, recently-viewed) scope
+   * to what the request's market offers, exactly like the list/detail reads. The scope's market is
+   * part of every cache key below: two markets must never be served each other's cached answer, and
+   * the pre-scope market-less keys are only ever read/written on the unscoped path (no context, or
+   * the launch market with no registrations configured — resolveCatalogueMarketScope's own rules),
+   * so a correct-market row is never hidden and Egypt (empty registrations) answers empty, never
+   * the launch catalogue.
+   */
+  private async discoveryMarketScope(): Promise<CatalogueMarketScope | null> {
+    return resolveCatalogueMarketScope(this.catalogueRegs, 'medicine');
+  }
+
+  private static discoveryKeySuffix(scope: CatalogueMarketScope | null): string {
+    return scope ? `:${scope.market_id}` : '';
+  }
+
   /** Static-catalog payload for a locale/category shard. This is deliberately
    * sourced from governed medicine records rather than a seed or client input. */
   async publicCatalogFragment(locale: string, category: string) {
@@ -250,9 +268,10 @@ export class MedicinesService {
     const normalizedCategory = String(category || '').trim();
     if (!/^[a-z0-9_-]{1,80}$/i.test(normalizedCategory)) throw new BadRequestException('invalid_catalog_category');
     const dbLocale: DbLang = locale === 'fil' ? 'tl' : locale as DbLang;
+    const marketScope = await this.discoveryMarketScope();
     const rows: any[] = await this.model.find(
       // The static shards are crawlable pages: they also need indexing_eligibility.
-      { ...this.publicCatalogFilter(), indexing_eligibility: true, category: normalizedCategory },
+      applyCatalogueMarketScope({ ...this.publicCatalogFilter(), indexing_eligibility: true, category: normalizedCategory }, marketScope),
       MedicinesService.CARD_PROJECTION,
     ).sort({ name_ar: 1, id: 1 }).maxTimeMS(5000).limit(500); // 14.15: bound worst-case latency
     return rows.map((row: any) => {
@@ -483,19 +502,22 @@ export class MedicinesService {
   }
 
   private async didYouMeanPool(): Promise<{ terms: { _id: string }[]; names: { name_en?: string; name_ar?: string }[] }> {
-    const cacheKey = 'med:dym:pool:governed-v1';
+    const marketScope = await this.discoveryMarketScope();
+    const cacheKey = `med:dym:pool:governed-v1${MedicinesService.discoveryKeySuffix(marketScope)}`;
     const cached = await this.redis.getJson<{ terms: { _id: string }[]; names: { name_en?: string; name_ar?: string }[] }>(cacheKey);
     if (cached) return cached;
     const queries = this.conn.collection('search_queries');
     await queries.createIndex({ createdAt: -1 }, { name: 'createdAt_desc' }).catch(() => null);
     const since = new Date(Date.now() - 90 * 24 * 3600 * 1000);
     const [terms, names] = await Promise.all([
-      queries.aggregate([
+      // Past search terms carry no market stamp: on a scoped surface they could suggest another
+      // market's medicines, so a scoped pool suggests only from the names this market offers.
+      marketScope ? Promise.resolve([] as any[]) : queries.aggregate([
         { $match: { createdAt: { $gte: since } } },
         { $group: { _id: '$term_lc', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 300 },
       ]).toArray(),
       // Suggested names come from the public catalogue only: a medicine in medical review is never suggested.
-      this.model.find({ ...this.publicCatalogFilter(), usage_count: { $gt: 0 } }, { _id: 0, name_en: 1, name_ar: 1 } as any)
+      this.model.find(applyCatalogueMarketScope({ ...this.publicCatalogFilter(), usage_count: { $gt: 0 } }, marketScope), { _id: 0, name_en: 1, name_ar: 1 } as any)
         .sort({ usage_count: -1 }).limit(300).lean(),
     ]);
     const pool = { terms: terms.map((x: any) => ({ _id: x._id })), names: (names as any[]).map((x) => ({ name_en: x.name_en, name_ar: x.name_ar })) };
@@ -540,8 +562,10 @@ export class MedicinesService {
     ]).toArray();
     if (!views.length) return [];
     const ids = views.map((v: any) => v._id);
-    // A medicine unpublished after the view (rejected, deleted) drops out of the row.
-    const meds = await this.model.find({ id: { $in: ids }, ...this.publicCatalogFilter() }, MedicinesService.CARD_PROJECTION);
+    // A medicine unpublished after the view (rejected, deleted) drops out of the row; so does one
+    // this market does not offer (viewed on another market's surface).
+    const marketScope = await this.discoveryMarketScope();
+    const meds = await this.model.find(applyCatalogueMarketScope({ id: { $in: ids }, ...this.publicCatalogFilter() }, marketScope), MedicinesService.CARD_PROJECTION);
     const byId = new Map((meds as any[]).map((m: any) => [m.id, this.withBadges(m?.toObject ? m.toObject() : m)]));
     return views
       .map((v: any) => ({ ...(byId.get(v._id) || null), last_viewed: v.last_viewed, view_count: v.views }))
@@ -606,8 +630,9 @@ export class MedicinesService {
     const term = String(name || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').trim().slice(0, 100);
     if (term.length < 2) return [];
     const re = { $regex: escapeRegex(term), $options: 'i' };
+    const marketScope = await this.discoveryMarketScope();
     const rows: any[] = await this.model.find(
-      { ...this.publicCatalogFilter(), $or: [{ name_en: re }, { name_ar: re }, { active_ingredient: re }, { search_text: re }] },
+      applyCatalogueMarketScope({ ...this.publicCatalogFilter(), $or: [{ name_en: re }, { name_ar: re }, { active_ingredient: re }, { search_text: re }] }, marketScope),
       MedicinesService.CARD_PROJECTION,
     ).sort({ usage_count: -1, name_ar: 1 }).maxTimeMS(5000).limit(Math.min(Math.max(limit, 1), 50));
     return rows.map((row: any) => this.withBadges(row?.toObject ? row.toObject() : row));
@@ -1034,14 +1059,16 @@ export class MedicinesService {
 
   /** GET /medicines/hot — Top 50 hot/trending medicines (continuous dynamic ranking). */
   async hot() {
+    const marketScope = await this.discoveryMarketScope();
     // P14.14: the ranking strip of every home page; HotCache keeps one ranking read per refresh across the fleet
-    if (this.hotCache) return this.hotCache.get('med:hot:governed-v2', { ttl: 180, swr: 600 }, () => this.buildHot(false));
-    return this.buildHot(true);
+    if (this.hotCache) return this.hotCache.get(`med:hot:governed-v2${MedicinesService.discoveryKeySuffix(marketScope)}`, { ttl: 180, swr: 600 }, () => this.buildHot(false, marketScope));
+    return this.buildHot(true, marketScope);
   }
 
-  private async buildHot(useRedisCopy: boolean): Promise<any[]> {
+  private async buildHot(useRedisCopy: boolean, marketScope: CatalogueMarketScope | null = null): Promise<any[]> {
+    const liveKey = `med:hot:governed-v2:live${MedicinesService.discoveryKeySuffix(marketScope)}`;
     if (useRedisCopy) {
-      const cached = await this.redis.getJson<any[]>('med:hot:governed-v2:live');
+      const cached = await this.redis.getJson<any[]>(liveKey);
       if (cached) return cached;
     }
 
@@ -1054,7 +1081,7 @@ export class MedicinesService {
 
       if (drugIds.length > 0) {
         const rows = await this.model.find(
-          { id: { $in: drugIds }, ...this.publicCatalogFilter() },
+          applyCatalogueMarketScope({ id: { $in: drugIds }, ...this.publicCatalogFilter() }, marketScope),
           MedicinesService.CARD_PROJECTION,
         );
         const map = new Map(rows.map((r: any) => [r.id, r]));
@@ -1063,16 +1090,16 @@ export class MedicinesService {
           .filter(Boolean)
           .map((m: any) => this.withBadges(m?.toObject ? m.toObject() : m));
         if (ordered.length > 0) {
-          if (useRedisCopy) await this.redis.setJson('med:hot:governed-v2:live', ordered, 180);
+          if (useRedisCopy) await this.redis.setJson(liveKey, ordered, 180);
           return ordered;
         }
       }
     }
 
-    const rows = await this.model.find(this.publicCatalogFilter(), MedicinesService.CARD_PROJECTION)
+    const rows = await this.model.find(applyCatalogueMarketScope(this.publicCatalogFilter(), marketScope), MedicinesService.CARD_PROJECTION)
       .sort({ usage_count: -1, verified: -1 }).limit(50);
     const result = rows.map((m: any) => this.withBadges(m?.toObject ? m.toObject() : m));
-    if (useRedisCopy) await this.redis.setJson('med:hot:governed-v2:live', result, 180);
+    if (useRedisCopy) await this.redis.setJson(liveKey, result, 180);
     return result;
   }
 
@@ -1080,12 +1107,13 @@ export class MedicinesService {
   async autocomplete(query: string) {
     const q = (query || '').trim();
     if (q.length < 1) return [];
-    const cacheKey = `med:autocomplete:governed-v1:${q.toLowerCase()}`;
+    const marketScope = await this.discoveryMarketScope();
+    const cacheKey = `med:autocomplete:governed-v1:${q.toLowerCase()}${MedicinesService.discoveryKeySuffix(marketScope)}`;
     const cached = await this.redis.getJson<any[]>(cacheKey);
     if (cached) return cached;
     const re = new RegExp(escapeRegex(q), 'i');
     const rows = await this.model.find(
-      { $or: [{ name_ar: re }, { name_en: re }, { active_ingredient: re }], ...this.publicCatalogFilter() },
+      applyCatalogueMarketScope({ $or: [{ name_ar: re }, { name_en: re }, { active_ingredient: re }], ...this.publicCatalogFilter() }, marketScope),
       { _id: 0, id: 1, name_ar: 1, name_en: 1, active_ingredient: 1, image: 1, price: 1, requires_prescription: 1, category: 1 }
     ).sort({ usage_count: -1 }).limit(10);
     await this.redis.setJson(cacheKey, rows, MedicinesService.AUTOCOMPLETE_CACHE_TTL);
@@ -1197,17 +1225,18 @@ export class MedicinesService {
     if (!c) return { found: false, source: 'none', medicine: null };
 
     const candidates = this.extractCodes(c);
+    const marketScope = await this.discoveryMarketScope();
 
     // 1) Exact match in catalog (try all candidate codes)
     const doc = await this.model.findOne(
-      { barcode: { $in: candidates }, ...this.publicCatalogFilter() },
+      applyCatalogueMarketScope({ barcode: { $in: candidates }, ...this.publicCatalogFilter() }, marketScope),
       { _id: 0, __v: 0 },
     ).lean();
     if (doc) return { found: true, source: 'catalog', medicine: doc, codes_tried: candidates };
 
     // 2) Fuzzy match on name / active_ingredient (in case scanner read a textual code)
     const fuzzy = await this.model.findOne(
-      { $or: [{ name_en: { $regex: escapeRegex(c), $options: 'i' } }, { active_ingredient: { $regex: escapeRegex(c), $options: 'i' } }], ...this.publicCatalogFilter() },
+      applyCatalogueMarketScope({ $or: [{ name_en: { $regex: escapeRegex(c), $options: 'i' } }, { active_ingredient: { $regex: escapeRegex(c), $options: 'i' } }], ...this.publicCatalogFilter() }, marketScope),
       { _id: 0, __v: 0 },
     ).lean();
     if (fuzzy) return { found: true, source: 'fuzzy', medicine: fuzzy, codes_tried: candidates };
@@ -1224,19 +1253,20 @@ export class MedicinesService {
 
   /** Category counts for category strip in Pharmacy tab */
   async categories() {
+    const marketScope = await this.discoveryMarketScope();
     // P14.14: a hot key. HotCache: one aggregation per refresh across the fleet, stale copy served while it refreshes.
-    if (this.hotCache) return this.hotCache.get('med:categories-governed-v1', { ttl: 3600, swr: 3600 }, () => this.buildCategories());
-    const cacheKey = 'med:categories-governed-v1';
+    if (this.hotCache) return this.hotCache.get(`med:categories-governed-v1${MedicinesService.discoveryKeySuffix(marketScope)}`, { ttl: 3600, swr: 3600 }, () => this.buildCategories(marketScope));
+    const cacheKey = `med:categories-governed-v1${MedicinesService.discoveryKeySuffix(marketScope)}`;
     const cached = await this.redis.getJson<any[]>(cacheKey);
     if (cached) return cached;
-    const result = await this.buildCategories();
+    const result = await this.buildCategories(marketScope);
     await this.redis.setJson(cacheKey, result, 3600);
     return result;
   }
 
-  private async buildCategories() {
+  private async buildCategories(marketScope: CatalogueMarketScope | null = null) {
     const agg: any[] = await this.model.aggregate([
-      { $match: this.publicCatalogFilter() },
+      { $match: applyCatalogueMarketScope(this.publicCatalogFilter(), marketScope) },
       { $group: { _id: { cat: '$category', sub: '$sub_category' }, count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);
@@ -1272,14 +1302,15 @@ export class MedicinesService {
     // Run 113 (2026-11-10): this was three `distinct` scans of the whole public catalogue (about 21,000 documents each, 6 to 8 s per call) on every cache miss, and a burst of
     // misses ran them in parallel inside mongod, whose memory grew past its container limit until the OOM killer stopped it, again and again. The answer is public data that changes
     // only when the catalogue is published: HotCache builds it once per refresh for the whole fleet (single flight, a stale copy is served while it refreshes), like `categories`.
-    if (this.hotCache) return this.hotCache.get('med:filters-governed-v1', { ttl: 1800, swr: 3600 }, () => this.buildFilters());
-    return this.buildFilters();
+    const marketScope = await this.discoveryMarketScope();
+    if (this.hotCache) return this.hotCache.get(`med:filters-governed-v1${MedicinesService.discoveryKeySuffix(marketScope)}`, { ttl: 1800, swr: 3600 }, () => this.buildFilters(marketScope));
+    return this.buildFilters(marketScope);
   }
 
-  private async buildFilters() {
-    const categories = await this.model.distinct('category', this.publicCatalogFilter());
-    const brands = await this.model.distinct('manufacturer', { ...this.publicCatalogFilter(), manufacturer: { $ne: null } });
-    const forms = await this.model.distinct('form', { ...this.publicCatalogFilter(), form: { $ne: null } });
+  private async buildFilters(marketScope: CatalogueMarketScope | null = null) {
+    const categories = await this.model.distinct('category', applyCatalogueMarketScope(this.publicCatalogFilter(), marketScope));
+    const brands = await this.model.distinct('manufacturer', applyCatalogueMarketScope({ ...this.publicCatalogFilter(), manufacturer: { $ne: null } }, marketScope));
+    const forms = await this.model.distinct('form', applyCatalogueMarketScope({ ...this.publicCatalogFilter(), form: { $ne: null } }, marketScope));
 
     return {
       categories: categories.filter(Boolean),
@@ -1296,7 +1327,8 @@ export class MedicinesService {
     // batch-1a-web#8: the medicines a public product page shows (published and approved), as the product page reads them;
     // indexing_eligibility only decides search-engine indexing (approval sets it false); the public filter does not ask
     // for it any more, so it is used as it is.
-    return this.model.find({ id: { $in: ids.slice(0, 4) }, ...this.publicCatalogFilter() }, { _id: 0, __v: 0 }).lean();
+    const marketScope = await this.discoveryMarketScope();
+    return this.model.find(applyCatalogueMarketScope({ id: { $in: ids.slice(0, 4) }, ...this.publicCatalogFilter() }, marketScope), { _id: 0, __v: 0 }).lean();
   }
 
   async getById(id: string) {
