@@ -46,8 +46,8 @@ export class ArticlesService {
 
   /**
    * Public article reads are market-scoped (content is per market + locale).
-   * `articles` carries no backfill stamp yet, so an unstamped row is
-   * launch-market legacy under the stamped-family rules: SA keeps it, a
+   * An unstamped row is launch-market legacy under the stamped-family
+   * rules (the backfill stamps it SA explicitly): SA keeps it, a
    * non-launch market matches its stamp exactly and never inherits the
    * Saudi catalogue of articles. No request context (jobs/scripts/bare
    * specs) keeps today's global read. Admin CMS reads stay global.
@@ -126,11 +126,22 @@ export class ArticlesService {
     return this.changed(doc?.id, doc);
   }
 
-  update(id: string, body: any) {
+  async update(id: string, body: any) {
     // R4-2: build $set from explicit allowlisted keys (no whole-object spread).
-    const patch = Object.fromEntries(
+    const patch: Record<string, any> = Object.fromEntries(
       Object.entries(body || {}).filter(([key, value]) => ARTICLE_UPDATE_FIELDS.includes(key) && value !== undefined),
     );
+    // Legacy stamp-once (mirrors the admin CMS upsert): an unstamped article
+    // edited in a market context takes that market; a stamped article is
+    // never re-homed by an edit from another market.
+    const ctx = currentMarketContext();
+    if (ctx) {
+      const existing: any = await this.model.findOne({ id: { $eq: id } }, { market_id: 1, operator_id: 1 }).lean();
+      if (existing && !existing.market_id) {
+        patch.market_id = ctx.market_id;
+        if (!existing.operator_id) patch.operator_id = ctx.operator_id;
+      }
+    }
     return this.model.findOneAndUpdate({ id: { $eq: id } }, { $set: patch }, { new: true }).then((r) => this.changed(id, r));
   }
 
