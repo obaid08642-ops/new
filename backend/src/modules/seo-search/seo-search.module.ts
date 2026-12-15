@@ -195,6 +195,7 @@ import { applySeoMarketScope, offeredConceptIdsForSeo, offeredRegistrationsForSe
 import { applyGlobalContentMarketScope, applyStampedMarketScope, feedLocaleAllowed, feedMarketGate, resolveFeedMarketId, type FeedMarket } from './seo-feed-market';
 import { seoMarketSurface } from './seo-market-surface';
 import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 /** Orders of the public catalogue (#816); anything else is the default popularity order. */
 export const CATALOGUE_SORTS = ['popular', 'most_ordered', 'price_asc', 'price_desc', 'newest'] as const;
 export type CatalogueSort = (typeof CATALOGUE_SORTS)[number];
@@ -370,9 +371,15 @@ export class SeoSearchService {
    * the long-standing default copy as fallback when the collection is empty.
    */
   async siteFaqJsonLd(): Promise<any> {
+    // Market scope (same stamped-family rule as GET /support/faqs): unstamped
+    // faqs are launch-market (SA) legacy — SA keeps them, a non-launch market
+    // matches only its own stamped rows and never inherits the launch FAQ
+    // defaults below. No request context keeps the legacy global read.
+    const ctx = currentMarketContext();
     try {
+      const filter = ctx ? applyStampedMarketFilter({ active: { $ne: false } }, ctx.market_id) : { active: { $ne: false } };
       const rows: any[] = await this.conn.collection('faqs')
-        .find({ active: { $ne: false } })
+        .find(filter)
         .sort({ sort: 1 })
         .limit(20)
         .toArray();
@@ -387,6 +394,9 @@ export class SeoSearchService {
         return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items };
       }
     } catch { /* fall through to defaults */ }
+    if (ctx && ctx.market_id !== CATALOGUE_LAUNCH_MARKET) {
+      return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] };
+    }
     return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: SITE_FAQ_DEFAULTS };
   }
 

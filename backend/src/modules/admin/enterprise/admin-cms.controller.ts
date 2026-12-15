@@ -7,6 +7,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 import { UserRole } from '../../../common/enums';
 import { validateReason, ReasonError } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
+import { stampMarketFields } from '../../markets/market-scope';
 import { UpsertDto, PublishDto, ScheduleDto, UnpublishDto, DeleteArticleDto } from './admin-cms.dto';
 
 /**
@@ -30,6 +31,9 @@ export class AdminCmsController {
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
+  // Admin list stays GLOBAL by decision: CMS review must see every market's
+  // drafts/in-review articles (scoping it would hide correct-market rows from
+  // the reviewer). Only the public reads are market-scoped (#3122).
   @Get('articles')
   @RequirePermissions(Permission.CMS_EDIT)
   async list(@Query('status') status?: string, @Query('q') q?: string, @Query('page') page = '1', @Query('limit') limit = '25') {
@@ -69,6 +73,9 @@ export class AdminCmsController {
     if (id) {
       const before: any = await this.conn.collection('articles').findOne({ id });
       if (!before) throw new NotFoundException('article_not_found');
+      // Legacy stamp-once: an unstamped article edited in a market context
+      // takes that market; a stamped article is never re-homed by an edit.
+      Object.assign($set, stampMarketFields({ market_id: before.market_id ?? undefined, operator_id: before.operator_id ?? undefined }));
       await this.conn.collection('articles').updateOne({ id }, { $set });
       await this.audit.write({
         action: 'cms_article_update', actor: me, target_type: 'article', target_id: id, reason,
@@ -76,8 +83,11 @@ export class AdminCmsController {
       });
     } else {
       id = `art_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      // Raw insert bypasses the Mongoose stamping plugin: stamp explicitly,
+      // or a non-launch article is born unstamped = SA legacy under the
+      // scoped public reads (hidden from its own market, shown in SA).
       await this.conn.collection('articles').insertOne({
-        id, ...$set, slug: $set.slug ?? id,
+        id, ...$set, ...stampMarketFields({}), slug: $set.slug ?? id,
         tags: $set.tags ?? [], status: 'DRAFT', views: 0, is_deleted: false,
         created_by: me.id, createdAt: new Date(),
       } as any);

@@ -84,6 +84,7 @@ import { ReferralCodeSchema, ReferralRewardSchema } from '../../schemas/referral
 import { RefundRequestSchema as RefundRequestSchemaPatientUx } from '../../schemas/refund-request.schema';
 import { TransactionSchema } from '../../schemas/transaction.schema';
 import { UserSchema } from '../../schemas/user.schema';
+import { ArticleSchema } from '../../schemas/article.schema';
 import { WalletTransactionSchema, WalletSchema } from '../../schemas/wallet.schema';
 
 jest.setTimeout(300_000);
@@ -101,6 +102,7 @@ interface RegistryRow {
 
 const ROWS: RegistryRow[] = [
   { model: 'AIInteraction', schema: AIInteractionSchema, collection: 'ai_interactions', kind: 'explicit' },
+  { model: 'Article', schema: ArticleSchema, collection: 'articles', kind: 'derived' },
   { model: 'Appointment', schema: AppointmentSchema, collection: 'appointments', kind: 'explicit' },
   { model: 'Appointment', schema: AppointmentSchemaExtra, collection: 'appointments', kind: 'explicit' },
   { model: 'ApprovalRequest', schema: ApprovalRequestSchema, collection: 'approval_requests', kind: 'explicit' },

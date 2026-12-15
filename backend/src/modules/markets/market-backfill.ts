@@ -28,6 +28,11 @@ export const MARKET_BACKFILL_COLLECTIONS: readonly string[] = [
   // same market data as 'radiologybookings' and is read by the M-03b scoped lists, so it belongs to the scoped set —
   // without this entry the runtime plugin could not resolve the schema and centre bookings were born unstamped.
   'radiologycenterbookings',
+  // Articles join (2026-12-15): public reads already scope stamped-family (#3122) and the schema carries
+  // market_id, but the family was absent here — so the runtime plugin never stamped Mongoose writes and the
+  // backfill never made legacy rows explicit. Unstamped articles are launch-market (SA) legacy by the read
+  // rules, so the backfill stamps exactly that; the raw CMS/doctor writers stamp at insert themselves.
+  'articles',
 ];
 
 export interface MarketBackfillRow { collection: string; missing: number }
