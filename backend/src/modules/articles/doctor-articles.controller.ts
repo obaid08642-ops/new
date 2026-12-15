@@ -23,6 +23,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser, JwtAuthGuard, SelfService } from '../../common/auth.guard';
 import { buildSlug, escapeRegex } from '../../common/slug.util';
+import { currentMarketContext } from '../markets/market-context';
+import { stampMarketFields } from '../markets/market-scope';
 
 export class SubmitDoctorArticleDto {
   @IsString()
@@ -141,7 +143,19 @@ export class DoctorArticlesService {
       .join('\n');
     await this.assertNoPrescriptionBrand(hay);
     const slug = buildSlug(dto.title_ar || dto.title_en || 'article', uuidv4());
+    // Raw insert bypasses the Mongoose stamping plugin. The doctor's profile
+    // market wins over the request context (the article belongs to the
+    // doctor's market, not wherever the request resolved); the operator is
+    // taken only from the same source as the market, never paired across
+    // markets. No profile market -> request-context stamp; neither -> the
+    // row stays unstamped launch legacy, as today.
+    const profileMarket = typeof profile.market_id === 'string' && profile.market_id.trim() ? profile.market_id : undefined;
+    const ctx = currentMarketContext();
+    const stamp: Record<string, string> = profileMarket
+      ? { market_id: profileMarket, ...(typeof profile.operator_id === 'string' && profile.operator_id ? { operator_id: profile.operator_id } : ctx?.market_id === profileMarket ? { operator_id: ctx.operator_id } : {}) }
+      : stampMarketFields({});
     const doc: any = {
+      ...stamp,
       id: uuidv4(),
       slug,
       title_ar: dto.title_ar,
