@@ -95,10 +95,12 @@ const inMarket = (market_id: string, fn: () => Promise<any>) =>
 const ids = (rows: any[]) => rows.map((r) => r.id).sort();
 
 describe('home offers/search market scope', () => {
+  // The unstamped care-article is launch-market legacy content (slice W): EG
+  // search must not surface it; SA search below keeps it.
   it('EG search answers only EG doctors/offers/insurers and EG-offered catalogue rows', async () => {
     const rows = await inMarket('EG', () => makeService().globalSearch('care'));
     expect(ids(rows)).toEqual(
-      ['doc-eg', 'ins-eg', 'lab-eg', 'med-both', 'med-eg', 'off-eg', 'rad-eg', 'care-article'].sort(),
+      ['doc-eg', 'ins-eg', 'lab-eg', 'med-both', 'med-eg', 'off-eg', 'rad-eg'].sort(),
     );
   });
 
@@ -117,7 +119,7 @@ describe('home offers/search market scope', () => {
 
   it('EG with no catalogue registrations offers no catalogue rows but still its own doctors', async () => {
     const rows = await inMarket('EG', () => makeService([]).globalSearch('care'));
-    expect(ids(rows)).toEqual(['care-article', 'doc-eg', 'ins-eg', 'off-eg']);
+    expect(ids(rows)).toEqual(['doc-eg', 'ins-eg', 'off-eg']);
   });
 
   it('no request context keeps the global read exactly as before', async () => {
