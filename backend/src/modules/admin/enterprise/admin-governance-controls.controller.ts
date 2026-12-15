@@ -13,6 +13,8 @@ import { AdminAuditService } from './audit.service';
 import { SaveHomeCurationDto, SaveFeatureFlagDto } from './admin-governance-controls.dto';
 import { CATALOG_COLLECTIONS } from '../../catalogs/catalog-collections';
 import { EFFECTIVE_FLAGS, EFFECTIVE_FLAG_KEYS } from '../../feature-flags/effective-flags';
+import { currentMarketContext } from '../../markets/market-context';
+import { CATALOGUE_LAUNCH_MARKET } from '../../markets/catalogue/catalogue-market-scope';
 
 /** P14.14: the HotCache key of the public home sections (read by GET /content/home, dropped on save). */
 const HOME_CONTENT_KEY = 'content:home:primary';
@@ -291,6 +293,15 @@ export class PublicContentController {
   @Public()
   @Get('home')
   async home(): Promise<any> {
+    // The single `primary` curation document is launch-market home content
+    // (banners/sections/deep links) with no per-market dimension yet: a
+    // non-launch market must never be served it — nor the shared cache entry
+    // holding it — so it answers the empty curation until its own exists.
+    // Launch market and no-context reads keep today's cached path exactly.
+    const ctx = currentMarketContext();
+    if (ctx && ctx.market_id !== CATALOGUE_LAUNCH_MARKET) {
+      return { key: 'primary', version: 0, sections: [], updatedAt: null };
+    }
     // P14.14: read on every app and site start; one database read per minute fleet-wide, dropped when an admin saves
     return this.hotCache ? this.hotCache.get(HOME_CONTENT_KEY, { ttl: 60, swr: 600 }, () => this.readHome()) : this.readHome();
   }
