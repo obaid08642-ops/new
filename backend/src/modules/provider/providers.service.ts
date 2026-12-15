@@ -15,6 +15,8 @@ import { CatalogPublicationService } from '../events/catalog-publication.service
 import { escapeRegex } from '../../common/slug.util';
 import { ScfhsLicenseService } from './services/scfhs-license.service';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
 import { insuranceDisplayOf } from '../../common/insurance-display';
 
 /**
@@ -49,7 +51,7 @@ const PUBLIC_PROVIDER_HIDDEN = [
   'license_documents', 'documents', 'kyc', 'kyc_documents', 'signature_url', 'signer_name', 'signer_role',
   'tax_number', 'commission_rate', 'commission_cash_pct', 'commission_insurance_pct', 'approved_by', 'rejected_reason',
   'provenance', 'registration_steps', 'onboarding_step', 'user_id', 'account_id', 'email', 'password', 'password_hash',
-  'pharmacy_roster', 'vehicle_plates', 'tech_officer_scfhs',
+  'pharmacy_roster', 'vehicle_plates', 'tech_officer_scfhs', 'market_id', 'operator_id',
 ] as const;
 
 @Injectable()
@@ -176,11 +178,21 @@ export class ProvidersService {
     return this.providerModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(500).lean();
   }
   private publicDiscoveryFilter() {
-    return {
+    const filter: Record<string, any> = {
       status: ProviderStatus.ACTIVE,
       public_eligibility: true,
       medical_review_status: 'approved',
     };
+    // Market scope for every public provider read (list/map/detail all build
+    // on this filter): `provider_profiles` is a market-stamped collection
+    // (market-backfill.ts), so a request resolved to one market must never
+    // discover another market's provider. A non-launch market matches its
+    // stamp exactly (unstamped is never Egypt's); launch SA keeps unstamped
+    // legacy rows so correct-market providers are never hidden. No request
+    // context (jobs/internal) keeps today's global read. Admin reads
+    // (listAll/listPending/getById/myProfile) do not use this filter.
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
   }
 
   async listPublic(
