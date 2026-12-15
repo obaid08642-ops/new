@@ -29,7 +29,10 @@ const META = 'search_index_meta';
 // 3: medicine documents carry online_exclusive (rx-rules-web#4), so existing indexes rebuild once more.
 // 4: doctor documents carry the provider profile's market_id, so existing indexes rebuild once more
 //    (until they do, an unstamped doctor document is launch-market-only, never another market's).
-const INDEX_VERSION = 4;
+// 5: article documents carry the article's market_id (articles are market-stamped since the writer
+//    stamp + backfill join), so existing indexes rebuild once more; until they do, an unstamped
+//    article document is launch-market-only, never another market's.
+const INDEX_VERSION = 5;
 const BATCH = 500;
 /** Suggestions shown, and the candidates ranked to pick them (a short prefix matches many names). */
 const SUGGEST_LIMIT = 8;
@@ -330,8 +333,8 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     const fetchLimit = hasRefine(opts.refine) ? 50 : limit;
     if (!query) return opts.section ? { query, section: opts.section, engine: 'none', items: [] } : { query, engine: 'none', groups: [] };
 
-    // Doctor documents are market-bound (provider_profiles is market-stamped); every other type is
-    // catalogue/global content and is never stamped-scoped. No request context (jobs/scripts) keeps
+    // Doctor and article documents are market-bound (their collections are market-stamped); every
+    // other type is catalogue/global content and is never stamped-scoped. No request context keeps
     // today's global read, as the other market-scope families do.
     const marketId = currentMarketContext()?.market_id;
     let engine: 'meilisearch' | 'mongo' = 'mongo';
@@ -418,7 +421,7 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     const collect = (rows: SuggestRow[], meili: boolean) => {
       for (const row of rows) {
         if (!row || seen.has(row.key)) continue;
-      if (!searchDocVisibleInMarket(row, marketId)) continue;   // a cross-market doctor is never suggested
+      if (!searchDocVisibleInMarket(row, marketId)) continue;   // a cross-market doctor/article is never suggested
         const judged = judgeSuggestion(row, query, locale, meili);
         if (!judged) continue;
         seen.add(row.key);
