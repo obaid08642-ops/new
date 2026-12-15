@@ -194,8 +194,9 @@ export class RatingsService {
 
   /**
    * Market gate for the public provider-reviews read. Legacy `ratings` rows
-   * are not market-stamped (not in MARKET_BACKFILL_COLLECTIONS; the writer
-   * stamps new rows only), so a `market_id` clause on the ratings would hide every
+   * may not be market-stamped yet (the writer stamps new rows; `ratings`
+   * joined MARKET_BACKFILL_COLLECTIONS 2026-12-15 but the backfill run is an
+   * ops step), so a `market_id` clause on the ratings would hide every
    * correct-market review in a non-launch market — the M-03b hiding defect.
    * The provider, though, lives in the stamped `provider_profiles`, so the
    * read is gated on the provider's stamp instead, under the family rules
