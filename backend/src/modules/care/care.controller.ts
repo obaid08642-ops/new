@@ -18,7 +18,8 @@ export class CareController {
     return this.svc.specialties();
   }
 
-  @PublicCache(300, ['catalog', 'care'])
+  // The slug list is market-scoped now: the shared cache must key by market too.
+  @PublicCache(300, ['catalog', 'care'], { varyMarket: true })
   @Public()
   @Get('insurance')
   insuranceCompanies() {
