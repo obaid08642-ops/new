@@ -29,7 +29,7 @@ import { escapeRegex } from '../../common/slug.util';
 import { ConcurrencyGate } from '../../common/concurrency-gate';
 import { createHash } from 'crypto';
 import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
-import { applyCatalogueMarketScope, resolveCatalogueMarketScope, type CatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueMarketScope, type CatalogueMarketScope } from '../markets/catalogue/catalogue-market-scope';
 import { indexingEligibilityOnReview, medicineIndexingGaps } from './medicine-indexing-eligibility';
 import { currentMarketContext } from '../markets/market-context';
 import { SA_MARKET_ID } from '../markets/sa-market.seed';
@@ -413,6 +413,9 @@ export class MedicinesService {
   private trackSearch(term: string | undefined, resultsCount: number, userId?: string) {
     const t = (term || '').trim();
     if (!t || t.length < 2) return;
+    // Stamp the request market at write time (captured now: the async consent
+    // path below may outlive the request context) so trending can scope by it.
+    const marketId = currentMarketContext()?.market_id;
     // Kill switch (analytics ingestion): accept-and-drop. Search results are
     // unaffected; only the search_queries write is skipped. The flag read stays
     // async/off-path so search latency never depends on it.
@@ -427,6 +430,7 @@ export class MedicinesService {
         } catch { /* consent unreadable: keep legacy behavior */ }
       }
       this.conn.collection('search_queries').insertOne({
+        ...(marketId ? { market_id: marketId } : {}),
         term: t,
         term_lc: t.toLowerCase(),
         user_id: userId || null,
@@ -533,12 +537,19 @@ export class MedicinesService {
    */
   async trendingSearches(limit = 10) {
     const size = Math.min(Math.max(Math.trunc(limit) || 10, 1), 20);
-    const cacheKey = `med:trending:v2:${size}`;
+    // Market scope (stamped-family rule): unstamped search_queries are
+    // launch-market (SA) legacy — SA keeps them, a non-launch market matches
+    // only its own stamped terms; the cache keys by market so one market's
+    // trending row is never served to another. No context = legacy global.
+    const ctx = currentMarketContext();
+    const cacheKey = `med:trending:v3:${ctx?.market_id ?? 'global'}:${size}`;
     const cached = await this.redis.getJson<any[]>(cacheKey);
     if (cached) return cached;
     const since = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+    const match: Record<string, any> = { createdAt: { $gte: since }, term_lc: { $type: 'string' } };
+    if (ctx) applyStampedMarketFilter(match, ctx.market_id);
     const rows = await this.conn.collection('search_queries').aggregate([
-      { $match: { createdAt: { $gte: since }, term_lc: { $type: 'string' } } },
+      { $match: match },
       { $group: { _id: '$term_lc', searches: { $sum: 1 } } },
       { $match: { searches: { $gte: TRENDING_MIN_SEARCHES } } },
       { $sort: { searches: -1 } },
