@@ -1392,8 +1392,13 @@ export class MedicinesService {
         : [],
       this.aggregateStock(id),
     ]);
-    // Lazily refresh denormalized aggregates if stale
-    if (stock.aggregate_stock !== (med as any).aggregate_stock || stock.pharmacies_count !== (med as any).pharmacies_count) {
+    // Lazily refresh denormalized aggregates if stale. The counters are the
+    // global launch-market counters: only a launch-market (or context-less
+    // legacy) read may refresh them — a non-launch scoped stock total is a
+    // market subset and must never overwrite them.
+    const stockCtx = currentMarketContext();
+    if ((!stockCtx || stockCtx.market_id === SA_MARKET_ID)
+      && (stock.aggregate_stock !== (med as any).aggregate_stock || stock.pharmacies_count !== (med as any).pharmacies_count)) {
       this.model.updateOne({ id }, { $set: { aggregate_stock: stock.aggregate_stock, pharmacies_count: stock.pharmacies_count } }).catch(() => {});
     }
     const raw: any = (med as any).toObject ? (med as any).toObject() : med;
@@ -1437,14 +1442,24 @@ export class MedicinesService {
     };
   }
 
-  /** Aggregate stock across all pharmacies via the inventory collection. */
+  /**
+   * Aggregate stock across pharmacies via the inventory collection.
+   * `pharmacy_inventory` is a stamped family: unstamped rows are
+   * launch-market (SA) legacy, so a public stock total counts only the
+   * request market's inventory (SA keeps unstamped + SA-stamped, a
+   * non-launch market matches only its own stamped rows). No request
+   * context keeps the legacy global read.
+   */
   async aggregateStock(medicine_id: string) {
     // We use a soft import to avoid coupling — query the inventory collection directly via the model connection.
     const conn: any = (this.model as any).db;
     const InvModel = conn.models?.PharmacyInventory || conn.model?.('PharmacyInventory');
     if (!InvModel) return { aggregate_stock: 0, pharmacies_count: 0, in_stock: false };
+    const match: Record<string, any> = { medicine_id, is_available: true };
+    const ctx = currentMarketContext();
+    if (ctx) applyStampedMarketFilter(match, ctx.market_id);
     const agg = await InvModel.aggregate([
-      { $match: { medicine_id, is_available: true } },
+      { $match: match },
       { $group: { _id: null, total: { $sum: '$stock_qty' }, n: { $sum: { $cond: [{ $gt: ['$stock_qty', 0] }, 1, 0] } } } },
     ]);
     const row = (agg && agg[0]) || { total: 0, n: 0 };
