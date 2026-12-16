@@ -10,6 +10,7 @@ import { Queue } from 'bullmq';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../../common/enums';
 import { inMarketHours } from '../../common/market-time';
+import { currentMarketContext } from '../markets/market-context';
 
 /**
  * N10: Behaviour-triggered nudges.
@@ -60,8 +61,13 @@ export class EngagementController {
     }
     if (!body.locale) throw new BadRequestException('locale_required');
 
+    // Market stamp (analytics/nudge class): an Egypt interest event must
+    // never count toward the launch market's cooldown or demand reads.
+    // No request context stores exactly today's document.
+    const marketId = currentMarketContext()?.market_id;
     const event = {
       id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      ...(marketId ? { market_id: marketId } : {}),
       user_id: user.id,
       kind: body.kind,
       ref_id: body.ref_id || null,
@@ -134,6 +140,9 @@ export async function processNudge(
   const recentNudge = await conn.collection('user_interest_events').findOne({
     user_id: userId,
     kind,
+    // Cooldown is per market: a launch-market event never suppresses an
+    // Egypt nudge (unstamped legacy events keep today's behaviour).
+    ...(event.market_id ? { market_id: event.market_id } : {}),
     created_at: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     _id: { $ne: event._id },
   });
