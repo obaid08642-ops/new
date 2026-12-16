@@ -291,7 +291,7 @@ import enLocale from './locales/en.json';
 import urLocale from './locales/ur.json';
 import hiLocale from './locales/hi.json';
 import bnLocale from './locales/bn.json';
-import tlLocale from './locales/tl.json';
+import tlLocale from './locales/fil.json';
 const LOCALE_FILES: Record<string, Record<string, string>> = {
   ar: arLocale, en: enLocale, ur: urLocale, hi: hiLocale, bn: bnLocale, fil: tlLocale,
 };

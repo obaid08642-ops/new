@@ -6,7 +6,7 @@
  * which the JSON locale-parity gate cannot see. Its `fil` block carried 40 of 92 values byte-identical to the
  * English block, including full phrases ('Welcome Back', 'Home Visit', 'Mental Health'). This check keeps the
  * inline block honest: every fil value that is byte-identical to its en twin must be one of the accepted
- * Taglish loanwords below — terms the app's own tl.json and this block's translated entries already use in
+ * Taglish loanwords below — terms the app's own fil.json and this block's translated entries already use in
  * English form (Idagdag sa Cart, Nakalimutan password, Nasa online). Anything else identical fails.
  *
  *   node tools/design/inline-fil-check.mjs          check (exit 1 on an untranslated value)

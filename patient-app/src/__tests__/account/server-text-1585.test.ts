@@ -4,7 +4,7 @@ import en from '../../i18n/locales/en.json';
 import ur from '../../i18n/locales/ur.json';
 import hi from '../../i18n/locales/hi.json';
 import bn from '../../i18n/locales/bn.json';
-import tl from '../../i18n/locales/tl.json';
+import tl from '../../i18n/locales/fil.json';
 
 // issue 1585: storage items and FAQs the server sends are shown in the app language, never Arabic-only.
 const ARABIC = /[؀-ۿ]/;

@@ -12,13 +12,13 @@ import ar from './locales/ar.json';
 import bn from './locales/bn.json';
 import en from './locales/en.json';
 import hi from './locales/hi.json';
-import tl from './locales/tl.json';
+import tl from './locales/fil.json';
 import ur from './locales/ur.json';
 
 type Dictionary = Record<string, unknown>;
 
 /**
- * `tl.json` is the filename on disk; `fil` is the contract language code. `index.ts`
+ * `fil.json` is the filename on disk and `fil` is the contract language code (renamed from tl.json; device code 'tl' still maps to 'fil'). `index.ts`
  * binds `fil: tlLocale` at load time, so the file name is a packaging detail only.
  */
 const SECONDARY = { ur, hi, bn, fil: tl } as const;

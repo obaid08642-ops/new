@@ -64,7 +64,7 @@ import RxOrder from '../app/pharmacy/rx-order';
 import BarcodeScanner from '../app/pharmacy/barcode-scanner';
 import PharmacistChat from '../app/pharmacy/pharmacist-chat';
 
-const LOCALES = { ar: require('../src/i18n/locales/ar.json'), en: require('../src/i18n/locales/en.json'), ur: require('../src/i18n/locales/ur.json'), hi: require('../src/i18n/locales/hi.json'), bn: require('../src/i18n/locales/bn.json'), tl: require('../src/i18n/locales/tl.json') } as Record<string, Record<string, string>>;
+const LOCALES = { ar: require('../src/i18n/locales/ar.json'), en: require('../src/i18n/locales/en.json'), ur: require('../src/i18n/locales/ur.json'), hi: require('../src/i18n/locales/hi.json'), bn: require('../src/i18n/locales/bn.json'), tl: require('../src/i18n/locales/fil.json') } as Record<string, Record<string, string>>;
 /** The Arabic text of a key, with its {slots} filled (the tests run in Arabic). */
 const T = (key: string, vars: Record<string, string | number> = {}) => LOCALES.ar[key].replace(/\{(\w+)\}/g, (_s, n: string) => String(vars[n]));
 
