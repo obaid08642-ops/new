@@ -80,7 +80,7 @@ describe('rating on the card', () => {
     expect(itemRating(zero)).toBeNull();
   });
   it('has the line in the six languages', () => {
-    for (const loc of ['ar', 'en', 'ur', 'hi', 'bn', 'tl']) {
+    for (const loc of ['ar', 'en', 'ur', 'hi', 'bn', 'fil']) {
       const m = JSON.parse(readFileSync(`src/i18n/locales/${loc}.json`, 'utf8')) as Record<string, string>;
       expect(m['diag.ratingLine']).toContain('{n}');
       expect(m['diag.ratingLine']).toContain('{count}');

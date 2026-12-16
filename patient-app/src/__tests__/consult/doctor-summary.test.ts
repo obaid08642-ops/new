@@ -3,7 +3,7 @@ import { join } from 'path';
 import { slotBarLabel, summaryItems } from '../../utils/doctorSummary';
 
 const source = readFileSync(join(__dirname, '../../../app/consultations/doctor/[id].tsx'), 'utf8');
-const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'tl'];
+const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'fil'];
 const num = (n: number, o?: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', o).format(n);
 const waitText = (m: string) => `Avg. wait ${m} min`;
 

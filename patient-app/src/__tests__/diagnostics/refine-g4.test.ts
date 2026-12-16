@@ -103,7 +103,7 @@ describe('Order now skips the cart', () => {
 describe('new keys in the six languages', () => {
   const keys = ['diag.hub.popular', 'diag.hub.allScans', 'diag.cat.group', ...DIAG_ART_KEYS.map((key) => `diag.cat.${key}`), 'ordering.match.single'];
   const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8')) as Record<string, string>;
-  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'tl'])('%s', (loc) => {
+  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'fil'])('%s', (loc) => {
     const m = JSON.parse(readFileSync(`src/i18n/locales/${loc}.json`, 'utf8')) as Record<string, string>;
     for (const key of keys) {
       expect(m[key]?.trim()).toBeTruthy();

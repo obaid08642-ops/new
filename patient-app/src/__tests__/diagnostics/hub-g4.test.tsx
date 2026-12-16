@@ -113,7 +113,7 @@ describe('Diagnostics hub (owner review G4)', () => {
 });
 
 describe('new keys in the six languages', () => {
-  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'tl'])('%s', (loc) => {
+  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'fil'])('%s', (loc) => {
     const m = JSON.parse(readFileSync(`src/i18n/locales/${loc}.json`, 'utf8')) as Record<string, string>;
     for (const key of ['diag.detail.orderNow']) {
       expect(m[key]?.trim()).toBeTruthy();

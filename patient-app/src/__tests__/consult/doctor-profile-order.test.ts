@@ -3,7 +3,7 @@ import { join } from 'path';
 
 /** Owner review G3: the order of the doctor profile and the keys it uses in the six languages. */
 const source = readFileSync(join(__dirname, '../../../app/consultations/doctor/[id].tsx'), 'utf8');
-const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'tl'];
+const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'fil'];
 
 describe('doctor profile order (app)', () => {
   const at = (needle: string) => {
