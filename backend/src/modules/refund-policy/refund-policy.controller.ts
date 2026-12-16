@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Put, Query, UseGuards, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Get, Put, Query, UseGuards, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { currentMarketContext } from '../markets/market-context';
 import { recordAudit } from '../../common/audit-record';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -11,6 +12,14 @@ import type { PolicyService } from '../../common/refund-policy-stamp';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { RefundPolicyDto } from './refund-policy.dto';
+/** Approved 2026-12-13 (B9 consumer law differs per market): the stored/default policy is the launch
+ * market's (SA, incl. trip_fee_sar). Another market reads only its own `refund_policy:<MARKET>` slot;
+ * empty slot = 503 fail-closed, never the Saudi table relabelled. Admin writes follow the same key. */
+export function refundPolicyKey(marketId: string | undefined): string {
+  return marketId && marketId !== 'SA' ? `refund_policy:${marketId}` : 'refund_policy';
+}
+const scoped = () => { const m = currentMarketContext()?.market_id; return { key: refundPolicyKey(m), launch: !m || m === 'SA' }; };
+
 @Controller('refund-policy')
 export class PublicRefundPolicyController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
@@ -18,8 +27,11 @@ export class PublicRefundPolicyController {
   @Public()
   @Get()
   async get(): Promise<any> {
-    const doc: any = await this.conn.collection('system_configs').findOne({ key: 'refund_policy' }, { projection: { _id: 0, value: 1 } });
-    return doc?.value || DEFAULT_REFUND_POLICY;
+    const { key, launch } = scoped();
+    const doc: any = await this.conn.collection('system_configs').findOne({ key }, { projection: { _id: 0, value: 1 } });
+    if (doc?.value) return doc.value;
+    if (!launch) throw new ServiceUnavailableException('refund_policy_not_configured_for_market');
+    return DEFAULT_REFUND_POLICY;
   }
 
   /**
@@ -30,7 +42,9 @@ export class PublicRefundPolicyController {
   @Get('summary')
   async summary(@Query('service') service?: string): Promise<any> {
     if (!(POLICY_SERVICES as readonly string[]).includes(String(service))) throw new BadRequestException('service_invalid');
-    const doc: any = await this.conn.collection('system_configs').findOne({ key: 'refund_policy' }, { projection: { _id: 0, value: 1, updatedAt: 1 } });
+    const { key, launch } = scoped();
+    const doc: any = await this.conn.collection('system_configs').findOne({ key }, { projection: { _id: 0, value: 1, updatedAt: 1 } });
+    if (!doc?.value && !launch) throw new ServiceUnavailableException('refund_policy_not_configured_for_market');
     return policySummary(doc, service as PolicyService);
   }
 }
@@ -44,8 +58,11 @@ export class AdminRefundPolicyController {
   @RequirePermissions(Permission.ORDER_REFUND)
   @Get()
   async get(): Promise<any> {
-    const doc: any = await this.conn.collection('system_configs').findOne({ key: 'refund_policy' }, { projection: { _id: 0, value: 1 } });
-    return doc?.value || DEFAULT_REFUND_POLICY;
+    const { key, launch } = scoped();
+    const doc: any = await this.conn.collection('system_configs').findOne({ key }, { projection: { _id: 0, value: 1 } });
+    if (doc?.value) return doc.value;
+    if (!launch) throw new ServiceUnavailableException('refund_policy_not_configured_for_market');
+    return DEFAULT_REFUND_POLICY;
   }
 
   @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
@@ -77,12 +94,13 @@ export class AdminRefundPolicyController {
       pharmacy: { refund_delivery_fee_before_dispatch: p.refund_delivery_fee_before_dispatch },
     };
     const now = new Date();
+    const { key } = scoped();
     await this.conn.collection('system_configs').updateOne(
-      { key: 'refund_policy' },
-      { $set: { value: clean, updated_by: u?.id, updatedAt: now }, $setOnInsert: { key: 'refund_policy', createdAt: now } },
+      { key },
+      { $set: { value: clean, updated_by: u?.id, updatedAt: now }, $setOnInsert: { key, createdAt: now } },
       { upsert: true },
     );
-    await recordAudit(this.conn, { action: 'refund_policy.set', user_id: u?.id, role: 'admin', resource_kind: 'system_config', resource_id: 'system_config:refund_policy', changes: { after: clean as Record<string, any> }, severity: 'warn' });
+    await recordAudit(this.conn, { action: 'refund_policy.set', user_id: u?.id, role: 'admin', resource_kind: 'system_config', resource_id: `system_config:${key}`, changes: { after: clean as Record<string, any> }, severity: 'warn' });
     return { ok: true, policy: clean };
   }
 }
