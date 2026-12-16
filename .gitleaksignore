@@ -115,3 +115,5 @@ fd59d435e68207e370a3e39d2cf51617c3300065:backend/scripts/test-extensions.ts:gene
 # test fixture: fake idempotency-key strings in a payout spec, commit 54d2ced3 of closed PR #2796 (replaced by #2797 with non-key-like values); not a secret
 54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:49
 54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:53
+# - #3169 live-proof self-test fixture: fake IndexNow key value '0123456789abcdef' in local fixture (not a credential; replaced by a non-key fixture value since)
+e10216ad4e00bd79b491e9b0e66b4b4afa6d85d8:tools/seo/live_proof.py:generic-api-key:103

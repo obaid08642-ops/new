@@ -100,7 +100,7 @@ def self_test():
         def do_GET(self):
             body = {"/sitemap.xml": "<urlset><loc>http://127.0.0.1:PORT/</loc></urlset>",
                     "/robots.txt": "User-agent: *\nAllow: /\n",
-                    "/llms.txt": "# Nabd\n", "/.well-known/indexnow-key.txt": "0123456789abcdef",
+                    "/llms.txt": "# Nabd\n", "/.well-known/indexnow-key.txt": "fixture-value-not-a-key",
                     "/.well-known/ai-catalog.json": "{}"}.get(self.path,
                     '<script type="application/ld+json">{"@type":"Organization"}</script>')
             self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
