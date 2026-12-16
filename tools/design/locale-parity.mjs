@@ -3,10 +3,10 @@
  * Locale parity gate (owner rule, 2026-10-06, same strictness as the colour rule).
  *
  * Every user-visible string lives in a translation file and exists, non-empty and translated, in all six
- * languages: ar, en, ur, hi, bn and fil (the app calls the Filipino file `tl`). Checked per client:
+ * languages: ar, en, ur, hi, bn and fil. Checked per client:
  *
  *   web  patient-web/messages/{ar,en,ur,hi,bn,fil}.json        (next-intl, nested)
- *   app  patient-app/src/i18n/locales/{ar,en,ur,hi,bn,tl}.json (flat dotted keys)
+ *   app  patient-app/src/i18n/locales/{ar,en,ur,hi,bn,fil}.json (flat dotted keys)
  *   provider  provider-app/src/i18n/locales/{ar,en}.json (flat dotted keys; Arabic and English only)
  *
  * Three counts per client and locale, compared with `tools/design/locale-parity.baseline.json`:
@@ -39,7 +39,7 @@ const opt = (n) => { const i = args.indexOf(`--${n}`); return i > -1 ? args[i + 
 
 const CLIENTS = {
   web: { dir: 'patient-web/messages', locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] },
-  app: { dir: 'patient-app/src/i18n/locales', locales: ['ar', 'en', 'ur', 'hi', 'bn', 'tl'] },
+  app: { dir: 'patient-app/src/i18n/locales', locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] },
   // the provider app stays in Arabic and English only (owner decision 2026-10-31)
   provider: { dir: 'provider-app/src/i18n/locales', locales: ['ar', 'en'] },
 };
