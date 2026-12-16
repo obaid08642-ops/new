@@ -5,6 +5,14 @@ import { ClamavService } from '../storage/clamav.service';
 import { StaleCache } from '../../common/stale-cache';
 import { currentMarketContext } from '../markets/market-context';
 
+/** Owner/lawyer decisions 2026-12-13 (approved): no invented support number. A market shows only its own
+ * SUPPORT_PHONE_<MARKET> slot; the legacy SUPPORT_PHONE is the launch market's (SA) number and is never
+ * relabelled for another market. Empty slot = no phone shown (fail-closed), email stays global. */
+export function supportPhoneForMarket(marketId: string | undefined, env: Record<string, string | undefined> = process.env): string | undefined {
+  if (marketId && marketId !== 'SA') return env[`SUPPORT_PHONE_${marketId}`]?.trim() || undefined;
+  return env.SUPPORT_PHONE?.trim() || undefined;
+}
+
 /**
  * The Council of Health Insurance's own page for a beneficiary to look up their insurance (checked on chi.gov.sa on
  * 2026-10-25: "الاستعلام عن معلومات التأمين الصحي"; it asks for the document number and a verification code, no fee).
@@ -97,7 +105,7 @@ export class ConfigService {
     );
     const contact = Object.fromEntries(
       [
-        ['support_phone', process.env.SUPPORT_PHONE],
+        ['support_phone', supportPhoneForMarket(currentMarketContext()?.market_id)],
         ['support_email', process.env.SUPPORT_EMAIL],
       ].filter(([, value]) => Boolean(value)),
     );
