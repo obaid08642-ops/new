@@ -289,7 +289,10 @@ export class MedicinesService {
         category: localized.category || null,
         form: localized.form || null,
         strength: localized.strength || null,
-        price: Number(localized.price || 0),
+        // The concept price is the launch market's figure: a non-launch
+        // shard row still answers, but carries no price claim rather than
+        // relabelling a Saudi price (same rule as search/SEO price slices).
+        price: marketScope && marketScope.market_id !== SA_MARKET_ID ? null : Number(localized.price || 0),
         image: localized.image || null,
         requires_prescription: localized.requires_prescription === true,
         availability_status: localized.availability_status || 'none',
@@ -1725,7 +1728,10 @@ export class MedicinesService {
 
   /** Provider suggests a new image for a medicine. */
   async suggestImage(medicineId: string, reporter: { id: string; role: string }, body: { storage_id?: string; image_url?: string; note?: string }) {
-    const med: any = await this.getById(medicineId);
+    // Public door: the medicine must be public AND offered in the request
+    // market (getPublicById scope) — another market's catalogue item is
+    // not-found here, never a suggestion target on this surface.
+    const med: any = await this.getPublicById(medicineId);
     if (!med) throw new NotFoundException('Medicine not found');
     if (!body?.storage_id && !body?.image_url) throw new BadRequestException('storage_id or image_url is required');
 
@@ -1748,6 +1754,7 @@ export class MedicinesService {
     const id = `mgi_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     await this.imageSuggestions.insertOne({
       id,
+      market_id: currentMarketContext()?.market_id ?? SA_MARKET_ID,
       medicine_id: medicineId,
       medicine_name: med.name_ar || med.name_en,
       current_image: med.image || null,
@@ -1996,7 +2003,7 @@ export class MedicinesService {
   static readonly GUEST_PENDING_PER_ITEM = 10;
 
   async suggestChange(medicineId: string, reporter: { id: string; role: string }, body: { type?: string; changes?: any; note?: string }) {
-    const med: any = await this.getById(medicineId);
+    const med: any = await this.getPublicById(medicineId);
     if (!med) throw new NotFoundException('الصنف غير موجود');
     const type = String(body?.type || '');
     if (!MedicinesService.CHANGE_TYPES.includes(type) || type === 'new_item') {
@@ -2022,6 +2029,7 @@ export class MedicinesService {
     const id = `ccr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     await this.changeRequests.insertOne({
       id, type, medicine_id: medicineId,
+      market_id: currentMarketContext()?.market_id ?? SA_MARKET_ID,
       medicine_name: med.name_ar || med.name_en,
       changes, current_values: current,
       note: body?.note || null,
@@ -2040,6 +2048,7 @@ export class MedicinesService {
     const id = `ccr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     await this.changeRequests.insertOne({
       id, type: 'new_item', medicine_id: null,
+      market_id: currentMarketContext()?.market_id ?? SA_MARKET_ID,
       medicine_name: data.name_ar || data.name_en,
       changes: data, current_values: {},
       note: body?.note || null,
