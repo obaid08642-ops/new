@@ -13,7 +13,7 @@ import { expandMultilingualSearchTerms, normalizeSearchText } from '../seo-searc
 import {
   CATALOGUE_SEARCH_KINDS, CatalogueSearchScopes,
   SEARCH_SOURCES, SEARCH_TYPES, SECTION_TYPES, SearchDocument, SearchLocale, SearchSection, SearchSource, SearchType,
-  SEARCH_CACHE_TAG, displayName, escapeRegex, searchCatalogueMongoClause, searchDocCatalogueVisible, searchDocVisibleInMarket, searchMarketMongoClause, sourceFilter, textScore, toSearchDocument, tolerantPattern,
+  SEARCH_CACHE_TAG, displayName, escapeRegex, searchCatalogueMongoClause, searchDocCatalogueVisible, searchDocPrice, searchDocVisibleInMarket, searchMarketMongoClause, sourceFilter, textScore, toSearchDocument, tolerantPattern,
 } from './search-documents';
 import { currentMarketContext } from '../markets/market-context';
 import { resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
@@ -388,7 +388,7 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
           // writer) must still never cross the market boundary, and a catalogue hit the request
           // market does not offer is dropped the same way.
           .filter((h) => searchDocVisibleInMarket(h, marketId) && searchDocCatalogueVisible(h, scopes))
-          .map((h) => this.toItem(h, locale, (h._formatted as any)?.names?.[locale]))]));
+          .map((h) => this.toItem(h, locale, (h._formatted as any)?.names?.[locale], marketId))]));
         engine = 'meilisearch';
       } catch (e) {
         this.log.warn(`meilisearch query failed, answering from MongoDB: ${(e as Error).message}`);
@@ -425,7 +425,7 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
           const hits = await this.meili.search(query, types, SearchService.anyScoped(scopes) ? 200 : limit, [], marketId);
           byType = Object.fromEntries(Object.entries(hits).map(([t, list]) => [t, list
             .filter((h) => searchDocVisibleInMarket(h, marketId) && searchDocCatalogueVisible(h, scopes))
-            .map((h) => this.toItem(h, 'ar'))]));
+            .map((h) => this.toItem(h, 'ar', undefined, marketId))]));
         } catch (e) {
           this.log.warn(`meilisearch query failed, answering from MongoDB: ${(e as Error).message}`);
         }
@@ -544,12 +544,15 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
       scored.sort((a, b) => b.score - a.score
         || Number(a.r.requires_prescription) - Number(b.r.requires_prescription)
         || String(a.r.id).localeCompare(String(b.r.id)));
-      out[type] = scored.slice(0, limit).map(({ r }) => this.toItem(r, locale));
+      out[type] = scored.slice(0, limit).map(({ r }) => this.toItem(r, locale, undefined, marketId));
     }));
     return out;
   }
 
-  private toItem(doc: SearchDocument, locale: SearchLocale, highlight?: unknown): SearchItem {
+  private toItem(doc: SearchDocument, locale: SearchLocale, highlight?: unknown, marketId?: string | null): SearchItem {
+    // A catalogue document's price is the launch market's concept price: a non-launch answer
+    // carries no price claim rather than a relabelled one (searchDocPrice).
+    const { price, old_price } = searchDocPrice(doc, marketId);
     return {
       id: doc.id,
       type: doc.type,
@@ -557,9 +560,9 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
       ...displayName(doc, locale),
       ...(typeof highlight === 'string' && highlight.includes('<mark>') ? { highlight } : {}),
       slug: doc.slug ?? null,
-      price: doc.price ?? null,
-      old_price: doc.old_price ?? null,
-      discount_percent: doc.old_price && doc.price && doc.old_price > doc.price ? Math.round((1 - doc.price / doc.old_price) * 100) : 0,
+      price,
+      old_price,
+      discount_percent: old_price && price && old_price > price ? Math.round((1 - price / old_price) * 100) : 0,
       specialty: doc.specialty ?? null,
       code: doc.code ?? null,
       requires_prescription: doc.requires_prescription === true,

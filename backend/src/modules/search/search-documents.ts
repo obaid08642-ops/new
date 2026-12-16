@@ -320,6 +320,29 @@ export const CATALOGUE_SEARCH_KINDS: Partial<Record<SearchType, string>> = {
  */
 export type CatalogueSearchScopes = Partial<Record<SearchType, ReadonlySet<string> | null>>;
 
+/**
+ * The price a search answer may claim for one document in the request market. A catalogue
+ * document's `price`/`old_price` are the GLOBAL concept row's figures — the launch market's
+ * price (the same fact the SEO merchant feed is built on: relabelling it with another
+ * market's currency would publish a Saudi price as an Egyptian one, and the registration's
+ * own reference price is a regulator reference, not a selling price to substitute). So a
+ * non-launch market's catalogue answer carries no price claim at all — absent data, absent
+ * claim, the row itself still answers (a correct-market row is never hidden). Market-bound
+ * documents (doctor, article) carry their own market's row, so their price is that market's
+ * own and stays. The launch market and no request context keep today's figures byte-identical.
+ * A price filter/sort on a non-launch surface therefore matches/sorts on no catalogue price —
+ * fail-closed, never a launch price range relabelled.
+ */
+export function searchDocPrice(
+  doc: { type?: unknown; price?: number | null; old_price?: number | null },
+  marketId?: string | null,
+): { price: number | null; old_price: number | null } {
+  if (marketId && marketId !== 'SA' && CATALOGUE_SEARCH_KINDS[doc?.type as SearchType]) {
+    return { price: null, old_price: null };
+  }
+  return { price: doc?.price ?? null, old_price: doc?.old_price ?? null };
+}
+
 /** Catalogue visibility of one search document under the resolved scopes (the engine-hit belt). */
 export function searchDocCatalogueVisible(doc: { type?: unknown; id?: unknown }, scopes?: CatalogueSearchScopes | null): boolean {
   if (!scopes) return true;
