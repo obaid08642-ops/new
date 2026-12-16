@@ -13,6 +13,8 @@ import { ProviderProfileRepository } from "./seo-repositories/providerprofile.re
 import { applyGlobalContentMarketScope, applyStampedMarketScope, feedMarketGate, type FeedMarket } from './seo-feed-market';
 import { applySeoMarketScope, offeredConceptIdsForSeo, SEO_SURFACE_MARKET_ID } from './seo-market-scope';
 import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.schema';
+import { currentMarketContext } from '../markets/market-context';
+import { seoMarketSurface } from './seo-market-surface';
 
 export type EntityType = 'medicine' | 'doctor' | 'lab-service' | 'home-care-service' | 'facility' | 'article';
 
@@ -104,15 +106,36 @@ export class SeoService {
    * articles are global content with stamped rows kept in their market.
    */
   private async publicQueryForMarket(type: string, feed: FeedMarket, indexed = false): Promise<any> {
-    const base = this.publicQuery(type, indexed);
+    return this.scopeQueryForMarket(type, feed.marketId, this.publicQuery(type, indexed));
+  }
+
+  private async scopeQueryForMarket(type: string, marketId: string, base: Record<string, unknown>): Promise<any> {
     const kind: CatalogueKind | null =
       type === 'medicine' ? 'medicine' : type === 'lab-service' ? 'lab_test' : type === 'home-care-service' ? 'nursing_service' : null;
     if (kind) {
-      const ids = await offeredConceptIdsForSeo(this.conn as never, kind, feed.marketId);
+      const ids = await offeredConceptIdsForSeo(this.conn as never, kind, marketId);
       return applySeoMarketScope({ ...base }, ids);
     }
-    if (type === 'article') return applyGlobalContentMarketScope({ ...base }, feed.marketId);
-    return applyStampedMarketScope({ ...base }, feed.marketId);
+    if (type === 'article') return applyGlobalContentMarketScope({ ...base }, marketId);
+    return applyStampedMarketScope({ ...base }, marketId);
+  }
+
+  /**
+   * The public query scoped to the REQUEST market, for the per-entity
+   * doors (resolve/meta/build): the sitemap family already scopes by
+   * feed market, but these answered by slug/id alone, so an Egypt
+   * surface resolved Saudi doctors/medicines (and the launch surface
+   * an Egypt-stamped doctor). Same rules as the feeds: catalogue kinds
+   * by offered registrations (empty = nothing, fail-closed), stamped
+   * families by stamp (launch keeps unstamped legacy), articles global
+   * content with stamped rows kept in their market. No request context
+   * keeps today's global read byte-identical.
+   */
+  private async publicQueryForRequest(type: string, extra: Record<string, unknown> = {}): Promise<any> {
+    const base = { ...this.publicQuery(type), ...extra };
+    const marketId = currentMarketContext()?.market_id;
+    if (!marketId) return base;
+    return this.scopeQueryForMarket(type, marketId, base);
   }
 
   /** Look up an entity by a slug like "panadol-extra-a1b2c3". */
@@ -121,14 +144,14 @@ export class SeoService {
     if (!model) return null;
 
     // Exact lookup only inside the reviewed, publicly eligible entity set.
-    const exact = await model.findOne({ ...this.publicQuery(type), slug }, { _id: 0, __v: 0 }).lean();
+    const exact = await model.findOne(await this.publicQueryForRequest(type, { slug }), { _id: 0, __v: 0 }).lean();
     if (exact) return exact;
 
     // R69: renamed slugs resolve via history (caller issues the 301).
     try {
       const hist: any = await this.conn.collection('slug_history').findOne({ entity_type: type, old_slug: slug });
       if (hist?.new_slug) {
-        const moved: any = await model.findOne({ ...this.publicQuery(type), slug: hist.new_slug }, { _id: 0, __v: 0 }).lean();
+        const moved: any = await model.findOne(await this.publicQueryForRequest(type, { slug: hist.new_slug }), { _id: 0, __v: 0 }).lean();
         if (moved) return { ...moved, _moved_from: slug };
       }
     } catch { /* history is best-effort */ }
@@ -138,7 +161,7 @@ export class SeoService {
       // No id suffix — try fuzzy by name (input escaped: NABD-BACKEND-1/2 class).
       const re = new RegExp(escapeRegex(slug.replace(/-/g, ' ')), 'i');
       return model.findOne(
-        { ...this.publicQuery(type), $or: [{ name_en: re }, { name_ar: re }, { full_name: re }] },
+        await this.publicQueryForRequest(type, { $or: [{ name_en: re }, { name_ar: re }, { full_name: re }] }),
         { _id: 0, __v: 0 },
       ).lean();
     }
@@ -146,7 +169,7 @@ export class SeoService {
     // sfx is hex-constrained by parseSlugSuffix and escaped: no regex metachars survive.
     if (!/^[0-9a-f]{1,64}$/i.test(sfx)) return null;
     const reId = new RegExp(`^${escapeRegex(sfx)}`, 'i');
-    return model.findOne({ ...this.publicQuery(type), id: { $regex: reId } } as any, { _id: 0, __v: 0 }).lean();
+    return model.findOne(await this.publicQueryForRequest(type, { id: { $regex: reId } }) as any, { _id: 0, __v: 0 }).lean();
   }
 
   /** Build meta tags for an entity slug. */
@@ -160,10 +183,17 @@ export class SeoService {
       };
     }
 
+    const marketId = currentMarketContext()?.market_id;
+    const surface = marketId && marketId !== SEO_SURFACE_MARKET_ID ? seoMarketSurface(marketId) : null;
+    // A non-launch market with no described surface fails closed rather
+    // than advertising the entity on the launch origin/locale.
+    if (marketId && marketId !== SEO_SURFACE_MARKET_ID && !surface) {
+      return { found: false, title: 'نبض بلس | Nabd Plus', description: 'منصة نبض بلس للرعاية الصحية والخدمات الطبية' };
+    }
     const name = entity.name_ar || entity.name_en || entity.full_name || entity.title_ar || entity.title_en || 'Nabd item';
-    const desc = this.composeDescription(type, entity);
+    const desc = this.composeDescription(type, entity, marketId);
     const image = entity.image || entity.avatar || entity.cover || undefined;
-    const url = this.buildShareUrl(type, name, entity.id);
+    const url = this.buildShareUrl(type, name, entity.id, marketId);
 
     return {
       found: true,
@@ -180,7 +210,7 @@ export class SeoService {
         description: desc,
         url,
         image,
-        locale: 'ar_SA',
+        locale: surface ? surface.ogLocales[surface.defaultLocale] : 'ar_SA',
         site_name: 'نبض بلس | Nabd Plus',
       },
       twitter: {
@@ -198,28 +228,37 @@ export class SeoService {
   async buildShareLink(type: string, id: string) {
     const model = this.modelFor(type);
     if (!model) return { ok: false, reason: 'unknown_type' };
-    const entity: any = await model.findOne({ ...this.publicQuery(type), id }, { _id: 0 }).lean();
+    const entity: any = await model.findOne(await this.publicQueryForRequest(type, { id }), { _id: 0 }).lean();
     if (!entity) return { ok: false, reason: 'not_found' };
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId && marketId !== SEO_SURFACE_MARKET_ID && !seoMarketSurface(marketId)) return { ok: false, reason: 'not_found' };
     const name = entity.name_ar || entity.name_en || entity.full_name || 'item';
     return {
       ok: true,
-      url: this.buildShareUrl(type, name, id),
+      url: this.buildShareUrl(type, name, id, marketId),
       slug: buildSlug(name, id),
       deep_link: `nabdplus://s/${type}/${buildSlug(name, id)}`,
     };
   }
 
-  private buildShareUrl(type: string, name: string, id: string): string {
-    return `${PUBLIC_BASE}/s/${type}/${buildSlug(name, id)}`;
+  private buildShareUrl(type: string, name: string, id: string, marketId?: string): string {
+    const origin = marketId && marketId !== SEO_SURFACE_MARKET_ID
+      ? seoMarketSurface(marketId)?.origin ?? PUBLIC_BASE
+      : PUBLIC_BASE;
+    return `${origin}/s/${type}/${buildSlug(name, id)}`;
   }
 
-  private composeDescription(type: string, e: any): string {
+  private composeDescription(type: string, e: any, marketId?: string): string {
+    // Price/fee figures are launch-market claims (catalogue concept price,
+    // SAR-labelled fee): a non-launch answer carries no price claim rather
+    // than relabelling a Saudi figure (same rule as the search price slice).
+    const showPrice = !marketId || marketId === SEO_SURFACE_MARKET_ID;
     switch (type) {
       case 'medicine': {
         const parts = [
           e.active_ingredient && `المادة الفعالة: ${e.active_ingredient}`,
           e.manufacturer && `الشركة: ${e.manufacturer}`,
-          typeof e.price === 'number' && `السعر: ${e.price} ر.س`,
+          showPrice && typeof e.price === 'number' && `السعر: ${e.price} ر.س`,
           e.requires_prescription && 'يتطلب وصفة طبية',
         ].filter(Boolean);
         return parts.join(' • ') || 'متاح عبر نبض بلس';
@@ -228,7 +267,7 @@ export class SeoService {
         const parts = [
           e.specialty && `${e.specialty}`,
           e.experience_years && `خبرة ${e.experience_years}+ سنوات`,
-          e.consultation_fee && `رسوم الاستشارة: ${e.consultation_fee} ر.س`,
+          showPrice && e.consultation_fee && `رسوم الاستشارة: ${e.consultation_fee} ر.س`,
         ].filter(Boolean);
         return parts.join(' • ') || 'طبيب على نبض بلس';
       }
@@ -238,7 +277,7 @@ export class SeoService {
       case 'lab-service': {
         const parts = [
           e.category && e.category,
-          typeof e.price === 'number' && `${e.price} ر.س`,
+          showPrice && typeof e.price === 'number' && `${e.price} ر.س`,
           e.turnaround_hours && `النتيجة خلال ${e.turnaround_hours} ساعة`,
         ].filter(Boolean);
         return parts.join(' • ') || 'خدمة تحاليل على نبض بلس';
@@ -246,7 +285,7 @@ export class SeoService {
       case 'home-care-service': {
         const parts = [
           e.category && e.category,
-          typeof e.price === 'number' && `${e.price} ر.س`,
+          showPrice && typeof e.price === 'number' && `${e.price} ر.س`,
           e.duration && `المدة: ${e.duration}`,
         ].filter(Boolean);
         return parts.join(' • ') || 'رعاية منزلية على نبض بلس';
