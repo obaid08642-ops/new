@@ -56,7 +56,7 @@ describe('the unknown route', () => {
     expect(texts()).not.toMatch(ARABIC);
   });
 
-  it.each([['ar', 'ar'], ['ur', 'ur'], ['hi', 'hi'], ['bn', 'bn'], ['fil', 'tl']])('is translated in %s', async (lang, file) => {
+  it.each([['ar', 'ar'], ['ur', 'ur'], ['hi', 'hi'], ['bn', 'bn'], ['fil', 'fil']])('is translated in %s', async (lang, file) => {
     mockLang = lang;
     const messages = require(`../src/i18n/locales/${file}.json`) as Record<string, string>;
     await show(<NotFound />);

@@ -10,7 +10,7 @@ changed fields into the consoles — never the other way round.
 
 - `sa/<locale>.json` — Saudi market listings for the app's six shipped locales
   (`ar`, `en`, `ur`, `hi`, `bn`, `fil`; `LangCode` in `src/context/AppContext.tsx`
-  — the Filipino strings live in `src/i18n/locales/tl.json`).
+  — the Filipino strings live in `src/i18n/locales/fil.json`).
 - `eg/<locale>.json` — Egypt launch variants, `ar` + `en` only (the EG locale
   shape: no ur/hi/bn/fil versions exist for EG). Status: DRAFT pending the EG
   launch; the copy makes no market-specific claim.
