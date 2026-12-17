@@ -67,7 +67,7 @@ export class PharmacyBroadcastService {
   private async assertActiveNotifiedPharmacy(user: any, broadcast?: any) {
     if (!user?.id) throw new ForbiddenException('pharmacy_identity_required');
     const account: any = await this.profiles.db.collection('provider_accounts').findOne({
-      id: user.id, provider_type: 'pharmacy', status: { $in: ['approved', 'active'] },
+      id: user.id, provider_type: 'pharmacy' as never, status: { $in: ['approved', 'active'] },
     });
     if (!account) throw new ForbiddenException('approved_pharmacy_account_required');
     if (broadcast && (!Array.isArray(broadcast.notified_pharmacies) || !broadcast.notified_pharmacies.includes(user.id))) {
@@ -432,10 +432,10 @@ export class PharmacyBroadcastService {
   // ============== INTERNAL: geo filter ==============
   /** Eligible, approved and available recipient set computed server-side for a given round. */
   async findEligiblePharmaciesWithin(center: any, radius_km: number, opts?: { extended?: boolean; pickup?: boolean; district?: string | null; insurance?: { companyKeys: string[]; cls: string } }) {
-    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ provider_type: 'pharmacy', status: { $in: ['approved', 'active'] } }).project({ id: 1 }).toArray();
+    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ provider_type: 'pharmacy' as never, status: { $in: ['approved', 'active'] } }).project({ id: 1 }).toArray();
     if (!accs.length || !Number.isFinite(Number(center?.lat)) || !Number.isFinite(Number(center?.lng)) || !Number.isFinite(Number(radius_km)) || Number(radius_km) <= 0) return [];
     const ids = accs.map((a: any) => a.id);
-    const profs = await this.profiles.find({ account_id: { $in: ids }, provider_type: 'pharmacy' }).lean();
+    const profs = await this.profiles.find({ account_id: { $in: ids }, provider_type: 'pharmacy' as never }).lean();
     const avs = await this.avails.find({ provider_account_id: { $in: ids }, status: { $in: [ProviderAvailabilityStatus.ACCEPTING_ORDERS, ProviderAvailabilityStatus.ONLINE] } }).lean();
     const okIds = new Set(avs.map(a => a.provider_account_id));
     const policyDoc: any = await this.configs.findOne({ key: 'pharmacy_platform_radius_km' }).lean();

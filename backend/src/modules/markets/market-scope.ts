@@ -90,16 +90,15 @@ function stampInsertDoc(doc: InsertDocLike): void {
 }
 
 /** Upserts create a document: it must be born stamped, so the context market lands in `$setOnInsert` (never in `$set` — an existing row keeps its own market). */
-function stampUpsert(this: UpdateLike, next: (err?: Error) => void): void {
+function stampUpsert(this: UpdateLike): void {
   const update = this.getUpdate();
-  if (!update || Array.isArray(update)) return next();
-  if (this.getOptions().upsert !== true) return next();
+  if (!update || Array.isArray(update)) return;
+  if (this.getOptions().upsert !== true) return;
   const set: Record<string, unknown> = { ...(update.$set as Record<string, unknown> | undefined ?? {}) };
   for (const key of Object.keys(update)) if (!key.startsWith('$')) set[key] = update[key];
   const onInsert: Record<string, unknown> = { ...(update.$setOnInsert as Record<string, unknown> | undefined ?? {}) };
   const stamp = stampMarketFields({ market_id: set.market_id ?? onInsert.market_id, operator_id: set.operator_id ?? onInsert.operator_id });
   if (Object.keys(stamp).length) this.setUpdate({ ...update, $setOnInsert: { ...onInsert, ...stamp } });
-  next();
 }
 
 export interface MarketScopePluginOptions {
@@ -177,9 +176,9 @@ function stampInsertDocsIfScoped(this: unknown, docs: InsertDocLike[]): void {
 }
 
 /** Deferred upsert stamping: identical to `stampUpsert`, gated on the query's model collection being scoped. */
-function stampUpsertIfScoped(this: UpdateLike, next: (err?: Error) => void): void {
-  if (!isMarketScopedCollection(queryCollection(this))) return next();
-  stampUpsert.call(this, next);
+function stampUpsertIfScoped(this: UpdateLike): void {
+  if (!isMarketScopedCollection(queryCollection(this))) return;
+  stampUpsert.call(this);
 }
 
 function declareMarketPaths(schema: Schema): void {
@@ -219,13 +218,11 @@ export function marketScopePlugin(schema: Schema, options?: MarketScopePluginOpt
     // a scoped collection gets the paths and the stamping hooks; any other collection is left completely untouched.
     if (isMarketScopedCollection(collection)) {
       declareMarketPaths(schema);
-      schema.pre('save', function (next: (err?: Error) => void) {
+      schema.pre('save', function () {
         stampDoc(this as unknown as DocLike);
-        next();
       } as never);
-      schema.pre('insertMany', function (next: (err?: Error) => void, docs: InsertDocLike[]) {
+      schema.pre('insertMany', function (docs: InsertDocLike[]) {
         for (const doc of docs) stampInsertDoc(doc);
-        next();
       } as never);
       for (const op of UPSERT_OPS) schema.pre(op, stampUpsert as never);
     }
@@ -242,13 +239,11 @@ export function marketScopePlugin(schema: Schema, options?: MarketScopePluginOpt
     // derived collection is not in the scoped set stamps nothing: its hooks resolve the real collection, find it
     // unscoped, and no-op, so its stored documents are exactly today's.
     declareMarketPaths(schema);
-    schema.pre('save', function (next: (err?: Error) => void) {
+    schema.pre('save', function () {
       stampDocIfScoped(this as unknown as DocLike);
-      next();
     } as never);
-    schema.pre('insertMany', function (this: unknown, next: (err?: Error) => void, docs: InsertDocLike[]) {
+    schema.pre('insertMany', function (this: unknown, docs: InsertDocLike[]) {
       stampInsertDocsIfScoped.call(this, docs);
-      next();
     } as never);
     for (const op of UPSERT_OPS) schema.pre(op, stampUpsertIfScoped as never);
   }

@@ -15,7 +15,7 @@ import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate,
 import { currentMarketContext } from '../markets/market-context';
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, QueryFilter } from 'mongoose';
 import { LabService, LabBooking, LabBookingState, LAB_BOOKING_TRANSITIONS, LabSample } from '../../schemas/lab.schema';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { EventBusService } from '../events/event-bus.service';
@@ -133,7 +133,7 @@ export class LabsService {
     // Ratings are on the labs, not on the tests: "highest rated" ranks a test by the labs that run it (compatibleProviders' rule).
     const labsRunning = async () => {
       const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
-        type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
+        type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never,
       } as Record<string, any>, listMarket), { _id: 0, test_categories: 1, rating_avg: 1, rating_count: 1 }).lean();
       return labs;
     };
@@ -148,7 +148,7 @@ export class LabsService {
     if (opts.nearest && Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
       const here = { lat: opts.lat as number, lng: opts.lng as number };
       const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
-        type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
+        type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never,
         'geo.lat': { $type: 'number' }, 'geo.lng': { $type: 'number' },
       } as Record<string, any>, listMarket), { _id: 0, geo: 1, test_categories: 1 }).lean();
       const services: any[] = await this.svcModel.find(q, { _id: 0, __v: 0 }).lean();
@@ -229,10 +229,10 @@ export class LabsService {
     if (services.length !== ids.length) return [];
     const categories = [...new Set(services.map((service: any) => service.category).filter(Boolean))];
     const profiles = await this.providerProfiles.find(this.scopedProfileFilter({
-      type: { $in: ['lab', 'hospital'] },
-      status: 'active',
+      type: { $in: ['lab', 'hospital'] as never },
+      status: 'active' as never,
       public_eligibility: true,
-      medical_review_status: 'approved',
+      medical_review_status: 'approved' as never,
       account_id: { $exists: true, $ne: null },
       // The lab registration stores the tests it runs (catalog service ids) in test_categories;
       // older profiles may hold category names. Either must cover every requested test.
@@ -270,7 +270,7 @@ export class LabsService {
   /** The public profile of an approved lab by account id (GET /labs/:id); its priced tests from its capabilities. */
   async publicLab(id: string) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new NotFoundException('lab_not_found');
-    const p: any = await this.providerProfiles.findOne(this.scopedProfileFilter(publicLabFilter(id) as Record<string, any>), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
+    const p: any = await this.providerProfiles.findOne(this.scopedProfileFilter(publicLabFilter(id) as Record<string, any>) as QueryFilter<ProviderProfileDocument>, { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     if (!p) throw new NotFoundException('lab_not_found');
     const items: any[] = await this.svcModel.db.collection('provider_capabilities_lab').find(
       { provider_account_id: { $eq: p.account_id }, available: true, price: { $gt: 0 } },
@@ -334,7 +334,7 @@ export class LabsService {
     const services: any[] = await this.svcModel.find(q, { _id: 0, id: 1, name_ar: 1, name_en: 1, category: 1, price: 1, short_code: 1, image_url: 1 })
       .sort({ popularity: -1, name_ar: 1 }).limit(lim).lean();
     const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
-      type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null },
+      type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never, account_id: { $exists: true, $ne: null },
     } as Record<string, any>, listMarket), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     return services.map((svc) => {
       const runs = labs.filter((p) => {
@@ -451,7 +451,7 @@ export class LabsService {
         seats,
         { provider_account_id: providerId, slot_start: slotStartOf(slotTime), capacity: slotCapacityOf(seatProfile), booking_id: bookingId },
         async (id): Promise<SeatBookingStatus> => {
-          if ((await this.bkgModel.countDocuments({ id: { $eq: id }, state: { $nin: SEAT_FREE_STATES } })) > 0) return 'live';
+          if ((await this.bkgModel.countDocuments({ id: { $eq: id }, state: { $nin: SEAT_FREE_STATES as never } })) > 0) return 'live';
           return (await this.bkgModel.countDocuments({ id: { $eq: id } })) > 0 ? 'free' : 'missing';
         },
       );
@@ -1377,10 +1377,10 @@ export class LabsService {
 
     const profile = await this.providerProfiles.findOne(this.scopedProfileFilter({
       account_id: providerAccountId,
-      type: { $in: ['lab', 'hospital'] },
-      status: 'active',
+      type: { $in: ['lab', 'hospital'] as never },
+      status: 'active' as never,
       public_eligibility: true,
-      medical_review_status: 'approved',
+      medical_review_status: 'approved' as never,
     } as Record<string, any>)).lean();
     if (!profile) throw new NotFoundException('provider_not_found');
     // The lab's own hours: `schedule_lab` when one was saved, else the working hours it gave at registration (nothing else ever writes schedule_lab, so without this
@@ -1441,7 +1441,7 @@ export class LabsService {
     const booked = await this.bkgModel.find({
       provider_account_id: providerAccountId,
       scheduled_at: { $gte: startOfDay, $lt: endOfDay },
-      state: { $nin: ['CANCELLED', 'REPORTED'] },
+      state: { $nin: ['CANCELLED', 'REPORTED'] as never },
     }).select({ scheduled_at: 1 }).lean();
     // a slot is free while fewer bookings than the lab's capacity hold it (the same count the booking itself enforces)
     const capacity = slotCapacityOf(profile as any);

@@ -59,9 +59,9 @@
     "libphonenumber-js": "^1.13.14",
     "livekit-server-sdk": "^2.17.0",
     "lru-cache": "^11.1.0",
-    "mongoose": "^8.24.7",
+    "mongoose": "^9.13.6",
     "nest-winston": "^2.0.0",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.6.7",
     "opossum": "^10.0.0",
     "pdfkit": "^0.15.0",
     "qrcode": "^1.5.4",
@@ -122,9 +122,6 @@
   "overrides": {
     "multer": "^2.5.0",
     "unzipper": "0.12.5",
-    "mongoose": {
-      "mongodb": "6.22.0"
-    },
     "ws": "8.23.1"
   }
 }

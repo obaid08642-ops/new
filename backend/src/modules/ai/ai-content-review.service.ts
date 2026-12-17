@@ -67,7 +67,7 @@ export class AiContentReviewService {
         // Moderation policy, not a suppression: see the class comment. Nothing is
         // withheld here because the medical payloads carry no model prose.
         published_to_patient: urgent,
-      });
+      } as never);
       return { id: doc.id, published: urgent, status: doc.status };
     } catch (error: any) {
       // Never fail the clinical response, but make the gap visible.
@@ -80,7 +80,7 @@ export class AiContentReviewService {
   }
 
   async list(status?: string, limit = 50) {
-    const query = status && status !== 'all' ? { status: { $eq: String(status) } } : {};
+    const query = status && status !== 'all' ? { status: { $eq: String(status) as never } } : {};
     return this.model.find(query).sort({ createdAt: -1 }).limit(Math.min(Number(limit) || 50, 200)).lean();
   }
 
