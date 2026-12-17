@@ -23,3 +23,20 @@ try {
 } catch {
   // mongodb-memory-server is a devDependency; suites that need it fail loudly on their own import.
 }
+// mongodb driver >= 7.6 under jest: resolveRuntimeAdapters dynamic-imports
+// 'os', which jest's module registry cannot do, so client metadata builds
+// empty and mongod rejects the handshake ("Missing required sub-document
+// 'driver' in the client metadata document", NODE-7832). Production Node
+// resolves it fine; tests inject the os adapter explicitly on every
+// mongoose connection. Remove when the driver fix lands.
+try {
+  const mongoose = require('mongoose');
+  const os = require('os');
+  const withAdapters = (opts) => ({ ...(opts || {}), runtimeAdapters: { os, ...((opts || {}).runtimeAdapters || {}) } });
+  const origCreateConnection = mongoose.createConnection.bind(mongoose);
+  mongoose.createConnection = (uri, opts) => origCreateConnection(uri, withAdapters(opts));
+  const origConnect = mongoose.connect.bind(mongoose);
+  mongoose.connect = (uri, opts) => origConnect(uri, withAdapters(opts));
+} catch {
+  // mongoose is a runtime dependency; suites that need it fail loudly on import.
+}

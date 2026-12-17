@@ -773,7 +773,7 @@ export class PushService implements OnModuleInit {
       sent_count: results.sent,
       failed_count: results.failed,
       errors: results.errors,
-    }).catch(() => null);
+    } as never).catch(() => null);
 
     return results;
   }

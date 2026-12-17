@@ -29,12 +29,11 @@ export function AuditPlugin(schema: Schema, options?: any) {
   const types = ['find', 'findOne', 'findOneAndUpdate', 'count', 'countDocuments', 'updateMany', 'updateOne', 'findOneAndDelete'];
 
   types.forEach((type) => {
-    schema.pre(type as any, function(this: any, next: any) {
+    schema.pre(type as any, function(this: any) {
       // If the query doesn't explicitly ask for deleted docs, filter them out
       if (this.getQuery().is_deleted !== true) {
         this.where({ is_deleted: { $ne: true } });
       }
-      next();
     });
   });
 
@@ -43,7 +42,7 @@ export function AuditPlugin(schema: Schema, options?: any) {
   // itself (either value — e.g. an admin include-deleted listing) is left
   // exactly as written. A leading $geoNear must stay the first stage, so the
   // condition is merged into its query instead of unshifting a $match.
-  schema.pre('aggregate', function(this: any, next: any) {
+  schema.pre('aggregate', function(this: any) {
     const pipeline = this.pipeline();
     if (!pipelineMentionsIsDeleted(pipeline)) {
       const first = pipeline[0];
@@ -53,7 +52,6 @@ export function AuditPlugin(schema: Schema, options?: any) {
         pipeline.unshift({ $match: { is_deleted: { $ne: true } } });
       }
     }
-    next();
   });
 
   // deleteOne/deleteMany are deliberately NOT filtered: they are physical

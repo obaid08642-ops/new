@@ -383,7 +383,7 @@ export class ProvidersService {
     for (const type of Object.keys(sets)) {
       for (let i = 0; i < sets[type].length; i++) {
         const [name_ar, name_en] = sets[type][i];
-        const exists = await this.providerModel.findOne({ name_ar, type });
+        const exists = await this.providerModel.findOne({ name_ar, type: type as never });
         if (exists) { skipped.push({ type, name_ar }); continue; }
         const doc = await this.providerModel.create({
           user_id: `system-seed-${type}-${i}`,

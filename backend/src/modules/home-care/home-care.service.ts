@@ -182,7 +182,7 @@ export class HomeCareSvc {
       patient_id: user.id,
       service_id: data.service_id,
       createdAt: { $gte: new Date(Date.now() - 3 * 60_000) },
-      state: { $nin: ['CANCELLED', NursingBookingState.COMPLETED] },
+      state: { $nin: ['CANCELLED', NursingBookingState.COMPLETED] as never },
     }).lean();
     if (dupe) return dupe;
     // booking mode (visit | continuous | programme): the service decides, the choice must be one it offers (booking-mode.ts)
@@ -413,7 +413,7 @@ export class HomeCareSvc {
     const booked = await this.bkgModel.find({
       provider_id: providerAccountId,
       scheduled_at: { $gte: startOfDay, $lt: endOfDay },
-      state: { $nin: ['CANCELLED', 'COMPLETED'] },
+      state: { $nin: ['CANCELLED', 'COMPLETED'] as never },
     }).select({ scheduled_at: 1 }).lean();
     const bookedSet = new Set(booked.map((b: any) => new Date(b.scheduled_at).toISOString()));
     for (const s of slots) {

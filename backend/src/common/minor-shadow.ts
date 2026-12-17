@@ -54,7 +54,7 @@ export function minorShadowPlugin(schema: Schema, fields: string[], pluginOpts: 
   for (const f of fields) if (!schema.path(minorName(f))) schema.add({ [minorName(f)]: { type: Number } });
   if (!schema.path('currency')) schema.add({ currency: { type: String } });
 
-  schema.pre('save', function (next) {
+  schema.pre('save', function () {
     const doc = this as any;
     const cur = resolveSaveCurrency(doc);
     let wrote = false;
@@ -65,12 +65,11 @@ export function minorShadowPlugin(schema: Schema, fields: string[], pluginOpts: 
       else doc.set(minorName(f), undefined);
     }
     if (wrote && !isKnownCurrency(doc.get('currency'))) doc.set('currency', cur);
-    next();
   });
 
-  const onUpdate = function (this: any, next: (err?: Error) => void) {
+  const onUpdate = function (this: any) {
     const update = this.getUpdate();
-    if (!update || Array.isArray(update)) return next();
+    if (!update || Array.isArray(update)) return;
     const set: Record<string, unknown> = { ...(update.$set || {}) };
     for (const f of fields) if (f in update && !f.startsWith('$')) set[f] = update[f];
     const cur = resolveWriteCurrency(set.currency ?? update.currency);
@@ -86,7 +85,6 @@ export function minorShadowPlugin(schema: Schema, fields: string[], pluginOpts: 
       const c2 = this.getUpdate();
       this.setUpdate({ ...c2, $inc: { ...(c2.$inc || {}), ...shadowInc } });
     }
-    next();
   };
   schema.pre('updateOne', onUpdate);
   schema.pre('updateMany', onUpdate);

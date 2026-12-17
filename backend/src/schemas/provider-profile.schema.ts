@@ -325,21 +325,19 @@ function syncGeoPoint(target: any) {
   }
 }
 
-ProviderProfileSchema.pre('save', function (next) {
+ProviderProfileSchema.pre('save', function () {
   if (this.isModified('name_ar') || this.isModified('name_en') || !this.slug) {
     const name = this.name_ar || this.name_en || 'provider';
     this.slug = buildSlug(name, this.id);
   }
   syncGeoPoint(this);
-  next();
 });
 
 for (const hook of ['updateOne', 'updateMany', 'findOneAndUpdate'] as const) {
-  ProviderProfileSchema.pre(hook, function (next) {
+  ProviderProfileSchema.pre(hook, function () {
     const upd: any = (this as any).getUpdate?.() || {};
     if (upd.location) syncGeoPoint(upd);
     else if (upd.$set?.location) syncGeoPoint(upd.$set);
-    next();
   });
 }
 

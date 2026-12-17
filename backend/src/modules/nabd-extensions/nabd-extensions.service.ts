@@ -215,7 +215,7 @@ export class NabdExtensionsService {
 
   // Care Program
   async enrollProgram(patientId: string, programType: 'diabetes' | 'hypertension' | 'pregnancy') {
-    const existing = await this.treatmentProgramModel.findOne({ patientId, programType });
+    const existing = await this.treatmentProgramModel.findOne({ patientId, programType: programType as never });
     if (existing) return existing;
 
     const nextSchedule = new Date();
@@ -292,7 +292,7 @@ export class NabdExtensionsService {
   }
 
   async completeProgramSession(patientId: string, programType: string, sessionId: string) {
-    let program = await this.treatmentProgramModel.findOne({ patientId, programType });
+    let program = await this.treatmentProgramModel.findOne({ patientId, programType: programType as never });
     if (!program) {
       program = await this.enrollProgram(patientId, programType as any);
     }
@@ -375,7 +375,7 @@ export class NabdExtensionsService {
 
     // Find pending orders assigned over SLA limit
     const orders = await this.orderModel.find({
-      state: 'CREATED',
+      state: 'CREATED' as never,
       createdAt: { $lt: fiveMinutesAgo },
     });
 
@@ -416,7 +416,7 @@ export class NabdExtensionsService {
 
   // Provider Ranking
   async rankProviders(lat: number, lng: number, type: string) {
-    const list = await this.providerProfileModel.find({ type, status: 'verified' }).lean();
+    const list = await this.providerProfileModel.find({ type: type as never, status: 'verified' as never }).lean();
     const ranked = [];
 
     for (const p of list) {

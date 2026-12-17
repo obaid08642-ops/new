@@ -307,7 +307,7 @@ export class ProviderProfileService {
   }
 
   async directory() {
-    const accounts = await this.accounts.model.find({ provider_type: 'doctor' }).limit(50).exec();
+    const accounts = await this.accounts.model.find({ provider_type: 'doctor' as never }).limit(50).exec();
     const profiles = await this.profiles.model.find({ account_id: { $in: accounts.map(a => a.id) } }).exec();
     return accounts.map(a => {
       const p = profiles.find(pr => pr.account_id === a.id);
