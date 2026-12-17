@@ -1,0 +1,11 @@
+# patient_appointments — appointments list + tabs
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.patient.nabd
+---
+- launchApp
+- assertVisible:
+    id: "appointments-screen"
+- assertVisible:
+    id: "appointments-tabs"
+- assertVisible:
+    id: "appointments-hidden-toggle"

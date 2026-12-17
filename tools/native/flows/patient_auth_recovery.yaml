@@ -1,0 +1,13 @@
+# patient_auth_recovery — password recovery / OTP fields
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.patient.nabd
+---
+- launchApp
+- assertVisible:
+    id: "forgot-back"
+- assertVisible:
+    id: "forgot-submit"
+- assertVisible:
+    id: "forgot-email"
+- assertVisible:
+    id: "otp-submit"

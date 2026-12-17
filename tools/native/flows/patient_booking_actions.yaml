@@ -1,0 +1,11 @@
+# patient_booking_actions — booking detail actions (needs seeded booking)
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.patient.nabd
+---
+- launchApp
+- assertVisible:
+    id: "booking-cancel"
+- assertVisible:
+    id: "booking-refresh"
+- assertVisible:
+    id: "booking-track"

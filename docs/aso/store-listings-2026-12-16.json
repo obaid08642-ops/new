@@ -1,0 +1,34 @@
+{
+ "patient": {
+  "ar": {
+   "title": "نبض بلس | حجز طبي وأدوية",
+   "subtitle": "طبيب وصيدلية وتحاليل",
+   "short": "احجز طبيبًا، اطلب أدويتك، واحجز تحاليل وأشعة وتمريضًا منزليًا.",
+   "full": "نبض بلس منصة تربطك بمقدمي رعاية صحية مرخّصين: احجز استشارة طبيب (حضورية أو عن بُعد)، اطلب أدويتك من الصيدليات، احجز تحاليل وأشعة، واطلب التمريض المنزلي. تابع طلباتك ومواعيدك، واحتفظ بسجلاتك الصحية وملفات عائلتك في مكان واحد. التأمين يُعرض للاطلاع فقط ولا يعني ضمان قبول لدى أي مقدم. المنصة وسيط حجز وربط؛ الخدمة الطبية يقدمها المقدم المرخّص نفسه.",
+   "keywords": "طبيب,حجز,صيدلية,دواء,تحاليل,أشعة,تمريض,استشارة,صحة"
+  },
+  "en": {
+   "title": "Nabd Plus | Doctor & Pharmacy",
+   "subtitle": "Doctors, labs & nursing",
+   "short": "Book doctors, order medicines, book labs, radiology & home nursing.",
+   "full": "Nabd Plus connects you with licensed healthcare providers: book a doctor consultation (in clinic or remote), order medicines from pharmacies, book lab tests and radiology, and request home nursing. Track your orders and appointments and keep your health records and family profiles in one place. Insurance information is display-only and does not guarantee acceptance by any provider. Nabd Plus is a booking platform; medical care is provided by the licensed provider.",
+   "keywords": "doctor,booking,pharmacy,medicine,lab,radiology,nursing,consultation,health"
+  }
+ },
+ "provider": {
+  "ar": {
+   "title": "Nabd Doctor | للمقدمين",
+   "subtitle": "طلبات ومواعيد المقدم",
+   "short": "استقبل طلبات المرضى، أدر مواعيدك وخدماتك، وتابع طلباتك من تطبيق المقدم.",
+   "full": "تطبيق مقدم الخدمة في نبض بلس: سجّل منشأتك أو عيادتك، استقبل طلبات الحجز والطلبات، أدر جدولك وخدماتك وأسعارك، وتابع حالة كل طلب. التسجيل يخضع لمراجعة وثائق الترخيص قبل الظهور للمرضى.",
+   "keywords": "طبيب,عيادة,صيدلية,معمل,أشعة,تمريض,حجوزات,مقدم خدمة"
+  },
+  "en": {
+   "title": "Nabd Doctor | For Providers",
+   "subtitle": "Orders & schedule",
+   "short": "Receive bookings, manage schedule and services, track every order.",
+   "full": "The Nabd Plus provider app: register your clinic or facility, receive booking requests and orders, manage your schedule, services and prices, and track each order's status. Registration is subject to licence-document review before appearing to patients.",
+   "keywords": "doctor,clinic,pharmacy,lab,radiology,nursing,bookings,provider"
+  }
+ }
+}
