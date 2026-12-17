@@ -1,0 +1,13 @@
+# patient_insurance — insurance add-card form fields (entry tile gap G-S1: deep-link/open screen first on device)
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.patient.nabd
+---
+- launchApp
+- assertVisible:
+    id: "add-company-search"
+- assertVisible:
+    id: "add-member-name"
+- assertVisible:
+    id: "add-policy-number"
+- assertVisible:
+    id: "add-save"

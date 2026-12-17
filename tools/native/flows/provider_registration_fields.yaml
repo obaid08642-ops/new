@@ -1,0 +1,19 @@
+# provider_registration_fields — provider wizard fields (testIDs now exist; Dec-8 gap G-P2 partially closed)
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.nabd.provider
+---
+- launchApp
+- assertVisible:
+    id: "reg-field-legal-name"
+- assertVisible:
+    id: "reg-field-name-ar"
+- assertVisible:
+    id: "reg-field-name-en"
+- assertVisible:
+    id: "reg-field-phone"
+- assertVisible:
+    id: "reg-field-email"
+- assertVisible:
+    id: "reg-field-password"
+- assertVisible:
+    id: "reg-agree"
