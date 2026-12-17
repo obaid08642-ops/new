@@ -13,7 +13,7 @@ from lib import Client, journey, step, web_login
 
 WEB = os.environ.get('NABD_WEB_JOURNEYS_URL', 'http://127.0.0.1:3100')
 APP = os.path.join(os.path.dirname(__file__), '..', '..', 'patient-app', 'src', 'i18n', 'locales')
-FILE = {'en': 'en', 'ar': 'ar', 'ur': 'ur', 'hi': 'hi', 'bn': 'bn', 'fil': 'tl'}
+FILE = {'en': 'en', 'ar': 'ar', 'ur': 'ur', 'hi': 'hi', 'bn': 'bn', 'fil': 'fil'}
 LOCALE = {'ar': 'ar-SA', 'en': 'en-US', 'ur': 'ur-PK', 'hi': 'hi-IN', 'bn': 'bn-BD', 'fil': 'fil-PH'}
 ARABIC = re.compile(r'[؀-ۿ]')
 
