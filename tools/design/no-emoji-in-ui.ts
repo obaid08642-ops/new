@@ -61,17 +61,17 @@ const SKIP_DIRS = new Set([
  * now; the glyphs were replaced with vector icons in the same pass. The wider
  * U+2200–U+22FF / U+2500–U+25FF blocks stay OUT on purpose: they carry
  * typography this rule must not flag (− U+2212 in prices, ≤, ∞, ▼/◀ carets,
- * ● map dots). ★ U+2605 stays in ALLOWED only until the brand-pack slice that
- * replaces the last ★ (provider RealScreens, patient OffersViews /
- * doctorSummary, web offers / doctor-summary) has landed — removing it from
- * ALLOWED before then would fail this gate on the not-yet-landed slice; the
- * one-line removal is recorded in TRACKING.md (audit5 design round).
+ * ● map dots). ★ U+2605 / ☆ U+2606 were removed from ALLOWED once the
+ * brand-pack slice replaced the last star glyph (provider RealScreens,
+ * patient OffersViews / doctorSummary, web offers / doctor-summary) and a
+ * full-tree scan showed zero remaining uses — a star in UI text is an icon
+ * substitute again and fails like any other glyph; use <Icon>.
  */
 const EMOJI =
   /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{3030}\u{303D}\u{2300}-\u{23FF}\u{22A5}\u{2594}\u{25C8}\u{25CE}\u{25F7}]/u;
 
 /** Typographic, not pictorial — fine in UI text. */
-const ALLOWED = new Set(['©', '®', '™', '№', '°', '·', '—', '–', '…', '×', '→', '←', '↑', '↓', '↔', '☑', '★', '☆']);
+const ALLOWED = new Set(['©', '®', '™', '№', '°', '·', '—', '–', '…', '×', '→', '←', '↑', '↓', '↔', '☑']);
 
 /**
  * The internal admin console only: ✓ and ⏸ survive there as ornaments on
