@@ -764,7 +764,7 @@ export class PaymentsService {
           refund_reason: reason,
         },
       }],
-      { new: true },
+      { returnDocument: 'after', updatePipeline: true },
     );
     if (!t) throw new BadRequestException('refund_exceeds_paid');
     const rollback = async () => {
@@ -778,7 +778,7 @@ export class PaymentsService {
             ],
           },
         },
-      }]).catch(() => undefined);
+      }], { updatePipeline: true }).catch(() => undefined);
     };
     let r: any;
     try {
