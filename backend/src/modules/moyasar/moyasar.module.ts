@@ -384,7 +384,7 @@ export class MoyasarService {
           refunded_at: new Date(),
         },
       }],
-      { new: true },
+      { returnDocument: 'after', updatePipeline: true },
     );
     if (!payment) throw new BadRequestException('refund_exceeds_paid');
     if (isSandbox) return { ok: true, sandbox: true };
@@ -400,7 +400,7 @@ export class MoyasarService {
             ],
           },
         },
-      }]).catch(() => undefined);
+      }], { updatePipeline: true }).catch(() => undefined);
     };
     try {
       const amountHalalas = toHalalas(value);
