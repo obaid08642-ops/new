@@ -75,4 +75,34 @@ describe('patient app six-locale parity', () => {
       expect(arabic).toEqual([]);
     },
   );
+
+  /**
+   * Placeholder parity: a renamed or dropped `{name}` renders literally (or
+   * drops the value) on a localized screen while every key-parity check above
+   * still passes. Every locale must carry exactly the English placeholder
+   * multiset. The one legitimate exception is Arabic singular/dual copy
+   * (`…countOne` / `…countTwo`): "مركز واحد" / "مركزان" already say the number,
+   * so `{n}` is dropped there and only there.
+   */
+  const placeholders = (value: unknown): string[] =>
+    typeof value === 'string'
+      ? [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+      : [];
+
+  it.each(Object.entries({ ar: arKeys, ...secondaryKeys }))(
+    '%s carries the same placeholders as English',
+    (lang, have) => {
+      const mismatched = Object.keys(enKeys)
+        .filter((key) => {
+          const want = placeholders(enKeys[key]);
+          const got = placeholders(have[key]);
+          if (lang === 'ar' && /(?:One|Two)$/.test(key)) {
+            return got.some((name) => !want.includes(name));
+          }
+          return JSON.stringify(got) !== JSON.stringify(want);
+        })
+        .sort();
+      expect(mismatched).toEqual([]);
+    },
+  );
 });
