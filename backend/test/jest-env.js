@@ -34,7 +34,11 @@ try {
   const os = require('os');
   const withAdapters = (opts) => ({ ...(opts || {}), runtimeAdapters: { os, ...((opts || {}).runtimeAdapters || {}) } });
   const origCreateConnection = mongoose.createConnection.bind(mongoose);
-  mongoose.createConnection = (uri, opts) => origCreateConnection(uri, withAdapters(opts));
+  // A uri-less createConnection() is a deliberately disconnected connection
+  // (specs compile schemas on it); mongoose 9 openUri()s whenever it receives
+  // any argument, so forwarding (undefined, opts) throws. Keep it disconnected.
+  mongoose.createConnection = (uri, opts) =>
+    uri == null ? origCreateConnection() : origCreateConnection(uri, withAdapters(opts));
   const origConnect = mongoose.connect.bind(mongoose);
   mongoose.connect = (uri, opts) => origConnect(uri, withAdapters(opts));
   // Same handshake failure hits specs/services using the raw driver client
