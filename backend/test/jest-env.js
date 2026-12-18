@@ -37,6 +37,28 @@ try {
   mongoose.createConnection = (uri, opts) => origCreateConnection(uri, withAdapters(opts));
   const origConnect = mongoose.connect.bind(mongoose);
   mongoose.connect = (uri, opts) => origConnect(uri, withAdapters(opts));
+  // Same handshake failure hits specs/services using the raw driver client
+  // (mongoose.mongo.MongoClient.connect / new MongoClient) instead of a
+  // mongoose connection — catalog migration specs failed exactly this way
+  // once the tsc OOM stopped masking Jest. Inject the os adapter there too.
+  const OrigMongoClient = mongoose.mongo && mongoose.mongo.MongoClient;
+  if (OrigMongoClient && !OrigMongoClient.__nabdAdapters) {
+    class PatchedMongoClient extends OrigMongoClient {
+      constructor(url, opts) {
+        super(url, withAdapters(opts));
+      }
+      static connect(url, opts) {
+        return OrigMongoClient.connect(url, withAdapters(opts));
+      }
+    }
+    PatchedMongoClient.__nabdAdapters = true;
+    Object.defineProperty(mongoose.mongo, 'MongoClient', {
+      value: PatchedMongoClient,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
 } catch {
   // mongoose is a runtime dependency; suites that need it fail loudly on import.
 }
