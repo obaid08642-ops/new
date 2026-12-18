@@ -118,7 +118,7 @@ export class MediaController {
   private async verifyChatUploadAllowed(threadId: string, userId: string) {
     try {
       const ChatThreadModel = this.connection.model('ChatThread');
-      const thread = await ChatThreadModel.findOne({ id: { $eq: threadId }, participant_ids: { $eq: userId } });
+      const thread = await ChatThreadModel.findOne({ id: { $eq: threadId }, participant_ids: { $eq: userId } }) as { participant_ids?: string[]; booking_id?: string } | null;
       if (!thread) throw new NotFoundException('thread_not_found');
 
       if (thread.participant_ids && thread.participant_ids.length >= 2) {
@@ -137,13 +137,13 @@ export class MediaController {
           throw new ForbiddenException('معرف الحجز غير موجود.');
         }
         const AppointmentModel = this.connection.model('Appointment');
-        const appt = await AppointmentModel.findOne({ id: { $eq: thread.booking_id } });
+        const appt = await AppointmentModel.findOne({ id: { $eq: thread.booking_id } }) as Record<string, unknown> | null;
         if (!appt) {
           throw new ForbiddenException('لم يتم العثور على الاستشارة المرتبطة.');
         }
         // the same Decision 24 state the messages use: closed_at, extended_until and the completion time decide, so an upload and a message agree
         const SystemConfigModel = this.connection.model('SystemConfig');
-        const sysConfig = await SystemConfigModel.findOne({ key: 'system_config' });
+        const sysConfig = await SystemConfigModel.findOne({ key: 'system_config' }) as { value?: { consultation_followup_hours?: number } } | null;
         const followupHours = sysConfig?.value?.consultation_followup_hours ?? CONSULTATION_FOLLOWUP_HOURS_DEFAULT;
         const state = consultationState(appt, thread, followupHours);
         if (!state.can_upload) {

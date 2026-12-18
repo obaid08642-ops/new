@@ -251,7 +251,7 @@ export class PharmacyShortageService {
     }
 
     // 2. Cancellation counts (orders containing rejected medicines that ended up cancelled)
-    const cancelledOrders = await this.orders.find(applyReportsMarketScope({ status: 'cancelled' }, scope)).lean();
+    const cancelledOrders = await this.orders.find(applyReportsMarketScope({ status: 'cancelled' as never }, scope)).lean();
     const cancellationMap: Record<string, number> = {};
     for (const order of cancelledOrders) {
       for (const item of order.items) {

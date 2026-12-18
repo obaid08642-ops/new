@@ -201,14 +201,13 @@ HomeCareBookingSchema.index({ patient_id: 1, createdAt: -1 });
 HomeCareBookingSchema.index({ state: 1, scheduled_at: 1 });
 HomeCareBookingSchema.index({ sla_due_at: 1, state: 1 }, { name: 'alerts_sla_due_v1' });
 
-HomeCareBookingSchema.pre('save', function (next) {
+HomeCareBookingSchema.pre('save', function () {
   const self = this as any;
   // Never overwrite an explicitly computed total: only fall back to the fee
   // fields when the service left them unset. (Previously this hook zeroed every
   // booking's total — patients were charged nothing and providers earned nothing.)
   if (self.total_price == null) self.total_price = self.service_fee || 0;
   if (self.total == null) self.total = self.total_price;
-  next();
 });
 
 @Schema({ timestamps: true, collection: 'nurse_providers' })

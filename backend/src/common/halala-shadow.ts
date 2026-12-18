@@ -36,7 +36,7 @@ export function halalaShadowPlugin(schema: Schema, fields: string[]): void {
     if (!schema.path(shadowName(f))) schema.add({ [shadowName(f)]: { type: Number } });
   }
 
-  schema.pre('save', function (next) {
+  schema.pre('save', function () {
     const doc = this as any;
     const sar = resolveSaveCurrency(doc) === HALALA_CURRENCY;
     for (const f of fields) {
@@ -45,12 +45,11 @@ export function halalaShadowPlugin(schema: Schema, fields: string[]): void {
       if (sar && isCleanSar(v)) doc.set(shadowName(f), toHalalas(v));
       else doc.set(shadowName(f), undefined);
     }
-    next();
   });
 
-  const onUpdate = function (this: any, next: (err?: Error) => void) {
+  const onUpdate = function (this: any) {
     const update = this.getUpdate();
-    if (!update || Array.isArray(update)) return next();   // pipeline updates are not rewritten
+    if (!update || Array.isArray(update)) return;   // pipeline updates are not rewritten
     const set: Record<string, unknown> = { ...(update.$set || {}) };
     for (const f of fields) if (f in update && !f.startsWith('$')) set[f] = update[f];
     const sar = resolveWriteCurrency(set.currency ?? update.currency) === HALALA_CURRENCY;
@@ -65,7 +64,6 @@ export function halalaShadowPlugin(schema: Schema, fields: string[]): void {
       const cur = this.getUpdate();
       this.setUpdate({ ...cur, $inc: { ...(cur.$inc || {}), ...shadowInc } });
     }
-    next();
   };
   schema.pre('updateOne', onUpdate);
   schema.pre('updateMany', onUpdate);

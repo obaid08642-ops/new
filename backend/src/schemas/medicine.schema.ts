@@ -200,10 +200,9 @@ for (const lang of ['en', 'ur', 'hi', 'bn', 'tl'] as const) {
 // The product id (a uuid string, not _id) is how the product page's related reads, the cart and orders find a product.
 MedicineSchema.index({ id: 1 }, { name: 'id_1' });
 
-MedicineSchema.pre('save', function (next) {
+MedicineSchema.pre('save', function () {
   if (this.isModified('name_ar') || this.isModified('name_en') || !this.slug) {
     const name = this.name_ar || this.name_en || 'item';
     this.slug = buildSlug(name, this.id);
   }
-  next();
 });

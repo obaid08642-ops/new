@@ -91,7 +91,7 @@ export class ProviderImageProcessorService {
     });
 
     this.logger.log(`Enqueued profile photo job for ${input.owner_type} ID: ${input.owner_id}`);
-    return { ok: true, jobId: job.id, status: 'pending' };
+    return { ok: true, jobId: job._id.toString(), status: 'pending' };
   }
 
   /** Retrieve current profile photo status */
@@ -312,7 +312,7 @@ export class ProviderImageProcessorService {
       processing_result: 'success',
     });
 
-    this.logger.log(`Job ${job.id} completed successfully for owner ${job.owner_id}`);
+    this.logger.log(`Job ${job._id.toString()} completed successfully for owner ${job.owner_id}`);
   }
 
   /** Manual admin overrides & controls */

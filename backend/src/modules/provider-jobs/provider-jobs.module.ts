@@ -110,19 +110,19 @@ export class ProviderJobsService {
 
     const [ordersJobs, labsJobs, radsJobs, homeJobs, apptsJobs] = await Promise.all([
       kindAllowed('pharmacy')
-        ? this.orders.find({ pharmacy_id: providerId, state: { $in: universalsToDomainStates('pharmacy') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.orders.find({ pharmacy_id: providerId, state: { $in: universalsToDomainStates('pharmacy') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('lab')
-        ? this.labs.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('lab') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.labs.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('lab') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('radiology')
-        ? this.rads.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('radiology') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.rads.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('radiology') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('nursing')
-        ? this.home.find({ $or: [{ provider_id: providerId }, { account_id: providerId }], state: { $in: universalsToDomainStates('nursing') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.home.find({ $or: [{ provider_id: providerId }, { account_id: providerId }], state: { $in: universalsToDomainStates('nursing') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('consultation')
-        ? this.appts.find({ $or: [{ doctor_user_id: providerId }, { account_id: providerId }], status: { $in: universalsToDomainStates('consultation') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.appts.find({ $or: [{ doctor_user_id: providerId }, { account_id: providerId }], status: { $in: universalsToDomainStates('consultation') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
     ]);
 

@@ -431,7 +431,7 @@ export class AdminController {
       permissions,
       active: true,
       is_guest: false,
-    });
+    } as never);
     try { this.events?.emit('admin.user_updated', { admin_id: by?.id, target_user_id: doc.id, action: 'sub_admin_created' }); } catch {}
     return { ok: true, id: doc.id, email, initial_password: body?.password ? undefined : password };
   }
@@ -518,7 +518,7 @@ export class AdminController {
       suspended: false,
       active: true,
       is_guest: false,
-    });
+    } as never);
     try { this.events?.emit('admin.provider_created', { admin_id: by?.id, provider_id: doc.id, role }); } catch {}
     return { ok: true, id: doc.id, role, email, phone, initial_password: body?.password ? undefined : password };
   }

@@ -242,7 +242,7 @@ export class HospitalService {
       const createdUser = await this.userModel.create({
         full_name: fullName, email, password_hash,
         role: clinical ? clinical.ptype : adminRole, active: true,
-      });
+      } as never);
       userObjectId = createdUser._id;
       if (clinical) {
         const accId = createdUser.id; // same id for login user and provider account, as provider onboarding does

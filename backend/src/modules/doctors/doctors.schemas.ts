@@ -41,12 +41,11 @@ export class Doctor extends Document {
 export const DoctorSchema = SchemaFactory.createForClass(Doctor);
 DoctorSchema.index({ specialty: 1, is_accepting: 1, is_online: 1 });
 
-DoctorSchema.pre('save', function (next) {
+DoctorSchema.pre('save', function () {
   if (this.isModified('name_ar') || this.isModified('name_en') || !this.slug) {
     const name = this.name_ar || this.name_en || 'doctor';
     this.slug = buildSlug(name, this.id);
   }
-  next();
 });
 
 export type AppointmentType = 'clinic' | 'home' | 'video' | 'voice';

@@ -29,8 +29,8 @@ export function makeAppendOnly(schema: Schema, collection: string): void {
   schema.pre('save', function () {
     if (!(this as unknown as { isNew: boolean }).isNew) throw new AppendOnlyViolation(collection, 'save of an existing row');
   });
-  schema.pre('bulkWrite' as any, function (this: unknown, next: unknown, ops: unknown) {
-    const list = Array.isArray(next) ? next : Array.isArray(ops) ? ops : [];
+  schema.pre('bulkWrite' as any, function (this: unknown, ops: unknown) {
+    const list = Array.isArray(ops) ? ops : [];
     if (list.some((o: Record<string, unknown>) => !('insertOne' in o))) throw new AppendOnlyViolation(collection, 'bulkWrite');
   });
 }

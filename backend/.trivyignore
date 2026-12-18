@@ -4,7 +4,6 @@
 # cleared without a MAJOR upgrade. They are listed here so the Trivy gate
 # blocks NEW findings instead of failing forever on known debt.
 #
-#   nodemailer  9.1.1 -> 10.x   (breaking; the mail module was rewritten in 21.4)
 #   fastify     5.12.5         (npm reports no 5.x fix at all for these)
 #
 # Two more were NOT baselined, because they had non-breaking fixes and are
@@ -21,24 +20,9 @@
 # Re-baseline each of these the day its upgrade merges, and delete the lines.
 # Reviewed 2026-10-12.
 #
-# Added 2026-12-09 (advisory-drift slice):
-#   mongodb     6.22.0 -> 7.8.0  (SRV-validation advisory below; fixed ONLY in
-#       driver 7.8.0 — the 6.x line ends at 6.22.0, which IS applied in the
-#       lockfile and clears the timeout advisory GHSA-77w5-j825-v4qm. Driver
-#       7.x requires the mongoose 9 MAJOR upgrade — held decision, same class
-#       as nodemailer above.)
+# Cleared 2026-12-16: nodemailer 10.6.7 and mongodb driver 7.9.1 (mongoose 9)
+# removed their baselined advisories; only fastify remains below.
 
-# nodemailer — needs 10.x
-CVE-2026-90776
-GHSA-6vj9-mwq6-2f5v
-GHSA-8vvx-rff5-p5rq
-GHSA-g57g-f23g-4646
-GHSA-v53p-9fqp-m79j
-GHSA-prgh-xp8r-p3m5
-
-# mongodb — SRV fix needs driver 7.8.0 (mongoose 9 major, held)
-CVE-2026-126837
-GHSA-qmhq-mh7j-xr7c
 
 # fastify — no 5.x fix published
 CVE-2026-76169

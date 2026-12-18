@@ -1,4 +1,4 @@
-import { Document, FilterQuery, Model, UpdateQuery, QueryOptions, ProjectionType, PipelineStage } from 'mongoose';
+import { Document, QueryFilter, Model, UpdateQuery, QueryOptions, ProjectionType, PipelineStage } from 'mongoose';
 import { BaseRepository } from './base.repository';
 
 export abstract class MongoRepository<T extends Document> implements BaseRepository<T> {
@@ -13,19 +13,19 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
     return this.model.findById(id, projection, options);
   }
 
-  findOne(filterQuery: FilterQuery<T>, projection?: ProjectionType<T>, options?: QueryOptions): any {
+  findOne(filterQuery: QueryFilter<T>, projection?: ProjectionType<T>, options?: QueryOptions): any {
     return this.model.findOne(filterQuery, projection, options);
   }
 
-  distinct(field: string, filterQuery: FilterQuery<T> = {}): any {
+  distinct(field: string, filterQuery: QueryFilter<T> = {}): any {
     return this.model.distinct(field, filterQuery);
   }
 
-  find(filterQuery: FilterQuery<T>, projection?: ProjectionType<T>, options?: QueryOptions): any {
+  find(filterQuery: QueryFilter<T>, projection?: ProjectionType<T>, options?: QueryOptions): any {
     return this.model.find(filterQuery, projection, options);
   }
 
-  updateOne(filterQuery: FilterQuery<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
+  updateOne(filterQuery: QueryFilter<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
     // F-A4: this is updateOne — it returns an UpdateResult (matched/modified counts) and
     // fires updateOne middleware, NOT findOneAndUpdate. Callers that need the updated
     // document back use findOneAndUpdate()/updateById() below. (Every in-tree caller of
@@ -37,19 +37,19 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
     return this.model.findByIdAndUpdate(id, updateQuery, { new: true, ...options });
   }
 
-  updateMany(filterQuery: FilterQuery<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
+  updateMany(filterQuery: QueryFilter<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
     return this.model.updateMany(filterQuery, updateQuery, options as any);
   }
 
-  findOneAndUpdate(filterQuery: FilterQuery<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
+  findOneAndUpdate(filterQuery: QueryFilter<T>, updateQuery: UpdateQuery<T>, options?: QueryOptions): any {
     return this.model.findOneAndUpdate(filterQuery, updateQuery, options);
   }
 
-  findOneAndDelete(filterQuery: FilterQuery<T>, options?: QueryOptions): any {
+  findOneAndDelete(filterQuery: QueryFilter<T>, options?: QueryOptions): any {
     return this.model.findOneAndDelete(filterQuery, options);
   }
 
-  deleteOne(filterQuery: FilterQuery<T>): any {
+  deleteOne(filterQuery: QueryFilter<T>): any {
     return this.model.deleteOne(filterQuery);
   }
 
@@ -57,7 +57,7 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
     return this.model.findByIdAndDelete(id);
   }
 
-  deleteMany(filterQuery: FilterQuery<T>): any {
+  deleteMany(filterQuery: QueryFilter<T>): any {
     return this.model.deleteMany(filterQuery);
   }
 
@@ -73,15 +73,15 @@ export abstract class MongoRepository<T extends Document> implements BaseReposit
     return this.model.findByIdAndUpdate(id, { is_deleted: true, deleted_at: new Date() }, { new: true });
   }
   
-  count(filterQuery?: FilterQuery<T>): any {
+  count(filterQuery?: QueryFilter<T>): any {
     return this.model.countDocuments(filterQuery || {});
   }
   
-  countDocuments(filterQuery?: FilterQuery<T>): any {
+  countDocuments(filterQuery?: QueryFilter<T>): any {
     return this.model.countDocuments(filterQuery || {});
   }
 
-  exists(filterQuery: FilterQuery<T>): any {
+  exists(filterQuery: QueryFilter<T>): any {
     return this.model.exists(filterQuery);
   }
   

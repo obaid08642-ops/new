@@ -14,7 +14,7 @@ describe('ProviderImageProcessorService.enqueueJob sniffing (A-05)', () => {
   function makeService() {
     const jobModel: any = {
       updateMany: jest.fn(async () => ({})),
-      create: jest.fn(async (j: any) => ({ id: 'job-1', ...j })),
+      create: jest.fn(async (j: any) => ({ _id: 'job-1', id: 'job-1', ...j })),
     };
     const metadataModel: any = {
       findOne: jest.fn(async () => ({ owner_id: 'o1', processingStatus: 'done', save: jest.fn(async () => undefined) })),

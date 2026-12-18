@@ -123,7 +123,7 @@ export class SlotService {
     const booked: any[] = pre?.booked ? pre.booked.map((slot_start) => ({ slot_start })) : await this.apptModel.find({
       doctor_id: doctor.id,
       slot_start: { $gte: startOfDay, $lt: endOfDay },
-      status: { $in: ACTIVE_BOOKING },
+      status: { $in: ACTIVE_BOOKING as never },
     }).select({ slot_start: 1, slot_end: 1 }).lean();
     // The same rule the booking applies (AppointmentsService.create), via the shared
     // slotConflictsWithBooking (slot-overlap.ts): a slot plus the 5-minute buffer must not
@@ -213,7 +213,7 @@ export class SlotService {
             .select({ _id: 0, provider_account_id: 1, start_date: 1, end_date: 1 }).lean().catch(() => [])
         : Promise.resolve([] as any[]),
       doctorIds.length
-        ? this.apptModel.find({ doctor_id: { $in: doctorIds }, slot_start: { $gte: dayStart, $lt: dayEnd }, status: { $in: ACTIVE_BOOKING } })
+        ? this.apptModel.find({ doctor_id: { $in: doctorIds }, slot_start: { $gte: dayStart, $lt: dayEnd }, status: { $in: ACTIVE_BOOKING as never } })
             .select({ doctor_id: 1, slot_start: 1 }).lean()
         : Promise.resolve([] as any[]),
     ]);
@@ -253,7 +253,7 @@ export class SlotService {
         ? this.leaves.find({ provider_account_id: { $in: ids }, status: 'approved', start_date: { $lt: to }, end_date: { $gte: from } })
           .select({ _id: 0, start_date: 1, end_date: 1 }).lean().catch(() => [])
         : Promise.resolve([]),
-      this.apptModel.find({ doctor_id: doctor.id, slot_start: { $gte: from, $lt: to }, status: { $in: ACTIVE_BOOKING } })
+      this.apptModel.find({ doctor_id: doctor.id, slot_start: { $gte: from, $lt: to }, status: { $in: ACTIVE_BOOKING as never } })
         .select({ slot_start: 1 }).lean(),
     ]);
     const pre: SlotPreload = { approved: approved as any[], leaves: leaves as any[], booked: (booked as any[]).map((b) => b.slot_start) };
