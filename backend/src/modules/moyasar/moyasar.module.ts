@@ -56,7 +56,7 @@ export class MoyasarPayment {
   @Prop() moyasar_id?: string; // Moyasar payment ID
   @Prop({
     default: 'initiated',
-    enum: ['initiated', 'paid', 'failed', 'refunded', 'authorized'],
+    enum: ['initiated', 'paid', 'failed', 'refunded', 'partially_refunded', 'authorized', 'canceled', 'expired'],
   })
   status: string;
   @Prop() payment_url?: string; // redirect URL for hosted checkout
@@ -361,8 +361,10 @@ export class MoyasarService {
     if (existing.status !== 'paid' && existing.status !== 'partially_refunded') {
       throw new BadRequestException('cannot_refund');
     }
-    const refundable = Math.max(0, Number(existing.amount || 0) - Number(existing.refunded_amount || 0));
-    const value = amount === undefined ? Math.round(refundable * 100) / 100 : Math.round(Number(amount) * 100) / 100;
+    const refundableMinor = Math.max(0, Math.round(Number(existing.amount || 0) * 100) - Math.round(Number(existing.refunded_amount || 0) * 100));
+    const refundable = refundableMinor / 100;
+    const valueMinor = amount === undefined ? refundableMinor : Math.round(Number(amount) * 100);
+    const value = valueMinor / 100;
     if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
     // Atomic reservation of the cumulative cap before any gateway call (same pattern as payments refund):
     // concurrent partial refunds cannot both pass, and local refunded_amount can never exceed amount.

@@ -673,7 +673,7 @@ export class PaymentsService {
       await this.modelFor(t.booking_kind).updateOne({ id: { $eq: t.booking_id } }, { $set: { payment_status: 'paid', transaction_id: t.id, paid_at: t.paid_at } });
       }
       // F74: a paid diagnostics parent confirms every child booking too.
-      if (t.booking_kind === 'diagnostics') await this.confirmDiagnosticChildren(t).catch(() => null);
+      if (t.booking_kind === 'diagnostics') await this.confirmDiagnosticChildren(t).catch((e: any) => { this.logger?.warn?.(`diagnostic_children_confirm_failed txn=${t.id} ${e?.message ?? e}`); return null; });
       // Persist the paid state before announcing it: listeners (insurance copay settlement) re-read the
       // transaction as status 'paid' and silently skip it while the save is still in flight.
       t.webhook_payload = result.raw;
@@ -683,7 +683,7 @@ export class PaymentsService {
       await emitDurable(this.durable, this.events, 'payment.completed', await this.paymentCompletedPayload(t), paymentCompletedKey(t.id));
       this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: 'paid', booking_id: t.booking_id });
       // E1 S15: a second PAID payment for the same booking is a double charge — alert admins
-      await this.fraud.detectDuplicatePayments(t.booking_id).catch(() => null);
+      await this.fraud.detectDuplicatePayments(t.booking_id).catch((e: any) => { this.logger?.warn?.(`duplicate_payment_detect_failed booking=${t.booking_id} ${e?.message ?? e}`); return null; });
     } else if (t.status === 'failed') {
       t.failure_reason = t.failure_reason || (result.raw as any)?.last_payment_error?.message || 'gateway_failure';
       await emitDurable(this.durable, this.events, 'payment.failed', {
