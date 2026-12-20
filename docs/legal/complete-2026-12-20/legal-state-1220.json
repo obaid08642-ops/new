@@ -1,0 +1,11 @@
+{"slots":[
+ {"name":"eg_operator_legal_name","value":null,"required_for_launch":true},
+ {"name":"eg_commercial_registry","value":null,"required_for_launch":true},
+ {"name":"eg_tax_card_vat","value":null,"required_for_launch":true},
+ {"name":"eg_eta_eseal","value":null,"required_for_launch":true},
+ {"name":"eg_paymob_merchant","value":null,"required_for_launch":false},
+ {"name":"sa_operator_legal_name","value":null,"required_for_launch":true},
+ {"name":"sa_zatca_vat","value":null,"required_for_launch":true},
+ {"name":"eg_medicine_catalogue_licence","value":null,"required_for_launch":false}],
+ "egypt":{"status":"draft","gates":[{"name":"EG-L5 health advertising"},{"name":"PDPL data licence"},{"name":"entity+tax"},{"name":"FRA insurers"}]},
+ "fra_insurers":{"rows":29,"verified":0,"public_pages_open":false}}
