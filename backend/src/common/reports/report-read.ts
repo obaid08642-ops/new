@@ -69,7 +69,21 @@ export async function cachedReport<T>(conn: Connection, key: string, params: unk
   const staleMax = (Number(process.env.REPORT_STALE_MAX_SEC) || 86_400) * 1000;
   const prev: any = await col.findOne({ _id: id } as any).catch(() => null);
   const age = prev ? now() - new Date(prev.computedAt).getTime() : Infinity;
-  const meta = (p: any, stale: boolean) => ({ ...(p.data as object), _snapshot: { computed_at: new Date(p.computedAt).toISOString(), stale } }) as any;
+  // F-B11: only plain-object results can be spread next to _snapshot. A
+  // primitive spread into an object becomes {} — so primitives are wrapped as
+  // { data, _snapshot } instead of being silently reshaped on every snapshot
+  // hit/stale serve. An ARRAY result keeps its array shape (its consumers
+  // slice/map it and read rows by index): the snapshot rides as a property on
+  // the array itself — spreading an array into an object would turn the rows
+  // into index-keyed garbage, and wrapping it would break every array reader.
+  const meta = (p: any, stale: boolean) => {
+    const snap = { computed_at: new Date(p.computedAt).toISOString(), stale };
+    const d = p.data;
+    if (Array.isArray(d)) { const arr = d as any; arr._snapshot = snap; return arr; }
+    const isPlainObject = d !== null && typeof d === 'object'
+      && (Object.getPrototypeOf(d) === Object.prototype || Object.getPrototypeOf(d) === null);
+    return (isPlainObject ? { ...d, _snapshot: snap } : { data: d, _snapshot: snap }) as any;
+  };
   if (prev && age < ttlSec * 1000) { reportStats.snapshotHit++; return meta(prev, false); }
   const running = inflight.get(id);
   if (running) { reportStats.coalesced++; return (await running) as any; }

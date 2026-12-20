@@ -87,7 +87,7 @@ export default function NursingServiceDetails() {
   const top = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <Text accessibilityRole="header" style={{ flex: 1, minWidth: 0, ...scale(t, 'h4'), color: c.text.primary }}>{k('nur.details.nurses')}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${k('nur.sort.title')}: ${k(SORTS.find((s) => s.id === sort)?.key ?? 'nur.sort.any')}`} onPress={() => setSheet(true)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 22, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, opacity: pressed ? 0.85 : 1 })}>
+      <Pressable testID="nursing-sort-open" accessibilityRole="button" accessibilityLabel={`${k('nur.sort.title')}: ${k(SORTS.find((s) => s.id === sort)?.key ?? 'nur.sort.any')}`} onPress={() => setSheet(true)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 22, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, opacity: pressed ? 0.85 : 1 })}>
         <Glyph name="arrows-left-right" size={16} color={c.icon.primary} />
         <Text style={{ ...scale(t, 'small', 'medium'), color: c.text.primary, flexShrink: 1 }}>{k(SORTS.find((s) => s.id === sort)?.key ?? 'nur.sort.any')}</Text>
       </Pressable>
@@ -132,6 +132,7 @@ export default function NursingServiceDetails() {
           {SORTS.map((s, i) => (
             <Radio
               key={s.id}
+              testID={`nursing-sort-${s.id}`}
               theme={theme}
               label={k(s.key)}
               selected={sort === s.id}
@@ -147,6 +148,7 @@ export default function NursingServiceDetails() {
       </Sheet>
       <Dialog open={lockFor !== null} icon="warning" title={k('nur.rx.title')} body={k('nur.rx.body')}>
         <Button
+          testID="nursing-lock-agree"
           theme={theme}
           size="lg"
           fullWidth
@@ -157,7 +159,7 @@ export default function NursingServiceDetails() {
             if (id) choose(id);
           }}
         />
-        <Button theme={theme} size="lg" fullWidth variant="outline" label={k('nur.rx.back')} onPress={() => setLockFor(null)} />
+        <Button testID="nursing-lock-back" theme={theme} size="lg" fullWidth variant="outline" label={k('nur.rx.back')} onPress={() => setLockFor(null)} />
       </Dialog>
     </>
   );

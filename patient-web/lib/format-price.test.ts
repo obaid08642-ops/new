@@ -58,3 +58,13 @@ describe("one numbering system per locale (no Latin digits beside Bengali ones)"
     expect(formatNumber("en", 12)).toBe("12");
   });
 });
+
+describe("formatPrice currency follows the caller/market, not hard-coded SAR", () => {
+  it("EGP formats as Egyptian pounds in en and ar; Urdu symbol only for SAR", () => {
+    expect(formatPrice("en", 24.5, "EGP").text).toMatch(/EGP/);
+    expect(formatPrice("en", 24.5, "EGP").text).not.toMatch(/SAR/);
+    expect(formatPrice("ur", 24.5, "EGP").currency).not.toBe("ر.س");
+    expect(formatPrice("en", 24.5).text).toMatch(/SAR/);
+    expect(formatPrice("en", 24.5, "bogus").text).toMatch(/SAR/);
+  });
+});

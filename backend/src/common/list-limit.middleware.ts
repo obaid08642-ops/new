@@ -43,3 +43,29 @@ export function listLimitMiddleware(req: { url: string }, _res: unknown, next: (
   req.url = capListLimits(stripLineSeparators(req.url));
   next();
 }
+
+/**
+ * Object form of {@link capListLimits} for adapters whose query arrives already
+ * parsed (the Fastify branch in main.ts — F-A5). Same semantics: only an
+ * oversized finite number is capped, in place, to the ceiling as a string.
+ */
+export function capListLimitValues(query: Record<string, unknown>, ceiling = LIST_LIMIT_CEILING): void {
+  for (const key of PAGE_SIZE_KEYS) {
+    const value = query[key];
+    if (typeof value !== 'string' && typeof value !== 'number') continue;
+    const n = Number(value);
+    if (String(value).trim() !== '' && Number.isFinite(n) && n > ceiling) {
+      query[key] = String(ceiling);
+    }
+  }
+}
+
+/** Object form of {@link stripLineSeparators} for already-parsed query values. */
+export function stripLineSeparatorsFromValues(query: Record<string, unknown>): void {
+  for (const key of Object.keys(query)) {
+    const value = query[key];
+    if (typeof value === 'string' && (value.includes('\u2028') || value.includes('\u2029'))) {
+      query[key] = value.replace(/[\u2028\u2029]/g, ' ');
+    }
+  }
+}

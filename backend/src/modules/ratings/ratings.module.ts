@@ -14,6 +14,8 @@ import { Connection } from 'mongoose';
 import { JwtAuthGuard, CurrentUser, Public, SelfService } from '../../common/auth.guard';
 import { RejectReviewDto, SubmitDto } from './ratings.dto';
 import { PatientReviewsListController } from './ratings-compat.controller';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
 
 /** The collection and the final states of every kind of service a patient can review (same states as POST /patient-ux/review). */
 const REVIEWABLE: Record<string, { collection: string; done: string[] }> = {
@@ -52,18 +54,23 @@ export class RatingsService {
     if (provider_id !== verified.providerId) throw new BadRequestException('provider_mismatch');
 
     const existing = await this.ratings.findOne({ user_id: user.id, entity_type, entity_id });
+    // Stamp-at-write: new ratings carry the request market so market reads
+    // need not rely on the provider stamp alone. An unstamped legacy rating
+    // is stamped once on edit; a stamped rating is never re-homed.
+    const marketId = currentMarketContext()?.market_id;
     // Written reviews are moderated (owner decision 2026-10-24): a review with text waits for an admin; a stars-only rating
     // counts at once. Changing the text sends the review back to the admin.
     const written = typeof comment === 'string' && comment.trim().length > 0;
     if (existing) {
       const textChanged = (existing.comment || null) !== (comment || null);
       const status = written ? (textChanged || existing.status === 'pending' ? 'pending' : existing.status) : 'published';
-      await this.ratings.updateOne({ _id: existing._id }, { $set: { score, comment: comment || null, sub_ratings: subRatings ?? existing.sub_ratings ?? null, status, updated_at: new Date() } });
+      await this.ratings.updateOne({ _id: existing._id }, { $set: { score, comment: comment || null, sub_ratings: subRatings ?? existing.sub_ratings ?? null, status, updated_at: new Date(), ...(marketId && !existing.market_id ? { market_id: marketId } : {}) } });
       await this.recompute(provider_id);
       return { ok: true, updated: true, entity_id, status };
     }
 
     await this.ratings.insertOne({
+      ...(marketId ? { market_id: marketId } : {}),
       id: randomUUID(),
       user_id: user.id,
       user_name: user.full_name || null,
@@ -185,7 +192,42 @@ export class RatingsService {
     return { ok: true, id, status };
   }
 
+  /**
+   * Market gate for the public provider-reviews read. Legacy `ratings` rows
+   * may not be market-stamped yet (the writer stamps new rows; `ratings`
+   * joined MARKET_BACKFILL_COLLECTIONS 2026-12-15 but the backfill run is an
+   * ops step), so a `market_id` clause on the ratings would hide every
+   * correct-market review in a non-launch market — the M-03b hiding defect.
+   * The provider, though, lives in the stamped `provider_profiles`, so the
+   * read is gated on the provider's stamp instead, under the family rules
+   * (non-launch exact, launch SA keeps unstamped legacy profiles, another
+   * market's stamped provider answers an empty list — rows, total and
+   * average alike).
+   *
+   * `provider_id` is ambiguous (profile id, user id and account id all
+   * occur — recompute() matches the last two, the doctor page passes the
+   * first), so identity is resolved across all three fields and suppression
+   * requires positive identification: a profile matches AND none of the
+   * matches is in the request market. No matching profile at all keeps
+   * today's answer — suppressing on a failed lookup would hide
+   * correct-market reviews for profile-less providers. No request context
+   * (jobs/scripts/bare specs) keeps today's global read, as the other
+   * market-scope families do.
+   */
+  private async providerVisibleInMarket(providerId: string): Promise<boolean> {
+    const ctx = currentMarketContext();
+    if (!ctx) return true;
+    const identity = { $or: [{ id: providerId }, { user_id: providerId }, { account_id: providerId }] };
+    const matches = await this.profiles.countDocuments(identity as any);
+    if (matches === 0) return true;
+    const inMarket = await this.profiles.countDocuments(applyStampedMarketFilter({ ...identity }, ctx.market_id) as any);
+    return inMarket > 0;
+  }
+
   async forProvider(providerId: string, page = 1, limit = 20): Promise<any> {
+    if (!(await this.providerVisibleInMarket(providerId))) {
+      return { data: [], total: 0, page, total_pages: 0, avg: 0, count: 0 };
+    }
     const skip = (Math.max(page, 1) - 1) * Math.min(limit, 100);
     const [rows, total, agg] = await Promise.all([
       // A public list: score, comment, date and the reviewer's first name only. user_id, the full name and the booked

@@ -7,7 +7,6 @@ export { AddSubAccountScreen } from './facility/AddSubAccountScreen';
 export { DepartmentManagementScreen } from './facility/DepartmentManagementScreen';
 export { ShiftManagementScreen } from './facility/ShiftManagementScreen';
 export { BedManagementScreen } from './facility/BedManagementScreen';
-export { UnifiedScheduleScreen } from './facility/UnifiedScheduleScreen';
 export { QRCheckinScreen } from './facility/QRCheckinScreen';
 export { InsuranceClaimsHubScreen } from './facility/InsuranceClaimsHubScreen';
 export { StaffAttendanceScreen } from './facility/StaffAttendanceScreen';

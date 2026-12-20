@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { noteRefundPolicyChanged, policyHashField } from "@/lib/refund-policy";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
 import { Button } from "@/components-next/ui-generated/components/Button";
 import { Segmented } from "@/components-next/ui-generated/components/Controls";
@@ -12,25 +13,26 @@ import { SectionCard } from "@/components-next/consult/consult-parts";
 import { startNursingPayment } from "@/components-next/nursing/nursing-pay";
 import styles from "@/components-next/consult/consult.module.css";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { bookingErrorKey, choiceFields, defaultChoice, normalizeChoice, parseNursingQuote, quotePath, type BookingChoice, type BookingOptions, type NursingQuote } from "@/lib/nursing/booking-options";
 import type { InsuranceOnFile } from "@/lib/nursing/nurse";
 import { chosenSlot, nurseSlotsView, parseNurseSlots, type NurseSlotsResult } from "@/lib/nursing/nurse-slots";
+import { extractFamilyMembers, type FamilyMember } from "@/lib/api/family";
 import nursing from "@/components-next/nursing/nursing.module.css";
+import { riyadhDays, riyadhNoon, riyadhWall } from "@/lib/time/riyadh";
 
 export type BookableNurse = { id: string; name: string; detail?: string };
 export type BookableAddress = { id: string; label: string };
 type Method = "card" | "insurance";
 
+/** The next days of the picker as Riyadh calendar days: the nurse's slots are Riyadh clock time and `date=` is the Riyadh day (backend common/riyadh-slots.ts). */
 function nextDays(count: number, locale: string) {
-  const today = new Date();
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  const monthFmt = new Intl.DateTimeFormat(locale, { month: "short" });
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const monthFmt = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
   const dayFmt = new Intl.NumberFormat(locale, { useGrouping: false });
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    // the calendar date the patient sees, not the UTC date of local midnight
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return { iso, weekday: weekday.format(d), dateNum: dayFmt.format(d.getDate()), month: monthFmt.format(d) };
+  return riyadhDays(new Date(), count).map((iso) => {
+    const d = riyadhWall(riyadhNoon(iso));
+    return { iso, weekday: weekday.format(d), dateNum: dayFmt.format(d.getUTCDate()), month: monthFmt.format(d) };
   });
 }
 
@@ -39,7 +41,7 @@ function newKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export type HomeCareBookingInput = { nurseId: string; serviceId: string; slot: string; addressId: string; /** The browser's current position, used instead of a saved address. */ location?: { lat: number; lng: number }; notes: string; method: Method; /** The duration/recurrence/package chosen from the service's options; unset for a service that sends none. */ choice?: BookingChoice };
+export type HomeCareBookingInput = { nurseId: string; serviceId: string; slot: string; addressId: string; /** The browser's current position, used instead of a saved address. */ location?: { lat: number; lng: number }; notes: string; method: Method; /** The duration/recurrence/package chosen from the service's options; unset for a service that sends none. */ choice?: BookingChoice; /** audit5 F-05 (owner decision 1): the family member the visit is FOR; unset = the patient themself. */ memberId?: string };
 export type HomeCareBookingResult = { ok: true; id: string } | { ok: false; status: number; code: string };
 
 /**
@@ -55,7 +57,7 @@ export function createHomeCareBookingAttempt(send: typeof fetch = (...a) => fetc
     const res = await send("/api/nursing/bookings", {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": key },
-      body: JSON.stringify({ provider_id: input.nurseId, service_id: input.serviceId, scheduled_at: input.slot, ...(input.location ? { location: input.location } : { address_id: input.addressId }), notes: input.notes.trim() || undefined, payment_method: input.method, refund_policy_accepted: true, ...(input.choice ? choiceFields(input.choice) : {}) }),
+      body: JSON.stringify({ provider_id: input.nurseId, service_id: input.serviceId, scheduled_at: input.slot, ...(input.location ? { location: input.location } : { address_id: input.addressId }), notes: input.notes.trim() || undefined, payment_method: input.method, refund_policy_accepted: true, ...policyHashField("nursing"), ...(input.choice ? choiceFields(input.choice) : {}), ...(input.memberId ? { family_member_id: input.memberId } : {}) }),
     });
     pending = null;
     const data = (await res.json().catch(() => null)) as { id?: unknown; message?: unknown } | null;
@@ -86,10 +88,12 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
   /** What the server accepts for this service (GET /home-care/services/:id); the choice is built from it, never from constants. */
   bookingOptions?: BookingOptions;
 }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("NursingWeb");
+  const oc = useTranslations("OrderContext");
   const router = useRouter();
   const days = useMemo(() => nextDays(7, locale), [locale]);
-  const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
+  const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }), [locale]);
   const methods: Method[] = insurance ? ["card", "insurance"] : ["card"];
   const [nurseId, setNurseId] = useState(nurses[0]?.id ?? "");
   const [day, setDay] = useState(days[0]?.iso ?? "");
@@ -103,6 +107,16 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
   const [notes, setNotes] = useState("");
+  // audit5 F-05: who the visit is FOR — the diagnostics ordering member list (GET /family/members); "" is the patient themself
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [memberId, setMemberId] = useState("");
+  useEffect(() => {
+    let live = true;
+    void fetch("/api/patient/family/members", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => { if (live) setMembers(response.ok ? extractFamilyMembers(await response.json().catch(() => null)).filter((m) => m.role !== "owner") : []); })
+      .catch(() => { if (live) setMembers([]); });
+    return () => { live = false; };
+  }, []);
   const [method, setMethod] = useState<Method>(insurance && initialMethod === "insurance" ? "insurance" : "card");
   const noPolicy = method === "insurance" && insuranceOnFile?.has === false;
   // the refund policy is shown before the booking and agreed here (the backend refuses a booking without it)
@@ -169,8 +183,9 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
     setSaving(true);
     attempt.current ??= createHomeCareBookingAttempt();
     try {
-      const result = await attempt.current({ nurseId, serviceId, slot, addressId, ...(here ? { location: here } : {}), notes, method, ...(choice ? { choice } : {}) });
+      const result = await attempt.current({ nurseId, serviceId, slot, addressId, ...(here ? { location: here } : {}), notes, method, ...(choice ? { choice } : {}), ...(memberId ? { memberId } : {}) });
       if (!result.ok) {
+        if (noteRefundPolicyChanged("nursing", result.status, result.code)) return; // the policy card shows the new text and asks for the tick again
         const optionsKey = bookingErrorKey(result.code);
         setError(optionsKey ? t(optionsKey) : result.code === "address_location_required" ? t("addressNeedsLocation") : /slot|conflict|taken/i.test(result.code) || result.status === 409 ? t("slotTaken") : t("formFailed"));
         return;
@@ -208,6 +223,11 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
           </div>
         )}
       </SectionCard>
+      {members.length > 0 ? (
+        <SectionCard id="home-care-who" title={oc("forLabel")}>
+          <Segmented label={oc("forLabel")} value={memberId} onChange={setMemberId} options={[{ value: "", label: oc("forMe") }, ...members.map((m) => ({ value: m.id, label: m.displayName ?? m.relation ?? oc("forLabel") }))]} />
+        </SectionCard>
+      ) : null}
       <SectionCard id="home-care-day" title={t("formDay")}>
         <div className={styles.days} role="group" aria-label={t("formDay")}>
           {days.map((d, index) => (
@@ -227,7 +247,7 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
             <div className={styles.slots} role="group" aria-label={t("formTime")}>
               {slots.map((s) => (
                 <button key={s.start} type="button" className={styles.choice} aria-pressed={s.start === slot} onClick={() => setPicked(s.start)}>
-                  {clock.format(new Date(s.start))}
+                  {clock.format(riyadhWall(s.start))}
                 </button>
               ))}
             </div>
@@ -278,14 +298,14 @@ export function HomeCareBookingForm({ locale, serviceId, nurses, addresses, insu
         {method === "insurance" ? null : choice ? (
           <QuoteLines locale={locale} state={quoteNow?.state ?? "loading"} value={quoteNow?.value ?? null} />
         ) : price !== undefined ? (
-          <p className={styles.body}>{t("visitPrice")}: <bdi>{formatPrice(locale, price).text}</bdi></p>
+          <p className={styles.body}>{t("visitPrice")}: <bdi>{formatPrice(locale, price, currency).text}</bdi></p>
         ) : (
           <p className={`${styles.body} ${styles.muted}`}>{t("priceAtBooking")}</p>
         )}
       </SectionCard>
       {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       <RefundPolicyTick locale={locale} service="nursing" checked={refundAgreed} onChange={setRefundAgreed} />
-      <Button fullWidth size="lg" loading={saving} disabled={saving || !refundAgreed || !slot || (!addressId && !here) || noPolicy} label={saving ? t("formBooking") : method === "card" && choice && quoteNow?.value ? t("confirmWithAmount", { amount: formatPrice(locale, quoteNow.value.total).text }) : method === "card" && !choice && price !== undefined ? t("confirmWithAmount", { amount: formatPrice(locale, price).text }) : t("formConfirm")} onClick={() => void submit()} />
+      <Button fullWidth size="lg" loading={saving} disabled={saving || !refundAgreed || !slot || (!addressId && !here) || noPolicy} label={saving ? t("formBooking") : method === "card" && choice && quoteNow?.value ? t("confirmWithAmount", { amount: formatPrice(locale, quoteNow.value.total, currency).text }) : method === "card" && !choice && price !== undefined ? t("confirmWithAmount", { amount: formatPrice(locale, price, currency).text }) : t("formConfirm")} onClick={() => void submit()} />
     </>
   );
 }
@@ -295,15 +315,16 @@ const SHIFT_KEY = { day: "shiftDay", night: "shiftNight" } as const;
 const PERIOD_KEY = { day: "periodDay", days: "periodDays", week: "periodWeek", month: "periodMonth", open: "periodOpen" } as const;
 
 function QuoteLines({ locale, state, value }: { locale: string; state: "loading" | "ready" | "failed"; value: NursingQuote | null }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("NursingWeb");
   if (state === "loading") return <p className={`${styles.body} ${styles.muted}`} role="status">{t("quoteLoading")}</p>;
   if (state === "failed" || !value) return <p className={`${styles.body} ${styles.muted}`} role="status">{t("quoteFailed")}</p>;
   const number = new Intl.NumberFormat(locale);
   return (
     <dl className={styles.body} aria-live="polite">
-      <dt>{t("unitPrice")}</dt><dd><bdi>{formatPrice(locale, value.unitPrice).text}</bdi></dd>
+      <dt>{t("unitPrice")}</dt><dd><bdi>{formatPrice(locale, value.unitPrice, currency).text}</bdi></dd>
       <dt>{t("billableUnits")}</dt><dd><bdi>{number.format(value.billableUnits)}</bdi></dd>
-      <dt>{t("quoteTotal")}</dt><dd><bdi>{formatPrice(locale, value.total).text}</bdi></dd>
+      <dt>{t("quoteTotal")}</dt><dd><bdi>{formatPrice(locale, value.total, currency).text}</bdi></dd>
     </dl>
   );
 }

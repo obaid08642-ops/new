@@ -76,21 +76,21 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
   // four tiles of a grid
   all: [
     { d: rr(10, 10, 20, 20, 5), fill: 'coral' },
-    { d: rr(34, 10, 20, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: rr(10, 34, 20, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(34, 10, 20, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: rr(10, 34, 20, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(34, 34, 20, 20, 5), fill: 'fg' },
   ],
   // a capsule on the diagonal and a round tablet
   medicines: [
-    { d: 'M12.34 40.34L36.34 16.34A8 8 0 0 1 47.66 27.66L23.66 51.66A8 8 0 0 1 12.34 40.34Z', fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: 'M12.34 40.34L36.34 16.34A8 8 0 0 1 47.66 27.66L23.66 51.66A8 8 0 0 1 12.34 40.34Z', fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M24.34 28.34L36.34 16.34A8 8 0 0 1 47.66 27.66L35.66 39.66Z', fill: 'coral' },
-    { d: circle(18, 17, 9), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M12 17h12', stroke: 'ink', sw: 2 },
+    { d: circle(18, 17, 9), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M12 17h12', stroke: 'fg', sw: 2 },
     { d: circle(47, 47, 7), fill: 'fg' },
   ],
   // a supplement bottle
   vitamins: [
-    { d: rr(20, 24, 24, 32, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(20, 24, 24, 32, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(22, 13, 20, 11, 3), fill: 'fg' },
     { d: rr(24, 33, 16, 14, 3), fill: 'coral' },
     { d: 'M32 36v8M28 40h8', stroke: 'surface', sw: 2 },
@@ -99,22 +99,23 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
   motherBaby: [
     { d: 'M26 24C26 10 38 10 38 24Z', fill: 'fg' },
     { d: rr(20, 24, 24, 6, 3), fill: 'coral' },
-    { d: rr(22, 30, 20, 26, 6), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M27 38h6M27 44h6M27 50h6', stroke: 'ink', sw: 2 },
+    { d: rr(22, 30, 20, 26, 6), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M27 38h6M27 44h6M27 50h6', stroke: 'fg', sw: 2 },
   ],
-  // a cream jar under a drop
+  // a cream jar under a drop, heart on the label
   skin: [
-    { d: 'M32 4C32 4 40 13 40 17A8 8 0 0 1 24 17C24 13 32 4 32 4Z', fill: 'coral' },
-    { d: rr(14, 28, 36, 9, 4), fill: 'fg' },
-    { d: rr(16, 37, 32, 19, 6), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M23 46h10', stroke: 'ink', sw: 2 },
+    { d: 'M32 3C32 3 41 12 41 17A9 9 0 0 1 23 17C23 12 32 3 32 3Z', fill: 'coral' },
+    { d: 'M28 17a4.5 4.5 0 0 0 3 4', stroke: 'surface', sw: 2 },
+    { d: rr(13, 28, 38, 9, 4), fill: 'fg' },
+    { d: rr(15, 37, 34, 20, 6), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M32 53s-7-4-7-8a3.6 3.6 0 0 1 7-1.4A3.6 3.6 0 0 1 39 45c0 4-7 8-7 8Z', fill: 'coral' },
   ],
-  // a comb and a sparkle
+  // a comb under two hair strands
   hair: [
-    { d: rr(8, 22, 48, 12, 4), fill: 'fg' },
-    { d: 'M14 34v18M22 34v18M30 34v18M38 34v18M46 34v18', stroke: 'ink', sw: 3 },
-    { d: circle(48, 12, 4), fill: 'coral' },
-    { d: circle(14, 12, 2.5), fill: 'ink' },
+    { d: 'M12 17c6-7 12 1 18-5M34 17c6-7 12 1 18-5', stroke: 'coral', sw: 3.5 },
+    { d: rr(8, 24, 48, 11, 5), fill: 'fg' },
+    { d: 'M15 35v19M23 35v19M31 35v19M39 35v19M47 35v19', stroke: 'fg', sw: 3.5 },
+    { d: circle(52, 29, 2.2), fill: 'surface' },
   ],
   // a lipstick
   makeup: [
@@ -123,19 +124,21 @@ export const CATEGORY_ART: Record<CategoryArtKey, readonly CategoryArtShape[]> =
     { d: rr(22, 37, 20, 19, 3), fill: 'ink' },
     { d: 'M26 43v7', stroke: 'surface', sw: 2 },
   ],
-  // a pump bottle with bubbles
+  // a pump bottle with bubbles and a cross label
   personal: [
-    { d: rr(18, 26, 28, 30, 7), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(18, 26, 28, 31, 7), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(28, 18, 8, 8, 2), fill: 'fg' },
-    { d: 'M26 12h14a3 3 0 0 1 3 3v3H26Z', fill: 'fg' },
-    { d: 'M43 14h8', stroke: 'ink', sw: 2.5 },
-    { d: circle(32, 41, 6), fill: 'coral' },
-    { d: circle(54, 24, 4), stroke: 'fg', sw: 2 },
-    { d: circle(10, 36, 3), stroke: 'fg', sw: 2 },
+    { d: 'M26 11h15a3 3 0 0 1 3 3v4H26Z', fill: 'fg' },
+    { d: 'M44 13h7', stroke: 'fg', sw: 2.5 },
+    { d: rr(24, 35, 16, 15, 4), fill: 'bg' },
+    { d: 'M30 38h4v4h4v4h-4v4h-4v-4h-4v-4h4Z', fill: 'coral' },
+    { d: circle(54, 25, 4.5), stroke: 'fg', sw: 2 },
+    { d: circle(10, 37, 3.5), stroke: 'fg', sw: 2 },
+    { d: circle(52, 40, 2.5), fill: 'coral' },
   ],
   // a monitor with a pulse line
   devices: [
-    { d: rr(8, 12, 48, 34, 6), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(8, 12, 48, 34, 6), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M14 30h9l4-10 6 18 4-8h13', stroke: 'coral', sw: 3 },
     { d: rr(22, 50, 20, 5, 2.5), fill: 'fg' },
   ],

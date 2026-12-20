@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Body, Query, BadRequestException, UseGuards } from '@nestjs/common';
+import { stampMarketFields } from '../markets/market-scope';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { CurrentUser, Roles } from '../../common/auth.guard';
@@ -50,7 +51,7 @@ export class PharmacyCompatController {
     // Phase-6 workflow: a provider report NEVER shows the public badge by itself —
     // the report waits 'pending' until an admin approves it in the medicines module.
     const reportId = `shr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const ins = await this.conn.collection('pharmacy_shortage_reports').insertOne({
+    const ins = await this.conn.collection('pharmacy_shortage_reports').insertOne({ ...stampMarketFields({}),
       id: reportId,
       pharmacy_id: u, reporter_id: u, reporter_role: 'pharmacy',
       medicine_id: body?.medicine_id || null, medicine_name: name || null, product_name: name || null,
@@ -64,7 +65,7 @@ export class PharmacyCompatController {
       );
     }
     // Notify admins about the new pending report
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       role: 'admin', title_key: 'بلاغ نقص دواء جديد',
       body_key: `بلاغ نقص من صيدلية: ${name || body?.medicine_id}`,

@@ -39,14 +39,16 @@ import { Stack, VirtualWaitingRoomScreen, styles } from './_shared';
 import { RequestTestScreen } from './RequestTestScreen';
 import { IssueReferralScreen } from './IssueReferralScreen';
 import { MedicalReportsListScreen } from './MedicalReportsListScreen';
+import { DoctorPrescriptionsScreen } from './DoctorPrescriptionsScreen';
+import { RenewRequestsScreen } from './RenewRequestsScreen';
 import { EPrescriptionScreen } from './EPrescriptionScreen';
 import { SickLeaveScreen } from './SickLeaveScreen';
 import { MedicalReportScreen } from './MedicalReportScreen';
 import { ReferralScreen } from './ReferralScreen';
 import { DoctorAvailabilityScreen } from './DoctorAvailabilityScreen';
 import { DoctorServiceManagementScreen } from './DoctorServiceManagementScreen';
-import { CertificatesConfigScreen, ProviderWalletScreen, ProviderProfileEditor } from '../../shared/SharedScreens';
-import { NotificationsCenterScreen } from '../../shared/RealScreens';
+import { CertificatesConfigScreen, ProviderWalletScreen, ProviderProfileEditor, SupportCenter } from '../../shared/SharedScreens';
+import { NotificationsCenterScreen, ReviewsAndRatingsScreen } from '../../shared/RealScreens';
 import { PreVisitChatScreen } from './PreVisitChatScreen';
 import { InboundMedicalReportsScreen } from './InboundMedicalReportsScreen';
 
@@ -60,17 +62,17 @@ import { DoctorScheduleTab } from './DoctorScheduleTab';
 import { DoctorHomeTab } from './DoctorHomeTab';
 export function DoctorDashboardNavigator({ onLogout }: { onLogout: () => void }) {
  const [activeTab, setActiveTab] = useState('home');
- const { lang } = useLang();
+ const { lang, t: tt } = useLang();
  const AR = lang === 'ar';
 
  const [alarmVisible, setAlarmVisible] = useState(false);
 
  const tabs = [
- { key: 'home', icon: 'home', label: AR ? 'الرئيسية' : 'Home' },
- { key: 'schedule', icon: 'calendar', label: AR ? 'المواعيد' : 'Schedule' },
- { key: 'chat', icon: 'chat', label: AR ? 'المحادثات' : 'Chats' },
- { key: 'wallet', icon: 'wallet', label: AR ? 'المحفظة' : 'Wallet' },
- { key: 'settings', icon: 'settings', label: AR ? 'الإعدادات' : 'Settings' },
+ { key: 'home', icon: 'home', label: tt('docnav.17c4ca45') },
+ { key: 'schedule', icon: 'calendar', label: tt('docnav.857bca43') },
+ { key: 'chat', icon: 'chat', label: tt('docnav.aab7b0fc') },
+ { key: 'wallet', icon: 'wallet', label: tt('docnav.7a5fcb94') },
+ { key: 'settings', icon: 'settings', label: tt('docnav.5766fe8f') },
  ];
 
  return (
@@ -110,6 +112,8 @@ export function DoctorDashboardNavigator({ onLogout }: { onLogout: () => void })
      <Stack.Screen name="prescription">{({ navigation, route }: any) => <EPrescriptionScreen apt={route.params?.param} onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="sick_leave">{({ navigation, route }: any) => <SickLeaveScreen apt={route.params?.param} onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="medical_reports_list">{({ navigation }: any) => <MedicalReportsListScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="my_prescriptions">{({ navigation }: any) => <DoctorPrescriptionsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="renew_requests">{({ navigation }: any) => <RenewRequestsScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="medical_report">{({ navigation, route }: any) => <MedicalReportScreen apt={route.params?.param} onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="referral">{({ navigation, route }: any) => <ReferralScreen apt={route.params?.param} onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="medical_order_visits">{({ navigation }: any) => <MedicalOrderVisitsScreen onBack={() => navigation.goBack()} onOpen={(visit: any) => navigation.navigate('medical_order_composer', { param: visit })} />}</Stack.Screen>
@@ -126,7 +130,8 @@ export function DoctorDashboardNavigator({ onLogout }: { onLogout: () => void })
      <Stack.Screen name="web_config">{({ navigation }: any) => <ProviderProfileEditor role="doctor" initialSection="public" onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="subscriptions_ads">{({ navigation }: any) => <SubscriptionsAdsScreen onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="affiliate">{({ navigation }: any) => <AffiliatePortal onBack={() => navigation.goBack()} />}</Stack.Screen>
-     <Stack.Screen name="reputation">{({ navigation }: any) => <ReputationHub onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="reputation">{({ navigation }: any) => <ReviewsAndRatingsScreen onBack={() => navigation.goBack()} />}</Stack.Screen>
+     <Stack.Screen name="support">{({ navigation }: any) => <SupportCenter onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="crm">{({ navigation }: any) => <CrmHub onBack={() => navigation.goBack()} onNavigate={(s: string, p?: any) => navigation.navigate(s, { param: p })} />}</Stack.Screen>
      <Stack.Screen name="ai_copilot">{({ navigation }: any) => <AiMedicalCopilot onBack={() => navigation.goBack()} />}</Stack.Screen>
      <Stack.Screen name="outbound_referral">{({ navigation }: any) => <SmartOutboundReferralNetwork onBack={() => navigation.goBack()} />}</Stack.Screen>
@@ -150,7 +155,7 @@ export function DoctorDashboardNavigator({ onLogout }: { onLogout: () => void })
      <Stack.Screen name="video_call">{({ navigation, route }: any) => {
        const appointment = route.params?.param || {};
        const appointmentId = String(appointment.id || appointment.appointment_id || '');
-       if (!appointmentId) return <NEmpty title="Unable to start call" sub="The appointment identifier is required." icon="video" />;
+       if (!appointmentId) return <NEmpty title={tt('doctorNav.unableToStartCall')} sub={tt('doctorNav.appointmentIdRequired')} icon="video" />;
        return <VideoCallRoom appointmentId={appointmentId} peerName={appointment.patient || appointment.patient_name} voiceOnly={appointment.service_type === 'audio'} onEnd={() => navigation.goBack()} />;
      }}</Stack.Screen>
    </Stack.Navigator>

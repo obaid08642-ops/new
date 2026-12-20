@@ -1,6 +1,6 @@
 import { formatPrice } from "@/lib/format-price";
 
-export const moneyText = (locale: string, v: number) => formatPrice(locale, v).text;
+export const moneyText = (locale: string, v: number, currency?: string) => formatPrice(locale, v, currency).text;
 
 export function pickName(locale: string, ar: string | null | undefined, en: string | null | undefined): string | undefined {
   const rtl = locale === "ar" || locale === "ur";

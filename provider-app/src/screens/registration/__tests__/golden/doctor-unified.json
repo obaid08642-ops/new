@@ -28,10 +28,25 @@
           "license_expiry_date": "2099-12-31",
           "iban": "SA0380000000608010167519",
           "bank_account_name": "Ahmed Ali Alharbi",
+          "vat_registration_status": "not_registered",
           "license_documents": [
             "https://cdn.test/id.jpg",
             "https://cdn.test/scfhs.jpg",
             "https://cdn.test/extra.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "national_id",
+              "storage_id": "https://cdn.test/id.jpg"
+            },
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/extra.jpg"
+            }
           ]
         }
       ]
@@ -149,7 +164,8 @@
           "languages": [
             "ar",
             "en"
-          ]
+          ],
+          "vat_registration_status": "not_registered"
         }
       ]
     },
@@ -188,6 +204,8 @@
             "nationalId": "1000000000",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Ahmed Ali Alharbi",
+            "vatStatus": "not_registered",
+            "vatNumber": "",
             "licenseExpiry": "2099-12-31",
             "specialty": "cardiology",
             "subSpecialty": "Interventional cardiology, Heart failure",

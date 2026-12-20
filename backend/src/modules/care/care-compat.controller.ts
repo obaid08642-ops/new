@@ -11,11 +11,7 @@ const byStringOrObjectId = (id: string) => {
   return { $or: or };
 };
 
-async function facilityIdOf(conn: Connection, u: string): Promise<string> {
-  const account: any = await conn.collection('provider_accounts')
-    .findOne({ $or: [{ id: u }, { user_id: u }, { _id: u }] } as any);
-  return account?.facility_id || account?.id || u;
-}
+// F-07: the dead facilityIdOf helper (defined here, called nowhere) is removed.
 
 const now = () => new Date();
 
@@ -30,7 +26,11 @@ export class ConsultationsCompatController {
     const b: any = await this.conn.collection('appointments').findOne(byStringOrObjectId(id) as any);
     if (!b) throw new NotFoundException('الاستشارة غير موجودة');
     const owner = b.patient_id || b.user_id;
-    if (owner && String(owner) !== String(u)) throw new ForbiddenException('لا تملك هذه الاستشارة');
+    // F-07: an owner-less row used to pass the check entirely (the guard only
+    // fired when an owner existed and differed), so any signed-in patient
+    // could read a legacy/provider-created row's detail and messages. A row
+    // with no recorded owner is not readable through this patient surface.
+    if (!owner || String(owner) !== String(u)) throw new ForbiddenException('لا تملك هذه الاستشارة');
     return b;
   }
 

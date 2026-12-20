@@ -4,23 +4,56 @@ import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
-import type { AuthenticatorTransportFuture } from '@simplewebauthn/server';
+import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import Redis from 'ioredis';
-import { webauthnOrigins, webauthnRpId } from './webauthn-config';
+import { storedPublicKeyBytes, webauthnOrigins, webauthnRpId } from './webauthn-config';
 import { PasskeyCredential } from '../modules/auth/schemas/passkey-credential.schema';
 
 export const STEP_UP_KEY = 'stepUp';
 export const StepUp = () => SetMetadata(STEP_UP_KEY, true);
 
-const STEP_UP_TTL = 120; // 2 minutes
+export const STEP_UP_TTL = 120; // 2 minutes
+
+/**
+ * Body binding (security tail): a step-up token was bound to `METHOD:path`
+ * only, so a token minted for one payload could be replayed — within its
+ * 2 minutes, by whoever holds the session + token — against the same route
+ * with a different body (e.g. a different refund amount). The admin client
+ * now mints the action as `METHOD:path#body=<sha256>` over the canonical
+ * JSON body; the guard accepts that form AND the legacy body-less form
+ * (older clients, body-less calls like DELETE/export), so nothing that
+ * worked before breaks. Canonical = object keys sorted recursively, array
+ * order kept, `undefined` object values dropped (as JSON.stringify drops
+ * them): the BFF forwards the body without injecting fields, and canonical
+ * form makes key order / whitespace irrelevant on both sides.
+ */
+export function canonicalStepUpBody(body: unknown): string {
+  if (body === null || typeof body !== 'object') return JSON.stringify(body) ?? 'null';
+  if (Array.isArray(body)) return `[${body.map((v) => canonicalStepUpBody(v === undefined ? null : v)).join(',')}]`;
+  const entries = Object.entries(body as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalStepUpBody(v)}`).join(',')}}`;
+}
+
+export function stepUpBodyHash(body: unknown): string {
+  return createHash('sha256').update(canonicalStepUpBody(body)).digest('hex');
+}
+
+/** The action strings a token for this request may legitimately be bound to. */
+export function stepUpActionCandidates(method: string, path: string, body: unknown): string[] {
+  const legacy = `${method}:${path}`;
+  if (body === undefined) return [legacy];
+  return [legacy, `${legacy}#body=${stepUpBodyHash(body)}`];
+}
+/** Seconds a step-up WebAuthn challenge stays usable, in seconds. */
+export const STEP_UP_CHALLENGE_TTL_SECONDS = 300;
 
 interface StepUpRecord {
   user_id: string;
   action_hash: string;
   expires_at: number;
 }
-
-const store = new Map<string, StepUpRecord>();
 
 /**
  * C4: Step-up re-authentication for sensitive actions. A fresh passkey
@@ -48,10 +81,10 @@ export class StepUpService {
       userVerification: 'required',
       allowCredentials: creds.map((c) => ({
         id: c.credential_id,
-        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransportFuture[],
+        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransport[],
       })),
     });
-    await this.setChallenge(`webauthn_stepup:${userId}`, options.challenge, 300);
+    await this.setChallenge(`webauthn_stepup:${userId}`, options.challenge, STEP_UP_CHALLENGE_TTL_SECONDS);
     return options;
   }
 
@@ -75,10 +108,39 @@ export class StepUpService {
     }
   }
 
-  issue(userId: string, action: string): string {
+  /**
+   * F-B2: step-up TOKEN records live in the same shared Redis store as the
+   * WebAuthn challenges above. They previously sat in a process-local Map, so a
+   * token issued by one backend instance was unverifiable on any other (and was
+   * lost on restart) — behind more than one instance, step-up broke at random.
+   * Protected so tests can substitute an in-memory store, like the challenge seam.
+   */
+  protected async setTokenRecord(hash: string, rec: StepUpRecord): Promise<void> {
+    const client = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6379');
+    try {
+      await client.set(`stepup:token:${hash}`, JSON.stringify(rec), 'EX', STEP_UP_TTL, 'NX');
+    } finally {
+      await client.disconnect();
+    }
+  }
+
+  protected async takeTokenRecord(hash: string): Promise<StepUpRecord | null> {
+    const client = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6379');
+    try {
+      // GETDEL: read + burn in one atomic step — the token stays single-use even
+      // when two instances race to verify it.
+      const raw = await (client as any).getdel(`stepup:token:${hash}`);
+      return raw ? (JSON.parse(raw) as StepUpRecord) : null;
+    } finally {
+      await client.disconnect();
+    }
+  }
+
+  async issue(userId: string, action: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const hash = createHash('sha256').update(token).digest('hex');
-    store.set(hash, {
+    // A store error propagates: never hand out a token that cannot be verified.
+    await this.setTokenRecord(hash, {
       user_id: userId,
       action_hash: createHash('sha256').update(action).digest('hex'),
       expires_at: Date.now() + STEP_UP_TTL * 1000,
@@ -112,9 +174,9 @@ export class StepUpService {
         requireUserVerification: true,
         credential: {
           id: cred.credential_id,
-          publicKey: new Uint8Array(cred.public_key),
+          publicKey: storedPublicKeyBytes(cred.public_key),
           counter: cred.counter || 0,
-          transports: (cred.transports || []) as AuthenticatorTransportFuture[],
+          transports: (cred.transports || []) as AuthenticatorTransport[],
         },
       });
     } catch (e: any) {
@@ -130,15 +192,30 @@ export class StepUpService {
     return this.issue(userId, action);
   }
 
-  verify(userId: string, action: string, token: string): boolean {
+  async verify(userId: string, action: string, token: string): Promise<boolean> {
+    return this.verifyAny(userId, [action], token);
+  }
+
+  /**
+   * Verify against any of `actions` with ONE take: the token is burned on
+   * the attempt whichever candidate matches (trying candidates through
+   * repeated verify() calls would burn it on the first miss).
+   */
+  async verifyAny(userId: string, actions: string[], token: string): Promise<boolean> {
     const hash = createHash('sha256').update(token).digest('hex');
-    const rec = store.get(hash);
+    let rec: StepUpRecord | null;
+    try {
+      rec = await this.takeTokenRecord(hash); // single-use: taken (burned) on every attempt
+    } catch {
+      return false; // fail closed: an unreachable store verifies nothing
+    }
     if (!rec) return false;
-    store.delete(hash); // single-use
     if (rec.expires_at < Date.now()) return false;
     if (rec.user_id !== userId) return false;
-    const actionHash = createHash('sha256').update(action).digest('hex');
-    return timingSafeEqual(Buffer.from(rec.action_hash), Buffer.from(actionHash));
+    return actions.some((action) => {
+      const actionHash = createHash('sha256').update(action).digest('hex');
+      return timingSafeEqual(Buffer.from(rec.action_hash), Buffer.from(actionHash));
+    });
   }
 }
 
@@ -157,17 +234,24 @@ export class StepUpGuard implements CanActivate {
     const user = req.user;
     if (!user) throw new ForbiddenException('authentication_required');
 
-    // Step-up is a SECOND authentication. When the account has no passkey
-    // registered there is no second factor to re-present, so the base
-    // authentication is already the strongest available — requiring a step-up
-    // the user cannot perform would lock them out of every sensitive action.
+    // Step-up is a SECOND authentication and it fails CLOSED: an account with
+    // no enrolled passkey cannot satisfy a @StepUp() route at all. Waiving the
+    // check for non-enrolled accounts (the previous behaviour) left every
+    // sensitive action protected by the base session alone for exactly the
+    // accounts that never enrolled. Enrolment itself stays reachable — the
+    // PasskeyController enroll endpoints are not @StepUp()-gated (SEC-1 gates
+    // them conditionally instead: step-up once a credential exists, the
+    // bootstrap login proof for the first one) — so a non-enrolled account
+    // enrols first, then re-presents the factor here.
+    // A failed lookup also denies (catch -> null): a security guard must not
+    // fail open on a database error.
     const hasFactor = await this.passkeyModel.findOne({ user_id: user.id || user.sub }).lean().catch(() => null);
-    if (!hasFactor) return true;
+    if (!hasFactor) throw new ForbiddenException('step_up_enrolment_required');
 
     const token = req.headers['x-step-up-token'];
     if (!token) throw new ForbiddenException('step_up_required');
-    const action = `${req.method}:${req.path}`;
-    if (!this.stepUp.verify(user.id || user.sub, action, String(token))) {
+    const candidates = stepUpActionCandidates(req.method, req.path, req.body);
+    if (!(await this.stepUp.verifyAny(user.id || user.sub, candidates, String(token)))) {
       throw new ForbiddenException('step_up_invalid');
     }
     return true;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
-vi.mock("@/lib/api/upstream", () => ({ patientApiUrl: (path: string) => `https://api.test${path}` }));
+vi.mock("@/lib/api/patient-api-url", () => ({ patientApiUrl: (path: string) => `https://api.test${path}` }));
 
 import { getPublicLabServices } from "./labs-server";
 

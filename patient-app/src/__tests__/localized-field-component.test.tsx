@@ -11,7 +11,7 @@ import en from '../i18n/locales/en.json';
 import ur from '../i18n/locales/ur.json';
 import hi from '../i18n/locales/hi.json';
 import bn from '../i18n/locales/bn.json';
-import tl from '../i18n/locales/tl.json';
+import tl from '../i18n/locales/fil.json';
 
 let mockLang = 'ar';
 jest.mock('react-native-localize', () => ({ getLocales: () => [], findBestLanguageTag: () => undefined }));

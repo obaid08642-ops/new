@@ -15,6 +15,9 @@ import { CatalogPublicationService } from '../events/catalog-publication.service
 import { escapeRegex } from '../../common/slug.util';
 import { ScfhsLicenseService } from './services/scfhs-license.service';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 
 /**
  * Fields a provider may edit on their own profile (and, via the
@@ -48,7 +51,7 @@ const PUBLIC_PROVIDER_HIDDEN = [
   'license_documents', 'documents', 'kyc', 'kyc_documents', 'signature_url', 'signer_name', 'signer_role',
   'tax_number', 'commission_rate', 'commission_cash_pct', 'commission_insurance_pct', 'approved_by', 'rejected_reason',
   'provenance', 'registration_steps', 'onboarding_step', 'user_id', 'account_id', 'email', 'password', 'password_hash',
-  'pharmacy_roster', 'vehicle_plates', 'tech_officer_scfhs',
+  'pharmacy_roster', 'vehicle_plates', 'tech_officer_scfhs', 'market_id', 'operator_id',
 ] as const;
 
 @Injectable()
@@ -175,11 +178,21 @@ export class ProvidersService {
     return this.providerModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(500).lean();
   }
   private publicDiscoveryFilter() {
-    return {
+    const filter: Record<string, any> = {
       status: ProviderStatus.ACTIVE,
       public_eligibility: true,
       medical_review_status: 'approved',
     };
+    // Market scope for every public provider read (list/map/detail all build
+    // on this filter): `provider_profiles` is a market-stamped collection
+    // (market-backfill.ts), so a request resolved to one market must never
+    // discover another market's provider. A non-launch market matches its
+    // stamp exactly (unstamped is never Egypt's); launch SA keeps unstamped
+    // legacy rows so correct-market providers are never hidden. No request
+    // context (jobs/internal) keeps today's global read. Admin reads
+    // (listAll/listPending/getById/myProfile) do not use this filter.
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
   }
 
   async listPublic(
@@ -253,12 +266,16 @@ export class ProvidersService {
     let out = rows.map((r: any) => {
       const o = r.toObject ? r.toObject() : r;
       const loc = o.location || {};
+      // A6/B13: insurance is display only; the block (with its disclaimer)
+      // travels with the flat list, as on care/entity-graph/AI-feed reads.
+      const insuranceDisplay = insuranceDisplayOf(o);
       const item: any = {
         id: o.id || o.user_id, type: o.type, name_ar: o.name_ar, name_en: o.name_en,
         city: o.city, district: o.district, rating: o.rating ?? null,
         // #766: one shape for the map: the rating count and the insurers the profile lists ride with the rating.
         rating_count: Number.isFinite(Number(o.rating_count)) ? Number(o.rating_count) : 0,
-        accepted_insurance: Array.isArray(o.accepted_insurance) ? o.accepted_insurance.filter((x: unknown) => typeof x === 'string') : [],
+        accepted_insurance: insuranceDisplay.accepted_insurance,
+        insurance_display: insuranceDisplay,
         lat: loc.lat, lng: loc.lng,
         distance_km: (lat != null && lng != null && isFinite(lat) && isFinite(lng))
           ? Math.round(hav(lat, lng, loc.lat, loc.lng) * 10) / 10 : null,
@@ -305,6 +322,15 @@ export class ProvidersService {
     if (type === 'nurse') { delete p.address; delete p.lat; delete p.lng; delete p.geo; delete p.location; }
     p.scfhs_license_no = p.scfhs_license_number || null;
     p.verified = p.medical_review_status === 'approved' && p.license_verified === true;
+    // A6/B13: insurance is display only. The public list/detail carried the
+    // bare accepted_insurance ids (and the raw class contracts, inactive
+    // ones included) with no disclaimer block; now the block travels with
+    // the data, the flat list is the block's own (deduped, active contracts
+    // included, inactive never show), and the raw contracts stay internal.
+    const insuranceDisplay = insuranceDisplayOf(p);
+    p.insurance_display = insuranceDisplay;
+    p.accepted_insurance = insuranceDisplay.accepted_insurance;
+    delete p.insurance_class_contracts;
     return p;
   }
   async myProfile(actor: any) {
@@ -357,7 +383,7 @@ export class ProvidersService {
     for (const type of Object.keys(sets)) {
       for (let i = 0; i < sets[type].length; i++) {
         const [name_ar, name_en] = sets[type][i];
-        const exists = await this.providerModel.findOne({ name_ar, type });
+        const exists = await this.providerModel.findOne({ name_ar, type: type as never });
         if (exists) { skipped.push({ type, name_ar }); continue; }
         const doc = await this.providerModel.create({
           user_id: `system-seed-${type}-${i}`,
@@ -386,6 +412,9 @@ export class ProvidersService {
         inserted.push({ id: doc.id, type, name_ar });
       }
     }
+    // S4-6: the endpoint previously discarded both lists and answered `undefined`;
+    // the caller must be able to see what was fabricated and what was skipped.
+    return { inserted, skipped };
   }
 
   async updateProviderConfig(providerId: string, payload: any) {

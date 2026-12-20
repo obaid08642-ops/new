@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (types !== null && !(types.split(",").length > 0 && types.split(",").every((t) => TYPES.includes(t)))) return NextResponse.json({ message: "invalid_types" }, { status: 400 });
   const scope = `${section ? `&section=${section}` : ""}${types ? `&types=${encodeURIComponent(types)}` : ""}`;
   const upstream = await callPatientApi(`/search/suggest?q=${encodeURIComponent(q)}&locale=${locale}${scope}`, { signal: request.signal });
-  const response = await forwardApiResponse(upstream);
+  const response = await forwardApiResponse(upstream, { boundErrors: true, fallback: "suggest_failed" });
   // Only a shared answer may be cached at the edge: the API says `public` for an anonymous request (this route sends none),
   // and only for a 200. Every other answer keeps forwardApiResponse's `no-store`. The cache key is the query string (q, locale).
   const cacheControl = upstream.headers.get("cache-control");

@@ -104,9 +104,9 @@ export default function LogsPage() {
           </div>
           {invalidRange ? <p role="alert" className="mt-3 text-sm text-rose-700">{t.invalid_range}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
-            <button disabled={invalidRange} className="rounded bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{t.apply}</button>
-            <button type="button" onClick={reset} className="rounded border px-4 py-2 text-sm font-bold">{t.reset}</button>
-            <button type="button" onClick={exportCsv} disabled={!data?.data.length} className="rounded border px-4 py-2 text-sm font-bold disabled:opacity-50">{t.export_csv}</button>
+            <button disabled={invalidRange} className="nabd-btn-primary px-4 py-2 text-sm font-bold disabled:opacity-50">{t.apply}</button>
+            <button type="button" onClick={reset} className="nabd-btn-secondary px-4 py-2 text-sm font-bold">{t.reset}</button>
+            <button type="button" onClick={exportCsv} disabled={!data?.data.length} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">{t.export_csv}</button>
           </div>
         </form>
 
@@ -137,13 +137,13 @@ export default function LogsPage() {
               { key: 'status', header: t.col_status, label: t.col_status, render: (r) => r.status ?? '—' },
               { key: 'duration', header: t.col_duration, label: t.col_duration, render: (r) => r.duration_ms ?? '—' },
               { key: 'request', header: t.col_request, label: t.col_request, className: `max-w-[10rem] truncate ${mono}`, render: (r) => r.request_id || '—' },
-              { key: 'actions', header: '', label: '', actions: true, render: (r) => <button onClick={(e) => { e.stopPropagation(); setSelected(r); setRequest(null); }} className="rounded border px-2 py-1 text-xs">{t.open_details}</button> },
+              { key: 'actions', header: '', label: '', actions: true, render: (r) => <button onClick={(e) => { e.stopPropagation(); setSelected(r); setRequest(null); }} className="nabd-btn-secondary px-2 py-1 text-xs">{t.open_details}</button> },
             ]}
           />
           {data && data.pages > 1 ? (
             <nav className="flex items-center justify-between gap-2" aria-label={fmt(t.page_of, { page: data.page, pages: data.pages })}>
-              <button disabled={loading || page <= 1} onClick={() => go({ filters: view.filters, page: page - 1 })} className="rounded border px-3 py-1.5 text-sm font-bold disabled:opacity-50">{t.prev}</button>
-              <button disabled={loading || page >= data.pages} onClick={() => go({ filters: view.filters, page: page + 1 })} className="rounded border px-3 py-1.5 text-sm font-bold disabled:opacity-50">{t.next}</button>
+              <button disabled={loading || page <= 1} onClick={() => go({ filters: view.filters, page: page - 1 })} className="nabd-btn-secondary px-3 py-1.5 text-sm font-bold disabled:opacity-50">{t.prev}</button>
+              <button disabled={loading || page >= data.pages} onClick={() => go({ filters: view.filters, page: page + 1 })} className="nabd-btn-secondary px-3 py-1.5 text-sm font-bold disabled:opacity-50">{t.next}</button>
             </nav>
           ) : null}
           {data ? (
@@ -158,7 +158,7 @@ export default function LogsPage() {
           <aside aria-label={t.details_title} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold">{t.details_title}</h2>
-              <button onClick={() => { setSelected(null); setRequest(null); }} className="rounded border px-3 py-1 text-sm">{t.close}</button>
+              <button onClick={() => { setSelected(null); setRequest(null); }} className="nabd-btn-secondary px-3 py-1 text-sm">{t.close}</button>
             </div>
             <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-2" dir="ltr">
               {([['ts', selected.ts], ['level', selected.level], ['service', selected.service], ['module', selected.module], ['event', selected.event], ['request_id', selected.request_id], ['user_id', selected.user_id], ['route', selected.route], ['status', selected.status], ['duration_ms', selected.duration_ms]] as const).map(([k, v]) => (
@@ -166,7 +166,7 @@ export default function LogsPage() {
               ))}
             </dl>
             {selected.details ? <pre dir="ltr" className={`${mono} max-h-72 overflow-auto rounded bg-slate-50 p-3 text-start`}>{JSON.stringify(selected.details, null, 2)}</pre> : <p className="text-sm text-slate-500">{t.details_none}</p>}
-            {selected.request_id ? <button disabled={requestLoading} onClick={() => void openRequest(selected)} className="rounded bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{t.request_lines}</button> : null}
+            {selected.request_id ? <button disabled={requestLoading} onClick={() => void openRequest(selected)} className="nabd-btn-primary px-4 py-2 text-sm font-bold disabled:opacity-50">{t.request_lines}</button> : null}
             {requestLoading ? <p className="text-sm text-slate-500">{t.loading}</p> : null}
             {request ? (
               <div className="space-y-2">

@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { FILL_ICON_PATHS, FILL_ICON_VIEWBOX, type FillIconName } from '../../../../packages/ui/icons/fill';
 import { Badge, SERVICE_ICONS } from '../../../../packages/ui-native/src';
 import { useCart } from '../../context/CartContext';
+import { useModules } from '../../context/ModulesContext';
 import { HEADER_BADGE_ANCHOR, HEADER_ICON, HeaderRound } from '../nav/HeaderRound';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { showLocalizedAlert } from '../LocalizedAlert';
@@ -112,6 +113,10 @@ export function CartButton({ testID }: { testID?: string }) {
 /** The favourites button next to the cart in every header that carries it: opens GET /users/me/wishlist's screen. */
 export function WishlistButton({ testID }: { testID?: string }) {
   const { k } = useScreenUi();
+  const { isHidden } = useModules();
+  // the wishlist is a pharmacy screen: with the pharmacy module switched off the heart is not drawn on the
+  // home/consultations/diagnostics/search headers that carry it (the tap would land on the route gate)
+  if (isHidden('/pharmacy/wishlist')) return null;
   return <GlyphRound name="heart" label={k('pharmacy.favorites')} onPress={() => router.push('/pharmacy/wishlist' as Href)} testID={testID ?? 'wishlist-button'} />;
 }
 

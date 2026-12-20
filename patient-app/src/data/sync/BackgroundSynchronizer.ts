@@ -22,10 +22,10 @@ export class BackgroundSynchronizer {
   async registerBackgroundFetch(): Promise<void> {
     // Background fetch requires a development/production build — not available in Expo Go
     if (Constants.appOwnership === 'expo') {
-      console.log('[BackgroundSynchronizer] Skipping background fetch registration in Expo Go');
+      if (__DEV__) console.log('[BackgroundSynchronizer] Skipping background fetch registration in Expo Go');
       return;
     }
-    console.log('[BackgroundSynchronizer] Registering OS background fetch task');
+    if (__DEV__) console.log('[BackgroundSynchronizer] Registering OS background fetch task');
     
     // Register the background fetch task
     try {
@@ -34,7 +34,7 @@ export class BackgroundSynchronizer {
         stopOnTerminate: false, // android only
         startOnBoot: true, // android only
       });
-      console.log('[BackgroundSynchronizer] Background fetch registered successfully');
+      if (__DEV__) console.log('[BackgroundSynchronizer] Background fetch registered successfully');
     } catch (err) {
       console.error('[BackgroundSynchronizer] Failed to register background fetch', err);
     }
@@ -44,7 +44,7 @@ export class BackgroundSynchronizer {
    * Called by the OS background task handler when the app wakes up.
    */
   async executeBackgroundSync(): Promise<void> {
-    console.log('[BackgroundSynchronizer] Waking up for Background Sync');
+    if (__DEV__) console.log('[BackgroundSynchronizer] Waking up for Background Sync');
     await this.syncManager.triggerSync();
   }
 }

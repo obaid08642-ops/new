@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { adminFetch, apiErrorMessage } from '@/lib/admin-client';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Phone-first "today" screen: the same live numbers the command centre draws, in one column of big tiles, with the
@@ -32,7 +33,7 @@ const TILES: Array<{ key: keyof Tiles; label: string; href?: string }> = [
   { key: 'nursing_active', label: 'تمريض نشط', href: '/admin/orders?kind=nursing' },
   { key: 'tickets_open', label: 'تذاكر دعم مفتوحة', href: '/admin/support-tickets' },
   { key: 'payments_24h', label: 'مدفوعات آخر 24 ساعة', href: '/admin/finance-suite' },
-  { key: 'revenue_24h_sar', label: 'إيراد آخر 24 ساعة (ر.س)', href: '/admin/finance-suite' },
+  { key: 'revenue_24h_sar', label: `إيراد آخر 24 ساعة (${marketCurrencyLabel()})`, href: '/admin/finance-suite' },
 ];
 
 const num = (n: number | null | undefined) => (typeof n === 'number' ? n.toLocaleString('ar-SA-u-ca-gregory') : '—');
@@ -82,7 +83,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <Head><title>اليوم | نبض</title></Head>
+      <Head><title>اليوم | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-5 p-4 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -90,8 +91,8 @@ export default function TodayPage() {
             <p className="mt-1 text-xs text-slate-500">آخر تحديث: {snapshot?.ts ? new Date(snapshot.ts).toLocaleString('ar-SA-u-ca-gregory') : '—'} · يتجدد كل دقيقة</p>
           </div>
           <div className="flex gap-2">
-            <Link href="/admin/approvals" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold">بانتظار موافقتي</Link>
-            <button onClick={load} disabled={loading} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
+            <Link href="/admin/approvals" className="nabd-btn-secondary px-4 py-2 text-sm font-bold">بانتظار موافقتي</Link>
+            <button onClick={load} disabled={loading} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">تحديث</button>
           </div>
         </header>
 
@@ -101,7 +102,7 @@ export default function TodayPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="today-urgent" className="text-lg font-bold">تنبيهات عاجلة</h2>
             {/* issue 1235: the same findings are stored and e-mailed by rule while this screen is closed. */}
-            <Link href="/admin/alerts" className="inline-flex min-h-11 items-center rounded border px-3 text-xs font-bold text-teal-700">صندوق التنبيهات والقواعد</Link>
+            <Link href="/admin/alerts" className="nabd-btn-outline inline-flex min-h-11 items-center px-3 text-xs font-bold">صندوق التنبيهات والقواعد</Link>
           </div>
           {urgent.length ? (
             <ul className="mt-3 space-y-2">
@@ -153,7 +154,7 @@ export default function TodayPage() {
                 <div key={`${s.kind}:${s.id}`} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
                   <span className="min-w-0 truncate">{s.kind} · {String(s.id).slice(0, 8)} · {s.state}</span>
                   {s.kind && s.id
-                    ? <Link href={`/admin/orders/${encodeURIComponent(s.kind)}/${encodeURIComponent(s.id)}`} className="inline-flex min-h-11 shrink-0 items-center rounded border px-3 text-xs font-bold text-teal-700">فتح</Link>
+                    ? <Link href={`/admin/orders/${encodeURIComponent(s.kind)}/${encodeURIComponent(s.id)}`} className="nabd-btn-outline inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-bold">فتح</Link>
                     : null}
                 </div>
               ))}
@@ -163,8 +164,8 @@ export default function TodayPage() {
               <h3 className="mb-2 flex items-center justify-between text-sm font-black"><span>مدفوعات فاشلة ({num(alerts?.failed_count ?? 0)})</span><Link href="/admin/orders?problem=failed_payment" className="text-xs font-bold text-teal-700">عرض الكل</Link></h3>
               {failed.slice(0, 20).map((f, index) => (
                 <div key={f.id ?? index} className="flex items-center justify-between gap-3 border-b py-2 text-sm">
-                  <span className="min-w-0 truncate">{f.booking_kind} · {Number(f.amount || 0)} ر.س · {f.status}</span>
-                  <Link href="/admin/finance-suite" className="inline-flex min-h-11 shrink-0 items-center rounded border px-3 text-xs font-bold text-teal-700">فتح</Link>
+                  <span className="min-w-0 truncate">{f.booking_kind} · {Number(f.amount || 0)} {marketCurrencyLabel()} · {f.status}</span>
+                  <Link href="/admin/finance-suite" className="nabd-btn-outline inline-flex min-h-11 shrink-0 items-center px-3 text-xs font-bold">فتح</Link>
                 </div>
               ))}
               {failed.length === 0 ? <p className="text-sm text-slate-400">لا مدفوعات فاشلة.</p> : null}

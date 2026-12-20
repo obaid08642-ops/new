@@ -176,41 +176,18 @@ export class UpdateNotificationSettingsDto {
 }
 
 export class UpdatePrivacySettingsDto {
-  @IsOptional()
-  @IsBoolean()
-  location?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  analytics?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  shareData?: boolean;
-
+  // Owner decision 2026-12-11: marketing consent is the only privacy switch with a
+  // real enforcement consumer (PROMO delivery). The former location / analytics /
+  // shareData / thirdParty switches enforced nothing and were removed with their UI.
   @IsOptional()
   @IsBoolean()
   marketing?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  thirdParty?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  profile_visible?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  share_data?: boolean;
 }
 
 export class UpdateSecuritySettingsDto {
+  // Owner decision 2026-12-11: no patient two-factor switch (it was persisted but
+  // read by no auth path); biometric sign-in is the only security setting.
   @IsOptional()
   @IsBoolean()
   biometric?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  two_factor?: boolean;
 }

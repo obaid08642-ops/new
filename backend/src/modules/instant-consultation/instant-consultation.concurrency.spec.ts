@@ -16,7 +16,7 @@ describe('instant consultation: one open request per patient under concurrency',
   beforeAll(async () => {
     server = await MongoMemoryServer.create();
     conn = await mongoose.createConnection(server.getUri(), { dbName: 'instant_conc' }).asPromise();
-    await conn.collection('provider_profiles').insertOne({ id: DOCTOR, specialty: 'cardiology', status: 'active', price_video: 150 });
+    await conn.collection('provider_profiles').insertOne({ id: DOCTOR, type: 'doctor', specialty: 'cardiology', status: 'active', public_eligibility: true, medical_review_status: 'approved', license_verified: true, price_video: 150 });
     await conn.collection('doctor_instant_availability').insertOne({ doctor_id: DOCTOR, online: true });
     svc = new InstantConsultationService(conn);
     await svc.onModuleInit();

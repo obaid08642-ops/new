@@ -1,11 +1,11 @@
-import { startOnboardingAccount, apiMessage, useStepSaver } from '../registration/kit';
-import type { StepProps } from '../registration/kit';
-import { DocBtn, LicenseExpiryField, NoticeSection, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
+import { startOnboardingAccount, apiMessage, useStepSaver, vatDeclarationError, vatStep2Fields } from '../registration/kit';
+import type { StepProps, VatStatusChoice } from '../registration/kit';
+import { DocBtn, LicenseExpiryField, NoticeSection, VatDeclarationField, licenseExpiryError, useDocumentPicker } from '../registration/WizardParts';
 import type { NoticeText } from '../registration/WizardParts';
 import { RegistrationWizard } from '../registration/RegistrationWizard';
 import type { RegistrationProps, WizardConfig } from '../registration/RegistrationWizard';
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Switch, Dimensions, Image, Modal, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Switch, Image, Modal, TextInput } from 'react-native';
 import { useTheme, useLang, useToast } from '../../context';
 import { NBtn, NInput, NPhoneInput, NPassStrength, NCheckbox, NCard, NDropdown } from '../../components/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,6 @@ import { tokens, withAlpha } from '../../theme/tokens';
 import { useUploadsEnabled } from '../../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from '../../components/UploadsUnavailable';
 
-const { width: W } = Dimensions.get('window');
 
 const WORK_DAYS = [
   { k: 'SUN', ar: 'الأحد', en: 'Sun' },
@@ -49,6 +48,11 @@ interface FacilityRegData {
   managerName: string; managerPhone: string; managerEmail: string; password: string; confirmPass: string;
   languages: string[];
   crNumber: string; mohLicense: string; licenseExpiry: string; crDocUri: string; mohDocUri: string; facilityLogoUri: string; facilityImagesUris: string[];
+  // F-1: bank account — every other provider type declares these and collects
+  // them in a dedicated step; the facility wizard never did, so finishApplication
+  // sent iban: undefined and no bank row was created at submit (payouts blocked).
+  iban: string; accountHolderName: string;
+  /** C5 Saudi VAT declaration; approval is blocked until it is made. */ vatStatus: VatStatusChoice; vatNumber: string;
   region: string; city: string; district: string; fullAddress: string;
   location: {lat: number; lng: number};
   // Sub-accounts
@@ -64,7 +68,7 @@ const INIT: FacilityRegData = {
   
   facilityNameAr: '', facilityNameEn: '', facilityType: '',
   managerName: '', managerPhone: '', managerEmail: '', password: '', confirmPass: '',
-  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [],
+  languages: [], crNumber: '', mohLicense: '', licenseExpiry: '', crDocUri: '', mohDocUri: '', facilityLogoUri: '', facilityImagesUris: [], iban: '', accountHolderName: '', vatStatus: '', vatNumber: '',
   region: '', city: '', district: '', fullAddress: '', location: {lat: 0, lng: 0}, subProviders: [], cashOnly: false, acceptedInsurance: [], hasInsuranceCoordinator: false, signatureData: '', signerName: '', signerRole: '', termsAgreed: false, loading: false
 };
 
@@ -79,11 +83,12 @@ const FacilityNotice = (p: StepProps<FacilityRegData>) => <NoticeSection<Facilit
 
 function ProcessingOverlay({ visible }: { visible: boolean }) {
   const { theme } = useTheme();
+  const { t: tt } = useLang();
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={{ flex: 1, backgroundColor: withAlpha(theme.text, 0.5), justifyContent: 'center', alignItems: 'center' }}>
         <View style={{ padding: 20, backgroundColor: theme.surface, borderRadius: 12, alignItems: 'center' }}>
-          <Text style={{ marginTop: 10, fontSize: 16, color: theme.text }}>جاري معالجة البيانات...</Text>
+          <Text style={{ marginTop: 10, fontSize: 16, color: theme.text }}>{tt('facilityRegistration.processingData')}</Text>
         </View>
       </View>
     </Modal>
@@ -146,7 +151,7 @@ export function FacilityRegistration(props: RegistrationProps<FacilityRegData>) 
 
 function Step1Basic({ data, update, submitRef }: StepProps<FacilityRegData>) {
   const { show } = useToast();
-  const { theme } = useTheme(); const { lang } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const [errs, setErrs] = useState<Record<string, string>>({});
 
   const nameArRef = useRef<any>(null);
@@ -159,16 +164,16 @@ function Step1Basic({ data, update, submitRef }: StepProps<FacilityRegData>) {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!data.facilityType) e.type = AR ? 'اختر نوع المنشأة' : 'Choose facility type';
-    if (!data.facilityNameAr.trim()) e.nameAr = AR ? 'مطلوب' : 'Required';
-    if (!data.facilityNameEn.trim()) e.nameEn = AR ? 'مطلوب' : 'Required';
-    if (!data.managerName.trim()) e.mgr = AR ? 'مطلوب' : 'Required';
-    if (!Validate.phone(data.managerPhone)) e.phone = AR ? 'جوال غير صحيح' : 'Invalid phone';
-    if (!Validate.email(data.managerEmail)) e.email = AR ? 'بريد غير صحيح' : 'Invalid email';
-    if (data.facilityType !== 'hospital' && data.facilityType !== 'clinic') e.type = AR ? 'نوع غير مدعوم' : 'Unsupported type';
+    if (!data.facilityType) e.type = tt('facreg.5b9c24bc');
+    if (!data.facilityNameAr.trim()) e.nameAr = tt('facreg.b4bde92d');
+    if (!data.facilityNameEn.trim()) e.nameEn = tt('facreg.b4bde92d');
+    if (!data.managerName.trim()) e.mgr = tt('facreg.b4bde92d');
+    if (!Validate.phone(data.managerPhone)) e.phone = tt('facreg.10222dfa');
+    if (!Validate.email(data.managerEmail)) e.email = tt('facreg.dcfb041e');
+    if (data.facilityType !== 'hospital' && data.facilityType !== 'clinic') e.type = tt('facreg.4e4e4c4d');
     const ps = Validate.password(data.password);
     if (!ps.valid) e.pass = AR ? ps.msgAr : ps.msgEn;
-    if (data.password !== data.confirmPass) e.conf = AR ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match';
+    if (data.password !== data.confirmPass) e.conf = tt('facreg.passwordsMismatch');
     setErrs(e); return Object.keys(e).length === 0;
   };
 
@@ -198,30 +203,30 @@ function Step1Basic({ data, update, submitRef }: StepProps<FacilityRegData>) {
       
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginBottom: SP.lg }}>
         {FACILITY_TYPES.map(t => (
-          <TouchableOpacity key={t.id} onPress={() => update({ facilityType: t.id })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.facilityType === t.id ? theme.primary : theme.border, backgroundColor: data.facilityType === t.id ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
+          <TouchableOpacity testID={`reg-facility-type-${t.id}`} key={t.id} onPress={() => update({ facilityType: t.id })} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: data.facilityType === t.id ? theme.primary : theme.border, backgroundColor: data.facilityType === t.id ? theme.primaryLight : theme.bg, borderRadius: R.md, alignItems: 'center' }}>
             <Text style={{ color: data.facilityType === t.id ? theme.primary : theme.text }}>{AR ? t.ar : t.en}</Text>
           </TouchableOpacity>
         ))}
       </View>
       {errs.type && <Text style={{ fontSize: FS.xs, color: theme.danger, marginBottom: SP.md }}>{errs.type}</Text>}
 
-      <NInput innerRef={nameArRef} label={AR ? 'اسم المنشأة (بالعربية)' : 'Facility Name (AR)'} value={data.facilityNameAr} onChange={v => update({ facilityNameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
-      <NInput innerRef={nameEnRef} label={AR ? 'اسم المنشأة (بالإنجليزية)' : 'Facility Name (EN)'} value={data.facilityNameEn} onChange={v => update({ facilityNameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
+      <NInput testID="reg-field-facility-name-ar" innerRef={nameArRef} label={tt('facreg.ce1851d8')} value={data.facilityNameAr} onChange={v => update({ facilityNameAr: v })} required error={errs.nameAr} returnKey="next" onSubmit={() => nameEnRef.current?.focus()} />
+      <NInput testID="reg-field-facility-name-en" innerRef={nameEnRef} label={tt('facreg.7733a526')} value={data.facilityNameEn} onChange={v => update({ facilityNameEn: v })} required error={errs.nameEn} returnKey="next" onSubmit={() => mgrNameRef.current?.focus()} />
       
-      <NInput innerRef={mgrNameRef} label={AR ? 'اسم مدير المنشأة' : 'Manager Name'} value={data.managerName} onChange={v => update({ managerName: v })} required error={errs.mgr} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
-      <NPhoneInput innerRef={phoneRef} label={AR ? 'رقم جوال المدير' : 'Manager Phone'} value={data.managerPhone} onChange={v => update({ managerPhone: v })} required error={errs.phone} />
-      <NInput innerRef={emailRef} label={AR ? 'البريد الإلكتروني للمدير' : 'Manager Email'} value={data.managerEmail} onChange={v => update({ managerEmail: v })} kbType="email-address" caps="none" required error={errs.email} returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
+      <NInput testID="reg-field-manager-name" innerRef={mgrNameRef} label={tt('facreg.601810d6')} value={data.managerName} onChange={v => update({ managerName: v })} required error={errs.mgr} returnKey="next" onSubmit={() => phoneRef.current?.focus()} />
+      <NPhoneInput testID="reg-field-manager-phone" innerRef={phoneRef} label={tt('facreg.52d66dfa')} value={data.managerPhone} onChange={v => update({ managerPhone: v })} required error={errs.phone} />
+      <NInput testID="reg-field-manager-email" innerRef={emailRef} label={tt('facreg.6a0806b6')} value={data.managerEmail} onChange={v => update({ managerEmail: v })} kbType="email-address" caps="none" required error={errs.email} returnKey="next" onSubmit={() => passwordRef.current?.focus()} />
       
-      <NInput innerRef={passwordRef} label={AR ? 'كلمة المرور' : 'Password'} value={data.password} onChange={v => update({ password: v })} secure required error={errs.pass} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
+      <NInput testID="reg-field-password" innerRef={passwordRef} label={tt('facreg.password')} value={data.password} onChange={v => update({ password: v })} secure required error={errs.pass} returnKey="next" onSubmit={() => confirmPassRef.current?.focus()} />
       <NPassStrength password={data.password} />
-      <NInput innerRef={confirmPassRef} label={AR ? 'تأكيد كلمة المرور' : 'Confirm Password'} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
+      <NInput testID="reg-field-confirm-pass" innerRef={confirmPassRef} label={tt('facreg.confirmPassword')} value={data.confirmPass} onChange={v => update({ confirmPass: v })} secure required error={errs.conf} returnKey="done" onSubmit={handleNext} />
       
-      <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginTop: 12, marginBottom: 6, textAlign: AR ? 'right' : 'left' }}>{AR ? 'لغات التعامل' : 'Spoken languages'}</Text>
+      <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginTop: 12, marginBottom: 6, textAlign: AR ? 'right' : 'left' }}>{tt('facreg.93dfda41')}</Text>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         {LANGS.map(l => {
           const on = (data.languages || []).includes(l.id);
           return (
-            <TouchableOpacity key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
+            <TouchableOpacity testID={`reg-language-${l.id}`} key={l.id} onPress={() => update({ languages: on ? data.languages.filter((x: string) => x !== l.id) : [...(data.languages || []), l.id] })}
               style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primaryLight : theme.bg }}>
               <Text style={{ fontSize: 13, color: on ? theme.primary : theme.text }}>{AR ? l.ar : l.en}</Text>
             </TouchableOpacity>
@@ -235,36 +240,48 @@ function Step1Basic({ data, update, submitRef }: StepProps<FacilityRegData>) {
 // ══════════════════════════════════════════════════════════════════════════════
 function Step2Legal({ data, update, submitRef }: StepProps<FacilityRegData>) {
   const uploadsOn = useUploadsEnabled();
-  const { theme } = useTheme(); const { lang } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
   
   const pick = useDocumentPicker<FacilityRegData>(update);
   const [errs, setErrs] = useState<Record<string, string>>({});
 
   const handleNext = () => {
-    const expiryErr = licenseExpiryError(data.licenseExpiry, AR);
-    setErrs(expiryErr ? { expiry: expiryErr } : {});
-    return !expiryErr;
+    const expiryErr = licenseExpiryError(data.licenseExpiry, AR, tt);
+    const e: Record<string, string> = {};
+    if (expiryErr) e.expiry = expiryErr;
+    // F-1: same IBAN gate the other wizards apply in their bank step.
+    if (!Validate.iban(data.iban)) e.iban = tt('common.invalidIban');
+    const vatErr = vatDeclarationError(data.vatStatus, data.vatNumber);
+    if (vatErr === 'status') e.vatStatus = tt('wizard.vatStatusRequired');
+    if (vatErr === 'number') e.vatNumber = tt('wizard.vatNumberInvalid');
+    setErrs(e);
+    return Object.keys(e).length === 0;
   };
   useStepSaver(submitRef, handleNext);
 
 return (
     <View>
-      <NInput label={AR ? 'رقم السجل التجاري' : 'CR Number'} value={data.crNumber} onChange={v=>update({crNumber:v})} kbType="numeric" required />
-      <NInput label={AR ? 'رقم ترخيص وزارة الصحة' : 'MOH License'} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
-      <LicenseExpiryField value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
+      <NInput testID="reg-field-cr-number" label={tt('facreg.7e54a94b')} value={data.crNumber} onChange={v=>update({crNumber:v})} kbType="numeric" required />
+      <NInput testID="reg-field-moh-license" label={tt('facreg.796857a4')} value={data.mohLicense} onChange={v=>update({mohLicense:v})} kbType="numeric" required />
+      <NInput testID="reg-field-iban" label={tt('common.iban')} placeholder={tt('phx.8b707323')} value={data.iban} onChange={v=>update({iban:v.toUpperCase().replace(/\s/g,'')})} required maxLen={24} error={errs.iban} />
+      <NInput testID="reg-field-account-holder-name" label={tt('review.9706b164')} value={data.accountHolderName} onChange={v=>update({accountHolderName:v})} />
+      <VatDeclarationField status={data.vatStatus} number={data.vatNumber}
+        onStatus={v=>update({vatStatus:v})} onNumber={v=>update({vatNumber:v})}
+        statusError={errs.vatStatus} numberError={errs.vatNumber} />
+      <LicenseExpiryField testID="reg-field-license-expiry" value={data.licenseExpiry} onChange={v=>update({licenseExpiry:v})} error={errs.expiry} />
       
-      <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR?'right':'left' }}>{AR ? 'المرفقات' : 'Attachments'}</Text>
-      <DocBtn label={AR ? 'شهادة السجل التجاري' : 'CR Document'} done={!!data.crDocUri} onPress={() => pick('crDocUri')} />
-      <DocBtn label={AR ? 'ترخيص وزارة الصحة' : 'MOH Document'} done={!!data.mohDocUri} onPress={() => pick('mohDocUri')} />
-      <DocBtn label={AR ? 'شعار المستشفى (Logo)' : 'Facility Logo'} done={!!data.facilityLogoUri} onPress={() => pick('facilityLogoUri')} />
+      <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR?'right':'left' }}>{tt('facreg.821ad572')}</Text>
+      <DocBtn testID="reg-doc-cr-doc-uri" label={tt('facreg.e518d1e8')} done={!!data.crDocUri} onPress={() => pick('crDocUri')} />
+      <DocBtn testID="reg-doc-moh-doc-uri" label={tt('facreg.27343b74')} done={!!data.mohDocUri} onPress={() => pick('mohDocUri')} />
+      <DocBtn testID="reg-doc-facility-logo-uri" label={tt('facreg.de61fbe4')} done={!!data.facilityLogoUri} onPress={() => pick('facilityLogoUri')} />
       
       <View style={{ marginTop: SP.md }}>
         <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-          {AR ? 'صور المنشأة (لغاية 5 صور)' : 'Facility Images (up to 5)'}
+          {tt('facreg.b9f82ef6')}
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm, paddingVertical: SP.sm, flexDirection: AR ? 'row-reverse' : 'row' }}>
           {uploadsOn ? (
-<TouchableOpacity onPress={async () => {
+<TouchableOpacity testID="reg-images-add" onPress={async () => {
             let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, aspect: [4, 3], quality: 0.8, allowsMultipleSelection: true, selectionLimit: 5 });
             if (!result.canceled) {
               const uris = result.assets.map(a => a.uri);
@@ -277,7 +294,7 @@ return (
           {(data.facilityImagesUris||[]).map((uri: string, i: number) => (
             <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
               <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-              <TouchableOpacity onPress={() => update({ facilityImagesUris: data.facilityImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+              <TouchableOpacity testID={`reg-image-remove-${i}`} onPress={() => update({ facilityImagesUris: data.facilityImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                 <I name="close" size={16} color={theme.textInv} />
               </TouchableOpacity>
             </View>
@@ -291,17 +308,17 @@ return (
 // ══════════════════════════════════════════════════════════════════════════════
 function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityRegData>) {
   const { show } = useToast();
-  const { theme } = useTheme(); const { lang } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const [showLocModal, setShowLocModal] = useState(false);
   const [errs, setErrs] = useState<Record<string, string>>({});
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!data.region) e.city = AR ? 'اختر المنطقة' : 'Choose region';
-    else if (!data.city) e.city = AR ? 'اختر المدينة' : 'Choose city';
-    else if (!data.district) e.city = AR ? 'اختر الحي' : 'Choose district';
-    if (!data.fullAddress.trim()) e.addr = AR ? 'العنوان مطلوب' : 'Address required';
-    if (!data.location || !data.location.lat) e.loc = AR ? 'تحديد الموقع مطلوب' : 'Location required';
+    if (!data.region) e.city = tt('facreg.a138dac5');
+    else if (!data.city) e.city = tt('facreg.99ecd66a');
+    else if (!data.district) e.city = tt('facreg.ac994991');
+    if (!data.fullAddress.trim()) e.addr = tt('facreg.49a2e744');
+    if (!data.location || !data.location.lat) e.loc = tt('facreg.f202eecc');
     setErrs(e); return Object.keys(e).length === 0;
   };
 
@@ -338,11 +355,20 @@ function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityR
         license_number: data.crNumber || data.mohLicense,
         cr_number: data.crNumber || undefined,
         moh_license_number: data.mohLicense || undefined,
+        // F-1: the facility's step2 call carries the bank account like the other types' step2 calls do.
+        iban: data.iban || undefined,
+        bank_account_name: data.accountHolderName || undefined,
         license_expiry_date: data.licenseExpiry,
         license_documents: docs,
+        // U-32: typed alongside — submit() turns each entry into a provider_documents KYC row.
+        license_documents_typed: [
+          crUrl ? { doc_type: 'commercial_registration', storage_id: crUrl } : null,
+          mohUrl ? { doc_type: 'facility_license', storage_id: mohUrl } : null,
+        ].filter(Boolean),
         clinic_images: images,
         logo: logoUrl || undefined,
         languages: data.languages,
+        ...vatStep2Fields(data.vatStatus, data.vatNumber),
       });
       return true;
     } catch (e: any) {
@@ -357,25 +383,25 @@ function Step3Location({ data, update, submitRef, uploads }: StepProps<FacilityR
   return (
     <View>
       
-      <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, marginBottom: SP.xs, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{AR ? 'المنطقة / المدينة / الحي' : 'Region / City / District'}<Text style={{ color: theme.danger }}> *</Text></Text>
+      <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, marginBottom: SP.xs, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{tt('facreg.5a85d253')}<Text style={{ color: theme.danger }}> *</Text></Text>
       <GeoPicker value={{ region: (data as any).region, city: data.city, district: (data as any).district }} onChange={v=>update({ region: v.region, city: v.city, district: v.district } as any)} locale={lang} />
       {errs.city && <Text style={{ fontSize: FS.xs, color: theme.danger, marginBottom: SP.sm }}>{errs.city}</Text>}
 
-      <NInput label={AR ? 'العنوان الكامل' : 'Full Address'} value={data.fullAddress} onChange={v => update({ fullAddress: v })} required error={errs.addr} multi lines={2} />
+      <NInput testID="reg-field-full-address" label={tt('facreg.e2bff93c')} value={data.fullAddress} onChange={v => update({ fullAddress: v })} required error={errs.addr} multi lines={2} />
 
       <NCard style={{ marginBottom: SP.xl, marginTop: SP.md }}>
-        <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{AR ? 'تحديد الموقع الجغرافي' : 'Geographic Map Location'}</Text>
-        <TouchableOpacity onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
+        <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{tt('facreg.a99bde52')}</Text>
+        <TouchableOpacity testID="reg-location-open" onPress={() => setShowLocModal(true)} style={{ borderColor:theme.border, backgroundColor:theme.surface2, borderWidth: 1, borderRadius: R.md, padding: SP.xl, alignItems: 'center', justifyContent: 'center', marginBottom: SP.md }}>
           {data.location && data.location.lat ? (
             <View style={{ alignItems: 'center' }}>
               <I name="location" size={32} color={theme.success} />
-              <Text style={{ color:theme.success, marginTop:SP.xs, fontWeight: FW.bold }}>{AR?'تم تحديد الموقع':'Location Selected'}</Text>
+              <Text style={{ color:theme.success, marginTop:SP.xs, fontWeight: FW.bold }}>{tt('facreg.e6c44175')}</Text>
               <Text style={{ color:theme.textSub, fontSize:FS.xs, marginTop: 4 }}>{data.location.lat.toFixed(4)}, {data.location.lng.toFixed(4)}</Text>
             </View>
           ) : (
             <View style={{ alignItems: 'center' }}>
               <I name="location" size={32} color={theme.textSub} />
-              <Text style={{ color:theme.textSub, marginTop:SP.xs }}>{AR?'اضغط لتحديد الموقع على الخريطة':'Tap to pin location on map'}</Text>
+              <Text style={{ color:theme.textSub, marginTop:SP.xs }}>{tt('facreg.6efa450d')}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -393,7 +419,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
  const labCatalog = useServicesCatalog('lab');
  const radCatalog = useServicesCatalog('radiology');
  const nursingCatalog = useServicesCatalog('nursing');
-  const { theme } = useTheme(); const { lang } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
   const [modalType, setModalType] = useState<'doctor'|'lab'|'pharmacy'|'radiology'|'nursing'|null>(null);
   const specialties = useSpecialtiesCatalog();
   
@@ -417,10 +443,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
   };
 
   const saveSub = () => {
-    if (!tempSub.nameAr) return show(AR ? 'الاسم مطلوب' : 'Name required', 'error');
-    if (!tempSub.nameEn) return show(AR ? 'الاسم الإنجليزي مطلوب' : 'English name required', 'error');
-    if (!tempSub.email) return show(AR ? 'البريد الإلكتروني مطلوب' : 'Email required', 'error');
-    if (modalType === 'doctor' && !tempSub.specialty) return show(AR ? 'التخصص مطلوب' : 'Specialty required', 'error');
+    if (!tempSub.nameAr) return show(tt('facreg.f70f7e30'), 'error');
+    if (!tempSub.nameEn) return show(tt('facreg.e185ed15'), 'error');
+    if (!tempSub.email) return show(tt('facreg.d663272a'), 'error');
+    if (modalType === 'doctor' && !tempSub.specialty) return show(tt('facreg.a5f5ea4e'), 'error');
     
     update({ subProviders: [...data.subProviders, { ...tempSub, type: modalType }] });
     setModalType(null);
@@ -461,21 +487,21 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
     <View>
       <View>
         <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginBottom: SP.lg, lineHeight: 22 }}>
-          {AR ? 'هنا يمكنك إضافة أطباء وصيدليات ومختبرات تابعة لمنشأتك. كل مزود تضيفه سيتم إنشاء حساب فرعي (Sub-account) مستقل له لإدارته.' : 'Add doctors, pharmacies, and labs under your facility. Each will get an independent sub-account.'}
+          {tt('facreg.d2331d8f')}
         </Text>
 
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: SP.md, marginBottom: SP.xl }}>
           {(Object.keys(TYPES) as any[]).map(t => (
-            <TouchableOpacity key={t} onPress={() => { setModalType(t); resetTemp(); }} style={{ width: '47%', padding: SP.md, backgroundColor: theme.surface2, borderRadius: R.md, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>
+            <TouchableOpacity testID={`reg-sub-add-${t}`} key={t} onPress={() => { setModalType(t); resetTemp(); }} style={{ width: '47%', padding: SP.md, backgroundColor: theme.surface2, borderRadius: R.md, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>
               <I name="add" size={24} color={TYPES[t].color} />
-              <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginTop: SP.xs }}>{AR ? `إضافة ${TYPES[t].ar}` : `Add ${TYPES[t].en}`}</Text>
+              <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, marginTop: SP.xs }}>{tt('facilityRegistration.addType', { p1: AR ? TYPES[t].ar : TYPES[t].en })}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {data.subProviders.length > 0 && (
           <View style={{ gap: SP.md }}>
-            <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{AR ? 'المزودين المضافين' : 'Added Providers'}</Text>
+            <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>{tt('facreg.2881f99d')}</Text>
             {data.subProviders.map((sub: any, idx: number) => (
               <View key={idx} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', padding: SP.md, backgroundColor: theme.surface, borderRadius: R.md, borderWidth: 1, borderColor: theme.border, gap: SP.md }}>
                 <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: TYPES[sub.type].color + '20', alignItems: 'center', justifyContent: 'center' }}>
@@ -485,7 +511,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   <Text style={{ fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>{AR ? sub.nameAr : sub.nameEn}</Text>
                   <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>{AR ? TYPES[sub.type].ar : TYPES[sub.type].en} • {sub.license || sub.specialty || '--'}</Text>
                 </View>
-                <TouchableOpacity onPress={() => update({ subProviders: data.subProviders.filter((_:any, i:number) => i !== idx) })}>
+                <TouchableOpacity testID={`reg-sub-remove-${idx}`} onPress={() => update({ subProviders: data.subProviders.filter((_:any, i:number) => i !== idx) })}>
                   <I name="close" size={20} color={theme.danger} />
                 </TouchableOpacity>
               </View>
@@ -500,34 +526,34 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', padding: SP.xl, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text }}>
-              {AR ? `تسجيل ${TYPES[modalType || 'doctor']?.ar} جديد` : `Register new ${TYPES[modalType || 'doctor']?.en}`}
+              {tt('facilityRegistration.registerNewType', { p1: AR ? TYPES[modalType || 'doctor']?.ar : TYPES[modalType || 'doctor']?.en })}
             </Text>
-            <TouchableOpacity onPress={() => setModalType(null)}><I name="close" size={28} color={theme.text} /></TouchableOpacity>
+            <TouchableOpacity testID="reg-sub-close" onPress={() => setModalType(null)}><I name="close" size={28} color={theme.text} /></TouchableOpacity>
           </View>
           
           <ScrollView style={{ flex: 1, padding: SP.xl }} keyboardShouldPersistTaps="handled">
-            <NInput label={AR ? 'الاسم (بالعربية)' : 'Name (AR)'} value={tempSub.nameAr} onChange={v=>setTempSub({...tempSub, nameAr:v})} required />
-            <NInput label={AR ? 'الاسم (بالإنجليزية)' : 'Name (EN)'} value={tempSub.nameEn} onChange={v=>setTempSub({...tempSub, nameEn:v})} required />
-            <NInput label={AR ? 'البريد الإلكتروني (لتسجيل الدخول لاحقاً)' : 'Email (for future login)'} value={tempSub.email} onChange={v=>setTempSub({...tempSub, email:v.toLowerCase()})} required kbType="email-address" />
-            <NInput label={AR ? 'رقم الترخيص / الهيئة' : 'License Number'} value={tempSub.license} onChange={v=>setTempSub({...tempSub, license:v})} required />
+            <NInput testID="reg-sub-field-name-ar" label={tt('facreg.7eb8db66')} value={tempSub.nameAr} onChange={v=>setTempSub({...tempSub, nameAr:v})} required />
+            <NInput testID="reg-sub-field-name-en" label={tt('facreg.25d8873f')} value={tempSub.nameEn} onChange={v=>setTempSub({...tempSub, nameEn:v})} required />
+            <NInput testID="reg-sub-field-email" label={tt('facreg.529e911b')} value={tempSub.email} onChange={v=>setTempSub({...tempSub, email:v.toLowerCase()})} required kbType="email-address" />
+            <NInput testID="reg-sub-field-license" label={tt('facreg.a2ab6871')} value={tempSub.license} onChange={v=>setTempSub({...tempSub, license:v})} required />
             
             {modalType === 'doctor' && (
               <View style={{ gap: SP.md, marginBottom: SP.md }}>
-                <NDropdown
-                  label={AR ? 'التخصص الطبي' : 'Specialty'}
+                <NDropdown testID="reg-sub-field-specialty"
+                  label={tt('facreg.de60b396')}
                   value={tempSub.specialty}
                   options={specialties.map(s => ({ val: s.id, label: AR ? s.ar : s.en }))}
                   onChange={v => setTempSub({ ...tempSub, specialty: v })}
                 />
-                <NDropdown
-                  label={AR ? 'الدرجة العلمية' : 'Degree'}
+                <NDropdown testID="reg-sub-field-degree"
+                  label={tt('facreg.65dc76f9')}
                   value={tempSub.degree}
                   options={DEGREES.map(d => ({ val: d.id, label: AR ? d.ar : d.en }))}
                   onChange={v => setTempSub({ ...tempSub, degree: v })}
                 />
                 
                                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'التسعير وأنواع الاستشارات' : 'Consultation Modes & Pricing'}
+                  {tt('facreg.b0cff631')}
                 </Text>
                 
                 <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, gap: SP.md }}>
@@ -538,31 +564,31 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   ].map(mode => (
                     <View key={mode.key} style={{ backgroundColor: theme.bg, padding: SP.sm, borderRadius: R.sm, borderWidth: 1, borderColor: tempSub[mode.enb] ? theme.primary : theme.border }}>
                       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: tempSub[mode.enb] ? SP.sm : 0 }}>
-                        <View style={{ flex: 1 }}><NCheckbox label={AR ? mode.ar : mode.en} value={!!tempSub[mode.enb]} onChange={v => setTempSub({...tempSub, [mode.enb]: v})} /></View>
+                        <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-mode-${mode.enb}`} label={AR ? mode.ar : mode.en} value={!!tempSub[mode.enb]} onChange={v => setTempSub({...tempSub, [mode.enb]: v})} /></View>
                         {tempSub[mode.enb] && (
                           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
-                            <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{AR ? 'السعر:' : 'Price:'}</Text>
+                            <Text style={{ fontSize: FS.sm, color: theme.textSub }}>{tt('facreg.9c72a7be')}</Text>
                             <TextInput value={tempSub[mode.prc]} onChangeText={v => setTempSub({...tempSub, [mode.prc]: v})} placeholder="0" style={{ backgroundColor: theme.surface, padding: 4, paddingHorizontal: 8, borderRadius: R.xs, width: 60, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                           </View>
                         )}
                       </View>
                       {tempSub[mode.enb] && (
                         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginTop: 4 }}>
-                           <NCheckbox label={AR ? 'مشمول في التأمين؟' : 'Accepts Insurance?'} value={tempSub[mode.ins]} onChange={v => setTempSub({...tempSub, [mode.ins]: v})} />
+                           <NCheckbox testID={`reg-sub-insurance-${mode.ins}`} label={tt('facreg.47c1c1c4')} value={tempSub[mode.ins]} onChange={v => setTempSub({...tempSub, [mode.ins]: v})} />
                         </View>
                       )}
                     </View>
                   ))}
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.md, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'مواعيد العمل' : 'Working Hours'}
+                    {tt('facreg.82f7fda8')}
                   </Text>
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -571,15 +597,15 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'من الساعة' : 'From'} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'إلى الساعة' : 'To'} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
 
                   <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left', marginTop: SP.md }}>
-                    {AR ? 'يتم تطبيق التأمين الخاص بالمستشفى تلقائياً على حساب الطبيب، ويمكن للطبيب تفعيل أو إيقاف التأمين من لوحة تحكمه.' : 'Facility insurance is automatically applied. The doctor can toggle it from their dashboard.'}
+                    {tt('facreg.1f1a484b')}
                   </Text>
                 </View>
               </View>
@@ -588,17 +614,17 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
             {(modalType === 'lab') && (
               <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginTop: SP.md }}>
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'الفحوصات الطبية' : 'Lab Tests'}
+                  {tt('facreg.c4116abb')}
                 </Text>
                 <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'حدد الفحوصات المتاحة وأسعارها' : 'Select tests and set prices'}
+                  {tt('facreg.b5117772')}
                 </Text>
                 <View style={{ gap: SP.sm }}>
                   {labCatalog.map(t => (
                     <View key={t.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? t.ar : t.en} value={!!(tempSub.enabledTests || []).includes(t.id)} onChange={() => toggleTest(t.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-test-${t.id}`} label={AR ? t.ar : t.en} value={!!(tempSub.enabledTests || []).includes(t.id)} onChange={() => toggleTest(t.id)} /></View>
                       {!!(tempSub.enabledTests || []).includes(t.id) && (
-                        <TextInput value={tempSub.testPrices?.[t.id] || ''} onChangeText={v => setTempSub({ ...tempSub, testPrices: { ...(tempSub.testPrices || {}), [t.id]: v } })} placeholder={AR ? 'السعر (رس)' : 'Price'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
+                        <TextInput value={tempSub.testPrices?.[t.id] || ''} onChangeText={v => setTempSub({ ...tempSub, testPrices: { ...(tempSub.testPrices || {}), [t.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
                     </View>
                   ))}
@@ -606,27 +632,27 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
 
                 <View style={{ marginTop: SP.lg, paddingTop: SP.lg, borderTopWidth: 1, borderTopColor: theme.border }}>
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'الخدمات المنزلية والتأمين' : 'Home Services & Insurance'}
+                    {tt('facreg.80329036')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={AR ? 'توفير سحب العينات من المنزل' : 'Provide Home Sample Collection'} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.715def7a')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
-                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={AR ? 'الرسوم (رس)' : 'Fee'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
+                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={AR ? 'مشمول في التأمين الطبي' : 'Accepts Medical Insurance'} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'مواعيد العمل' : 'Working Hours'}
+                    {tt('facreg.82f7fda8')}
                   </Text>
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -635,10 +661,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'من الساعة' : 'From'} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'إلى الساعة' : 'To'} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -649,17 +675,17 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
             {(modalType === 'radiology') && (
               <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginTop: SP.md }}>
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'الأشعة والتصوير' : 'Radiology Scans'}
+                  {tt('facreg.31e5e67c')}
                 </Text>
                 <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'حدد الأشعة المتاحة في هذا المركز' : 'Select scans available'}
+                  {tt('facreg.b07c7eeb')}
                 </Text>
                 <View style={{ gap: SP.sm }}>
                   {radCatalog.map(s => (
                     <View key={s.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? s.ar : s.en} value={!!(tempSub.enabledScans || []).includes(s.id)} onChange={() => toggleScan(s.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-scan-${s.id}`} label={AR ? s.ar : s.en} value={!!(tempSub.enabledScans || []).includes(s.id)} onChange={() => toggleScan(s.id)} /></View>
                       {!!(tempSub.enabledScans || []).includes(s.id) && (
-                        <TextInput value={tempSub.scanPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, scanPrices: { ...(tempSub.scanPrices || {}), [s.id]: v } })} placeholder={AR ? 'السعر (رس)' : 'Price'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
+                        <TextInput value={tempSub.scanPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, scanPrices: { ...(tempSub.scanPrices || {}), [s.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
                     </View>
                   ))}
@@ -667,27 +693,27 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
 
                 <View style={{ marginTop: SP.lg, paddingTop: SP.lg, borderTopWidth: 1, borderTopColor: theme.border }}>
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'الخدمات المنزلية والتأمين' : 'Home Services & Insurance'}
+                    {tt('facreg.80329036')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={AR ? 'توفير التصوير المنزلي (Home Scan)' : 'Provide Home Scan'} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.51910b8d')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
-                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={AR ? 'الرسوم (رس)' : 'Fee'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
+                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={AR ? 'مشمول في التأمين الطبي' : 'Accepts Medical Insurance'} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'مواعيد العمل' : 'Working Hours'}
+                    {tt('facreg.82f7fda8')}
                   </Text>
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -696,10 +722,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'من الساعة' : 'From'} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'إلى الساعة' : 'To'} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -710,17 +736,17 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
             {(modalType === 'nursing') && (
               <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginTop: SP.md }}>
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'الخدمات التمريضية' : 'Nursing Services'}
+                  {tt('facreg.378ac39b')}
                 </Text>
                 <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.md, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'حدد خدمات التمريض المتاحة وأسعارها' : 'Select nursing services available'}
+                  {tt('facreg.e5f4a1aa')}
                 </Text>
                 <View style={{ gap: SP.sm }}>
                   {nursingCatalog.map(s => (
                     <View key={s.id} style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}><NCheckbox label={AR ? s.ar : s.en} value={!!(tempSub.enabledNursing || []).includes(s.id)} onChange={() => toggleNursing(s.id)} /></View>
+                      <View style={{ flex: 1 }}><NCheckbox testID={`reg-sub-nursing-${s.id}`} label={AR ? s.ar : s.en} value={!!(tempSub.enabledNursing || []).includes(s.id)} onChange={() => toggleNursing(s.id)} /></View>
                       {!!(tempSub.enabledNursing || []).includes(s.id) && (
-                        <TextInput value={tempSub.nursingPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, nursingPrices: { ...(tempSub.nursingPrices||{}), [s.id]: v } })} placeholder={AR ? 'السعر (رس)' : 'Price'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
+                        <TextInput value={tempSub.nursingPrices?.[s.id] || ''} onChangeText={v => setTempSub({ ...tempSub, nursingPrices: { ...(tempSub.nursingPrices||{}), [s.id]: v } })} placeholder={tt('facreg.edbde75d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: AR ? 'right' : 'left' }} keyboardType="numeric" />
                       )}
                     </View>
                   ))}
@@ -728,27 +754,27 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
 
                 <View style={{ marginTop: SP.lg, paddingTop: SP.lg, borderTopWidth: 1, borderTopColor: theme.border }}>
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'نطاق الخدمة والتأمين' : 'Service Scope & Insurance'}
+                    {tt('facreg.8df50de4')}
                   </Text>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SP.sm }}>
-                    <View style={{ flex: 1 }}><NCheckbox label={AR ? 'تقديم رعاية منزلية (Home Care)' : 'Provide Home Care'} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
+                    <View style={{ flex: 1 }}><NCheckbox testID="reg-sub-toggle-home-enabled" label={tt('facreg.6e1f9d74')} value={!!tempSub.homeEnabled} onChange={v => setTempSub({...tempSub, homeEnabled: v})} /></View>
                     {tempSub.homeEnabled && (
-                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={AR ? 'الرسوم (رس)' : 'Fee'} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
+                      <TextInput value={tempSub.priceHome} onChangeText={v => setTempSub({...tempSub, priceHome: v})} placeholder={tt('facreg.9ce60f4d')} style={{ backgroundColor: theme.bg, padding: 8, borderRadius: 8, width: 100, textAlign: 'center', borderWidth: 1, borderColor: theme.border }} keyboardType="numeric" />
                     )}
                   </View>
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: SP.md }}>
-                    <NCheckbox label={AR ? 'مشمول في التأمين الطبي' : 'Accepts Medical Insurance'} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                    <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
                   </View>
 
                   <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginTop: SP.sm, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                    {AR ? 'مواعيد العمل' : 'Working Hours'}
+                    {tt('facreg.82f7fda8')}
                   </Text>
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
                     {WORK_DAYS.map(d => {
                       const sel = tempSub.workDays?.includes(d.k);
                       return (
-                        <TouchableOpacity key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
+                        <TouchableOpacity testID={`reg-sub-day-${d.k}`} key={d.k} onPress={() => setTempSub({...tempSub, workDays: sel ? tempSub.workDays.filter((x:any)=>x!==d.k) : [...(tempSub.workDays||[]), d.k]})} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primaryLight : theme.bg }}>
                           <Text style={{ fontSize: FS.xs, color: sel ? theme.primary : theme.textSub }}>{AR ? d.ar : d.en}</Text>
                         </TouchableOpacity>
                       );
@@ -757,10 +783,10 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                   
                   <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md }}>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'من الساعة' : 'From'} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
+                      <NDropdown testID="reg-sub-field-start-hour" label={tt('facreg.c375f2a3')} value={tempSub.startHour} options={HOURS} onChange={v => setTempSub({...tempSub, startHour: v})} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <NDropdown label={AR ? 'إلى الساعة' : 'To'} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
+                      <NDropdown testID="reg-sub-field-end-hour" label={tt('facreg.91dd9b6d')} value={tempSub.endHour} options={HOURS} onChange={v => setTempSub({...tempSub, endHour: v})} />
                     </View>
                   </View>
                 </View>
@@ -771,21 +797,21 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
             {(modalType === 'pharmacy') && (
               <View style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginTop: SP.md }}>
                 <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                  {AR ? 'خدمات الصيدلية' : 'Pharmacy services'}
+                  {tt('facreg.a70a12f3')}
                 </Text>
-                <NCheckbox label={AR ? 'توصيل للمنازل' : 'Home delivery'} value={!!tempSub.pharmDelivery} onChange={v => setTempSub({...tempSub, pharmDelivery: v})} />
+                <NCheckbox testID="reg-sub-toggle-pharm-delivery" label={tt('facreg.b7822c5b')} value={!!tempSub.pharmDelivery} onChange={v => setTempSub({...tempSub, pharmDelivery: v})} />
                 <View style={{ height: SP.sm }} />
-                <NCheckbox label={AR ? 'مشمول في التأمين الطبي' : 'Accepts Medical Insurance'} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
+                <NCheckbox testID="reg-sub-toggle-accepts-insurance" label={tt('facreg.1ac8fc29')} value={tempSub.acceptsInsurance} onChange={v => setTempSub({...tempSub, acceptsInsurance: v})} />
               </View>
             )}
 
             <View style={{ marginTop: SP.lg, paddingHorizontal: SP.xs }}>
               <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, marginBottom: SP.sm, textAlign: AR ? 'right' : 'left' }}>
-                {AR ? 'صور العيادة/المكان (لغاية 5 صور)' : 'Clinic/Location Images (up to 5)'}
+                {tt('facreg.b0979cf8')}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm, paddingVertical: SP.sm, flexDirection: AR ? 'row-reverse' : 'row' }}>
                 {uploadsOn ? (
-<TouchableOpacity onPress={async () => {
+<TouchableOpacity testID="reg-sub-images-add" onPress={async () => {
                   let result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, aspect: [4, 3], quality: 0.8, allowsMultipleSelection: true, selectionLimit: 5 });
                   if (!result.canceled) {
                     const uris = result.assets.map(a => a.uri);
@@ -798,7 +824,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
                 {(tempSub.clinicImagesUris||[]).map((uri: string, i: number) => (
                   <View key={i} style={{ width: 80, height: 80, borderRadius: R.md, overflow: 'hidden' }}>
                     <Image source={{ uri }} style={{ width: '100%', height: '100%' }} />
-                    <TouchableOpacity onPress={() => setTempSub({ ...tempSub, clinicImagesUris: tempSub.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
+                    <TouchableOpacity testID={`reg-sub-image-remove-${i}`} onPress={() => setTempSub({ ...tempSub, clinicImagesUris: tempSub.clinicImagesUris.filter((_:any, idx:number) => idx !== i) })} style={{ position: 'absolute', top: 4, end: 4, backgroundColor: withAlpha(theme.text, 0.5), borderRadius: 12, padding: 2 }}>
                       <I name="close" size={16} color={theme.textInv} />
                     </TouchableOpacity>
                   </View>
@@ -806,7 +832,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
               </ScrollView>
             </View>
 
-            <NBtn label={AR ? 'إضافة إلى القائمة' : 'Add to List'} onPress={saveSub} style={{ marginTop: SP.xxl, marginBottom: 50 }} />
+            <NBtn testID="reg-sub-save" label={tt('facreg.a8cb327e')} onPress={saveSub} style={{ marginTop: SP.xxl, marginBottom: 50 }} />
           </ScrollView>
         </SafeAreaView>
       </Modal>
@@ -817,7 +843,7 @@ function Step4SubProviders({ data, update, submitRef }: StepProps<FacilityRegDat
 // ══════════════════════════════════════════════════════════════════════════════
 function Step5Insurance({ data, update, submitRef, uploads }: StepProps<FacilityRegData>) {
  const insuranceCatalog = useInsuranceCatalog();
-  const { theme } = useTheme(); const { lang } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const { show } = useToast(); const AR = lang === 'ar';
   const handleNext = async (): Promise<boolean> => {
     try {
       update({ loading: true });
@@ -846,7 +872,11 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
         return {
           name: sp.nameAr,
           email: sp.email?.toLowerCase(),
-          specialty: sp.specialty || sp.license,
+          // F-2 (audit4): the licence the modal collects belongs in its own field —
+          // it was folded into `specialty` whenever no specialty was typed, corrupting
+          // both values, and never stored as a licence at all.
+          specialty: sp.specialty || undefined,
+          license_number: sp.license || undefined,
           modes: m,
           price_clinic: Number(sp.priceClinic) || 0,
           price_online: Number(sp.priceOnline) || 0,
@@ -863,6 +893,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const labRoster = labSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Lab',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           tests: sp.enabledTests || [],
           prices: sp.testPrices || {},
           home_service: !!sp.homeEnabled,
@@ -876,6 +907,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const radRoster = radSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Radiology',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           scans: sp.enabledScans || [],
           prices: sp.scanPrices || {},
           home_service: !!sp.homeEnabled,
@@ -889,6 +921,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const nursingRoster = nurseSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Nursing',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           services: sp.enabledNursing || [],
           prices: sp.nursingPrices || {},
           home_service: !!sp.homeEnabled,
@@ -902,6 +935,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
       const pharmacyRoster = pharmSubs.map(({sp, wh, uploadedImages}) => ({
           name: sp.nameAr || 'Pharmacy',
           email: sp.email?.toLowerCase(),
+          license_number: sp.license || undefined,
           delivery: !!sp.pharmDelivery,
           insurance: !!sp.acceptsInsurance,
           working_hours: wh,
@@ -956,25 +990,25 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
   return (
     <View>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface2, padding: SP.lg, borderRadius: R.md, marginBottom: SP.lg }}>
-        <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{AR ? 'الدفع نقداً فقط (لا نقبل التأمين)' : 'Cash Only (No Insurance)'}</Text>
-        <Switch value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
+        <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('facreg.de9796af')}</Text>
+        <Switch testID="reg-toggle-cash-only" value={data.cashOnly} onValueChange={v=>update({cashOnly:v})} />
       </View>
 
       {!data.cashOnly && (
         <View style={{ marginBottom: SP.xl }}>
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.surface2, padding: SP.lg, borderRadius: R.md, marginBottom: SP.lg }}>
-            <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{AR ? 'مدير/مسؤول تأمين عام للمستشفى؟' : 'General Insurance Manager?'}</Text>
-            <Switch value={data.hasInsuranceCoordinator} onValueChange={v=>update({hasInsuranceCoordinator:v})} />
+            <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>{tt('facreg.7dbbcd9f')}</Text>
+            <Switch testID="reg-toggle-has-insurance-coordinator" value={data.hasInsuranceCoordinator} onValueChange={v=>update({hasInsuranceCoordinator:v})} />
           </View>
 
-          <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.md }}>{AR ? 'شركات التأمين المقبولة بالمنشأة' : 'Accepted Insurance Companies'}</Text>
+          <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left', marginBottom: SP.md }}>{tt('facreg.b7d7af1c')}</Text>
           {insuranceCatalog.map(co => {
             const acceptedObj = data.acceptedInsurance?.find(c => c.companyId === co.id);
             const isAccepted = !!acceptedObj;
 
             return (
               <View key={co.id} style={{ backgroundColor: theme.surface2, padding: SP.md, borderRadius: R.md, marginBottom: SP.sm, borderWidth: 1, borderColor: isAccepted ? theme.primary : theme.border }}>
-                <TouchableOpacity onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <TouchableOpacity testID={`reg-insurance-company-${co.id}`} onPress={() => toggleCompany(co.id)} style={{ flexDirection: AR ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ fontSize: FS.md, color: theme.text, fontWeight: FW.bold }}>{AR ? co.ar : co.en}</Text>
                   <View style={{ width: 22, height: 22, borderRadius: R.sm, borderWidth: 2, borderColor: isAccepted ? theme.primary : theme.border, backgroundColor: isAccepted ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                     {isAccepted && <I name="check" size={12} color={theme.textInv} />}
@@ -983,12 +1017,12 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
 
                 {isAccepted && (
                   <View style={{ marginTop: SP.sm, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: SP.sm }}>
-                    <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left' }}>{AR ? 'الفئات/الخطط المقبولة للمستشفى:' : 'Accepted Plans/Tiers:'}</Text>
+                    <Text style={{ fontSize: FS.xs, color: theme.textSub, marginBottom: SP.xs, textAlign: AR ? 'right' : 'left' }}>{tt('facreg.f883c872')}</Text>
                     <View style={{ flexDirection: AR ? 'row-reverse' : 'row', flexWrap: 'wrap', gap: 6 }}>
                       {co.plans.map(p => {
                         const hasPlan = acceptedObj.plans.includes(p);
                         return (
-                          <TouchableOpacity key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
+                          <TouchableOpacity testID={`reg-insurance-plan-${co.id}-${p}`} key={p} onPress={() => togglePlan(co.id, p)} style={{ paddingHorizontal: SP.sm, paddingVertical: 4, borderRadius: R.sm, borderWidth: 1, borderColor: hasPlan ? theme.primary : theme.border, backgroundColor: hasPlan ? theme.primaryLight : theme.bg }}>
                             <Text style={{ fontSize: FS.xs, color: hasPlan ? theme.primary : theme.textSub }}>{p}</Text>
                           </TouchableOpacity>
                         );
@@ -1007,7 +1041,7 @@ function Step5Insurance({ data, update, submitRef, uploads }: StepProps<Facility
 
 // ══════════════════════════════════════════════════════════════════════════════
 function Step6AdminWarning({ data, update, submitRef }: StepProps<FacilityRegData>) {
-  const { theme } = useTheme(); const { lang } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const handleNext = () => true;
   useStepSaver(submitRef, handleNext);
 
@@ -1017,13 +1051,13 @@ return (
       <View style={{ backgroundColor: theme.dangerBg, padding: SP.xl, borderRadius: R.lg, borderWidth: 1, borderColor: theme.danger, marginTop: SP.lg }}>
         <View style={{ alignSelf: 'center', marginBottom: SP.md }}><I name="info" size={40} color={theme.danger} /></View>
         <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.danger, textAlign: 'center', marginBottom: SP.md }}>
-          {AR ? 'هام جداً' : 'IMPORTANT'}
+          {tt('facreg.c15fe0e5')}
         </Text>
         <Text style={{ fontSize: FS.md, color: theme.text, textAlign: AR ? 'right' : 'left', lineHeight: 24, marginBottom: SP.md }}>
-          {AR ? 'البيانات التي قمت بإدخالها، وأي حسابات فرعية (أطباء، مختبرات) قمت بإضافتها، لن تكون مرئية لجمهور المرضى فور التسجيل.' : 'The data and sub-accounts you entered will NOT be visible to patients immediately.'}
+          {tt('facreg.77a815e5')}
         </Text>
         <Text style={{ fontSize: FS.md, color: theme.text, textAlign: AR ? 'right' : 'left', lineHeight: 24 }}>
-          {AR ? 'كذلك في المستقبل، عند تعديل الأسعار، المواعيد، أو إضافة أقسام جديدة من الإعدادات، يجب أن تمر أولاً عبر (الأدمن) للمراجعة والموافقة لضمان الجودة.' : 'In the future, any changes to prices, schedules, or new departments must pass through Admin Approval first.'}
+          {tt('facreg.af7f4ed5')}
         </Text>
       </View>
     </View>

@@ -1,5 +1,6 @@
 import type { DiagnosticDomain } from "@/lib/api/diagnostics";
-import { callPatientApi, patientApiUrl } from "@/lib/api/upstream";
+import { callPatientApi } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
 /** Server-only BFF boundary for private lab and radiology booking reads. */

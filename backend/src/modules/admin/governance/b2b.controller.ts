@@ -16,6 +16,7 @@ export class B2BController {
     @InjectModel('B2BRequest') private readonly b2bModel: Model<B2BRequestDocument>,
   ) {}
 
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('requests')
   async list() {
     let requests = await this.b2bModel.find().sort({ submitted: -1 }).lean();

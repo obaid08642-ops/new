@@ -3,7 +3,7 @@ export type CartDraftLine = { id?: string; sku?: string; name?: string; name_ar?
 export type DraftLine = { id: string; sku?: string; name: string; qty: number; intake_source: string };
 export type DeliveryAddress = { label?: string; street?: string; city?: string; lat?: number; lng?: number; short_address?: string };
 
-export function buildPatientPharmacyDraft(items: CartDraftLine[], deliveryAddress: DeliveryAddress, prescriptionAttachment?: string, opts?: { fulfillment?: 'delivery' | 'pickup'; payment_mode?: 'cash' | 'insurance'; prescription_id?: string }) {
+export function buildPatientPharmacyDraft(items: CartDraftLine[], deliveryAddress: DeliveryAddress, prescriptionAttachment?: string, opts?: { fulfillment?: 'delivery' | 'pickup'; payment_mode?: 'cash' | 'insurance'; prescription_id?: string; family_member_id?: string }) {
   return {
     items: items.map((item) => ({
       raw_name: String(item.name_ar || item.name || '').trim(),
@@ -24,6 +24,9 @@ export function buildPatientPharmacyDraft(items: CartDraftLine[], deliveryAddres
     payment_method: opts?.payment_mode === 'insurance' ? 'insurance' : 'cash',
     // the saved prescription the order is for (backend CreateDto `prescription_id`), the same link the web sends
     ...(opts?.prescription_id ? { prescription_id: opts.prescription_id } : {}),
+    // audit5 F-05 (owner decision 1): the family member this order is FOR, when the patient picked one at checkout;
+    // self sends nothing, exactly as before (backend CreateDto `family_member_id`, checked against the caller's members)
+    ...(opts?.family_member_id ? { family_member_id: opts.family_member_id } : {}),
   };
 }
 

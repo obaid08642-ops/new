@@ -1,15 +1,20 @@
 import { UsersService } from './users.service';
 
-// OC-C C-10: privacy settings serve the full 5-key contract; sessions flag the current one.
-const FIVE = ['location', 'analytics', 'shareData', 'marketing', 'thirdParty'];
+// OC-C C-10, narrowed by owner decision 2026-12-11: marketing consent is the only
+// privacy switch (the other four enforced nothing and were removed); the fake
+// patient two_factor switch is gone too. Sessions flag the current one.
 
 function serviceFor(opts: { stored?: any; sessions?: Array<{ jti: string; device: string | null; ttl: number }> }) {
   const service: any = Object.create(UsersService.prototype);
-  const store: any = { privacy_settings: opts.stored };
+  const store: any = { privacy_settings: opts.stored, security_settings: (opts as any).security };
   service.patientRepository = {
-    findOne: jest.fn().mockImplementation(async () => (store.privacy_settings === undefined ? null : { privacy_settings: store.privacy_settings })),
-    updateOne: jest.fn().mockImplementation(async (_q: any, u: any) => { store.privacy_settings = u?.$set?.privacy_settings; return {}; }),
+    findOne: jest.fn().mockImplementation(async (_q: any, proj: any) => {
+      const key = proj && Object.keys(proj)[0];
+      return store[key] === undefined ? null : { [key]: store[key] };
+    }),
+    updateOne: jest.fn().mockImplementation(async (_q: any, u: any) => { Object.assign(store, u?.$set); return {}; }),
   };
+  (service as any).__store = store;
   const redis: any = {};
   for (const s of opts.sessions || []) {
     redis[`refresh:${s.jti}`] = JSON.stringify({ u: 'pat-1', d: s.device });
@@ -26,15 +31,28 @@ function serviceFor(opts: { stored?: any; sessions?: Array<{ jti: string; device
 }
 
 describe('OC C-10 privacy and sessions', () => {
-  it('serves the full 5-key privacy contract with safe defaults', async () => {
-    const out: any = await serviceFor({}).getPrivacySettings('pat-1');
-    for (const k of FIVE) expect(typeof out[k]).toBe('boolean');
+  it('serves only the marketing consent, off by default', async () => {
+    expect(await serviceFor({}).getPrivacySettings('pat-1')).toEqual({ marketing: false });
+    expect(await serviceFor({ stored: { marketing: true } }).getPrivacySettings('pat-1')).toEqual({ marketing: true });
   });
 
-  it('merges stored switches over the defaults', async () => {
-    const out: any = await serviceFor({ stored: { marketing: true } }).getPrivacySettings('pat-1');
-    expect(out.marketing).toBe(true);
-    for (const k of FIVE.filter((x) => x !== 'marketing')) expect(typeof out[k]).toBe('boolean');
+  it('never returns the removed switches, even when a legacy record still holds them', async () => {
+    const legacy = { location: true, analytics: true, shareData: true, marketing: true, thirdParty: true };
+    expect(await serviceFor({ stored: legacy }).getPrivacySettings('pat-1')).toEqual({ marketing: true });
+  });
+
+  it('writing privacy settings drops the legacy keys from the stored record', async () => {
+    const svc: any = serviceFor({ stored: { location: true, analytics: true, marketing: false } });
+    expect(await svc.updatePrivacySettings('pat-1', { marketing: true })).toEqual({ marketing: true });
+    expect(svc.__store.privacy_settings).toEqual({ marketing: true });
+  });
+
+  it('security settings are biometric only; a legacy two_factor is never returned and is dropped on write', async () => {
+    const svc: any = serviceFor({ security: { biometric: true, two_factor: true } } as any);
+    expect(await svc.getSecuritySettings('pat-1')).toEqual({ biometric: true });
+    expect(await svc.updateSecuritySettings('pat-1', { biometric: false })).toEqual({ biometric: false });
+    expect(svc.__store.security_settings).toEqual({ biometric: false });
+    expect(await serviceFor({}).getSecuritySettings('pat-1')).toEqual({ biometric: false });
   });
 
   it('flags the current session by device', async () => {

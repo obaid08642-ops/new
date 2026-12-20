@@ -24,7 +24,11 @@ import { UserRole } from '../../../common/enums';
 @UseGuards(JwtAuthGuard)
 export class HomeCareTrackingController {
   constructor(
-    @InjectModel(MedicalSupplyRequest.name) private supplyModel: Model<MedicalSupplyRequest>,
+    // NOT MedicalSupplyRequest.name: that token is registered with the CENTRAL
+    // visit-report schema (required visit_report_id), which rejects this
+    // controller's booking-based payload on every call. 'BookingSupplyRequest'
+    // is registered with the local schema this payload actually matches.
+    @InjectModel('BookingSupplyRequest') private supplyModel: Model<MedicalSupplyRequest>,
     @InjectModel('HomeCareBooking') private bookingModel: Model<HomeCareBooking>,
     @InjectConnection() private connection: Connection,
   ) {}

@@ -11,7 +11,8 @@ import { parseOffers } from "@/lib/loyalty/view";
 import { ConsultPage } from "@/components-next/consult/consult-page";
 import { ConsultState } from "@/components-next/consult/consult-state";
 import { StatusChip } from "@/components-next/ui-generated/components/Controls";
-import { SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
+import { FILL_ICON_VIEWBOX, SERVICE_ICONS } from "@/components-next/ui-generated/icons/fill";
+import { fillHref } from "@/components-next/ui-generated/icons/sprite";
 import rx from "@/components-next/pharmacy/rx.module.css";
 import consult from "@/components-next/consult/consult.module.css";
 import styles from "@/components-next/loyalty/loyalty.module.css";
@@ -70,7 +71,7 @@ export default async function OffersPage({ params }: Props) {
             <span className={styles.prices}>
               {o.price !== undefined ? <strong className={styles.price}><bdi>{price(o.price)}</bdi></strong> : null}
               {o.oldPrice !== undefined && o.oldPrice !== o.price ? <s className={styles.was}><bdi>{price(o.oldPrice)}</bdi></s> : null}
-              {o.rating !== undefined ? <span className={consult.rowSub}><bdi>{`★ ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(o.rating)}`}</bdi></span> : null}
+              {o.rating !== undefined ? <span className={consult.rowSub}><svg aria-hidden="true" width={14} height={14} viewBox={FILL_ICON_VIEWBOX}><use href={fillHref("star")} fill="var(--nabd-color-icon-ratingStar)" /></svg> <bdi>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(o.rating)}</bdi></span> : null}
             </span>
             {o.sponsored ? <span className={consult.rowSub}>{t("sponsored")}</span> : null}
           </Link>

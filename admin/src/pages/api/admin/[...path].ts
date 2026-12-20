@@ -6,7 +6,9 @@ const ACCESS_COOKIE = 'admin_access';
 const REFRESH_COOKIE = 'admin_refresh';
 const CSRF_COOKIE = 'admin_csrf';
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const FORWARDED_HEADERS = ['accept', 'content-type', 'if-match', 'if-none-match', 'x-step-up-token'];
+// x-market (M-06b): the admin shell's market selection; the backend's market middleware
+// validates it (a hint naming an unserved market answers 400, never a silent default).
+const FORWARDED_HEADERS = ['accept', 'content-type', 'if-match', 'if-none-match', 'x-step-up-token', 'x-market'];
 
 function upstreamBase() {
   const value = process.env.ADMIN_BACKEND_URL;

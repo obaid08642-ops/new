@@ -18,6 +18,8 @@ export type DoctorListCardProps = {
   /** The doctor's next free time as the server sent it; written for the reader (zone and language) after the page is on screen. */
   nextSlotIso?: string;
   price?: number;
+  /** The resolved market's currency code (the page resolves it); absent = the launch currency. */
+  currency?: string;
   bookLabel: string;
   /** The verified seal's accessible name; given only for an admin-approved, licence-verified doctor. */
   verifiedLabel?: string;
@@ -36,10 +38,10 @@ export type DoctorListCardProps = {
  * is at its Lighthouse script budget). The next free time is the one client island: it is written in the reader's own time
  * zone once the page is on screen, as the order dates are.
  */
-export function DoctorListCard({ locale, href, name, grade, specialty, place, modes, rating, nextSlotIso, price, bookLabel, verifiedLabel, photoSrc, availableLabel, facts = [], factsLabel = "" }: DoctorListCardProps) {
+export function DoctorListCard({ locale, currency, href, name, grade, specialty, place, modes, rating, nextSlotIso, price, bookLabel, verifiedLabel, photoSrc, availableLabel, facts = [], factsLabel = "" }: DoctorListCardProps) {
   // the next free time is written in the reader's own time zone after the page is on screen: a small client island, not the whole card
   const nextSlot = nextSlotIso && !Number.isNaN(new Date(nextSlotIso).getTime()) ? <LocalTimeLine iso={nextSlotIso} locale={locale} /> : undefined;
-  const money = price !== undefined ? formatPrice(locale, price) : undefined;
+  const money = price !== undefined ? formatPrice(locale, price, currency) : undefined;
   return (
     <>
     <DoctorCard

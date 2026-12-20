@@ -1,10 +1,13 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler, SetMetadata } from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler, RequestMethod, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { AuditService } from '../modules/security/security.module';
+import { PUBLIC_KEY, ROLES_KEY } from './auth.guard';
+import { UserRole } from './enums';
 
 export const AUDITED_KEY = 'audited';
 
@@ -18,10 +21,14 @@ export interface AuditMetadata {
  * Keys whose values must never land in the audit store in cleartext.
  * Audit logs are long-lived and broadly readable; credentials, OTP material,
  * national identifiers and payment instruments would otherwise expand the
- * breach scope of every audited mutation.
+ * breach scope of every audited mutation. H-9: contact details, person names,
+ * addresses and medical keys join them — the same PII families the structured
+ * logger masks (common/structured-logger.ts PII_KEY). Name matching uses the
+ * compound forms only, so display_name and other descriptive fields stay
+ * visible as change evidence.
  */
 const SENSITIVE_KEY_PATTERN =
-  /password|passwd|secret|token|otp|national[_-]?id|iqama|passport|iban|card[_-]?number|cvv|cvc|biometric|private[_-]?key|api[_-]?key/i;
+  /password|passwd|secret|token|otp|national[_-]?id|iqama|passport|iban|card[_-]?number|cvv|cvc|biometric|private[_-]?key|api[_-]?key|phone|mobile|tel|e[_-]?mail|full[_-]?name|first[_-]?name|last[_-]?name|user[_-]?name|address|diagnos|prescription|medical|medication|allerg|symptom|complaint|lab[_-]?result|vitals|health[_-]?(record|data|condition)|dob|birth|insurance[_-]?(no|number)|policy[_-]?(no|number)/i;
 
 const REDACTED = '[REDACTED]';
 const MAX_AUDIT_BODY_CHARS = 10_000;
@@ -64,6 +71,33 @@ export function redactAuditBody(body: any): any {
  */
 export const Audited = (metadata: AuditMetadata) => SetMetadata(AUDITED_KEY, metadata);
 
+const WRITE_METHODS: ReadonlySet<number> = new Set([RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE]);
+const ADMIN_WRITE_ROLES: ReadonlySet<string> = new Set<string>([UserRole.ADMIN, UserRole.SUPER_ADMIN]);
+
+export interface DefaultAuditRouteMeta {
+  method?: number;
+  paths: string[];
+  roles: string[];
+  isPublic: boolean;
+}
+
+/**
+ * E-6 (part 2) / FP-A-38: which routes this interceptor audits by DEFAULT, without @Audited — a write method on
+ * an admin surface: a route under /admin, or a route only admin roles may call (the admin SPA's compat mounts
+ * live outside the /admin prefix: /coupons, /system, /medicines/admin/…). Public routes are never default-audited:
+ * an unauthenticated caller must not be able to mint audit rows. Exported so `audit-coverage.spec.ts` pins this
+ * exact rule against the whole admin write surface — one implementation, two callers.
+ */
+export function isDefaultAuditedAdminWrite(meta: DefaultAuditRouteMeta): boolean {
+  if (meta.isPublic) return false;
+  if (meta.method === undefined || !WRITE_METHODS.has(meta.method)) return false;
+  if (meta.paths.some((p) => /^\/admin(\/|$)/.test(p))) return true;
+  return meta.roles.length > 0 && meta.roles.every((r) => ADMIN_WRITE_ROLES.has(r));
+}
+
+const asPathList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? [v] : []);
+const joinPaths = (...parts: string[]): string => '/' + parts.map((p) => p.replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/');
+
 @Injectable()
 export class AuditLogInterceptor implements NestInterceptor {
   constructor(
@@ -82,7 +116,41 @@ export class AuditLogInterceptor implements NestInterceptor {
     );
 
     if (!auditMeta) {
-      return next.handle();
+      // FP-A-38 default-on: an admin write with no @Audited metadata still leaves an audit row — who, from
+      // where, which route, and the (redacted) request body. There is no model metadata, so no before/after
+      // diff; the row lands in the same hash-chained AuditService store as @Audited rows.
+      const meta = this.defaultAuditMeta(context, handler);
+      if (!isDefaultAuditedAdminWrite(meta)) {
+        return next.handle();
+      }
+      const route = meta.paths[0];
+      const methodName = RequestMethod[meta.method as number] ?? String(meta.method);
+      return next.handle().pipe(
+        tap(async () => {
+          try {
+            const user = request.user;
+            const ip = request.ip || request.socket?.remoteAddress;
+            await this.auditService.write({
+              action: 'admin_write',
+              user_id: user?.id,
+              role: user?.role,
+              ip: typeof ip === 'string' ? ip : undefined,
+              user_agent: request.headers['user-agent'],
+              resource_kind: route,
+              resource_id: typeof request.params?.id === 'string' ? request.params.id : undefined,
+              details: {
+                method: methodName,
+                route,
+                request_body: redactAuditBody(request.body),
+              },
+              severity: 'info',
+              correlation_id: request.correlation_id,
+            });
+          } catch (err) {
+            // Fail-safe to avoid blocking requests if auditing fails
+          }
+        }),
+      );
     }
 
     const { model: modelName, idParam = 'id', action } = auditMeta;
@@ -139,6 +207,28 @@ export class AuditLogInterceptor implements NestInterceptor {
         }
       }),
     );
+  }
+
+  /** The route metadata the default-on rule reads — the same decorator metadata the router itself uses
+   * (adapter-independent; no reliance on the HTTP layer's matched-route string). */
+  private defaultAuditMeta(context: ExecutionContext, handler: unknown): DefaultAuditRouteMeta {
+    const cls = typeof context.getClass === 'function' ? context.getClass() : undefined;
+    const target = handler as object;
+    const classPaths = cls ? asPathList(Reflect.getMetadata(PATH_METADATA, cls)) : [];
+    const methodPaths = asPathList(Reflect.getMetadata(PATH_METADATA, target));
+    const paths = (classPaths.length ? classPaths : ['']).flatMap((cp) =>
+      (methodPaths.length ? methodPaths : ['']).map((mp) => joinPaths(cp, mp)));
+    const handlerRoles = Reflect.getMetadata(ROLES_KEY, target) as unknown;
+    const classRoles = cls ? (Reflect.getMetadata(ROLES_KEY, cls) as unknown) : undefined;
+    const roles = asPathList(handlerRoles !== undefined ? handlerRoles : classRoles);
+    const handlerPublic = Reflect.getMetadata(PUBLIC_KEY, target) as boolean | undefined;
+    const classPublic = cls ? (Reflect.getMetadata(PUBLIC_KEY, cls) as boolean | undefined) : undefined;
+    return {
+      method: Reflect.getMetadata(METHOD_METADATA, target) as number | undefined,
+      paths,
+      roles,
+      isPublic: handlerPublic ?? classPublic ?? false,
+    };
   }
 
   private calculateDiff(before: any, after: any) {

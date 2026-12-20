@@ -126,7 +126,7 @@ export default function CallHistoryScreen() {
             title={k(item.call_type === 'video' ? 'consult.calls.videoCall' : 'consult.calls.voiceCall')}
             subtitle={line}
             status={{ label: k(st.key), tone: st.tone }}
-            actions={again ? [{ label: k('consult.calls.callAgain'), tone: 'ink', flex: true, onPress: () => router.push({ pathname: '/consultations/video-call', params: again } as unknown as Href) }] : []}
+            actions={again ? [{ label: k('consult.calls.callAgain'), flex: true, onPress: () => router.push({ pathname: '/consultations/video-call', params: again } as unknown as Href) }] : []}
           />
         );
       }}

@@ -18,7 +18,7 @@ const FILES = [
   'src/utils/notificationsFeed.ts', 'src/utils/serverMessage.ts', 'src/hooks/useSocialLogin.ts',
 ];
 const KEY = /['"]((?:common|errors|auth|home|notifications|search\.doctors)\.[A-Za-z0-9_.]+)['"]/g;
-const LOCALES: Record<LangCode, string> = { ar: 'ar', en: 'en', ur: 'ur', hi: 'hi', bn: 'bn', fil: 'tl' };
+const LOCALES: Record<LangCode, string> = { ar: 'ar', en: 'en', ur: 'ur', hi: 'hi', bn: 'bn', fil: 'fil' };
 const load = (file: string): Record<string, string> => JSON.parse(readFileSync(join(ROOT, 'src/i18n/locales', `${file}.json`), 'utf8'));
 const locales = Object.fromEntries(Object.entries(LOCALES).map(([lang, file]) => [lang, load(file)])) as Record<LangCode, Record<string, string>>;
 

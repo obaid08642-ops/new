@@ -1,8 +1,9 @@
 import { JwtAuthGuard, Roles, Public } from '../../common/auth.guard';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { UseGuards } from '@nestjs/common';
-import { Controller, Get, Post, Body, Param, NotFoundException, Header, Res, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, NotFoundException, Header, Res, UseInterceptors } from '@nestjs/common';
 import { RedisCacheInterceptor } from '../../common/redis-cache.interceptor';
+import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields'; // SEC-6, recomposed overnight prep
 import { Response } from 'express';
 import { SeoService } from './seo.service';
 import { toPublicMedicine } from '../medicines/public-medicine';
@@ -16,8 +17,10 @@ import { Permission, RequirePermissions } from '../../common/permissions';
  * sitemap.xml + robots.txt for search engine discovery.
  */
 @UseGuards(JwtAuthGuard)
+// SEC-6 DS-03: the deleted articles SeoController carried the strip interceptor; the surviving
+// handler must carry it too or internal review fields reach public seo/resolve responses.
 @Controller('seo')
-@UseInterceptors(RedisCacheInterceptor)
+@UseInterceptors(RedisCacheInterceptor, StripInternalReviewFieldsInterceptor)
 export class SeoController {
   constructor(
     private readonly svc: SeoService,
@@ -60,12 +63,14 @@ export class SeoController {
    * every medicine, doctor, lab service, home-care service and facility.
    */
   @Public()
-  @PublicCache(3600, ['seo', 'sitemap'])
+  @PublicCache(3600, ['seo', 'sitemap'], { varyMarket: true })
   @Get('sitemap.xml')
-  async sitemap(@Res() res: Response) {
-    const xml = await this.svc.sitemap();
+  async sitemap(@Res() res: Response, @Query('market') market?: string) {
+    const xml = await this.svc.sitemap(market);
+    if (xml === null) return this.closedDocument(res);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600'); // 1h cache
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(xml);
   }
 
@@ -74,12 +79,14 @@ export class SeoController {
    * generated from live catalogue data.
    */
   @Public()
-  @PublicCache(3600, ['seo'])
+  @PublicCache(3600, ['seo'], { varyMarket: true })
   @Get('llms.txt')
-  async llmsTxt(@Res() res: Response) {
-    const txt = await this.svc.llmsTxt();
+  async llmsTxt(@Res() res: Response, @Query('market') market?: string) {
+    const txt = await this.svc.llmsTxt(market);
+    if (txt === null) return this.closedDocument(res);
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(txt);
   }
 
@@ -87,13 +94,22 @@ export class SeoController {
    * robots.txt — references the sitemap so crawlers can discover everything.
    */
   @Public()
-  @PublicCache(86400, ['seo'])
+  @PublicCache(86400, ['seo'], { varyMarket: true })
   @Get('robots.txt')
-  async robots(@Res() res: Response) {
-    const txt = await this.svc.robots();
+  async robots(@Res() res: Response, @Query('market') market?: string) {
+    const txt = await this.svc.robots(market);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400'); // 24h cache
+    res.setHeader('Vary', 'Accept-Encoding, X-Market');
     res.send(txt);
+  }
+
+  /** EG-9: a draft/unknown market has no sitemap/llms document (404 + noindex). */
+  private closedDocument(res: Response): void {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    if (typeof (res as any).status === 'function') (res as any).status(404);
+    res.send('Not found');
   }
 
   /**
@@ -122,6 +138,10 @@ export class SeoController {
   /**
    * Audit recent IndexNow submissions.
    */
+  // B14: same declaration as the submit route above; submission history is admin SEO control data,
+  // not an any-authenticated read.
+  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.SEO_CONTROL)
   @Get('indexnow/submissions')
   async getIndexNowSubmissions() {
     return this.indexNowSvc.getRecentSubmissions();

@@ -212,18 +212,18 @@ export class AdminGovernanceService {
       eventsLast24h,
     ] = await Promise.all([
       this.orders.estimatedDocumentCount(),
-      this.orders.countDocuments({ state: { $nin: activePharmacy } }),
+      this.orders.countDocuments({ state: { $nin: activePharmacy as never } }),
       this.labs.estimatedDocumentCount(),
-      this.labs.countDocuments({ state: { $nin: activeLab } }),
+      this.labs.countDocuments({ state: { $nin: activeLab as never } }),
       this.rads.estimatedDocumentCount(),
-      this.rads.countDocuments({ state: { $nin: activeRad } }),
+      this.rads.countDocuments({ state: { $nin: activeRad as never } }),
       this.home.estimatedDocumentCount(),
-      this.home.countDocuments({ state: { $nin: activeNur } }),
+      this.home.countDocuments({ state: { $nin: activeNur as never } }),
       this.appts.estimatedDocumentCount(),
-      this.appts.countDocuments({ status: { $nin: activeCon } }),
+      this.appts.countDocuments({ status: { $nin: activeCon as never } }),
       this.providers.estimatedDocumentCount(),
       this.providers.countDocuments({ status: 'active' }),
-      this.users.countDocuments({ role: 'patient' }),
+      this.users.countDocuments({ role: 'patient' as never }),
       this.events.countDocuments({ createdAt: { $gte: new Date(Date.now() - 86400000) } }),
     ]);
     return {
@@ -248,9 +248,13 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 @Roles(UserRole.ADMIN)
 export class AdminGovernanceController {
   constructor(private svc: AdminGovernanceService) {}
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('summary') summary() { return this.svc.globalSummary(); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('providers-performance') perf(@Query() q: any) { return this.svc.providersPerformance({ type: q.type, limit: q.limit ? Number(q.limit) : undefined }); }
+  @RequirePermissions(Permission.USER_READ)
   @Get('patient/:id') patient(@Param('id') id: string) { return this.svc.patientProfile(id); }
+  @RequirePermissions(Permission.USER_READ)
   @Get('trace/:entity_type/:entity_id') trace(@Param('entity_type') et: string, @Param('entity_id') ei: string) { return this.svc.entityTrace(et, ei); }
 }
 
@@ -267,6 +271,7 @@ export class CommissionsController {
     @InjectModel(Appointment.name) private appts: Model<any>,
   ) {}
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get()
   async list() {
     const list = await this.profiles.find({}, { account_id: 1, name_ar: 1, type: 1, commission_rate: 1, commission_cash_pct: 1, commission_insurance_pct: 1 }).lean();

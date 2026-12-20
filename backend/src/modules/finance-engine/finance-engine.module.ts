@@ -1,7 +1,8 @@
 import { Cron } from '@nestjs/schedule';
+import { stampMarketFields } from '../markets/market-scope';
 import { ScheduledOnce } from '../../common/scheduled-once';
 import { normalizeCoupon } from '../../common/coupon-doc';
-import { shadowFields } from '../../common/halala-shadow';
+import { refundedShadows } from './refund-shadows';
 import { copayRefundable, findCopayTransaction } from '../../common/copay-transaction';
 import { riyadhDayRange, riyadhMonthStart } from '../../common/riyadh-clock';
 import { ModuleRef } from '@nestjs/core';
@@ -36,12 +37,16 @@ import { v4 as uuid } from 'uuid';
 import { JwtAuthGuard, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { moyasarBase } from '../../common/moyasar-base';
 import { timedFetch } from '../../common/external-call';
 import { settlementDelayDefault, DEFAULT_COMMISSION_PERCENT, DEFAULT_VAT_PERCENT } from '../../common/commission-defaults';
 import { PROMO_COLLECTION, promoState, type CommissionPromo } from '../../common/commission-promo';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { roundSar, toHalalas } from '../../common/money';
+import { roundToCurrency } from '../../common/money-minor';
+import { minorFields, resolveWriteCurrency } from '../../common/minor-shadow';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 import { refundableLeftSar } from './refundable-left';
 import { clawbackShares } from './refund-clawback';
 import { halalasSum, reportFigures } from './report-totals';
@@ -102,20 +107,27 @@ export class LedgerService {
     description?: string;
     actor_id?: string;
     meta?: any;
+    /** Money step M5b: the currency of this row; default the market's (SAR with no market). Rows are append-only, so it is frozen at creation. */
+    currency?: string;
   }) {
     if (!LEDGER_TYPES.includes(entry.type)) throw new BadRequestException(`invalid ledger type ${entry.type}`);
     if (!(Number(entry.amount) >= 0)) throw new BadRequestException('ledger amount must be >= 0 (direction is expressed by type)');
+    const cur = resolveWriteCurrency(entry.currency);
+    const amount = roundToCurrency(Number(entry.amount) || 0, cur);
+    const saudi = cur === DEFAULT_CURRENCY;
     const doc = {
       id: `le_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       provider_account_id: entry.provider_account_id || null,
       type: entry.type,
       state: entry.state || 'cleared',
-      amount: round2(entry.amount),
-      // R11 dual write: integer halalas next to the legacy double (docs/platform/R11-money-integrity.md); readers still use the doubles
-      amount_halalas: toHalalas(round2(entry.amount)),
-      ...(entry.gross !== undefined && entry.gross !== null ? { gross_halalas: toHalalas(entry.gross) } : {}),
-      ...(entry.commission !== undefined && entry.commission !== null ? { commission_halalas: toHalalas(entry.commission) } : {}),
-      ...(entry.vat !== undefined && entry.vat !== null ? { vat_halalas: toHalalas(entry.vat) } : {}),
+      amount,
+      // R11 dual write: integer halalas next to the legacy double (docs/platform/R11-money-integrity.md); readers still use the doubles. The halala shadow is the Saudi currency's only.
+      ...(saudi ? { amount_halalas: toHalalas(round2(entry.amount)) } : {}),
+      ...(saudi && entry.gross !== undefined && entry.gross !== null ? { gross_halalas: toHalalas(entry.gross) } : {}),
+      ...(saudi && entry.commission !== undefined && entry.commission !== null ? { commission_halalas: toHalalas(entry.commission) } : {}),
+      ...(saudi && entry.vat !== undefined && entry.vat !== null ? { vat_halalas: toHalalas(entry.vat) } : {}),
+      // money step M5b: minor units + the row's own currency
+      ...minorFields({ amount, gross: entry.gross, commission: entry.commission, vat: entry.vat }, ['amount', 'gross', 'commission', 'vat'], cur),
       ...(entry.available_at ? { available_at: entry.available_at } : {}),
       ref_type: entry.ref_type, ref_id: entry.ref_id, order_id: entry.order_id,
       gross: entry.gross, commission_percent: entry.commission_percent,
@@ -145,7 +157,7 @@ export class LedgerService {
    * reader that sums the ledger directly (the withdrawal request, the admin statement, the finance reports) saw matured money as still pending until then, and a provider who asked to
    * withdraw without opening the balance screen first was refused "insufficient_available_balance". Idempotent and cheap (one indexed update).
    */
-  @Cron('*/10 * * * *')
+  @Cron('*/10 * * * *', { timeZone: 'UTC' })
   @ScheduledOnce({ ttlMs: 5 * 60_000, holdMs: 60_000 })
   async matureAllDueEscrow(now: Date = new Date()): Promise<number> {
     // the ledger has no index for this filter: without one every run would read the whole collection. A small partial index (pending earnings only) makes it a look at the few rows that wait.
@@ -546,7 +558,7 @@ export class LoyaltyRedeemService {
     if (!r.matchedCount) throw new BadRequestException('insufficient_points');
 
     const discount = round2(pts * cfg.point_value_sar);
-    await this.conn.collection('loyalty_transactions').insertOne({
+    await this.conn.collection('loyalty_transactions').insertOne({ ...stampMarketFields({}),
       id: `lt_${uuid()}`, user_id: userId, points_delta: -pts, points: -pts,
       kind: 'redeem', reason: 'order_redemption', order_id: orderId,
       ref_type: 'order', ref_id: orderId, discount_sar: discount, createdAt: new Date(),
@@ -558,22 +570,35 @@ export class LoyaltyRedeemService {
   async refundRedemption(userId: string, orderId: string) {
     const tx: any = await this.conn.collection('loyalty_transactions').findOne({ order_id: orderId, kind: 'redeem' } as any);
     if (!tx) return null;
-    const already: any = await this.conn.collection('loyalty_transactions').findOne({ order_id: orderId, kind: 'redeem_refund' } as any);
-    if (already) return null;
     const pts = Math.abs(tx.points_delta ?? tx.points ?? 0);
     if (!(pts > 0)) return null;
+    // SEC-4: claim the re-credit FIRST, atomically. The claim row carries a deterministic _id, so two
+    // concurrent cancel/refund paths cannot both insert it (duplicate _id) and double-credit the points;
+    // the loser returns null. A pre-existing redeem_refund row (legacy random id) also blocks the claim
+    // through the upsert filter match.
+    const claim: any = await this.conn.collection('loyalty_transactions').updateOne(
+      { order_id: orderId, kind: 'redeem_refund' } as any,
+      {
+        $setOnInsert: {
+          _id: `redeem_refund:${orderId}`,
+          id: `lt_${uuid()}`, user_id: userId, points_delta: pts, points: pts,
+          kind: 'redeem_refund', reason: 'order_cancelled_recredit', order_id: orderId,
+          ref_type: 'order', ref_id: orderId, createdAt: new Date(), ...stampMarketFields({}),
+        },
+      } as any,
+      { upsert: true } as any,
+    ).catch((e: any) => {
+      if (e?.code === 11000) return null; // another path claimed it first
+      throw e;
+    });
+    if (!claim || !((claim.upsertedCount ?? 0) > 0 || claim.upsertedId)) return null;
     const acc: any = await this.conn.collection('loyalty_accounts').findOne({ user_id: userId } as any);
     const balField = acc?.points != null ? 'points' : 'balance';
     await this.conn.collection('loyalty_accounts').updateOne(
       { user_id: userId } as any,
-      { $inc: { [balField]: pts }, $set: { updatedAt: new Date() } },
+      { $inc: { [balField]: pts }, $set: { updatedAt: new Date() }, $setOnInsert: { ...stampMarketFields({}) } },
       { upsert: true } as any,
     );
-    await this.conn.collection('loyalty_transactions').insertOne({
-      id: `lt_${uuid()}`, user_id: userId, points_delta: pts, points: pts,
-      kind: 'redeem_refund', reason: 'order_cancelled_recredit', order_id: orderId,
-      ref_type: 'order', ref_id: orderId, createdAt: new Date(),
-    } as any);
     return { points_recredited: pts };
   }
 }
@@ -943,7 +968,7 @@ export class RefundExecutor {
         method = 'gateway';
         await this.conn.collection('moyasar_payments').updateOne(
           { _id: paidPayment._id } as any,
-          { $set: { refunded_amount: newRefunded, ...shadowFields({ refunded_amount: newRefunded }, ['refunded_amount']), status: newRefunded >= Number(paidPayment.amount || 0) - 0.001 ? 'refunded' : 'paid', refunded_at: new Date() } },
+          { $set: { refunded_amount: newRefunded, ...refundedShadows(paidPayment.currency, newRefunded), status: newRefunded >= Number(paidPayment.amount || 0) - 0.001 ? 'refunded' : 'paid', refunded_at: new Date() } },
         );
       }
     }
@@ -1042,7 +1067,7 @@ export class RefundExecutor {
       // Current pharmacy orders live in pharmacy_orders; `orders` is the legacy cart checkout.
       if (coll === 'orders' && !res?.matchedCount) await this.conn.collection('pharmacy_orders').updateOne({ id: opts.booking_id } as any, set);
     }
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: uuid(), user_id: opts.patient_id,
       title_key: 'تم استرداد المبلغ', body_key: `تم إرجاع ${amount} ر.س ${method === 'gateway' ? 'إلى بطاقتك البنكية' : 'تم تسجيله نقدًا'} — ${opts.reason || ''}`.trim(),
       params: {}, type: 'payment', priority: 'high', read_by: [],
@@ -1442,7 +1467,7 @@ export class ApprovalService {
       createdAt: new Date(), updatedAt: new Date(),
     };
     await this.ops.insertOne(doc as any);
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: uuid(), role: 'admin',
       title_key: 'عملية مالية تنتظر الموافقة',
       body_key: `${type} بقيمة ${payload?.amount ?? ''} ر.س — السبب: ${doc.reason}`,
@@ -1468,7 +1493,12 @@ export class ApprovalService {
     if (op.requested_by === adminId) throw new ForbiddenException('maker_checker: requester cannot approve their own operation');
 
     if (!approve) {
-      await this.ops.updateOne({ id } as any, { $set: { status: 'rejected', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } });
+      const claimedReject: any = await this.ops.findOneAndUpdate(
+        { id, status: 'pending_approval' } as any,
+        { $set: { status: 'rejected', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+      if (!claimedReject) throw new BadRequestException('already_decided');
       // S3: a rejected financial operation (e.g. refund) must notify the affected user
       this.events.emit('finance.operation.rejected', { id, type: op.type, by: adminId, payload: op.payload, note });
       return { ok: true, status: 'rejected' };
@@ -1476,10 +1506,25 @@ export class ApprovalService {
 
     const executor = executors[op.type];
     if (!executor) throw new BadRequestException(`no executor wired for ${op.type}`);
-    const result = await executor(op.payload);
-
-    await this.ops.updateOne({ id } as any, {
-      $set: { status: 'executed', decided_by: adminId, decided_at: new Date(), decision_note: note, execution_result: result ? JSON.parse(JSON.stringify(result)) : null, updatedAt: new Date() },
+    // F-EH-1: atomically claim BEFORE executing; two approvers racing the
+    // same operation can no longer both run the executor (double payout).
+    const claimed: any = await this.ops.findOneAndUpdate(
+      { id, status: 'pending_approval' } as any,
+      { $set: { status: 'executing', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } },
+      { returnDocument: 'after' },
+    );
+    if (!claimed) throw new BadRequestException('already_decided');
+    let result: any;
+    try {
+      result = await executor(op.payload);
+    } catch (e) {
+      await this.ops.updateOne({ id, status: 'executing' } as any, {
+        $set: { status: 'execution_failed', execution_error: String((e as any)?.message ?? e).slice(0, 500), updatedAt: new Date() },
+      });
+      throw e;
+    }
+    await this.ops.updateOne({ id, status: 'executing' } as any, {
+      $set: { status: 'executed', execution_result: result ? JSON.parse(JSON.stringify(result)) : null, updatedAt: new Date() },
     });
     this.events.emit('finance.operation.executed', { id, type: op.type, by: adminId, payload: op.payload });
     return { ok: true, status: 'executed', result };
@@ -1544,6 +1589,7 @@ export class AdminFinanceEngineController {
   ) {}
 
   /** Financial reports: daily/weekly/monthly (S16). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('reports/summary')
   reportSummary(@Query('period') period?: string, @Query('from') from?: string, @Query('to') to?: string) {
     const p = period === 'weekly' || period === 'monthly' ? period : 'daily';
@@ -1557,6 +1603,7 @@ export class AdminFinanceEngineController {
     return this.commissions.setRule(u.id, { ...b });
   }
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('commission-rules/history')
   commissionHistory(): Promise<any[]> {
     return this.commissions.history();
@@ -1571,6 +1618,7 @@ export class AdminFinanceEngineController {
   }
 
   /** Maker-checker queue (S14). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('approvals')
   pendingApprovals(): Promise<any[]> {
     return this.approvals.listPending();
@@ -1582,6 +1630,7 @@ export class AdminFinanceEngineController {
     return this.approvals.request(b?.type, b?.payload || {}, u.id, b?.reason);
   }
 
+  @StepUp()
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
   @Post('approvals/:id/decide')
   async decideApproval(@CurrentUser() u: any, @Param('id') id: string, @Body() b: DecideApprovalDto) {
@@ -1642,12 +1691,14 @@ export class AdminFinanceEngineController {
   }
 
   /** Duplicate-payment scan for a booking (S15). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('fraud/duplicate-payments/:bookingId')
   dupScan(@Param('bookingId') bookingId: string) {
     return this.fraud.detectDuplicatePayments(bookingId);
   }
 
   /** Provider balance inspector (admin view incl. negative balances, S9). */
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('provider-balance/:providerId')
   inspectProvider(@Param('providerId') providerId: string) {
     return this.ledger.providerBalance(providerId);

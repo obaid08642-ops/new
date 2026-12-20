@@ -30,10 +30,11 @@ export function effectivePermissionRoles(identity: any): string[] {
 
 /**
  * The owner account: the designated owner email (the same identity the owner-only sub-admin routes check) on an
- * admin account. Set ADMIN_PASSKEY_EMAIL in each environment.
+ * admin account. Set ADMIN_PASSKEY_EMAIL in each environment (production refuses to boot without it). When it is
+ * unset there is NO designated account — the check fails closed rather than falling back to a hard-coded address.
  */
 export function ownerEmail(): string {
-  return (process.env.ADMIN_PASSKEY_EMAIL || 'Obaid08642@gmail.com').trim().toLowerCase();
+  return (process.env.ADMIN_PASSKEY_EMAIL || '').trim().toLowerCase();
 }
 
 /** Staff accounts whose grants live on the user record (custom roles, direct grants), not in the token. */

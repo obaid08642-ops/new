@@ -1,5 +1,5 @@
 {
- "commit": "97f09139f",
+ "commit": "b18e4483f",
  "routes": [
   {
    "app": "patient-app",
@@ -59,7 +59,7 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
@@ -150,13 +150,13 @@
      "path": "/auth/guest",
      "target": "backend",
      "query": "",
-     "line": 21,
+     "line": 22,
      "file": "patient-app/src/utils/guestSession.ts",
      "status": "OK",
      "backend": "backend/src/modules/auth/auth.controller.ts:215"
     }
    ],
-   "files": 29,
+   "files": 31,
    "unresolved": 0
   },
   {
@@ -471,7 +471,7 @@
      "path": "/care/doctors",
      "target": "backend",
      "query": "?:param",
-     "line": 215,
+     "line": 219,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/care.controller.ts:35"
@@ -481,7 +481,7 @@
      "path": "/care/specialties",
      "target": "backend",
      "query": "",
-     "line": 243,
+     "line": 247,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/care.controller.ts:15"
@@ -501,7 +501,7 @@
      "path": "/home/offers",
      "target": "backend",
      "query": "",
-     "line": 249,
+     "line": 253,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home/home.controller.ts:18"
@@ -511,7 +511,7 @@
      "path": "/insurance/companies",
      "target": "backend",
      "query": "",
-     "line": 255,
+     "line": 259,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/insurance/insurance.module.ts:464"
@@ -521,7 +521,7 @@
      "path": "/insurance/companies/:param/networks",
      "target": "backend",
      "query": "",
-     "line": 272,
+     "line": 276,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/insurance/insurance.module.ts:560"
@@ -534,14 +534,14 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
      "path": "/providers",
      "target": "backend",
      "query": "?type=doctor",
-     "line": 215,
+     "line": 219,
      "file": "patient-app/app/(tabs)/consultations/index.tsx",
      "status": "OK",
      "backend": "backend/src/modules/provider/providers.controller.ts:16"
@@ -567,7 +567,7 @@
      "backend": "backend/src/modules/users/users.addresses.controller.ts:42"
     }
    ],
-   "files": 70,
+   "files": 72,
    "unresolved": 0
   },
   {
@@ -658,7 +658,7 @@
      "line": 102,
      "file": "patient-app/app/consultations/appointment-detail.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     },
     {
      "method": "POST",
@@ -759,7 +759,7 @@
      "backend": "backend/src/modules/users/users.addresses.controller.ts:42"
     }
    ],
-   "files": 45,
+   "files": 46,
    "unresolved": 0
   },
   {
@@ -886,7 +886,7 @@
      "line": 193,
      "file": "patient-app/src/components/BookingConfirmForm.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:801"
+     "backend": "backend/src/modules/payments/payments.module.ts:804"
     },
     {
      "method": "POST",
@@ -896,14 +896,14 @@
      "line": 196,
      "file": "patient-app/src/components/BookingConfirmForm.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "GET",
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -1082,7 +1082,7 @@
      "path": "/care/appointments/:param",
      "target": "backend",
      "query": "",
-     "line": 111,
+     "line": 112,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/appointments.controller.ts:50"
@@ -1092,7 +1092,7 @@
      "path": "/care/doctors/:param",
      "target": "backend",
      "query": "",
-     "line": 103,
+     "line": 104,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/care.controller.ts:88"
@@ -1102,7 +1102,7 @@
      "path": "/chat/threads/:param/messages",
      "target": "backend",
      "query": "",
-     "line": 134,
+     "line": 135,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:118"
@@ -1122,7 +1122,7 @@
      "path": "/chat/threads/:param/permissions",
      "target": "backend",
      "query": "",
-     "line": 128,
+     "line": 129,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:32"
@@ -1132,7 +1132,7 @@
      "path": "/chat/threads/booking",
      "target": "backend",
      "query": "",
-     "line": 119,
+     "line": 120,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:108"
@@ -1142,7 +1142,7 @@
      "path": "/media/:param/url",
      "target": "backend",
      "query": "",
-     "line": 314,
+     "line": 315,
      "file": "patient-app/app/consultations/chat-with-doctor.tsx",
      "status": "OK",
      "backend": "backend/src/modules/media/media.controller.ts:85"
@@ -1158,7 +1158,7 @@
      "backend": "backend/src/modules/media/media.controller.ts:31"
     }
    ],
-   "files": 49,
+   "files": 50,
    "unresolved": 0
   },
   {
@@ -1298,7 +1298,7 @@
      "backend": "backend/src/modules/admin/governance/system-config.controller.ts:54"
     }
    ],
-   "files": 50,
+   "files": 51,
    "unresolved": 0
   },
   {
@@ -1437,7 +1437,7 @@
      "path": "/care/doctors",
      "target": "backend",
      "query": "?q=:param&limit=10",
-     "line": 133,
+     "line": 144,
      "file": "patient-app/app/consultations/share-report.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/care.controller.ts:35"
@@ -1447,7 +1447,7 @@
      "path": "/medical-reports/:param",
      "target": "backend",
      "query": "",
-     "line": 110,
+     "line": 121,
      "file": "patient-app/app/consultations/share-report.tsx",
      "status": "OK",
      "backend": "backend/src/modules/medical-reports/medical-reports.controller.ts:75"
@@ -1457,7 +1457,7 @@
      "path": "/medical-reports/:param/share",
      "target": "backend",
      "query": "",
-     "line": 145,
+     "line": 156,
      "file": "patient-app/app/consultations/share-report.tsx",
      "status": "OK",
      "backend": "backend/src/modules/medical-reports/medical-reports.controller.ts:65"
@@ -1467,7 +1467,7 @@
      "path": "/medical-reports/:param/share/:param",
      "target": "backend",
      "query": "",
-     "line": 158,
+     "line": 169,
      "file": "patient-app/app/consultations/share-report.tsx",
      "status": "OK",
      "backend": "backend/src/modules/medical-reports/medical-reports.controller.ts:70"
@@ -1477,13 +1477,13 @@
      "path": "/medical-reports/mine",
      "target": "backend",
      "query": "?limit=100",
-     "line": 75,
+     "line": 79,
      "file": "patient-app/app/consultations/share-report.tsx",
      "status": "OK",
      "backend": "backend/src/modules/medical-reports/medical-reports.controller.ts:42"
     }
    ],
-   "files": 44,
+   "files": 45,
    "unresolved": 0
   },
   {
@@ -1675,7 +1675,7 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
@@ -1825,7 +1825,7 @@
      "line": 228,
      "file": "patient-app/app/diagnostics/booking-status.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     }
    ],
    "files": 48,
@@ -1893,7 +1893,7 @@
      "path": "/ordering/bookings",
      "target": "backend",
      "query": "",
-     "line": 277,
+     "line": 279,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/ordering/ordering.controller.ts:23"
@@ -1906,14 +1906,14 @@
      "line": 157,
      "file": "patient-app/app/diagnostics/confirm.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "POST",
      "path": "/radiology/bookings",
      "target": "backend",
      "query": "",
-     "line": 296,
+     "line": 298,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/radiology/radiology.controller.ts:106"
@@ -1923,7 +1923,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -1997,7 +1997,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -2104,7 +2104,7 @@
      "line": 120,
      "file": "patient-app/app/diagnostics/insurance-approval.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "GET",
@@ -2131,7 +2131,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -2205,7 +2205,7 @@
      "line": 40,
      "file": "patient-app/app/diagnostics/lab-result.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:16"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:21"
     },
     {
      "method": "GET",
@@ -2215,7 +2215,7 @@
      "line": 41,
      "file": "patient-app/app/diagnostics/lab-result.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     }
    ],
    "files": 47,
@@ -2340,7 +2340,7 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
@@ -2684,7 +2684,7 @@
      "path": "/ordering/asap",
      "target": "backend",
      "query": "",
-     "line": 187,
+     "line": 189,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/ordering/ordering-broadcast.controller.ts:14"
@@ -2694,7 +2694,7 @@
      "path": "/ordering/asap/:param",
      "target": "backend",
      "query": "",
-     "line": 188,
+     "line": 190,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/ordering/ordering-broadcast.controller.ts:17"
@@ -2704,7 +2704,7 @@
      "path": "/ordering/asap/:param/cancel",
      "target": "backend",
      "query": "",
-     "line": 189,
+     "line": 191,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/ordering/ordering-broadcast.controller.ts:20"
@@ -2714,7 +2714,7 @@
      "path": "/ordering/windows",
      "target": "backend",
      "query": "?:param",
-     "line": 117,
+     "line": 123,
      "file": "patient-app/src/utils/orderingBooking.ts",
      "status": "OK",
      "backend": "backend/src/modules/ordering/ordering.controller.ts:20"
@@ -2724,13 +2724,13 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
     }
    ],
-   "files": 45,
+   "files": 46,
    "unresolved": 0
   },
   {
@@ -4057,7 +4057,7 @@
      "line": 36,
      "file": "patient-app/src/components/insurance/InsuranceHubTabs.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:893"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:894"
     },
     {
      "method": "GET",
@@ -4087,7 +4087,7 @@
      "line": 75,
      "file": "patient-app/src/components/insurance/InsuranceHubView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     },
     {
      "method": "GET",
@@ -4201,7 +4201,7 @@
      "line": 142,
      "file": "patient-app/app/insurance/add-policy.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:883"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884"
     }
    ],
    "files": 41,
@@ -4251,7 +4251,7 @@
      "line": 55,
      "file": "patient-app/app/insurance/copay.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:905"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:906"
     },
     {
      "method": "GET",
@@ -4261,7 +4261,7 @@
      "line": 36,
      "file": "patient-app/app/insurance/copay.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     },
     {
      "method": "POST",
@@ -4271,7 +4271,7 @@
      "line": 57,
      "file": "patient-app/app/insurance/copay.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     }
    ],
    "files": 42,
@@ -4295,7 +4295,7 @@
      "line": 59,
      "file": "patient-app/app/insurance/coverage-check.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:888"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:889"
     }
    ],
    "files": 36,
@@ -4381,7 +4381,7 @@
      "line": 80,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:901"
     },
     {
      "method": "POST",
@@ -4391,7 +4391,7 @@
      "line": 137,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:904"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:905"
     },
     {
      "method": "GET",
@@ -4401,7 +4401,7 @@
      "line": 104,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:905"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:906"
     },
     {
      "method": "GET",
@@ -4411,7 +4411,7 @@
      "line": 104,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:906"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:907"
     },
     {
      "method": "GET",
@@ -4421,7 +4421,7 @@
      "line": 71,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     },
     {
      "method": "POST",
@@ -4431,7 +4431,7 @@
      "line": 107,
      "file": "patient-app/src/components/insurance/InsuranceRequestView.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "GET",
@@ -4748,7 +4748,7 @@
      "path": "/maternity/content",
      "target": "backend",
      "query": "",
-     "line": 65,
+     "line": 66,
      "file": "patient-app/src/components/care/MaternityViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/maternity/maternity-content.controller.ts:18"
@@ -4758,7 +4758,7 @@
      "path": "/maternity/profile",
      "target": "backend",
      "query": "",
-     "line": 115,
+     "line": 116,
      "file": "patient-app/src/components/care/MaternityViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/maternity/maternity.controller.ts:21"
@@ -4782,13 +4782,13 @@
      "path": "/maternity/profile",
      "target": "backend",
      "query": "",
-     "line": 204,
+     "line": 211,
      "file": "patient-app/src/components/care/MaternityViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/maternity/maternity.controller.ts:27"
     }
    ],
-   "files": 36,
+   "files": 37,
    "unresolved": 0
   },
   {
@@ -5252,7 +5252,7 @@
      "path": "/bookings/quote",
      "target": "backend",
      "query": "?kind=nursing&service_id=:param&provider_id=:param:suffix",
-     "line": 169,
+     "line": 170,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/quotes/quotes.module.ts:24"
@@ -5262,7 +5262,7 @@
      "path": "/home-care/providers/:param",
      "target": "backend",
      "query": "",
-     "line": 98,
+     "line": 99,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/home-care-compat.module.ts:138"
@@ -5272,7 +5272,7 @@
      "path": "/home-care/providers/:param/slots",
      "target": "backend",
      "query": "?date=:param",
-     "line": 139,
+     "line": 140,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/patient-home-care.controller.ts:43"
@@ -5282,7 +5282,7 @@
      "path": "/home-care/services/:param",
      "target": "backend",
      "query": "",
-     "line": 121,
+     "line": 122,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/home-care-compat.module.ts:81"
@@ -5292,17 +5292,17 @@
      "path": "/insurance/coverage-check",
      "target": "backend",
      "query": "?provider_id=:param&service_type=home_nursing",
-     "line": 102,
+     "line": 103,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:888"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:889"
     },
     {
      "method": "POST",
      "path": "/nursing/bookings",
      "target": "backend",
      "query": "",
-     "line": 259,
+     "line": 260,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/home-care.controller.ts:164"
@@ -5312,10 +5312,10 @@
      "path": "/payments/intent/nursing/:param",
      "target": "backend",
      "query": "",
-     "line": 179,
+     "line": 180,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "GET",
@@ -5332,7 +5332,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -5352,13 +5352,13 @@
      "path": "/users/me/profile",
      "target": "backend",
      "query": "",
-     "line": 223,
+     "line": 224,
      "file": "patient-app/app/nursing/nurse-profile.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:35"
     }
    ],
-   "files": 54,
+   "files": 55,
    "unresolved": 0
   },
   {
@@ -5800,7 +5800,7 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
@@ -5927,23 +5927,23 @@
      "path": "/payments/status/:param",
      "target": "backend",
      "query": "",
-     "line": 61,
+     "line": 62,
      "file": "patient-app/app/payments/result.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:802"
+     "backend": "backend/src/modules/payments/payments.module.ts:805"
     },
     {
      "method": "POST",
      "path": "/payments/verify/:param",
      "target": "backend",
      "query": "",
-     "line": 60,
+     "line": 61,
      "file": "patient-app/app/payments/result.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:789"
+     "backend": "backend/src/modules/payments/payments.module.ts:792"
     }
    ],
-   "files": 38,
+   "files": 39,
    "unresolved": 0
   },
   {
@@ -5987,7 +5987,7 @@
      "line": 14,
      "file": "patient-app/src/hooks/useNewResultsCount.ts",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     },
     {
      "method": "GET",
@@ -6167,6 +6167,50 @@
   },
   {
    "app": "patient-app",
+   "route": "/pharmacy/chat",
+   "file": "patient-app/app/pharmacy/chat.tsx",
+   "redirect": null,
+   "template": "flow step",
+   "board": "none: chat",
+   "batch": 1,
+   "status": "—",
+   "calls": [
+    {
+     "method": "GET",
+     "path": "/pharmacy/chat/threads",
+     "target": "backend",
+     "query": "?order_id=:param",
+     "line": 63,
+     "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
+     "status": "OK",
+     "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:453"
+    },
+    {
+     "method": "POST",
+     "path": "/pharmacy/chat/threads/:param/…",
+     "target": "backend",
+     "query": "",
+     "partial": true,
+     "line": 94,
+     "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
+     "status": "PARTIAL"
+    },
+    {
+     "method": "GET",
+     "path": "/pharmacy/chat/threads/:param/messages",
+     "target": "backend",
+     "query": "",
+     "line": 52,
+     "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
+     "status": "OK",
+     "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:457"
+    }
+   ],
+   "files": 36,
+   "unresolved": 0
+  },
+  {
+   "app": "patient-app",
    "route": "/pharmacy/checkout",
    "file": "patient-app/app/pharmacy/checkout.tsx",
    "redirect": null,
@@ -6200,7 +6244,7 @@
      "path": "/patient/pharmacy/orders/:param/submit",
      "target": "backend",
      "query": "",
-     "line": 51,
+     "line": 53,
      "file": "patient-app/src/utils/pharmacyOrderSend.ts",
      "status": "OK",
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:43"
@@ -6220,7 +6264,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -6513,7 +6557,7 @@
      "path": "/patient/pharmacy/orders/:param",
      "target": "backend",
      "query": "",
-     "line": 54,
+     "line": 55,
      "file": "patient-app/app/pharmacy/payment.tsx",
      "status": "OK",
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:39"
@@ -6523,23 +6567,23 @@
      "path": "/payments/intent/pharmacy/:param",
      "target": "backend",
      "query": "",
-     "line": 101,
+     "line": 102,
      "file": "patient-app/app/pharmacy/payment.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:779"
+     "backend": "backend/src/modules/payments/payments.module.ts:782"
     },
     {
      "method": "GET",
      "path": "/payments/pharmacy/:param/capabilities",
      "target": "backend",
      "query": "",
-     "line": 54,
+     "line": 55,
      "file": "patient-app/app/pharmacy/payment.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:800"
+     "backend": "backend/src/modules/payments/payments.module.ts:803"
     }
    ],
-   "files": 39,
+   "files": 40,
    "unresolved": 0
   },
   {
@@ -6557,7 +6601,7 @@
      "path": "/pharmacy/chat/threads",
      "target": "backend",
      "query": "?order_id=:param",
-     "line": 62,
+     "line": 63,
      "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
      "status": "OK",
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:453"
@@ -6568,7 +6612,7 @@
      "target": "backend",
      "query": "",
      "partial": true,
-     "line": 93,
+     "line": 94,
      "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
      "status": "PARTIAL"
     },
@@ -6577,7 +6621,7 @@
      "path": "/pharmacy/chat/threads/:param/messages",
      "target": "backend",
      "query": "",
-     "line": 51,
+     "line": 52,
      "file": "patient-app/app/pharmacy/pharmacist-chat.tsx",
      "status": "OK",
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:457"
@@ -6674,7 +6718,7 @@
      "line": 284,
      "file": "patient-app/app/pharmacy/product-detail.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1386"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1411"
     },
     {
      "method": "GET",
@@ -6768,7 +6812,7 @@
      "path": "/patient/pharmacy/orders/:param/submit",
      "target": "backend",
      "query": "",
-     "line": 51,
+     "line": 53,
      "file": "patient-app/src/utils/pharmacyOrderSend.ts",
      "status": "OK",
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:43"
@@ -6778,7 +6822,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -6895,7 +6939,7 @@
      "path": "/refund-policy/summary",
      "target": "backend",
      "query": "?service=:param",
-     "line": 23,
+     "line": 25,
      "file": "patient-app/src/components/legal/RefundPolicyTick.tsx",
      "status": "OK",
      "backend": "backend/src/modules/refund-policy/refund-policy.controller.ts:30"
@@ -7174,7 +7218,7 @@
      "line": 21,
      "file": "patient-app/app/receipts/index.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/billing/billing.module.ts:831"
+     "backend": "backend/src/modules/billing/billing.module.ts:836"
     }
    ],
    "files": 40,
@@ -7195,13 +7239,13 @@
      "path": "/billing/invoice/:param/:param",
      "target": "backend",
      "query": "",
-     "line": 25,
+     "line": 27,
      "file": "patient-app/app/receipts/[kind]/[bookingId].tsx",
      "status": "OK",
-     "backend": "backend/src/modules/billing/billing.module.ts:785"
+     "backend": "backend/src/modules/billing/billing.module.ts:790"
     }
    ],
-   "files": 45,
+   "files": 46,
    "unresolved": 0
   },
   {
@@ -7647,6 +7691,19 @@
   },
   {
    "app": "patient-app",
+   "route": "/settings/connected-apps",
+   "file": "patient-app/app/settings/connected-apps.tsx",
+   "redirect": null,
+   "template": "settings",
+   "board": "Settings",
+   "batch": 12,
+   "status": "—",
+   "calls": [],
+   "files": 1,
+   "unresolved": 0
+  },
+  {
+   "app": "patient-app",
    "route": "/settings/data",
    "file": "patient-app/app/settings/data.tsx",
    "redirect": null,
@@ -7783,7 +7840,7 @@
      "path": "/users/me/notification-settings",
      "target": "backend",
      "query": "",
-     "line": 79,
+     "line": 81,
      "file": "patient-app/src/components/account/SettingsViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:56"
@@ -7887,7 +7944,7 @@
      "path": "/users/me/change-password",
      "target": "backend",
      "query": "",
-     "line": 182,
+     "line": 184,
      "file": "patient-app/src/components/account/SettingsViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:92"
@@ -7897,7 +7954,7 @@
      "path": "/users/me/security-settings",
      "target": "backend",
      "query": "",
-     "line": 142,
+     "line": 144,
      "file": "patient-app/src/components/account/SettingsViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:82"
@@ -7907,7 +7964,7 @@
      "path": "/users/me/sessions",
      "target": "backend",
      "query": "",
-     "line": 143,
+     "line": 145,
      "file": "patient-app/src/components/account/SettingsViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:97"
@@ -7917,7 +7974,7 @@
      "path": "/users/me/sessions/:param",
      "target": "backend",
      "query": "",
-     "line": 197,
+     "line": 199,
      "file": "patient-app/src/components/account/SettingsViews.tsx",
      "status": "OK",
      "backend": "backend/src/modules/users/users.controller.ts:138"
@@ -8172,7 +8229,7 @@
      "path": "/auth/guest",
      "target": "backend",
      "query": "",
-     "line": 21,
+     "line": 22,
      "file": "patient-app/src/utils/guestSession.ts",
      "status": "OK",
      "backend": "backend/src/modules/auth/auth.controller.ts:215"
@@ -8198,7 +8255,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:399"
     }
    ],
-   "files": 41,
+   "files": 43,
    "unresolved": 0
   },
   {
@@ -8228,7 +8285,7 @@
      "query": "",
      "line": 13,
      "file": "patient-web/lib/notifications/unread-count.ts",
-     "backend": "backend/src/modules/doctors/doctors.module.ts:278",
+     "backend": "backend/src/modules/doctors/doctors.module.ts:275",
      "status": "OK"
     },
     {
@@ -9012,7 +9069,7 @@
      "line": 219,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1405"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1430"
     },
     {
      "method": "GET",
@@ -9022,7 +9079,7 @@
      "line": 294,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1416"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1441"
     }
    ],
    "files": 72,
@@ -9138,7 +9195,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -9149,7 +9206,7 @@
      "query": "",
      "line": 82,
      "file": "patient-web/components-next/pharmacy-checkout/checkout-screen.tsx",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884",
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:885",
      "status": "OK"
     },
     {
@@ -9527,7 +9584,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -9609,7 +9666,7 @@
      "line": 2,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:885"
     },
     {
      "method": "GET",
@@ -10326,7 +10383,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -10791,7 +10848,7 @@
      "query": "",
      "line": 13,
      "file": "patient-web/lib/notifications/unread-count.ts",
-     "backend": "backend/src/modules/doctors/doctors.module.ts:278",
+     "backend": "backend/src/modules/doctors/doctors.module.ts:275",
      "status": "OK"
     },
     {
@@ -11293,7 +11350,7 @@
      "path": "/api/diagnostics/cart",
      "target": "web-bff",
      "query": "",
-     "line": 31,
+     "line": 32,
      "file": "patient-web/components-next/diagnostics-checkout-form.tsx",
      "status": "OK",
      "handler": "patient-web/app/api/diagnostics/cart/route.ts"
@@ -11303,7 +11360,7 @@
      "path": "/api/diagnostics/orders",
      "target": "web-bff",
      "query": "",
-     "line": 94,
+     "line": 97,
      "file": "patient-web/components-next/diagnostics-checkout-form.tsx",
      "status": "OK",
      "handler": "patient-web/app/api/diagnostics/orders/route.ts"
@@ -11324,7 +11381,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -11343,13 +11400,13 @@
      "path": "/api/payments/intent/diagnostics",
      "target": "web-bff",
      "query": "",
-     "line": 125,
+     "line": 129,
      "file": "patient-web/components-next/diagnostics-checkout-form.tsx",
      "status": "OK",
      "handler": "patient-web/app/api/payments/intent/diagnostics/route.ts"
     }
    ],
-   "files": 57,
+   "files": 58,
    "unresolved": 0
   },
   {
@@ -12068,7 +12125,7 @@
      "line": 45,
      "file": "patient-web/app/[locale]/diagnostics/results/[resultId]/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:16"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:21"
     },
     {
      "method": "GET",
@@ -12078,7 +12135,7 @@
      "line": 46,
      "file": "patient-web/app/[locale]/diagnostics/results/[resultId]/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/labs/lab-results.controller.ts:14"
+     "backend": "backend/src/modules/labs/lab-results.controller.ts:15"
     }
    ],
    "files": 60,
@@ -14377,7 +14434,7 @@
      "path": "/home-care/providers",
      "target": "backend",
      "query": "?:param",
-     "line": 54,
+     "line": 63,
      "file": "patient-web/app/[locale]/home-care/services/[serviceId]/book/page.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/home-care-compat.module.ts:93"
@@ -14391,9 +14448,19 @@
      "file": "patient-web/lib/api/home-care-services-server.ts",
      "status": "OK",
      "backend": "backend/src/modules/home-care/home-care-compat.module.ts:81"
+    },
+    {
+     "method": "GET",
+     "path": "/users/me/addresses",
+     "target": "backend",
+     "query": "",
+     "line": 52,
+     "file": "patient-web/app/[locale]/home-care/services/[serviceId]/book/page.tsx",
+     "status": "OK",
+     "backend": "backend/src/modules/users/users.addresses.controller.ts:42"
     }
    ],
-   "files": 69,
+   "files": 70,
    "unresolved": 0
   },
   {
@@ -14612,7 +14679,7 @@
      "line": 3,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:893"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:894"
     },
     {
      "method": "GET",
@@ -14632,7 +14699,7 @@
      "line": 2,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:885"
     },
     {
      "method": "GET",
@@ -14642,7 +14709,7 @@
      "line": 81,
      "file": "patient-web/app/[locale]/insurance/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     },
     {
      "method": "GET",
@@ -14776,7 +14843,7 @@
      "line": 2,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:885"
     }
    ],
    "files": 63,
@@ -14800,7 +14867,7 @@
      "line": 31,
      "file": "patient-web/app/[locale]/insurance/approval-pending/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     }
    ],
    "files": 9,
@@ -14824,7 +14891,7 @@
      "line": 23,
      "file": "patient-web/app/[locale]/insurance/copay/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     }
    ],
    "files": 9,
@@ -14888,7 +14955,7 @@
      "line": 39,
      "file": "patient-web/app/[locale]/insurance/coverage-check/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:888"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:889"
     }
    ],
    "files": 54,
@@ -14912,7 +14979,7 @@
      "line": 30,
      "file": "patient-web/app/[locale]/insurance/payment-split/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:899"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
     }
    ],
    "files": 9,
@@ -15006,7 +15073,7 @@
      "line": 2,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:884"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:885"
     },
     {
      "method": "GET",
@@ -15016,7 +15083,7 @@
      "line": 4,
      "file": "patient-web/lib/api/insurance-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:900"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:901"
     }
    ],
    "files": 64,
@@ -15578,7 +15645,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -15683,7 +15750,7 @@
      "backend": "backend/src/modules/users/users.insurance.controller.ts:42"
     }
    ],
-   "files": 90,
+   "files": 91,
    "unresolved": 0
   },
   {
@@ -15846,7 +15913,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -15891,7 +15958,7 @@
      "backend": "backend/src/modules/users/users.insurance.controller.ts:42"
     }
    ],
-   "files": 69,
+   "files": 70,
    "unresolved": 0
   },
   {
@@ -16351,7 +16418,7 @@
      "path": "/api/patient/maternity/profile",
      "target": "web-proxy",
      "query": "",
-     "line": 37,
+     "line": 43,
      "file": "patient-web/components-next/maternity-setup-client.tsx",
      "backend": "backend/src/modules/maternity/maternity.controller.ts:27",
      "status": "OK"
@@ -16367,7 +16434,7 @@
      "status": "OK"
     }
    ],
-   "files": 53,
+   "files": 54,
    "unresolved": 0
   },
   {
@@ -16756,7 +16823,7 @@
      "line": 14,
      "file": "patient-web/app/[locale]/medicines/[medicineId]/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1378"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1403"
     }
    ],
    "files": 6,
@@ -17031,7 +17098,7 @@
      "query": "",
      "line": 34,
      "file": "patient-web/app/[locale]/notifications/notifications-list.tsx",
-     "backend": "backend/src/modules/doctors/doctors.module.ts:280",
+     "backend": "backend/src/modules/doctors/doctors.module.ts:277",
      "status": "OK"
     },
     {
@@ -17272,7 +17339,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -17325,7 +17392,7 @@
      "line": 107,
      "file": "patient-web/app/[locale]/nursing/nurses/[nurseId]/page.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:888"
+     "backend": "backend/src/modules/insurance-engine/insurance-engine.module.ts:889"
     },
     {
      "method": "GET",
@@ -17338,7 +17405,7 @@
      "backend": "backend/src/modules/users/users.addresses.controller.ts:42"
     }
    ],
-   "files": 78,
+   "files": 79,
    "unresolved": 1
   },
   {
@@ -18549,7 +18616,7 @@
      "line": 334,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1370"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1395"
     },
     {
      "method": "GET",
@@ -18559,7 +18626,7 @@
      "line": 323,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1386"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1411"
     },
     {
      "method": "GET",
@@ -18569,7 +18636,7 @@
      "line": 204,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1348"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1373"
     }
    ],
    "files": 88,
@@ -19175,7 +19242,7 @@
      "line": 20,
      "file": "patient-web/components-next/pharmacy-checkout/read-order.ts",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:800"
+     "backend": "backend/src/modules/payments/payments.module.ts:803"
     }
    ],
    "files": 64,
@@ -19313,7 +19380,7 @@
      "line": 20,
      "file": "patient-web/components-next/pharmacy-checkout/read-order.ts",
      "status": "OK",
-     "backend": "backend/src/modules/payments/payments.module.ts:800"
+     "backend": "backend/src/modules/payments/payments.module.ts:803"
     }
    ],
    "files": 66,
@@ -19365,7 +19432,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -19439,7 +19506,7 @@
      "target": "web-bff",
      "query": "",
      "partial": true,
-     "line": 23,
+     "line": 26,
      "file": "patient-web/components-next/refund-policy/refund-policy-tick.tsx",
      "status": "PARTIAL"
     },
@@ -20163,7 +20230,7 @@
      "line": 219,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1405"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1430"
     },
     {
      "method": "GET",
@@ -20173,7 +20240,7 @@
      "line": 294,
      "file": "patient-web/lib/api/public-products-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1416"
+     "backend": "backend/src/modules/seo-search/seo-search.module.ts:1441"
     }
    ],
    "files": 72,
@@ -20355,7 +20422,7 @@
      "line": 15,
      "file": "patient-web/lib/api/billing-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/billing/billing.module.ts:859"
+     "backend": "backend/src/modules/billing/billing.module.ts:864"
     }
    ],
    "files": 25,
@@ -20419,7 +20486,7 @@
      "line": 6,
      "file": "patient-web/lib/api/billing-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/billing/billing.module.ts:831"
+     "backend": "backend/src/modules/billing/billing.module.ts:836"
     }
    ],
    "files": 58,
@@ -20483,7 +20550,7 @@
      "line": 10,
      "file": "patient-web/lib/api/billing-server.ts",
      "status": "OK",
-     "backend": "backend/src/modules/billing/billing.module.ts:785"
+     "backend": "backend/src/modules/billing/billing.module.ts:790"
     }
    ],
    "files": 66,
@@ -22301,7 +22368,7 @@
      "query": "",
      "line": 13,
      "file": "patient-web/lib/notifications/unread-count.ts",
-     "backend": "backend/src/modules/doctors/doctors.module.ts:278",
+     "backend": "backend/src/modules/doctors/doctors.module.ts:275",
      "status": "OK"
     },
     {

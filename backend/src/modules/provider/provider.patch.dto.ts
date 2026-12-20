@@ -1,4 +1,35 @@
-import { IsArray, IsBoolean, IsDateString, IsDefined, IsNumber, IsObject, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsDefined, IsInt, IsNumber, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+
+/** One education entry of a doctor profile (D-2): the same shape onboarding step 3 stores. */
+export class DoctorEducationEntryDto {
+  @IsDefined()
+  @IsString()
+  university: string;
+
+  @IsOptional()
+  @IsInt()
+  graduation_year?: number | null;
+
+  @IsOptional()
+  @IsString()
+  fellowship_board?: string | null;
+}
+
+/** One priced procedure of a doctor profile (D-2): the same shape onboarding step 3 stores. */
+export class DoctorProcedureEntryDto {
+  @IsDefined()
+  @IsString()
+  name_ar: string;
+
+  @IsOptional()
+  @IsString()
+  name_en?: string | null;
+
+  @IsDefined()
+  @IsNumber()
+  price: number;
+}
 
 export class ChangePasswordDto {
   @IsDefined()
@@ -151,6 +182,30 @@ export class UpdateProfileDto {
   @IsArray()
   @IsString({ each: true })
   coverage_cities?: string[];
+
+  // D-2: doctor education history, procedures and follow-up pricing. Onboarding step 3 has
+  // accepted these since 2026-10-24 but the profile PATCH rejected them, so a registered doctor
+  // could never add or correct them. Values are re-validated in the service with the onboarding
+  // normalizers (doctor-profile-fields.ts) and stored through the same governed profile delta.
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DoctorEducationEntryDto)
+  education?: DoctorEducationEntryDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DoctorProcedureEntryDto)
+  procedures?: DoctorProcedureEntryDto[];
+
+  @IsOptional()
+  @IsNumber()
+  follow_up_price?: number;
+
+  @IsOptional()
+  @IsInt()
+  follow_up_window_days?: number;
 }
 
 export class InsuranceCopayDto {

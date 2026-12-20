@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
 import { DataTable } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * M5: insurance supervision (BR-2). Refunds are decided only on the order page and the returns page (owner decision #952).
@@ -55,13 +56,13 @@ export default function InsuranceQueuePage() {
     >
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`text-2xl font-black mt-1 ${cls}`}>{stats?.by_state?.[key]?.count ?? 0}</div>
-      <div className="text-[11px] text-slate-400 mt-1">{Math.round(stats?.by_state?.[key]?.total_price ?? 0)} ر.س إجمالي</div>
+      <div className="text-[11px] text-slate-400 mt-1">{Math.round(stats?.by_state?.[key]?.total_price ?? 0)} {marketCurrencyLabel()} إجمالي</div>
     </button>
   );
 
   return (
     <>
-      <Head><title>التأمين | نبض</title></Head>
+      <Head><title>التأمين | نبض بلس</title></Head>
         <div className="p-8 space-y-6">
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -77,7 +78,7 @@ export default function InsuranceQueuePage() {
           {/* Tabs */}
           <div className="flex gap-2 border-b border-slate-200">
             <div className="flex-1" />
-            <button onClick={load} className="px-4 py-2 mb-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm">تحديث </button>
+            <button onClick={load} className="nabd-btn-primary px-4 py-2 mb-1 text-sm">تحديث </button>
           </div>
 
           {loading ? (
@@ -100,8 +101,8 @@ export default function InsuranceQueuePage() {
                     { key: 'patient', header: 'المريض', className: 'font-medium', render: (r) => r.patient_name || r.patient_id },
                     { key: 'service', header: 'الخدمة / القناة', className: 'text-xs', render: (r) => <>{r.service_type || '—'} · {r.channel || '—'}</> },
                     { key: 'provider', header: 'المزود', className: 'text-xs font-mono', render: (r) => String(r.provider_id || '').slice(0, 10) },
-                    { key: 'price', header: 'السعر', className: 'font-bold', render: (r) => `${r.price} ر.س` },
-                    { key: 'copay', header: 'copay', className: 'text-xs', render: (r) => (r.copay_amount ? `${r.copay_amount} ر.س (${r.copay_percent}%)` : '—') },
+                    { key: 'price', header: 'السعر', className: 'font-bold', render: (r) => `${r.price} ${marketCurrencyLabel()}` },
+                    { key: 'copay', header: 'copay', className: 'text-xs', render: (r) => (r.copay_amount ? `${r.copay_amount} ${marketCurrencyLabel()} (${r.copay_percent}%)` : '—') },
                     { key: 'state', header: 'الحالة', render: (r) => {
                       const meta = STATE_AR[r.state] || { ar: r.state, cls: 'bg-slate-100 text-slate-600' };
                       return <span className={`px-2 py-1 rounded-full text-xs font-bold ${meta.cls}`}>{meta.ar}</span>;
@@ -120,7 +121,7 @@ export default function InsuranceQueuePage() {
           <div className="bg-white w-full max-w-lg h-full overflow-y-auto p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-lg font-black text-slate-900">تفاصيل طلب التأمين</h3>
-              <button onClick={() => setSelectedReq(null)} className="text-slate-400 hover:text-slate-700 text-xl">✕</button>
+              <button onClick={() => setSelectedReq(null)} className="text-slate-400 hover:text-slate-700 text-xl">×</button>
             </div>
             <div className="space-y-2 text-sm">
               {[
@@ -128,8 +129,8 @@ export default function InsuranceQueuePage() {
                 ['الخدمة', selectedReq.service_type],
                 ['القناة', selectedReq.channel],
                 ['المزود', selectedReq.provider_name || selectedReq.provider_id],
-                ['السعر', selectedReq.price != null ? `${selectedReq.price} ر.س` : '—'],
-                ['نسبة التحمل', selectedReq.copay_amount ? `${selectedReq.copay_amount} ر.س (${selectedReq.copay_percent ?? '—'}%)` : '—'],
+                ['السعر', selectedReq.price != null ? `${selectedReq.price} ${marketCurrencyLabel()}` : '—'],
+                ['نسبة التحمل', selectedReq.copay_amount ? `${selectedReq.copay_amount} ${marketCurrencyLabel()} (${selectedReq.copay_percent ?? '—'}%)` : '—'],
                 ['الحالة', (STATE_AR[selectedReq.state] || {}).ar || selectedReq.state],
                 ['مرجع القرار', selectedReq.approval_ref || '—'],
                 ['التاريخ', selectedReq.createdAt ? new Date(selectedReq.createdAt).toLocaleString(dateLocale(), { hour12: false, numberingSystem: 'latn' }) : '—'],
@@ -146,7 +147,7 @@ export default function InsuranceQueuePage() {
               <summary className="cursor-pointer text-slate-500 font-bold">كل الحقول الخام</summary>
               <pre className="mt-2 bg-slate-50 rounded-lg p-3 overflow-x-auto" dir="ltr">{JSON.stringify(selectedReq, null, 2)}</pre>
             </details>
-            <button onClick={() => setSelectedReq(null)} className="w-full px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-bold">إغلاق</button>
+            <button onClick={() => setSelectedReq(null)} className="nabd-btn-primary w-full px-4 py-2 text-sm font-bold">إغلاق</button>
           </div>
         </div>
       )}

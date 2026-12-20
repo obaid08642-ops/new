@@ -8,19 +8,25 @@ import { SeoSearchService } from './seo-search.module';
 type Filter = Record<string, unknown>;
 function serviceWith(rows: Array<Record<string, unknown>>) {
   const calls: { findOne: Filter[]; find: Filter[]; projection?: Record<string, unknown> } = { findOne: [], find: [] };
+  const inScope = (r: Record<string, unknown>, q: Filter) => {
+    const ids = (q.id as { $in?: string[] } | undefined)?.$in;
+    return !ids || ids.includes(String(r.id));
+  };
   const collection = {
     findOne: async (q: Filter) => {
       calls.findOne.push(q);
-      return rows.find((r) => r.id === q.id && r.public_eligibility === true && r.medical_review_status === 'approved') ?? null;
+      return rows.find((r) => inScope(r, q) && r.public_eligibility === true && r.medical_review_status === 'approved') ?? null;
     },
     find: (q: Filter, opts: { projection: Record<string, unknown> }) => {
       calls.find.push(q);
       calls.projection = opts.projection;
-      const hits = rows.filter((r) => r.variant_group === q.variant_group && r.public_eligibility === true && r.medical_review_status === 'approved' && r.is_deleted !== true);
+      const hits = rows.filter((r) => inScope(r, q) && r.variant_group === q.variant_group && r.public_eligibility === true && r.medical_review_status === 'approved' && r.is_deleted !== true);
       return { limit: () => ({ toArray: async () => hits }) };
     },
   };
-  const service = new SeoSearchService({ collection: () => collection } as never);
+  // market scope: every fixture row is offered in the launch market
+  const registrations = { find: () => ({ toArray: async () => rows.map((r) => ({ concept_id: r.id })) }) };
+  const service = new SeoSearchService({ collection: (name: string) => (name === 'catalogue_registrations' ? registrations : collection) } as never);
   return { service, calls };
 }
 

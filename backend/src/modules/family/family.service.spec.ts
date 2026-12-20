@@ -160,9 +160,21 @@ describe('FamilyService', () => {
       });
       permReqModel.create.mockResolvedValue({ id: 'req-1' });
 
-      const result = await service.requestPermissions('user-2', 'user-3', ['view_health']);
+      // Target is the group owner (in-group). The pre-fix version of this test named
+      // 'user-3', who is in no group — it pinned the F-11 defect.
+      const result = await service.requestPermissions('user-2', 'user-1', ['view_health']);
       expect(result.ok).toBe(true);
       expect(result.request_id).toBe('req-1');
+    });
+
+    it('rejects a target outside the group and creates nothing (F-11)', async () => {
+      groupModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ id: 'grp-1', owner_id: 'user-1', members: [{ user_id: 'user-2', permissions: [] }] }),
+      });
+      permReqModel.create.mockResolvedValue({ id: 'req-1' });
+
+      await expect(service.requestPermissions('user-2', 'user-9', ['view_health'])).rejects.toThrow('target_not_in_group');
+      expect(permReqModel.create).not.toHaveBeenCalled();
     });
   });
 
@@ -194,6 +206,7 @@ describe('FamilyService', () => {
           id: 'req-1', requester_id: 'user-2',
           requested_permissions: ['view_health'],
           group_id: 'grp-1',
+          status: 'pending',
         }),
       });
       permReqModel.updateOne.mockResolvedValue({});
@@ -203,6 +216,45 @@ describe('FamilyService', () => {
       expect(result.ok).toBe(true);
       expect(result.decision).toBe('approved');
       expect(groupModel.updateOne).toHaveBeenCalled();
+    });
+
+    it('refuses to re-decide an already-decided request and grants nothing (F-08)', async () => {
+      groupModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ id: 'grp-1', owner_id: 'user-1' }),
+      });
+      permReqModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          id: 'req-1', requester_id: 'user-2',
+          requested_permissions: ['view_health'],
+          group_id: 'grp-1',
+          status: 'approved',
+        }),
+      });
+      permReqModel.updateOne.mockResolvedValue({});
+      groupModel.updateOne.mockResolvedValue({});
+
+      await expect(service.respondPermission('user-1', 'req-1', 'rejected')).rejects.toThrow('request_already_decided');
+      expect(permReqModel.updateOne).not.toHaveBeenCalled();
+      expect(groupModel.updateOne).not.toHaveBeenCalled();
+    });
+
+    it('loses the race cleanly: pending at read, already decided at write (F-08)', async () => {
+      groupModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ id: 'grp-1', owner_id: 'user-1' }),
+      });
+      permReqModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          id: 'req-1', requester_id: 'user-2',
+          requested_permissions: ['view_health'],
+          group_id: 'grp-1',
+          status: 'pending',
+        }),
+      });
+      permReqModel.updateOne.mockResolvedValue({ matchedCount: 0 });
+      groupModel.updateOne.mockResolvedValue({});
+
+      await expect(service.respondPermission('user-1', 'req-1', 'approved')).rejects.toThrow('request_already_decided');
+      expect(groupModel.updateOne).not.toHaveBeenCalled();
     });
   });
 });

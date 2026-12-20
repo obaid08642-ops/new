@@ -156,10 +156,11 @@ describe("the payment result is whatever the backend says, never the address", (
     }
   });
 
-  it("failed, cancelled and refunded come from the transaction's status", async () => {
-    const run = async (status: string) => (await checkPayment({ orderId: ORDER, transactionId: TXN }, route({ order: () => json(200, {}), verify: () => json(200, { status }) }))).phase.kind;
+  it("failed, cancelled, expired session and refunded come from the transaction's status", async () => {
+    const run = async (status: string, failure_reason?: string) => (await checkPayment({ orderId: ORDER, transactionId: TXN }, route({ order: () => json(200, {}), verify: () => json(200, { status, failure_reason }) }))).phase.kind;
     expect(await run("failed")).toBe("failed");
-    expect(await run("cancelled")).toBe("failed");
+    expect(await run("failed", "payment_session_expired")).toBe("sessionExpired");   // "the payment session expired, no money was taken"
+    expect(await run("cancelled")).toBe("cancelled");                                // "the payment was cancelled" (no longer shown as a failure)
     expect(await run("refunded")).toBe("refunded");
     expect(await run("partially_refunded")).toBe("refunded");
   });
@@ -320,6 +321,11 @@ describe("sending the cart as a request", () => {
     expect(text).not.toMatch(/price|policy|national|nid|patient_notes|insurance:/i);
     expect(body).not.toHaveProperty("prescription_id");
     expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery", prescriptionId: TXN }, located)).toMatchObject({ prescription_id: TXN, prescription_attachments: [TXN], payment_mode: "cash" });
+  });
+
+  it("audit5 F-05: family_member_id rides the body only when the order is for a family member", () => {
+    expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery", familyMemberId: "member-7" }, located)).toMatchObject({ family_member_id: "member-7" });
+    expect(buildBroadcastBody({ kind: "cart", lines, paymentMode: "cash", fulfillment: "delivery" }, located)).not.toHaveProperty("family_member_id");
   });
 
   it("decision 39: the picked prescription's medicines go first, with the cart's lines and prescription_id", () => {

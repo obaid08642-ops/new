@@ -3,17 +3,17 @@ import { join } from 'path';
 import { slotBarLabel, summaryItems } from '../../utils/doctorSummary';
 
 const source = readFileSync(join(__dirname, '../../../app/consultations/doctor/[id].tsx'), 'utf8');
-const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'tl'];
+const LANGS = ['ar', 'en', 'ur', 'hi', 'bn', 'fil'];
 const num = (n: number, o?: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', o).format(n);
 const waitText = (m: string) => `Avg. wait ${m} min`;
 
 describe('doctor summary line (app)', () => {
   it('has specialty, stars with count, fee and wait', () => {
-    expect(summaryItems({ specialty: 'Cardiology', rating: 4.8, reviews: 120, feeText: '150 SAR', waitMinutes: 15, num, waitText })).toEqual(['Cardiology', '★ 4.8 (120)', '150 SAR', 'Avg. wait 15 min']);
+    expect(summaryItems({ specialty: 'Cardiology', rating: 4.8, reviews: 120, feeText: '150 SAR', waitMinutes: 15, num, waitText })).toEqual(['Cardiology', '4.8 (120)', '150 SAR', 'Avg. wait 15 min']);
   });
   it('leaves out what the server did not send', () => {
     expect(summaryItems({ specialty: 'Cardiology', rating: 0, reviews: 0, waitMinutes: undefined, num, waitText })).toEqual(['Cardiology']);
-    expect(summaryItems({ rating: 4, num, waitText })).toEqual(['★ 4']);
+    expect(summaryItems({ rating: 4, num, waitText })).toEqual(['4']);
   });
 });
 

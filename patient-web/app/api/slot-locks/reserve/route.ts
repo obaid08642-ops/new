@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 // 10-minute slot hold consumed by appointment creation (P3-e). Naturally
 // idempotent per user+slot (returns the existing hold), so no key needed.
@@ -15,6 +16,8 @@ const bodySchema = z.object({
 const resultSchema = z.object({ id: z.string().uuid() }).passthrough();
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = bodySchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_lock_payload" }, { status: 400 });
   const store = await cookies(); const accessToken = store.get(authCookieNames.access)?.value;

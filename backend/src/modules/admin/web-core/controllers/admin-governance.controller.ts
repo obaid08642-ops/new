@@ -46,6 +46,7 @@ export class AdminGovernanceController {
     return this.switches.setEmergency(payload.forceMaintenanceState, payload.reason, admin);
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('fraud-alerts')
   async getFraudAlerts(
     @Query('q') q?: string,
@@ -100,6 +101,7 @@ export class AdminGovernanceController {
     return { data: [...normalized, ...alerts.map((a: any) => (a.toObject ? a.toObject() : a))], total: total + liveTotal, page: pageNum, limit: limitNum };
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('audit-logs')
   async getAuditLogs(
     @Query('q') q?: string,

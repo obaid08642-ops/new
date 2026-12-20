@@ -3,12 +3,24 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { ClamavService } from '../storage/clamav.service';
 import { StaleCache } from '../../common/stale-cache';
+import { currentMarketContext } from '../markets/market-context';
+
+/** Owner/lawyer decisions 2026-12-13 (approved): no invented support number. A market shows only its own
+ * SUPPORT_PHONE_<MARKET> slot; the legacy SUPPORT_PHONE is the launch market's (SA) number and is never
+ * relabelled for another market. Empty slot = no phone shown (fail-closed), email stays global. */
+export function supportPhoneForMarket(marketId: string | undefined, env: Record<string, string | undefined> = process.env): string | undefined {
+  if (marketId && marketId !== 'SA') return env[`SUPPORT_PHONE_${marketId}`]?.trim() || undefined;
+  return env.SUPPORT_PHONE?.trim() || undefined;
+}
 
 /**
  * The Council of Health Insurance's own page for a beneficiary to look up their insurance (checked on chi.gov.sa on
  * 2026-10-25: "الاستعلام عن معلومات التأمين الصحي"; it asks for the document number and a verification code, no fee).
  * The clients read it from /config, so a change of address needs no app release. Only an https chi.gov.sa address is
- * accepted from the environment; anything else falls back to this one.
+ * accepted from the environment; anything else falls back to this one. It is a Saudi regulator's
+ * page, so it is served only to the launch market (and context-less internal reads, as today):
+ * another market's clients draw no button rather than a Saudi insurance lookup — the same rule
+ * the static Saudi insurer list follows. Insurance stays display-only.
  */
 export const CHI_INQUIRY_URL = 'https://www.chi.gov.sa/ServicesDirectory/Pages/CheckInsurance.aspx';
 
@@ -93,17 +105,18 @@ export class ConfigService {
     );
     const contact = Object.fromEntries(
       [
-        ['support_phone', process.env.SUPPORT_PHONE],
+        ['support_phone', supportPhoneForMarket(currentMarketContext()?.market_id)],
         ['support_email', process.env.SUPPORT_EMAIL],
       ].filter(([, value]) => Boolean(value)),
     );
+    const marketId = currentMarketContext()?.market_id;
     return {
       version: process.env.APP_VERSION || null,
       features: featureFlags,
       feature_rollouts: featureRollouts,
       pricing,
       contact,
-      links: { chi_inquiry: chiInquiryUrl() },
+      links: marketId && marketId !== 'SA' ? {} : { chi_inquiry: chiInquiryUrl() },
       app_versions,
     };
   }

@@ -39,8 +39,8 @@ export class ConsistencyService {
   private reconcileRunning = false;
 
   /** R72: nightly scheduled settlement — birth-event backfill for the last 30d window. */
-  @Cron('17 3 * * *')
-  @ScheduledOnce()
+  @Cron('40 2 * * *', { timeZone: 'UTC' })   // 2026-11-14: spread out (serial group 'nightly-heavy'), before the 03:00 dump
+  @ScheduledOnce({ serial: 'nightly-heavy' })
   async scheduledReconcile() {
     if (this.reconcileRunning || process.env.CONSISTENCY_CRON_DISABLED === '1') return;
     this.reconcileRunning = true;
@@ -60,17 +60,17 @@ export class ConsistencyService {
     // 1) Duplicate-ish bookings: same patient + same provider + same kind + same day
     const dupPipeline = (model: Model<any>, providerField: string, stateField = 'state') => [
       { $match: { createdAt: { $gte: since }, [stateField]: { $nin: ['CANCELLED'] } } },
-      { $group: { _id: { patient_id: '$patient_id', provider: `$${providerField}`, day: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } } }, ids: { $push: '$id' }, count: { $sum: 1 } } },
+      { $group: { _id: { patient_id: '$patient_id', provider: `$${providerField}`, day: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } } }, ids: { $firstN: { n: 5, input: '$id' } }, count: { $sum: 1 } } },
       { $match: { count: { $gt: 1 } } },
       { $limit: 30 },
     ];
-    const [dupOrders, dupLabs, dupRads, dupHome, dupAppts] = await Promise.all([
-      this.orders.aggregate(dupPipeline(this.orders, 'pharmacy_id')),
-      this.labs.aggregate(dupPipeline(this.labs, 'provider_account_id')),
-      this.rads.aggregate(dupPipeline(this.rads, 'provider_account_id')),
-      this.home.aggregate(dupPipeline(this.home, 'provider_account_id')),
-      this.appts.aggregate(dupPipeline(this.appts, 'doctor_user_id', 'status')),
-    ]);
+    // one at a time, each bounded (2026-11-14: five $group over a month of bookings in parallel, with an unbounded $push of ids, ran inside mongod's memory limit)
+    const bounded = (agg: any) => agg.allowDiskUse(true).option({ maxTimeMS: 60_000 });
+    const dupOrders = await bounded(this.orders.aggregate(dupPipeline(this.orders, 'pharmacy_id')));
+    const dupLabs = await bounded(this.labs.aggregate(dupPipeline(this.labs, 'provider_account_id')));
+    const dupRads = await bounded(this.rads.aggregate(dupPipeline(this.rads, 'provider_account_id')));
+    const dupHome = await bounded(this.home.aggregate(dupPipeline(this.home, 'provider_account_id')));
+    const dupAppts = await bounded(this.appts.aggregate(dupPipeline(this.appts, 'doctor_user_id', 'status')));
     audit.issues.duplicates = [
       ...dupOrders.map(d => ({ kind: 'pharmacy', ...d })),
       ...dupLabs.map(d => ({ kind: 'lab', ...d })),
@@ -170,7 +170,31 @@ export class ConsistencyService {
           : o.kind === 'nursing' ? this.home
           : this.appts;
         const field = o.kind === 'consultation' ? 'status' : 'state';
-        await Model.updateOne({ id: o.id }, { $set: { [field]: 'CANCELLED' }, $push: { state_history: { from: 'orphan', to: 'CANCELLED', by_role: 'system', at: new Date(), note: 'orphan_owner_missing' } } });
+        // F-4: the cancellation used to be a bare updateOne — no workflow
+        // transition, no service.cancelled event, no notification — so a
+        // "fixed" orphan reappeared in this module's own mismatch audit (a
+        // cancelled booking with no cancellation event) and the parties were
+        // never told. It now routes through the workflow engine's transition
+        // (the canonical system-cancel path): the write runs as the
+        // transition's mutation and service.cancelled is emitted for it. A
+        // booking whose current state has no legal path to CANCELLED fails
+        // per-item and stays visible in the audit instead of being forced.
+        const row: any = await Model.findOne({ id: o.id }).lean();
+        if (!row) { results.push({ ...o, action: 'already_gone' }); continue; }
+        const from = String(row[field] ?? '');
+        if (/CANCELLED/i.test(from)) { results.push({ ...o, action: 'already_cancelled' }); continue; }
+        await this.engine.transition({
+          kind: o.kind,
+          entity_id: o.id,
+          from_domain: from,
+          to_domain: 'CANCELLED',
+          actor_role: 'system',
+          reason: 'orphan_owner_missing',
+          patient_account_id: o.missing_owner,
+          mutate: async () => {
+            await Model.updateOne({ id: o.id }, { $set: { [field]: 'CANCELLED' }, $push: { state_history: { from, to: 'CANCELLED', by_role: 'system', at: new Date(), note: 'orphan_owner_missing' } } });
+          },
+        });
         results.push({ ...o, action: 'cancelled' });
       } catch (e: any) { results.push({ ...o, action: 'failed', error: String(e?.message || e) }); }
     }
@@ -183,6 +207,7 @@ export class ConsistencyService {
 @Roles(UserRole.ADMIN)
 export class ConsistencyController {
   constructor(private svc: ConsistencyService) {}
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('audit') audit() { return this.svc.audit(); }
   @RequirePermissions(Permission.OPS_CRONS_RUN)
   @Post('reconcile') reconcile() { return this.svc.reconcile(); }

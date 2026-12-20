@@ -223,8 +223,9 @@ if __name__ == '__main__':
     import j_admin, j_accounts, j_onboarding
     from lib import summary
     admin, _ = j_admin.login()
-    hosp = j_onboarding.register_type('hospital')
-    j_onboarding.admin_review(admin, hosp)
+    # A11: hospital is closed to new registrations; the facility surfaces run
+    # on an existing (pre-A11) approved hospital account.
+    hosp = j_onboarding.existing_hospital()
     j_onboarding.provider_after_approval(hosp)
     h = Client(hosp['token'], 'hospital')
     hid = h.get('/provider/me').get('account', 'id')

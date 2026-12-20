@@ -15,6 +15,8 @@ import { ClamavService } from './clamav.service';
 import { logEvent } from '../../common/structured-logger';
 import { PendingScanService } from './pending-scan.service';
 import { FilePendingScanException, PENDING_PREFIX, assertScanned, isPendingKey, isUnscanned } from './pending-scan';
+import { Permission } from '../../common/permissions';
+import { hasEffectivePermission } from '../../common/effective-permissions';
 
 export enum StorageBackend { BASE64 = 'base64', S3 = 's3', CLOUDINARY = 'cloudinary', SUPABASE = 'supabase' }
 
@@ -132,13 +134,16 @@ class S3R2Adapter implements StorageAdapter {
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf']);
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB hard cap per file at base64 layer
 
-/** Staff who review private documents (licences, KYC) besides their owner. super_admin was refused before. */
-const STAFF_READERS = new Set(['admin', 'super_admin']);
+/**
+ * SEC-3: a private document (licence, KYC, medical file) is readable by its owner, accounts it is shared with,
+ * the owner/super_admin, or a staff account holding the document.read permission (custom role or direct grant).
+ * The plain built-in admin role grants nothing (owner decision 29), so role alone no longer opens private files.
+ */
 function canRead(o: { visibility?: string; owner_account_id: string; shared_with?: string[] }, requester: { id: string; role?: string }) {
   return o.visibility === 'public_read'
     || o.owner_account_id === requester.id
     || (Array.isArray(o.shared_with) && o.shared_with.includes(requester.id))
-    || STAFF_READERS.has(String(requester.role || '').toLowerCase());
+    || String(requester.role || '').toLowerCase() === 'super_admin';
 }
 
 @Injectable()
@@ -377,10 +382,18 @@ export class StorageService {
   }
 
   /** Fetch object — enforces owner_account_id privacy unless visibility=public_read. */
+  private async staffMayRead(requester: { id: string; role?: string }): Promise<boolean> {
+    const role = String(requester?.role || '').toLowerCase();
+    if (role !== 'admin' && role !== 'super_admin') return false;
+    const db: any = (this.model as any).db;
+    if (!db?.collection) return role === 'super_admin';
+    return hasEffectivePermission(db, requester, Permission.DOCUMENT_READ).catch(() => false);
+  }
+
   async read(id: string, requester: { id: string; role?: string }) {
     const o = await this.model.findOne({ id, deleted: false });
     if (!o) throw new NotFoundException();
-    if (!canRead(o, requester) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
+    if (!canRead(o, requester) && !(await this.staffMayRead(requester)) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
     // a file that has not been scanned is not opened by anyone: not its owner, not staff
     if (isUnscanned(o.scan_status) || isPendingKey(o.external_key)) throw new FilePendingScanException();
     const data = await this.adapter.get(o);
@@ -390,8 +403,10 @@ export class StorageService {
 
   /**
    * 2-web#3 / 2-app#13: an image of a PUBLIC profile (an approved doctor's photo or clinic photos). The caller (CareService)
-   * has already checked that the id is one of that profile's images; this returns the bytes (local base64 store) or a short
-   * link (public CDN, or a 5-minute presigned R2 link). Nothing else is ever served through it.
+   * has already checked that the id is one of that profile's images; this returns the bytes (local base64 store, or read
+   * back from S3/R2) or a public-CDN link. A private S3 object is never handed out as a presigned link here: the website's
+   * doctor-media route only follows https links on its image hosts (SEC-5), so a presigned storage URL 404s there and the
+   * photo never draws (j_doctor_photos). Nothing else is ever served through it.
    */
   async publicProfileImage(id: string): Promise<{ mime: string; data?: Buffer; url?: string } | null> {
     const o: any = await this.model.findOne({ id, deleted: false }).lean();
@@ -401,17 +416,9 @@ export class StorageService {
     if (o.visibility === 'public_read' && o.external_url) return { mime: o.mime, url: o.external_url };
     if (o.external_key && S3R2Adapter.configured()) {
       try {
-        const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
-        const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-        const client = new S3Client({
-          region: process.env.S3_REGION || 'auto',
-          endpoint: process.env.S3_ENDPOINT,
-          credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID as string, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY as string },
-          forcePathStyle: true,
-        });
-        return { mime: o.mime, url: await getSignedUrl(client, new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: o.external_key }), { expiresIn: 300 }) };
+        return { mime: o.mime, data: await (this.adapter as S3R2Adapter).bytes(o) };
       } catch (e: any) {
-        this.logger.warn(`profile image presign failed: ${e.message}`);
+        this.logger.warn(`profile image read failed: ${e.message}`);
       }
     }
     return null;
@@ -422,7 +429,7 @@ export class StorageService {
   async signedUrl(id: string, requester: { id: string; role?: string }) {
     const o: any = await this.model.findOne({ id, deleted: false });
     if (!o) throw new NotFoundException();
-    if (!canRead(o, requester) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
+    if (!canRead(o, requester) && !(await this.staffMayRead(requester)) && !(await this.orderPharmacyMayRead(o, requester)) && !(await this.radiologyPatientMayRead(o, requester))) throw new ForbiddenException();
     if (isUnscanned(o.scan_status) || isPendingKey(o.external_key)) throw new FilePendingScanException();
 
     // Cloudinary-hosted: build signed delivery URL
@@ -556,6 +563,7 @@ export class StorageController {
       data_base64: body.data_base64,
       original_name: body.original_name,
       target: 'r2',
+      purpose: body.purpose as Purpose | undefined, // A-05: validated by UploadDto; absent = the service default
       defer_ok: true, // UPLOAD_SCAN=defer: an account's own upload may wait in quarantine for its scan
     });
   }
@@ -595,6 +603,7 @@ export class StorageController {
       data_base64: body.data_base64,
       original_name: body.original_name || 'suggestion',
       target: 'r2',
+      purpose: 'catalogue', // A-05: a suggestion image IS a catalogue upload — the inspection now says so (images only, 5MB), matching this endpoint's own caps
     });
   }
 

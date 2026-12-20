@@ -17,6 +17,10 @@ export {
   Rating, SectionHeader, ServiceTile, Sidebar, Tabs,
 } from './components/Surfaces';
 export { FIcon } from './components/FIcon';
+export { V7Icon } from './components/V7Icon';
+export type { V7IconProps } from './components/V7Icon';
+export { V7_ART_NAMES, V7_BY_FILL_ICON, V7_BY_LEGACY_NAME } from '../../ui/icons/v7-art';
+export type { V7ArtName } from '../../ui/icons/v7-art';
 export { BrandMark } from './components/BrandMark';
 export type { BrandMarkProps, BrandName } from './components/BrandMark';
 export { SocialMark } from './components/SocialMark';

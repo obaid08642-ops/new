@@ -25,11 +25,14 @@ export class BansController {
   }
 
   @RequirePermissions(Permission.USER_EDIT)
-  @Delete(':value')
-  unban(@Param('value') value: string) {
-    return this.bansService.unban(value);
+  @Delete(':type/:value')
+  unban(@Param('type') type: 'ip' | 'device', @Param('value') value: string) {
+    // ADMIN F-6: the type is required — a value-only unban lifted every ban
+    // type sharing the value string. No in-repo client called the old shape.
+    return this.bansService.unban(type, value);
   }
 
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   getBans() {
     return this.bansService.getBans();

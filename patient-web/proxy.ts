@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
-import { chooseLocale } from "./lib/i18n/device-locale";
+import { chooseLocaleForMarket } from "./lib/i18n/device-locale";
 import { isPublicIndexable } from "./lib/seo/public-indexable";
 import { contentSecurityPolicy, CSP_INJECT_HEADER, CSP_NONCE_PLACEHOLDER, edgeNonceEnabled, hasSessionCookie } from "./lib/security/csp";
 
@@ -72,7 +72,7 @@ export async function proxy(request: NextRequest) {
   // The answer depends on the device and the cookie, so it is never stored and the cache is told to vary on both.
   if (!LOCALE_PREFIX.test(pathname)) {
     const target = request.nextUrl.clone();
-    const locale = chooseLocale(request.cookies.get("NEXT_LOCALE")?.value, request.headers.get("accept-language"));
+    const locale = chooseLocaleForMarket(request.cookies.get("nabd.market")?.value, request.cookies.get("NEXT_LOCALE")?.value, request.headers.get("accept-language"));
     target.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
     const redirect = NextResponse.redirect(target, 307);
     redirect.headers.set("Cache-Control", NO_STORE);

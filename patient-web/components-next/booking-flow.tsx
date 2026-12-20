@@ -19,12 +19,13 @@ import { StickyFooter } from "@/components-next/ui-generated/shells/StickyFooter
 import { ConsultPage } from "@/components-next/consult/consult-page";
 import { PolicyCard } from "@/components-next/consult/policy-lines";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
-import { withRefundPolicy } from "@/lib/refund-policy";
+import { noteRefundPolicyChanged, withRefundPolicy } from "@/lib/refund-policy";
 import { TelehealthConsentCard, needsTelehealthConsent } from "@/components-next/consult/telehealth-consent-card";
 import type { TelehealthConsentText } from "@/lib/legal/telehealth-consent";
 import { Hero, SectionCard } from "@/components-next/consult/consult-parts";
 import { carriedDayIndex, preselectedSlot } from "@/lib/consult/booking-params";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import rx from "@/components-next/pharmacy/rx.module.css";
 import styles from "@/components-next/consult/consult.module.css";
 
@@ -56,10 +57,35 @@ function newIdempotencyKey(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+type Translate = (key: string) => string;
+
+/**
+ * The localised reason for a booking refusal, or null when the server's answer carries no
+ * recognised reason (the caller then falls back to the generic failure text). The backend
+ * refuses with stable codes (appointments.service / payment-policy / kill-switches), which
+ * the BFF passes through bounded in `message`/`code`; the patient only ever sees the mapped
+ * locale string, never the raw code (needs-review issue 1039, audit6 W-22).
+ */
+export function bookingRefusalMessage(t: Translate, data: unknown): string | null {
+  const body = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  const message = typeof body.message === "string" ? body.message : "";
+  const code = typeof body.code === "string" ? body.code : "";
+  const hay = `${code} ${message}`;
+  if (hay.includes("slot_taken") || hay.includes("slot_already_booked")) return t("slotTaken");
+  if (hay.includes("NO_INSURANCE_POLICY")) return t("insuranceNotReady");
+  if (hay.includes("doctor_license_expired")) return t("doctorUnavailable");
+  if (hay.includes("booking_declined_by_provider")) return t("bookingDeclined");
+  if (hay.includes("kill_switch_off")) return t("serviceUnavailable");
+  if (/payment_method_.+_not_allowed_for_/.test(hay)) return t("paymentMethodNotAllowed");
+  if (message.includes("slot_start must be in the future")) return t("slotInPast");
+  return null;
+}
+
 /** A saved address with a map location, for a home visit (journeys#29). */
 export type HomeAddress = { id: string; label: string; line: string; lat: number; lng: number };
 
 export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddresses = [], consent = null, initialType, initialSlotStart, bookingFor = null, insurance = { ready: true } }: { doctorId: string; locale: string; doctor: DoctorRow | null; top?: ReactNode; policy?: { title: string; lines: string[] }; homeAddresses?: HomeAddress[]; consent?: TelehealthConsentText | null; /** The visit type the doctor page was on, when the doctor offers it. */ initialType?: string; /** The slot the doctor page carried (validated, future); preselected when still available. */ initialSlotStart?: string; /** The family member the visit is for (from the member page). */ bookingFor?: { id: string; name: string } | null; /** Whether the saved policy can back an insurance request. */ insurance?: { ready: boolean; memberId?: string; providerId?: string } }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("BookConsultation");
   const names = useTranslations("SpecialtyNames");
   const legal = useTranslations("LegalLinks");
@@ -124,13 +150,17 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
     const minutes = Math.round((Date.parse(chosen.end) - Date.parse(chosen.start)) / 60_000);
     return Number.isInteger(minutes) && minutes >= 10 && minutes <= 120 ? minutes : null;
   })();
-  const allowedMethods = visitType === "clinic" ? (["cash", "card", "insurance"] as const) : (["card", "insurance"] as const);
+  // A4-1: server payment policy allows insurance for clinic and home visits
+  // only — online (video) consultations are card-only and the server refuses
+  // insurance for them (payment_method_insurance_not_allowed_for_online_consultation).
+  const allowedMethods = visitType === "clinic" ? (["cash", "card", "insurance"] as const) : visitType === "video" ? (["card"] as const) : (["card", "insurance"] as const);
 
   function pickVisitType(v: VisitType) {
     setVisitType(v);
     // Server policy (mirrors mobile): cash is clinic-only. Never offer a
     // combination the backend rejects with payment_method_not_allowed.
     if (v !== "clinic" && paymentMethod === "cash") setPaymentMethod("card");
+    if (v === "video" && paymentMethod === "insurance") setPaymentMethod("card");
     carriedRef.current = undefined;
     setSelectedSlot(null);
   }
@@ -178,20 +208,15 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
       // booking success and releases it on failure, so double-submits and a
       // second device can never double-book (P3-e, web adoption).
       let slotLockId: string | undefined;
-      try {
-        const lockRes = await fetch("/api/slot-locks/reserve", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ provider_id: doctorId, slot_start: selectedSlot }),
-        });
-        const lockData = await lockRes.json().catch(() => null);
-        if (!lockRes.ok) throw new Error(typeof lockData?.message === "string" ? lockData.message : "slot_hold_failed");
-        slotLockId = lockData?.id;
-      } catch (lockErr: any) {
-        const code = String(lockErr?.message || "");
-        setError(code.includes("slot_taken") ? t("slotTaken") : "booking_failed");
-        return;
-      }
+      const lockRes = await fetch("/api/slot-locks/reserve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider_id: doctorId, slot_start: selectedSlot }),
+      }).catch(() => null);
+      if (!lockRes) { setError("booking_failed"); return; }
+      const lockData = await lockRes.json().catch(() => null);
+      if (!lockRes.ok) { setError(bookingRefusalMessage(t, lockData) ?? "booking_failed"); return; }
+      slotLockId = lockData?.id;
       const res = await fetch("/api/appointments/book", {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": newIdempotencyKey() },
@@ -209,7 +234,7 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
           family_member_id: !bookingFor && forDependant ? forDependant : undefined,
           insurance_provider: paymentMethod === "insurance" ? insurance.providerId : undefined,
           insurance_member_id: paymentMethod === "insurance" ? insurance.memberId : undefined,
-        })),
+        }, "consultation")),
       });
       if (res.ok) {
         const data = await res.json().catch(() => null);
@@ -225,12 +250,14 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
         return;
       }
       const data = await res.json().catch(() => null);
+      if (noteRefundPolicyChanged("consultation", res.status, data)) return; // the policy card shows the new text and asks for the tick again
       if (needsTelehealthConsent(data)) {
         setConsentAsked(true);
         return;
       }
-      // Never show the server's raw message (English/codes) to the patient (needs-review issue 1039).
-      setError(String(data?.message ?? "").includes("slot_taken") ? t("slotTaken") : "booking_failed");
+      // Never show the server's raw message (English/codes) to the patient (needs-review issue 1039):
+      // map the refusal code to its locale string, generic text when the reason is unrecognised.
+      setError(bookingRefusalMessage(t, data) ?? "booking_failed");
     } catch {
       setError("booking_failed");
     } finally {
@@ -240,7 +267,7 @@ export function BookingFlow({ doctorId, locale, doctor, top, policy, homeAddress
 
   // The fee of the visit type chosen, not one price whatever the visit type.
   const fee = doctor ? priceForVisit(doctor, visitType) : undefined;
-  const price = fee != null ? formatPrice(locale, fee) : null;
+  const price = fee != null ? formatPrice(locale, fee, currency) : null;
   const submitButton = (
     <Button fullWidth size="lg" label={submitting ? t("submitting") : t("submit")} loading={submitting} disabled={!selectedSlot || !refundAgreed || (paymentMethod === "insurance" && !insurance.ready)} onClick={() => void submit()} />
   );

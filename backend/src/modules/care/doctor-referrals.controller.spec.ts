@@ -29,12 +29,15 @@ function build(opts: { apptDoctor?: string; apptPatient?: string } = {}) {
   const created: any[] = [];
   const referralModel: any = {
     create: jest.fn(async (d: any) => { created.push(d); return { _id: oid('e') }; }),
+    // The callback now loads the referral first (F-03 ownership): the row belongs to the doctor (oid 'a').
+    findOne: jest.fn(async (_f: any) => ({ doctor_id: oid('a') })),
     findOneAndUpdate: jest.fn(async (_f: any) => ({})),
     find: jest.fn(() => ({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) })),
   };
   const doctorProfileModel: any = { findOne: jest.fn(async () => null) };
-  const ctrl = new DoctorReferralsController(referralModel, doctorProfileModel, conn);
-  return { ctrl, referralModel, created, users, appt };
+  const events: any = { emit: jest.fn() };
+  const ctrl = new DoctorReferralsController(referralModel, doctorProfileModel, conn, events);
+  return { ctrl, referralModel, created, users, appt, events };
 }
 const payload = (over: Record<string, unknown> = {}) => ({ appointmentId: U(10), patientId: U(2), doctorId: U(1), labTests: ['lab-1'], radScans: [], ...over }) as any;
 const doctorReq = (id = U(1), role = 'doctor') => ({ user: { id, role } });
@@ -78,11 +81,23 @@ describe('doctor referrals take the apps\' uuid ids (PT-05)', () => {
 
   it('the diagnostic callback and the doctor\'s list accept the uuid too', async () => {
     const { ctrl, referralModel, appt } = build();
-    await ctrl.diagnosticCallback(U(10), { fileUrls: ['https://x/y.pdf'] });
+    await ctrl.diagnosticCallback(doctorReq(), U(10), { fileUrls: ['https://x/y.pdf'] });
     expect(referralModel.findOneAndUpdate.mock.calls[0][0]).toEqual({ appointment_id: appt._id });
-    await expect(ctrl.diagnosticCallback('not-an-id', { fileUrls: [] })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(ctrl.diagnosticCallback(doctorReq(), 'not-an-id', { fileUrls: [] })).rejects.toBeInstanceOf(BadRequestException);
     await expect(ctrl.myReferrals(doctorReq(), U(1))).resolves.toEqual([]);
     expect(referralModel.find).toHaveBeenCalled();
+  });
+
+  it('F-04: issuing a referral emits the patient notification event the response claims was sent', async () => {
+    const { ctrl, events, users } = build();
+    await ctrl.issueReferralsAndPrescription(doctorReq(), payload());
+    expect(events.emit).toHaveBeenCalledWith('doctor_referral.issued', expect.objectContaining({ patient_account_id: users[1].id }));
+  });
+
+  it('the diagnostic callback rejects another doctor and writes nothing (F-03)', async () => {
+    const { ctrl, referralModel } = build();
+    await expect(ctrl.diagnosticCallback(doctorReq(U(3)), U(10), { fileUrls: ['https://x/y.pdf'] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(referralModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it('the DTO accepts uuid and ObjectId ids and rejects anything else', async () => {

@@ -14,6 +14,8 @@ import { createHash, randomBytes } from 'crypto';
 import { IsDefined, IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Public } from '../../common/auth.guard';
 import { MailService } from '../mail/mail.module';
+import { currentMarketContext } from '../markets/market-context';
+import { seoMarketSurface } from '../seo-search/seo-market-surface';
 
 const LOCALES = ['ar', 'en', 'ur', 'hi', 'bn', 'fil'] as const;
 const TOKEN_TTL_MS = 24 * 3600000;
@@ -59,7 +61,13 @@ export class NewsletterService {
   async subscribe(body: SubscribeDto) {
     const email = String(body?.email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('invalid_email');
-    const locale = (LOCALES as readonly string[]).includes(String(body?.locale)) ? String(body.locale) : 'ar';
+    // Market stamp + locale clamp: an Egypt subscriber joins the Egypt list
+    // in an Egypt locale (ar/en), never the launch list in ur/hi/bn/fil.
+    // No request context keeps today's behaviour and document shape.
+    const marketId = currentMarketContext()?.market_id;
+    const surfaceLocales = marketId ? seoMarketSurface(marketId)?.locales : undefined;
+    const allowedLocales: readonly string[] = surfaceLocales ?? LOCALES;
+    const locale = allowedLocales.includes(String(body?.locale)) ? String(body.locale) : 'ar';
     const existing: any = await this.subs().findOne({ email });
     if (existing?.status === 'active') return { status: 'active' as const, email };
     const today = new Date().toISOString().slice(0, 10);
@@ -74,6 +82,7 @@ export class NewsletterService {
         $setOnInsert: { id: existing?.id, email, created_at: existing?.created_at || now },
         $set: {
           status: 'pending',
+          ...(marketId ? { market_id: marketId } : {}),
           locale,
           source: typeof body?.source === 'string' ? body.source.slice(0, 120) : (existing?.source || null),
           confirm_token_hash: createHash('sha256').update(token).digest('hex'),

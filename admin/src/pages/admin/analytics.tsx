@@ -1,12 +1,14 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 const SECTIONS = [
   { key: 'top-searched', title: 'أكثر الأدوية بحثاً', cols: ['البحث', 'المرات', 'متوسط النتائج'], map: (x: LooseRow) => [x.term, x.searches, x.avg_results] },
-  { key: 'top-medicines', title: 'أكثر الأدوية طلباً', cols: ['الدواء', 'الطلبات', 'الكمية', 'الإيراد'], map: (x: LooseRow) => [x.medicine, x.orders, x.qty, `${x.revenue} ر.س`] },
+  { key: 'top-medicines', title: 'أكثر الأدوية طلباً', cols: ['الدواء', 'الطلبات', 'الكمية', 'الإيراد'], map: (x: LooseRow) => [x.medicine, x.orders, x.qty, `${x.revenue} ${marketCurrencyLabel()}`] },
   { key: 'top-doctors', title: 'أكثر الأطباء مواعيداً', cols: ['الطبيب', 'المواعيد', 'المكتملة'], map: (x: LooseRow) => [x.doctor, x.appointments, x.completed] },
-  { key: 'top-pharmacies', title: 'أكثر الصيدليات', cols: ['الصيدلية', 'الطلبات', 'الإيراد'], map: (x: LooseRow) => [x.pharmacy, x.orders, `${x.revenue} ر.س`] },
+  { key: 'top-pharmacies', title: 'أكثر الصيدليات', cols: ['الصيدلية', 'الطلبات', 'الإيراد'], map: (x: LooseRow) => [x.pharmacy, x.orders, `${x.revenue} ${marketCurrencyLabel()}`] },
   { key: 'top-services', title: 'أكثر الخدمات استخداماً', cols: ['الخدمة', 'العدد'], map: (x: LooseRow) => [x.service, x.count] },
 ];
 
@@ -39,7 +41,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-6">التحليلات الداخلية</h1>
+      <Head><title>التحليلات الداخلية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-6">التحليلات الداخلية</h1>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         {stat('المستخدمون', overview?.totals?.users)}
@@ -62,7 +64,7 @@ export default function AnalyticsPage() {
       <div className="flex gap-2 mb-4 flex-wrap">
         {SECTIONS.map(s => (
           <button key={s.key} onClick={() => setSection(s.key)}
-            className={`px-4 py-2 rounded-lg font-bold text-sm ${section === s.key ? 'bg-blue-600 text-white' : 'bg-white border text-gray-700'}`}>
+            className={`px-4 py-2 font-bold text-sm ${section === s.key ? 'nabd-btn-info' : 'nabd-btn-secondary'}`}>
             {s.title}
           </button>
         ))}

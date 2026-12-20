@@ -49,8 +49,9 @@ describe('JwtAuthGuard', () => {
     guard = new JwtAuthGuard(jwtService, reflector, connection, impersonationSessions);
   });
 
-  const createMockContext = (headers: Record<string, string>, params: any = {}, body: any = {}, query: any = {}, path = '/api/v1/private'): any => {
+  const createMockContext = (headers: Record<string, string>, params: any = {}, body: any = {}, query: any = {}, path = '/api/v1/private', method = 'GET'): any => {
     const req = {
+      method,
       headers,
       params,
       query,
@@ -122,6 +123,38 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(createMockContext({ authorization: 'Bearer t' }))).resolves.toBe(true);
   });
 
+  // Security tail: a deleted account's row is gone, so there is no
+  // token_version to bump — the old `?? 0` default matched a tv-0 token and
+  // let it live until the 1 h expiry. Missing row / deactivated = revoked;
+  // a lookup ERROR still degrades (no lockout on a DB blip).
+  it('a deleted or deactivated account token is refused at once; public routes see anonymous', async () => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'u1', role: UserRole.PATIENT, tv: 0 });
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? null : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).rejects.toThrow('session_revoked');
+
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? { token_version: 0, active: false } : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).rejects.toThrow('session_revoked');
+
+    (connection.collection as jest.Mock).mockImplementation((name: string) => ({
+      findOne: jest.fn(async () => (name === 'users' ? { token_version: 0, active: true } : null)),
+    }));
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).resolves.toBe(true);
+
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn(async () => { throw new Error('db down'); }) });
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer <redacted>' }))).resolves.toBe(true);
+
+    reflector.getAllAndOverride.mockImplementation((key) => (key === 'isPublic' ? true : null));
+    (connection.collection as jest.Mock).mockImplementation(() => ({ findOne: jest.fn(async () => null) }));
+    const ctx = createMockContext({ authorization: 'Bearer <redacted>' });
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(ctx.switchToHttp().getRequest().user).toBeUndefined();
+  });
+
   it('should enforce role checks', async () => {
     reflector.getAllAndOverride.mockImplementation((key) => {
       if (key === 'roles') return [UserRole.ADMIN];
@@ -191,6 +224,51 @@ describe('JwtAuthGuard', () => {
 
     await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, '/api/v1/provider/jobs/queue'))).rejects.toThrow('provider_approval_required');
     await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, '/api/v1/provider-onboarding/progress'))).resolves.toBe(true);
+  });
+
+  it('B2: a restricted provider account (lapsed licence) keeps its login: provider routes work to finish existing work and upload the renewed licence', async () => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'provider-1', role: 'provider', scope: 'provider', provider_type: 'lab' });
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn().mockResolvedValue({ status: 'restricted' }) });
+    for (const path of ['/api/v1/provider/jobs/queue', '/api/v1/provider/kyc/documents']) {
+      await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, path))).resolves.toBe(true);
+    }
+  });
+
+  it.each(['rejected', 'needs_changes', 'under_review', 'suspended'])('G6: a provider account in status %s is kept off every provider route except the onboarding steps (resubmit and read the reason stay open)', async (status) => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'provider-1', role: 'provider', scope: 'provider' });
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn().mockResolvedValue({ status }) });
+    for (const path of ['/api/v1/provider/jobs/queue', '/api/v1/provider/stats/revenue', '/api/v1/provider/ops/leave']) {
+      await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, path))).rejects.toThrow('provider_approval_required');
+    }
+    for (const step of ['my-profile', 'step2', 'step3', 'submit', 'progress', 'contract']) {
+      await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, `/api/v1/provider-onboarding/${step}`))).resolves.toBe(true);
+    }
+  });
+
+  // Lead decision 2026-11-17 (G6 rest): a rejected / sent-back provider may read WHICH documents must be replaced (type, reason, status) and upload replacements; nothing else opens.
+  it.each(['rejected', 'needs_changes'])('G6: an account in status %s may read the replacement list and upload a document, only with those methods', async (status) => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'provider-1', role: 'provider', scope: 'provider' });
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn().mockResolvedValue({ status }) });
+    const ask = (path: string, method: string) => guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, path, method));
+    await expect(ask('/api/v1/provider/kyc/replacements', 'GET')).resolves.toBe(true);
+    await expect(ask('/api/v1/provider/kyc/documents', 'POST')).resolves.toBe(true);
+    // the full document list (it carries file references) and every other method / route stay closed
+    await expect(ask('/api/v1/provider/kyc/documents', 'GET')).rejects.toThrow('provider_approval_required');
+    await expect(ask('/api/v1/provider/kyc/replacements', 'POST')).rejects.toThrow('provider_approval_required');
+    await expect(ask('/api/v1/provider/kyc/documents', 'DELETE')).rejects.toThrow('provider_approval_required');
+    await expect(ask('/api/v1/provider/kyc/replacements/x', 'GET')).rejects.toThrow('provider_approval_required');
+    await expect(ask('/api/v1/provider/jobs/queue', 'GET')).rejects.toThrow('provider_approval_required');
+  });
+
+  it.each(['under_review', 'suspended', 'pending_admin_approval', 'onboarding'])('G6: an account in status %s does not get the replacement routes', async (status) => {
+    reflector.getAllAndOverride.mockReturnValue(null);
+    jwtService.verifyAsync.mockResolvedValue({ id: 'provider-1', role: 'provider', scope: 'provider' });
+    (connection.collection as jest.Mock).mockReturnValue({ findOne: jest.fn().mockResolvedValue({ status }) });
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, '/api/v1/provider/kyc/replacements', 'GET'))).rejects.toThrow('provider_approval_required');
+    await expect(guard.canActivate(createMockContext({ authorization: 'Bearer token' }, {}, {}, {}, '/api/v1/provider/kyc/documents', 'POST'))).rejects.toThrow('provider_approval_required');
   });
 
   it('allows an approved provider through the central KYC gate', async () => {

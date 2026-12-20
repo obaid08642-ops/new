@@ -1,0 +1,12 @@
+{
+  "locale": "en",
+  "market": "EG",
+  "status": "DRAFT — pending EG launch",
+  "sourceStrings": "Copy built from the app's own strings: src/i18n/locales/<locale>.json keys common.appName, common.tagline, set.about.body, plus feature words from src/i18n/index.ts.",
+  "note": "EG launch variant: same feature copy (the copy makes no market-specific claim); drafted for the EG launch, pending the EG launch decision and, for ar, the same authored source as SA.",
+  "title": "Nabd Plus: Doctor & Pharmacy",
+  "subtitle": "Your complete healthcare",
+  "shortDescription": "Book doctors, order pharmacy, book lab tests and home nursing in one app.",
+  "keywords": "doctor,pharmacy,lab tests,radiology,home nursing,consultation,medicine,health records,appointment",
+  "fullDescription": "Nabd Plus brings doctor consultations, pharmacy, lab tests, nursing and your health records together in one app.\n\nWith Nabd Plus you can:\n- Find a doctor and book a consultation, in clinic or by call\n- See medicine prices and order from a pharmacy\n- Book lab tests and radiology\n- Arrange home nursing and home-care services\n- Keep your health records, prescriptions and medication reminders in one place\n\nPrices are shown before you order, so you can compare pharmacies and services first."
+}

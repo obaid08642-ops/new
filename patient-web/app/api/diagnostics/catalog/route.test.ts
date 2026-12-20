@@ -38,6 +38,8 @@ describe("GET /api/diagnostics/catalog (Show more of the hub)", () => {
     expect((await call("kind=lab&page=0&locale=en")).status).toBe(400);
     expect((await call("kind=lab&page=1&locale=xx")).status).toBe(400);
     state.labs.mockResolvedValue(json({}, 503));
-    expect((await call("kind=lab&page=1&locale=en")).status).toBe(502);
+    // PACK C: W-23 passes the loader's upstream status through (a 404/429/503 is not
+    // a 502) — the old 502 expectation predates that deliberate change.
+    expect((await call("kind=lab&page=1&locale=en")).status).toBe(503);
   });
 });

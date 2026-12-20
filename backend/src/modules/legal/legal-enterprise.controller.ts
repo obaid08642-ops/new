@@ -10,6 +10,9 @@ import { LegalEnterpriseService } from './legal-enterprise.service';
 import { SetMatrixDto, SetConsentDto } from './legal-enterprise.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { codedError } from '../../common/error-catalog';
+import { currentMarketContext } from '../markets/market-context';
+import { SA_MARKET_ID } from '../markets/sa-market.seed';
 @Controller()
 export class LegalEnterpriseController {
   constructor(
@@ -30,8 +33,19 @@ export class LegalEnterpriseController {
   @Public()
   @Get('legal/policy/:key/pdf')
   async policyPdf(@Param('key') key: string, @Res() res: Response) {
-    const p: any = await this.conn.collection('legal_policies').findOne({ key });
-    if (!p) return res.status(404).json({ error: 'not_found' });
+    // A-48 market scope, mirroring LegalService.findPolicy: a policy row
+    // belongs to exactly one market, so the public PDF resolves by the
+    // request market — a non-launch surface never receives the launch
+    // market's legal text (absent own-market row = 404, fail-closed),
+    // while the launch market keeps stamped + unstamped legacy rows so
+    // correct-market policies are never hidden. No request context
+    // resolves to the launch market, as in LegalService.requestMarket.
+    const market = currentMarketContext()?.market_id || SA_MARKET_ID;
+    const marketFilter = market === SA_MARKET_ID
+      ? { $or: [{ market_id: market }, { market_id: { $exists: false } }] }
+      : { market_id: market };
+    const p: any = await this.conn.collection('legal_policies').findOne({ key, ...marketFilter });
+    if (!p) throw codedError('NOT_FOUND', 'not_found');
     const pdf = await this.svc.buildPdf(`${p.title_en} — v${p.version}`, [
       `${p.title_ar}`,
       `Version ${p.version} · Effective ${new Date(p.effective_date).toISOString().slice(0, 10)} · Updated ${new Date(p.last_updated).toISOString().slice(0, 10)}`,
@@ -48,7 +62,7 @@ export class LegalEnterpriseController {
   @UseGuards(JwtAuthGuard)
   async archivePdf(@Param('id') id: string, @CurrentUser() user: any, @Res() res: Response) {
     const result = await this.svc.acceptancePdf(id, user);
-    if (!result) return res.status(404).json({ error: 'archive_not_found' });
+    if (!result) throw codedError('NOT_FOUND', 'archive_not_found');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="acceptance-${id.slice(0, 8)}.pdf"`);
     res.setHeader('X-SHA256', result.sha256);
@@ -60,6 +74,7 @@ export class LegalEnterpriseController {
   verifyArchive(@Param('id') id: string) { return this.svc.verifyArchive(id); }
 
   // ── Commission history ────────────────────────────────────────────────
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('admin/finance/commission-history')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -68,6 +83,7 @@ export class LegalEnterpriseController {
   }
 
   // ── Full admin audit log ───────────────────────────────────────────────
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('admin/audit-log')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)
@@ -146,6 +162,7 @@ export class LegalEnterpriseController {
   }
 
   // ── Version comparison ─────────────────────────────────────────────────
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('admin/legal/policy/:key/diff')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

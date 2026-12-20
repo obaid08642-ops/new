@@ -3,13 +3,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 
-import { Button, Radio } from '../../../packages/ui-native/src';
+import { Button, Radio, Segmented } from '../../../packages/ui-native/src';
 import { ConsultScreen, Gate, InfoRow, ResultHero, Section, Sheet, useConsultFormat, type GateStatus } from '../../src/components/consult/ConsultKit';
 import { DayStrip, DoctorHead, SlotGrid, slotsEmptyKey, useDays } from '../../src/components/consult/ConsultBooking';
 import { AmountLine, Block, PlaceRow } from '../../src/components/diagnostics/DiagKit';
 import { Notice } from '../../src/components/pharmacy/OfferKit';
 import { RefundPolicyTick } from '../../src/components/legal/RefundPolicyTick';
-import { withRefundPolicy } from '../../src/utils/refundAcceptance';
+import { noteRefundPolicyChangedError, withRefundPolicy } from '../../src/utils/refundAcceptance';
 import { HomeVisitTerms } from '../../src/components/nursing/HomeVisitTerms';
 import { Glyph } from '../../src/components/pharmacy/PharmacyKit';
 import { step as scale, useScreenUi } from '../../src/components/screen/ScreenKit';
@@ -19,6 +19,8 @@ import { isOffline } from '../../src/utils/isOffline';
 import { logError } from '../../src/utils/logger';
 import { paymentIntentHeaders } from '../../src/utils/payment-idempotency';
 import { formatAddressLine, resolveEffectiveAddress } from '../../src/utils/selectedAddress';
+import { parseMembers, type OrderingMember } from '../../src/utils/orderingContext';
+import { riyadhWall } from '../../src/utils/riyadh';
 import {
   choiceFields,
   choiceQuery,
@@ -50,7 +52,7 @@ interface OptionField { id: 'recurrence' | 'times' | 'hours' | 'shift' | 'period
 export default function NursingMegaProfile() {
   const { theme, t, c, k, num, money, flow: textFlow } = useScreenUi();
   const { nurseId, flow, serviceId } = useLocalSearchParams<{ nurseId?: string; flow?: string; serviceId?: string }>();
-  const days = useDays(30);
+  const days = useDays(30, true);
 
   const [nurse, setNurse] = useState<Rec | null>(null);
   const [insuranceData, setInsuranceData] = useState<Rec | null>(null);
@@ -62,6 +64,14 @@ export default function NursingMegaProfile() {
   // Journey 6: a booking created whose payment did not start. The next tap retries the payment for THIS booking
   // (never a second booking), and the patient is never sent to tracking while it is unpaid.
   const [unpaidBookingId, setUnpaidBookingId] = useState<string | null>(null);
+  // audit5 F-05: who the visit is FOR — the diagnostics ordering picker (GET /family/members); '' is the patient themself
+  const [members, setMembers] = useState<OrderingMember[]>([]);
+  const [memberId, setMemberId] = useState('');
+  useEffect(() => {
+    let live = true;
+    apiFetch<unknown>('/family/members').then((res) => { if (live) setMembers(parseMembers(res)); }).catch(() => { if (live) setMembers([]); });
+    return () => { live = false; };
+  }, []);
   const [dayIndex, setDayIndex] = useState(0);
   // #642: the times are the nurse's own free slots for the chosen day; the id is the slot's ISO start.
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -157,7 +167,7 @@ export default function NursingMegaProfile() {
     };
   }, [nurseId, selectedDate]);
 
-  const slots = slotList.map((x) => ({ id: x.start, label: clock(x.start), available: x.available !== false }));
+  const slots = slotList.map((x) => ({ id: x.start, label: clock(riyadhWall(x.start), 'UTC'), available: x.available !== false }));
 
   // The price is the server's: GET /bookings/quote states the price of one visit and the total of the days chosen, from the same
   // pricing function the booking charges by. Nothing is multiplied here; with no quote the screen says the price is set at booking.
@@ -242,6 +252,8 @@ export default function NursingMegaProfile() {
         service_id: serviceId || undefined,
         service_name_ar: nurse?.service_name_ar || undefined,
         scheduled_at: scheduled.toISOString(),
+        // audit5 F-05: the family member the visit is for, when one is picked (the booker stays the patient)
+        ...(memberId ? { family_member_id: memberId } : {}),
         // the choice exactly as the service offers it (recurrence / hours / shift / period / sessions); the server prices it
         ...choiceFields(options, choice),
         // with coordinates: the nurse navigates to it and the arrival geofence checks against it
@@ -256,7 +268,7 @@ export default function NursingMegaProfile() {
         payment_method: flow === 'insurance' ? 'insurance' : 'card',
       };
       // POST /nursing/bookings is the patient booking contract (P6-D): the legacy /home-care/bookings path never existed server-side.
-      const res = await apiFetch<Rec>('/nursing/bookings', { method: 'POST', body: JSON.stringify(withRefundPolicy(payload)) });
+      const res = await apiFetch<Rec>('/nursing/bookings', { method: 'POST', body: JSON.stringify(withRefundPolicy(payload, 'nursing')) });
       const bookingId = res?.id || res?.booking_id;
       if (flow === 'insurance') {
         setInsuranceSent(bookingId ? String(bookingId) : true);
@@ -266,6 +278,7 @@ export default function NursingMegaProfile() {
         showLocalizedAlert(k('nur.book.sentTitle'), k('nur.book.sentBody'), [{ text: k('nur.ok'), onPress: () => router.back() }]);
       }
     } catch (err) {
+      if (noteRefundPolicyChangedError('nursing', err)) return; // the policy card shows the new text and asks for the tick again
       const message = (err as { message?: string } | null)?.message;
       const codeKey = optionErrorKey(message);
       showLocalizedAlert(k('nur.book.failTitle'), codeKey ? k(codeKey) : message || k('nur.book.failBody'));
@@ -312,8 +325,8 @@ export default function NursingMegaProfile() {
         title={k('nur.book.title')}
         footer={
           <>
-            {typeof insuranceSent === 'string' ? <Button theme={theme} size="lg" fullWidth label={k('nur.book.followApproval')} onPress={() => router.push({ pathname: '/nursing/insurance-status', params: { bookingId: insuranceSent } } as unknown as Href)} /> : null}
-            <Button theme={theme} size="lg" fullWidth variant="outline" label={k('nur.book.home')} onPress={() => router.push('/(tabs)' as Href)} />
+            {typeof insuranceSent === 'string' ? <Button testID="nursing-booking-follow-approval" theme={theme} size="lg" fullWidth label={k('nur.book.followApproval')} onPress={() => router.push({ pathname: '/nursing/insurance-status', params: { bookingId: insuranceSent } } as unknown as Href)} /> : null}
+            <Button testID="nursing-booking-home" theme={theme} size="lg" fullWidth variant="outline" label={k('nur.book.home')} onPress={() => router.push('/(tabs)' as Href)} />
           </>
         }
       >
@@ -325,6 +338,7 @@ export default function NursingMegaProfile() {
   const footer =
     status === 'ready' ? (
       <Button
+        testID="nursing-booking-confirm"
         theme={theme}
         size="lg"
         fullWidth
@@ -351,11 +365,15 @@ export default function NursingMegaProfile() {
           </Block>
         ) : null}
 
+        {members.length > 0 ? (
+          <Segmented theme={theme} label={k('ordering.ctx.lblWho')} value={memberId} onChange={setMemberId} options={[{ value: '', label: k('ordering.ctx.valMe') }, ...members.map((m) => ({ value: m.id, label: m.name }))]} />
+        ) : null}
+
         <Section title={k('nur.book.when')}>
           <DayStrip days={days} value={dayIndex} onChange={setDayIndex} label={k('nur.book.day')} />
           <SlotGrid slots={slots} value={selectedTime} onChange={setSelectedTime} loading={loadingSlots} emptyText={k(slotsEmptyKey(slotsReason))} />
           {fields.map((f) => (
-            <Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`${f.label}: ${f.value}`} onPress={() => setPickerId(f.id)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
+            <Pressable key={f.id} testID={`nursing-option-${f.id}`} accessibilityRole="button" accessibilityLabel={`${f.label}: ${f.value}`} onPress={() => setPickerId(f.id)} style={({ pressed }) => ({ minHeight: 56, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.bg.surface, borderWidth: 1, borderColor: c.border.hairline, justifyContent: 'center', gap: 2, opacity: pressed ? 0.85 : 1 })}>
               <Text style={{ ...scale(t, 'tag', 'regular'), color: c.text.secondary, ...textFlow }}>{f.label}</Text>
               <Text style={{ ...scale(t, 'small', 'bold'), color: c.text.primary, ...textFlow }}>{f.value}</Text>
             </Pressable>
@@ -403,6 +421,7 @@ export default function NursingMegaProfile() {
           {(picker?.values ?? []).map((v, i, all) => (
             <Radio
               key={String(v.id)}
+              testID={`nursing-option-value-${v.id}`}
               theme={theme}
               label={v.label}
               selected={picker?.current === v.id}

@@ -4,6 +4,7 @@ import {
   Body, Controller, Delete, Get, Param, Patch, Post, Put, Req, UnauthorizedException, UseGuards,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
+import { Throttle } from '@nestjs/throttler';
 
 @UseGuards(JwtAuthGuard, NoGuestsGuard)
 @Controller('family')
@@ -57,6 +58,9 @@ export class FamilyController {
     return this.familyService.sendInvite(userId, body.channel, body.target as string);
   }
 
+  // F-09: invite-code guessing must be expensive — 5 attempts/minute per caller,
+  // on top of the service-side per-user lockout after repeated failures.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('join')
   join(@Req() req: any, @Body() body: JoinDto) {
     return this.familyService.joinGroup(this.authenticatedUserId(req), body.invite_code, body.display_name, body.relation, body.relation_code);

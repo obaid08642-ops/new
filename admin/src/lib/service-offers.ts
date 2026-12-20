@@ -1,3 +1,4 @@
+import { marketCurrencyLabel, getMarketCurrencyCode } from './market-switch';
 // GET /admin/service-offers/:vertical rows: which provider offers which catalogue service, and how (where, insurance, price).
 
 export interface ServiceOfferAdminRow {
@@ -18,7 +19,7 @@ export function whereText(w: ServiceOfferAdminRow['where']): string {
 }
 
 export function priceText(r: Pick<ServiceOfferAdminRow, 'price' | 'currency'>): string {
-  return typeof r.price === 'number' ? `${r.price} ${r.currency === 'SAR' || !r.currency ? 'ر.س' : r.currency}` : '—';
+  return typeof r.price === 'number' ? `${r.price} ${marketCurrencyLabel(r.currency || getMarketCurrencyCode())}` : '—';
 }
 
 /** Rows that match the typed text (service or provider name, or either id) and the "offered only" switch. */

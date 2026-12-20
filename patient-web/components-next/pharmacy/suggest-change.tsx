@@ -31,6 +31,7 @@ const TYPE_KEY = { field_edit: "suggestFieldEdit", image_remove: "suggestImageRe
  */
 export function SuggestChange({ medicineId, locale }: { medicineId: string; locale: string }) {
   const t = useTranslations("PublicProduct");
+  const tMine = useTranslations("MySuggestions");
   const [type, setType] = useState<SuggestionType>("field_edit");
   const [field, setField] = useState<SuggestionField>("description");
   const [value, setValue] = useState("");
@@ -79,6 +80,7 @@ export function SuggestChange({ medicineId, locale }: { medicineId: string; loca
         {phase === "sent" ? <p role="status" className={styles.suggestOk}><strong>{t("suggestSentTitle")}</strong> {t("suggestSentBody")}</p> : null}
         {phase === "failed" ? <p role="alert" className={styles.wishlistError}><strong>{t("suggestFailTitle")}</strong> {t("suggestFailBody")}</p> : null}
         {phase === "signedOut" ? <p role="alert" className={styles.wishlistError}>{t("suggestSignIn")} <Link href={`/${locale}/login`}>{t("suggestSignInAction")}</Link></p> : null}
+        <Link href={`/${locale}/medicines/my-suggestions`}>{tMine("mineLink")}</Link>
       </div> : null}
     </div>
   );

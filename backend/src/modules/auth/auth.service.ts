@@ -19,7 +19,10 @@ import { PatientProfileRepository } from "./repositories/patientprofile.reposito
 import { RedisService } from '../redis/redis.service';
 import { PasskeyService } from './passkey.service';
 import { DeviceTrustService } from './device-trust.service';
-import { normalizeDigits } from './checkout-contact.service';
+import { currentPhonePlugin } from '../markets/plugins/registry';
+import { creationMarketStamp, preservedOrCreationStamp } from '../markets/account-market-stamp';
+import { currentMarketContext } from '../markets/market-context';
+import { normalizeDigits } from '../markets/plugins/digits';
 import { AdminSessionService } from './admin-session.service';
 import { revokeAllCredentialSessions, revokeRedisRefreshSessions, RevocationResult } from '../../common/credential-revocation';
 import { Logger } from '@nestjs/common';
@@ -35,6 +38,8 @@ import { LoginLockService } from '../../common/login-lock.service';
 import { OtpAbuseGuard } from '../../common/otp-abuse.service';
 import { I18nService, resolveLang } from '../i18n/i18n.service';
 import { logEvent } from '../../common/structured-logger';
+import { DEFAULT_TIMEZONE } from '../../common/market-defaults';
+import { OTP_CHANNEL_ADAPTERS, deliverWhatsAppOtp, type OtpChannelAdapter } from './otp-channel';
 
 /** A device id is an opaque token of 8-128 plain characters; anything else is not a device. */
 export function normaliseGuestDeviceId(raw: unknown): string | null {
@@ -44,7 +49,9 @@ export function normaliseGuestDeviceId(raw: unknown): string | null {
 
 /** The stored form of a device id: a keyed hash, so the database never holds the id a device presents. */
 export function guestDeviceHash(deviceId: string): string {
-  return createHmac('sha256', process.env.JWT_SECRET || 'guest-device').update(`guest-device:${deviceId}`).digest('hex').slice(0, 48);
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not configured');
+  return createHmac('sha256', secret).update(`guest-device:${deviceId}`).digest('hex').slice(0, 48);
 }
 
 @Injectable()
@@ -85,6 +92,8 @@ export class AuthService {
     @Optional() private killSwitches?: KillSwitchesService,
     // 16.2: progressive lockout of password sign-in.
     @Optional() private loginLock?: LoginLockService,
+    // A9: registered WhatsApp OTP adapters (empty until a provider is contracted).
+    @Optional() @Inject(OTP_CHANNEL_ADAPTERS) private otpChannels?: OtpChannelAdapter[],
   ) {}
 
   /**
@@ -433,14 +442,7 @@ export class AuthService {
    * already uses rather than adding a second digit table.
    */
   static normalizePhone(raw: string): string {
-    const digits = normalizeDigits(raw).replace(/[\s\-().]/g, '');
-    if (/^\+\d{7,15}$/.test(digits)) return digits;
-    const bare = digits.replace(/^\+/, '');
-    if (/^00\d{7,14}$/.test(bare)) return `+${bare.slice(2)}`;
-    if (/^0\d{9}$/.test(bare)) return `+966${bare.slice(1)}`;
-    if (/^966\d{9}$/.test(bare)) return `+${bare}`;
-    if (/^5\d{8}$/.test(bare)) return `+966${bare}`;
-    return raw.trim();
+    return currentPhonePlugin().canonicalise(raw);
   }
 
   private otpKey(identifier: string) {
@@ -456,11 +458,13 @@ export class AuthService {
   }
 
   /**
-   * Owner decision 2026-10-25: no SMS anywhere. A one-time code goes by push
-   * (every registered device of the account) AND by email (the identifier
-   * itself, or the account email for a phone identifier). Returns the list of
-   * channels that accepted the message. Never throws — callers answer
-   * `otp_no_channel` when the list is empty.
+   * A one-time code goes by push (every registered device of the account),
+   * by WhatsApp for a phone identifier (A9, 2026-12-13: WhatsApp-first
+   * ownership proof for guest conversion/registration — fail-closed until a
+   * provider is configured AND its adapter registered, see otp-channel.ts),
+   * AND by email (the identifier itself, or the account email for a phone
+   * identifier). Returns the list of channels that accepted the message.
+   * Never throws — callers answer `otp_no_channel` (503) when it is empty.
    */
   private async deliverOtp(user: any, identifier: string, code: string, isEmailIdentifier: boolean): Promise<string[]> {
     const delivered: string[] = [];
@@ -474,6 +478,11 @@ export class AuthService {
       );
       if (r && Number(r.sent) > 0) delivered.push('push');
     } catch { /* push must never break OTP delivery */ }
+    if (!isEmailIdentifier) {
+      // A9: the phone itself proves ownership over WhatsApp when a provider
+      // is live; unconfigured it delivers nothing and the 503 below stands.
+      if (await deliverWhatsAppOtp(this.otpChannels, identifier, code)) delivered.push('whatsapp');
+    }
     const emailTarget = isEmailIdentifier ? identifier : user?.email;
     if (emailTarget) {
       try {
@@ -487,6 +496,44 @@ export class AuthService {
   /** Redis marker left by a successful OTP verification (10 min, single-use by register). */
   private otpVerifiedKey(identifier: string) {
     return `auth:otp:verified:${this.normalizeOtpIdentifier(identifier)}`;
+  }
+
+  /** SEC-1: short-lived server-side proof that login() verified this admin's password. */
+  private passwordProofKey(userId: string) {
+    return `auth:2fa:password-proof:${userId}`;
+  }
+
+  /** SEC-1: proof that this session was minted by the bootstrap password+OTP (or password+trusted-device) path, for first passkey enrolment. */
+  private passkeyBootstrapProofKey(userId: string) {
+    return `auth:passkey:bootstrap-proof:${userId}`;
+  }
+
+  private async issuePasswordProof(userId: string, identifier: string, ip?: string) {
+    await this.redisService.setJson(
+      this.passwordProofKey(userId),
+      { user_id: userId, identifier: this.normalizeOtpIdentifier(identifier), ip: ip || null, at: Date.now() },
+      this.OTP_TTL_SECONDS,
+    );
+  }
+
+  private async issuePasskeyBootstrapProof(userId: string) {
+    await this.redisService.setJson(
+      this.passkeyBootstrapProofKey(userId),
+      { user_id: userId, at: Date.now() },
+      15 * 60,
+    ).catch(() => { /* enrolment will ask for a fresh bootstrap login instead */ });
+  }
+
+  /** First passkey enrolment requires the bootstrap proof, never the session alone. */
+  async assertPasskeyBootstrapProof(userId: string) {
+    const proof = await this.redisService.getJson<{ user_id?: string }>(this.passkeyBootstrapProofKey(userId)).catch(() => null);
+    if (!proof || proof.user_id !== userId) {
+      throw new ForbiddenException('passkey_bootstrap_proof_required');
+    }
+  }
+
+  async consumePasskeyBootstrapProof(userId: string) {
+    await this.redisService.del(this.passkeyBootstrapProofKey(userId)).catch(() => {});
   }
 
   private patientOtpKey(identifier: string) {
@@ -522,9 +569,14 @@ export class AuthService {
   }
 
   /**
-   * Patient-web OTP request bridge. It deliberately returns the same bounded
-   * DTO for an unknown identifier to prevent account enumeration. The OTP and
-   * its bcrypt hash are written only when an active account actually exists.
+   * Patient-web OTP request bridge. For an unknown or disabled identifier it
+   * deliberately returns the same bounded opaque DTO to prevent account
+   * enumeration, and no OTP is written. When a code was actually delivered,
+   * the response names the channel that really carried it (the first
+   * delivered channel, mirroring sendOtp) — the opaque 'email' claim must
+   * never send a push-only user hunting through an inbox that got nothing
+   * (audit5 BACKEND-1 AUTH-CARE F-12). The OTP and its bcrypt hash are
+   * written only when an active account actually exists.
    */
   async requestPatientOtp(identifier: string, ip?: string) {
     AuthService.assertString(identifier, 'identifier');
@@ -549,7 +601,10 @@ export class AuthService {
     }
 
     const user = await this.userModel.findOne(normalized.includes('@') ? { email: normalized } : { phone: normalized });
-    if (!user || user.active === false) return this.opaqueOtpResponse(normalized);
+    // SEC-1: this bridge is patient-only (mirroring socialLogin). A staff/admin
+    // identifier gets the same opaque answer as an unknown one and no code is
+    // stored or sent, so an e-mailed code can never become an admin session.
+    if (!user || user.active === false || user.role !== UserRole.PATIENT) return this.opaqueOtpResponse(normalized);
 
     this.events.emit('auth.otp_requested', { user_id: user.id, purpose: 'login', channel: normalized.includes('@') ? 'email' : 'phone' });
     const code = require('crypto').randomInt(100000, 1000000).toString();
@@ -565,7 +620,10 @@ export class AuthService {
     if (!delivered.length) {
       throw new ServiceUnavailableException({ message: 'otp_no_channel', code: 'otp_no_channel' });
     }
-    return this.opaqueOtpResponse(normalized);
+    // A real delivery happened: report the channel that actually carried the
+    // code instead of the opaque shape (kept above for unknown/disabled
+    // identifiers only).
+    return { otp_sent: true, channel: delivered[0], expires_in: this.PATIENT_OTP_TTL_SECONDS } as const;
   }
 
   /** Verifies a patient-web OTP and creates a short-lived one-time exchange token. */
@@ -608,6 +666,13 @@ export class AuthService {
 
     await this.redisService.del(key);
     await this.redisService.del(`ratelimit:${this.patientOtpVerifyRateKey(normalized)}`);
+    // SEC-1: defence in depth at the mint point — even a live entry naming a
+    // non-patient account (issued before this guard, or by another path) must
+    // not become an exchange token. The answer stays the opaque otp_invalid.
+    const account = await this.userModel.findOne({ id: entry.user_id });
+    if (!account || account.active === false || account.role !== UserRole.PATIENT) {
+      throw new UnauthorizedException({ message: 'otp_invalid', code: 'otp_invalid', statusCode: HttpStatus.UNAUTHORIZED });
+    }
     const exchangeToken = require('crypto').randomBytes(32).toString('base64url');
     await this.redisService.setJson(
       this.patientExchangeKey(exchangeToken),
@@ -636,7 +701,8 @@ export class AuthService {
     }
     await this.redisService.del(key);
     const user = await this.userModel.findOne({ id: entry.user_id });
-    if (!user || user.active === false) {
+    // SEC-1: patient-only bridge — a non-patient account never gets a session here.
+    if (!user || user.active === false || user.role !== UserRole.PATIENT) {
       throw new UnauthorizedException({ message: 'exchange_token_invalid', code: 'exchange_token_invalid', statusCode: HttpStatus.UNAUTHORIZED });
     }
     const tokens = await this.signToken(user, entry.device_id || undefined);
@@ -828,6 +894,8 @@ export class AuthService {
     }
 
     const user = await this.userModel.create({
+      // EG-8: stamp the resolved market at creation (choice > trusted IP > Egypt default / Saudi fallback; never a draft).
+      ...creationMarketStamp(),
       full_name: data.name.trim(),
       ...(isEmail ? { email: identifier } : { phone: identifier }),
       password_hash: await bcrypt.hash(data.password, 12),
@@ -918,6 +986,7 @@ export class AuthService {
       throw new BadRequestException('role_not_self_registerable');
     }
     const u = await this.userModel.create({
+      ...creationMarketStamp(), // EG-8: creation market stamp (see account-market-stamp.ts)
       full_name: data.full_name,
       phone: data.phone,
       email: data.email,
@@ -930,7 +999,7 @@ export class AuthService {
 
     this.events.emit(EVENTS.USER_REGISTERED, { user_id: u.id, role: u.role });
     // 21.2: registering from a guest device keeps the cart and the orders.
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: true });
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
 
@@ -975,6 +1044,11 @@ export class AuthService {
       if (this.deviceTrust && ctx?.deviceToken) {
         const trusted = await this.deviceTrust.validate(u.id, ctx.deviceToken, ctx.ip);
         if (trusted) {
+          // SEC-1: password + trusted device is a bootstrap-grade proof for
+          // first passkey enrolment when no credential exists yet.
+          if (this.passkeys && (await this.passkeys.countCredentials(u.id).catch(() => -1)) === 0) {
+            await this.issuePasskeyBootstrapProof(u.id);
+          }
           u.last_login_at = new Date();
           await u.save();
           this.events.emit(EVENTS.USER_LOGGED_IN, { user_id: u.id, role: u.role, method: 'trusted_device' });
@@ -1000,6 +1074,10 @@ export class AuthService {
           // After the first key exists, OTP is never offered again.
           const contact = this.otpContact(u, identifier);
           await this.sendOtp(contact);
+          // SEC-1: verify2fa must prove the password step happened in THIS
+          // login attempt — a code requested through the public send-otp
+          // route alone can no longer complete admin sign-in.
+          await this.issuePasswordProof(u.id, contact, ctx?.ip);
           return {
             requires_2fa: true,
             identifier: contact,
@@ -1038,7 +1116,35 @@ export class AuthService {
     const isEmail = identifier.includes('@');
     const query = isEmail ? { email: identifier.trim().toLowerCase() } : { phone: identifier };
     const u = await this.userModel.findOne(query);
-    if (!u) throw new UnauthorizedException('User not found');
+    if (!u) throw new UnauthorizedException('Invalid credentials');
+    if (u.active === false) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('Account disabled');
+    }
+    // SEC-1: this door exists only for the admin bootstrap. An enrolled admin
+    // must use the passkey (login() never offers OTP again once a key exists),
+    // and a bootstrap admin must present the password proof login() left —
+    // an OTP code by itself, however obtained, mints no admin session.
+    if (u.role !== UserRole.SUPER_ADMIN && u.role !== UserRole.ADMIN) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (!this.passkeys) throw new UnauthorizedException('passkey_not_available');
+    if ((await this.passkeys.countCredentials(u.id)) > 0) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('passkey_required');
+    }
+    const proof = await this.redisService.getJson<{ user_id?: string; identifier?: string; ip?: string | null }>(
+      this.passwordProofKey(u.id),
+    ).catch(() => null);
+    const contact = this.otpContact(u, identifier);
+    const identifierMatches = !!proof?.identifier
+      && (proof.identifier === this.normalizeOtpIdentifier(identifier)
+        || proof.identifier === this.normalizeOtpIdentifier(contact));
+    const ipMatches = !proof?.ip || proof.ip === (ctx?.ip || null);
+    if (!proof || proof.user_id !== u.id || !identifierMatches || !ipMatches) {
+      await this.adminLoginAlert(u, false, ctx);
+      throw new UnauthorizedException('password_proof_required');
+    }
 
     // Verify using the same identifier that received the OTP during login.
     // Login may be initiated with email while the OTP is sent to the user's phone
@@ -1049,6 +1155,10 @@ export class AuthService {
       await this.adminLoginAlert(u, false, ctx); // C5: failed OTP (admin only alerts)
       throw e;
     }
+    // The password proof is single-use, and this bootstrap session may enrol
+    // the first passkey for the next 15 minutes (SEC-1).
+    await this.redisService.del(this.passwordProofKey(u.id)).catch(() => {});
+    await this.issuePasskeyBootstrapProof(u.id);
     await this.adminSession?.touch(u.id); // C5
     await this.adminLoginAlert(u, true, ctx); // C5
 
@@ -1136,7 +1246,7 @@ export class AuthService {
     try {
       const to = (u.email || '').trim();
       if (!to || !this.mail) return;
-      const when = new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
+      const when = new Date().toLocaleString('ar-SA', { timeZone: DEFAULT_TIMEZONE });
       await this.mail.send(
         to,
         'تنبيه أمني: تسجيل دخول من جهاز جديد — نَبْض',
@@ -1167,7 +1277,7 @@ export class AuthService {
       if (!u || (u.role !== UserRole.SUPER_ADMIN && u.role !== UserRole.ADMIN)) return;
       await this.adminSession?.recordLoginAttempt(u.id, u.email, ok, ctx?.ip, ctx?.ua);
       const to = (u.email || '').trim();
-      const when = new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
+      const when = new Date().toLocaleString('ar-SA', { timeZone: DEFAULT_TIMEZONE });
       const subject = ok ? 'تسجيل دخول إلى لوحة تحكم نبض — نَبْض' : 'تنبيه أمني: محاولة دخول فاشلة — نَبْض';
       const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:1.9">
           <h2 style="color:#0E8FA3">${ok ? 'تسجيل دخول — لوحة تحكم نبض' : 'محاولة دخول فاشلة — لوحة تحكم نبض'}</h2>
@@ -1261,7 +1371,7 @@ export class AuthService {
     // 2) create the guest and CLAIM the binding. The claim is one atomic operation, so of several first requests of one device
     //    exactly one binding is stored; the others delete the guest they made and use the winner's.
     const guestPhone = `guest-${Date.now()}-${randomBytes(4).toString('hex')}`;
-    const u = await this.userModel.create({ full_name: 'Guest', phone: guestPhone, is_guest: true, role: UserRole.PATIENT });
+    const u = await this.userModel.create({ ...creationMarketStamp(), full_name: 'Guest', phone: guestPhone, is_guest: true, role: UserRole.PATIENT }); // EG-8: guest born stamped; re-issue/conversion preserve it
     await this.patientModel.create({ user_id: u.id });
     const now = new Date();
     let winnerId: string | undefined;
@@ -1303,25 +1413,40 @@ export class AuthService {
    * failure never breaks the sign-in: the user is signed in and the reason is
    * logged.
    */
-  private async mergeGuestAfterSignIn(guestToken: string | undefined, targetUserId: string) {
+  private async mergeGuestAfterSignIn(guestToken: string | undefined, targetUserId: string, opts?: { adoptGuestMarket?: boolean }) {
     if (!guestToken || !this.guests) return;
     try {
       const proof = await this.guests.proveGuestToken(guestToken);
       if (proof.guestAccountId === targetUserId) return;
+      // EG-8: when the target account was created by THIS sign-up, the guest's
+      // stamp is the resolver's `account` candidate and outranks the IP/default
+      // stamp the new row was born with (choice > account > IP > default). An
+      // explicit X-Market choice on this request still wins. Merging into a
+      // pre-existing account (sign-in) never re-stamps that account.
+      let guestStamp: { market_id: string; operator_id?: string } | null = null;
+      if (opts?.adoptGuestMarket && currentMarketContext()?.source !== 'header') {
+        const guestRow: any = await Promise.resolve().then(() => this.userModel.findOne({ id: proof.guestAccountId })).catch(() => null);
+        if (typeof guestRow?.market_id === 'string' && /^[A-Z]{2}$/.test(guestRow.market_id)) {
+          guestStamp = { market_id: guestRow.market_id, ...(typeof guestRow.operator_id === 'string' && guestRow.operator_id ? { operator_id: guestRow.operator_id } : {}) };
+        }
+      }
       await this.guests.mergeGuestIntoAccount(proof, targetUserId);
+      if (guestStamp) {
+        await Promise.resolve().then(() => this.userModel.updateOne({ id: targetUserId }, { $set: guestStamp })).catch(() => undefined);
+      }
     } catch (e: any) {
       // A bad, expired or replayed guest token simply means no merge.
       this.logger.warn(`guest merge skipped: ${e?.message}`);
     }
   }
 
-  private async mergeGuestFromRequest(guestToken: string | undefined, targetUserId: string) {
-    await this.mergeGuestAfterSignIn(guestToken, targetUserId);
+  private async mergeGuestFromRequest(guestToken: string | undefined, targetUserId: string, opts?: { adoptGuestMarket?: boolean }) {
+    await this.mergeGuestAfterSignIn(guestToken, targetUserId, opts);
   }
 
   async convertGuest(
     guestUserId: string,
-    data: { full_name: string; phone: string; password: string; email?: string }
+    data: { full_name: string; phone: string; password: string; email?: string; otp?: string }
   ) {
     const guestUser = await this.userModel.findOne({ id: guestUserId });
     if (!guestUser) {
@@ -1330,39 +1455,71 @@ export class AuthService {
     if (!guestUser.is_guest) {
       throw new BadRequestException('User is already fully registered');
     }
+    AuthService.assertString(data.phone, 'phone');
+    if (data.email !== undefined) AuthService.assertString(data.email, 'email');
+    // SEC-3: identifiers are claimed in canonical form only, so `05…` and `+9665…` are the same claim and
+    // cannot duplicate an existing account under another spelling.
+    const phone = AuthService.normalizePhone(data.phone.trim());
+    const email = data.email ? data.email.trim().toLowerCase() : undefined;
 
-    const existsPhone = await this.userModel.findOne({ phone: data.phone });
-    if (existsPhone && existsPhone.id !== guestUserId) {
-      throw new ConflictException('Phone already registered');
+    for (const candidate of new Set([phone, data.phone])) {
+      const existsPhone = await this.userModel.findOne({ phone: candidate });
+      if (existsPhone && existsPhone.id !== guestUserId) {
+        throw new ConflictException('Phone already registered');
+      }
     }
-
-    const existingUser = guestUser;
-    
-    if (data.email) {
-      const existsEmail = await this.userModel.findOne({ email: data.email });
-      if (existsEmail && existsEmail.id !== guestUserId) {
-        // Knowing an email is not proof of owning the account: issuing its token
-        // here was an account takeover. Merging guest data into an existing
-        // account must first authenticate as that account, so refuse like the
-        // phone check above.
-        throw new ConflictException('Email already registered');
+    if (email) {
+      for (const candidate of new Set([email, data.email as string])) {
+        const existsEmail = await this.userModel.findOne({ email: candidate });
+        if (existsEmail && existsEmail.id !== guestUserId) {
+          // Knowing an email is not proof of owning the account: issuing its token
+          // here was an account takeover. Merging guest data into an existing
+          // account must first authenticate as that account, so refuse like the
+          // phone check above.
+          throw new ConflictException('Email already registered');
+        }
       }
     }
 
-    if (existingUser.id === guestUserId) {
-      const policy = await this.passwordSecurity?.check(data.password);
-      if (policy && !policy.ok) throw new BadRequestException({ message: policy.code, code: policy.code, statusCode: HttpStatus.BAD_REQUEST });
-      const hash = await bcrypt.hash(data.password, 12);
-      existingUser.full_name = data.full_name;
-      existingUser.phone = data.phone;
-      existingUser.email = data.email;
-      existingUser.password_hash = hash;
-      existingUser.is_guest = false;
-      await existingUser.save();
-      this.events.emit(EVENTS.USER_GUEST_CONVERTED, { user_id: existingUser.id });
+    // SEC-3: claiming an identifier needs the same ownership proof as register — an inline OTP code or the
+    // single-use marker a prior /auth/verify-otp left — for EVERY identifier claimed (phone, and email when
+    // given). Without it a guest could pre-claim a victim's unregistered phone/email with an attacker
+    // password and block (or inherit) the victim's later signup.
+    const contacts = [phone, ...(email ? [email] : [])];
+    const inlineCode = String(data.otp || '').trim();
+    for (const contact of contacts) {
+      let proven = false;
+      if (inlineCode) {
+        try { await this.verifyOtp(contact, inlineCode); proven = true; } catch { /* marker may still prove it */ }
+      }
+      if (!proven) {
+        const mark = await this.redisService.getJson(this.otpVerifiedKey(contact)).catch(() => null);
+        if (mark) {
+          await this.redisService.del(this.otpVerifiedKey(contact)).catch(() => {});
+          proven = true;
+        }
+      }
+      if (!proven) {
+        throw new BadRequestException({ message: 'otp_required', code: 'otp_required', statusCode: HttpStatus.BAD_REQUEST });
+      }
     }
-    
-    return { user: this.publicUser(existingUser), token: await this.signToken(existingUser) };
+
+    const policy = await this.passwordSecurity?.check(data.password);
+    if (policy && !policy.ok) throw new BadRequestException({ message: policy.code, code: policy.code, statusCode: HttpStatus.BAD_REQUEST });
+    const hash = await bcrypt.hash(data.password, 12);
+    guestUser.full_name = data.full_name;
+    guestUser.phone = phone;
+    guestUser.email = email;
+    guestUser.password_hash = hash;
+    guestUser.is_guest = false;
+    // EG-8: conversion preserves the guest's creation stamp; a guest born
+    // before stamping acquires the current resolution instead of staying
+    // unstamped. Never overwritten by a different completing-request market.
+    Object.assign(guestUser, preservedOrCreationStamp(guestUser as any));
+    await guestUser.save();
+    this.events.emit(EVENTS.USER_GUEST_CONVERTED, { user_id: guestUser.id });
+
+    return { user: this.publicUser(guestUser), token: await this.signToken(guestUser) };
   }
 
   async me(userId: string) {
@@ -1566,10 +1723,12 @@ export class AuthService {
     if (u && u.role !== UserRole.PATIENT) throw new ForbiddenException('password_login_required');
     // A banned or deactivated account never gets a token this way either.
     if (u && u.active === false) throw new ForbiddenException('account_disabled');
+    const createdAccount = !u; // EG-8: only a just-created account adopts the guest stamp on merge
     if (!u) {
       // A first social sign-in creates an account: refused while new registrations are off.
       await this.killSwitches?.assertOn('new_registrations');
       u = await this.userModel.create({
+        ...creationMarketStamp(), // EG-8: first social sign-in is a creation
         full_name: name,
         email: email,
         phone: '', 
@@ -1590,7 +1749,7 @@ export class AuthService {
     await this.recordProviderLinkProofs(u.id, dto.provider as 'google' | 'apple', email);
 
     // 21.2: a guest who signs in with Google keeps the cart and the orders.
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: createdAccount });
 
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
@@ -1613,9 +1772,11 @@ export class AuthService {
     let u = await this.userModel.findOne({ [field]: verified.subject });
     if (u && u.role !== UserRole.PATIENT) throw new ForbiddenException('password_login_required');
     if (u && u.active === false) throw new ForbiddenException('account_disabled');
+    const createdAccount = !u; // EG-8: only a just-created account adopts the guest stamp on merge
     if (!u) {
       await this.killSwitches?.assertOn('new_registrations');
       u = await this.userModel.create({
+        ...creationMarketStamp(), // EG-8: first social sign-in is a creation
         full_name: verified.full_name || nameIn || 'Social User',
         [field]: verified.subject,
         password_hash: '',
@@ -1628,7 +1789,7 @@ export class AuthService {
     u.last_login_at = new Date();
     await u.save();
     this.events.emit(EVENTS.USER_LOGGED_IN, { user_id: u.id, role: u.role });
-    await this.mergeGuestFromRequest(guestToken, u.id);
+    await this.mergeGuestFromRequest(guestToken, u.id, { adoptGuestMarket: createdAccount });
     return { user: this.publicUser(u), token: await this.signToken(u) };
   }
 

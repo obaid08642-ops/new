@@ -8,7 +8,7 @@ export const pharmacyFixture = {
   managerName: 'Khalid Omar', managerPhone: '0501234567', managerEmail: 'Pharmacy@Example.com',
   password: 'Passw0rd!x', confirmPass: 'Passw0rd!x', pharmacistName: 'Mohamed Ahmed',
   crNumber: '1010101010', mohLicense: 'MOH-PHR-12345', licenseExpiry: '2099-12-31', sfdaNumber: 'SFDA-998877', iban: IBAN,
-  accountHolderName: 'Nabd Pharmacy Co', taxNumber: '300123456700003',
+  accountHolderName: 'Nabd Pharmacy Co', taxNumber: '300123456700003', vatStatus: 'registered' as const,
   crUri: 'file:///cache/cr.jpg', mohUri: 'file:///cache/moh.jpg', sfdaUri: 'file:///cache/sfda.jpg', logoUri: 'file:///cache/logo.jpg',
   region: 'riyadh', city: 'riyadh_city', district: 'olaya', address: 'Prince Sultan Road',
   location: LOCATION, deliveryRadius: 8, hasDelivery: true, ownDelivery: { enabled: true, zoneType: 'radius' as const, radius: '8', districts: [] as string[], fee: '0', freeOver: '' },
@@ -25,6 +25,7 @@ const doctorBase = {
   legalName: 'Ahmed Ali Alharbi', nameAr: 'د. أحمد', nameEn: 'Dr. Ahmed', email: 'doctor@example.com',
   phone: '0551234567', password: 'Passw0rd!x', confirmPass: 'Passw0rd!x', gender: 'male',
   scfhsNumber: '12345678', licenseExpiry: '2099-12-31', nationalId: '1000000000', iban: IBAN, accountHolderName: 'Ahmed Ali Alharbi',
+  vatStatus: 'registered' as const, vatNumber: '300111222300003',
   idFrontUri: 'file:///cache/id.jpg', scfhsDocUri: 'file:///cache/scfhs.jpg', extraDocUri: 'file:///cache/extra.jpg',
   specialty: 'cardiology', subSpecialty: 'Interventional cardiology, Heart failure', degree: 'consultant', yearsExp: '12', bio: 'Cardiologist', profilePhotoUri: 'file:///cache/me.jpg',
   clinicImagesUris: ['file:///cache/c0.jpg', 'https://cdn.test/old.jpg'],
@@ -43,7 +44,7 @@ const doctorBase = {
 };
 export const doctorFixture = { ...doctorBase, scheduleType: 'per_service' as const };
 export const doctorUnifiedFixture = {
-  ...doctorBase, scheduleType: 'unified' as const, unifiedDays: ['SUN', 'TUE'], unifiedStart: '07:00', unifiedEnd: '13:00',
+  ...doctorBase, vatStatus: 'not_registered' as const, vatNumber: '', scheduleType: 'unified' as const, unifiedDays: ['SUN', 'TUE'], unifiedStart: '07:00', unifiedEnd: '13:00',
   unifiedShift: 'both', unifiedStartEve: '17:00', unifiedEndEve: '21:00', cashOnly: true, acceptedInsurance: [],
   profilePhotoUri: 'https://cdn.test/me.jpg', clinicImagesUris: [],
 };
@@ -65,7 +66,7 @@ export const facilityFixture = {
     { type: 'pharmacy', nameAr: 'صيدلية', nameEn: 'Pharmacy', email: 'ph@example.com', pharmDelivery: true, acceptsInsurance: true, workDays: ['FRI'], clinicImagesUris: ['https://cdn.test/p.jpg'] },
   ],
   cashOnly: false, acceptedInsurance: [{ companyId: 'bupa', plans: ['gold'] }], hasInsuranceCoordinator: true,
-  iban: IBAN, accountHolderName: 'Nabd Hospital Co',
+  iban: IBAN, accountHolderName: 'Nabd Hospital Co', vatStatus: 'registered' as const, vatNumber: '300444555600003',
   signatureData: 'data:image/png;base64,SIGNATURE', signerName: 'Sara Omar', signerRole: 'General Manager', termsAgreed: false,
 };
 
@@ -73,7 +74,7 @@ const nursingBase = {
   nameAr: 'تمريض نبض', nameEn: 'Nabd Nursing', gender: 'female', languages: ['ar', 'fil'],
   managerName: 'Huda Salem', managerPhone: '0571234567', managerEmail: 'nurse@example.com', password: 'Passw0rd!x', confirmPass: 'Passw0rd!x',
   scfhsNumber: '4455667', scfhsExpiry: '2099-12-31', nationalId: '1090000000', crNumber: '1010303030', mohLicense: 'MOH-N-5',
-  iban: IBAN, accountHolderName: 'Huda Salem',
+  iban: IBAN, accountHolderName: 'Huda Salem', vatStatus: 'not_registered' as const, vatNumber: '',
   scfhsUri: 'file:///cache/scfhs.jpg', crUri: 'file:///cache/cr.pdf', mohUri: 'file:///cache/moh.jpg', photoUri: 'file:///cache/photo.jpg',
   enabledServices: ['injection', 'wound_care'], servicePrices: { injection: '40', wound_care: '1,200' }, pricingModels: ['per_visit', 'per_hour'], priceVisit: '120', priceHour: '60', priceDay: '', priceMonth: '',
   city: 'riyadh_city', district: 'olaya', address: 'Olaya 5', location: LOCATION, coverageRadius: 12, region: 'riyadh',
@@ -83,12 +84,12 @@ const nursingBase = {
   signatureData: 'data:image/png;base64,SIGNATURE', signerName: 'Huda Salem', signerRole: 'Owner', termsAgreed: true,
 };
 export const nursingIndividualFixture = { ...nursingBase, mode: 'individual' as const };
-export const nursingCompanyFixture = { ...nursingBase, mode: 'company' as const, is24_7: true, cashOnly: true, acceptedInsurance: [], vacationDate: '' };
+export const nursingCompanyFixture = { ...nursingBase, vatStatus: 'registered' as const, vatNumber: '300777888900003', mode: 'company' as const, is24_7: true, cashOnly: true, acceptedInsurance: [], vacationDate: '' };
 
 const diagnosticsBase = {
   nameAr: 'مركز نبض', nameEn: 'Nabd Center', managerName: 'Reem Khan', managerPhone: '0581234567', managerEmail: 'center@example.com',
   techOfficerName: 'Tariq Ali', techOfficerScfhs: '778899', password: 'Passw0rd!x', confirmPass: 'Passw0rd!x',
-  crNumber: '1010404040', mohLicense: 'MOH-C-9', licenseExpiry: '2099-12-31', iban: IBAN, accountHolderName: 'Nabd Center Co', taxNumber: '300999888700003', languages: ['ar', 'en'],
+  crNumber: '1010404040', mohLicense: 'MOH-C-9', licenseExpiry: '2099-12-31', iban: IBAN, accountHolderName: 'Nabd Center Co', taxNumber: '300999888700003', vatStatus: 'registered' as const, languages: ['ar', 'en'],
   crUri: 'file:///cache/cr.jpg', mohUri: 'file:///cache/moh.pdf', logoUri: 'file:///cache/logo.jpg',
   region: 'riyadh', city: 'riyadh_city', district: 'olaya', address: 'Olaya 9', location: LOCATION,
   hasHomeSvc: true, homeRadius: 6, homeCollectorCount: '3', homeCollectionFee: '20', targetGenders: 'both', homeCollectorGender: 'female' as const,
@@ -101,7 +102,7 @@ const diagnosticsBase = {
   signatureData: 'data:image/png;base64,SIGNATURE', signerName: 'Reem Khan', signerRole: 'Director', termsAgreed: true,
 };
 export const labFixture = { ...diagnosticsBase, labCategory: 'Class A', labAccreditation: 'CBAHI' };
-export const radiologyFixture = { ...diagnosticsBase, radSafetyLicense: 'RAD-SAF-1', radEquipment: 'MRI 1.5T, X-ray' };
+export const radiologyFixture = { ...diagnosticsBase, vatStatus: 'not_registered' as const, taxNumber: '', radSafetyLicense: 'RAD-SAF-1', radEquipment: 'MRI 1.5T, X-ray' };
 
 export const pharmacy24Fixture = {
   ...pharmacyFixture, type: 'hospital', is24_7: true, hasDelivery: false, ownDelivery: { enabled: false, zoneType: 'radius' as const, radius: '', districts: [] as string[], fee: '0', freeOver: '' }, deliveryRadius: 0, shiftType: 'morning' as const,

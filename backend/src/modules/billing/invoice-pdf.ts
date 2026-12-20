@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as PDFDocument from 'pdfkit';
 import { drawBidi, measureBidi, wrapBidi, hasArabic } from '../../common/pdf-bidi';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 /**
  * The PDF of an invoice, a credit note or (while the platform is not VAT-registered) a payment receipt: a simplified tax invoice in Arabic and English (Arabic on the right, English on the left of
@@ -124,7 +125,6 @@ function assetPath(...parts: string[]): string | null {
 }
 
 const money = (v: unknown) => Number(v).toFixed(2);
-const sar = (v: unknown) => `${money(v)} SAR`;
 
 export interface InvoicePdfInput {
   /** The presented document (`BillingService.present`). */
@@ -139,6 +139,7 @@ export function renderInvoicePdf({ inv, qrPng }: InvoicePdfInput): Promise<Buffe
     const credit = inv.type === 'credit_note';
     // one switch: a document issued without a VAT number is a payment receipt (no VAT, no QR); see common/tax-registration.ts
     const receipt = inv.document_kind === 'receipt';
+    const sar = (v: unknown) => `${money(v)} ${String(inv.currency || DEFAULT_CURRENCY)}`; // EG-7: never print the Saudi currency on a non-SA document
     const doc = new Doc({ size: 'A4', margin: X, bufferPages: true, info: { Title: receipt ? `${credit ? 'Refund receipt' : 'Payment receipt'} ${inv.invoice_no}` : credit ? `Credit note ${inv.invoice_no}` : `Invoice ${inv.invoice_no}`, Producer: 'Nabd+' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));

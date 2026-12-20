@@ -11,6 +11,7 @@ import { allowedImageUrl } from "@/lib/image-hosts";
 import { getDirection, isLocale } from "@/lib/i18n";
 import { hubMetadata } from "@/lib/seo";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CoreShell } from "@/components-next/core/core-shell";
 import { EmptyState } from "@/components-next/ui-generated/components/Feedback";
 import { Icon } from "@/components-next/ui-generated/src/Icon";
@@ -30,6 +31,7 @@ export default async function MedicineComparePage({ params, searchParams }: Prop
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const { ids = "" } = await searchParams;
   const t = await getTranslations("MedicineCompare");
   const list = ids.split(",").map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{1,64}$/.test(s)).slice(0, 4);
@@ -48,7 +50,7 @@ export default async function MedicineComparePage({ params, searchParams }: Prop
     const v = m[field];
     if (v === null || v === undefined || v === "") return null;
     if (typeof v === "boolean") return v ? t("yes") : t("no");
-    return field === "price" && typeof v === "number" ? formatPrice(locale, v).text : String(v);
+    return field === "price" && typeof v === "number" ? formatPrice(locale, v, currency).text : String(v);
   };
   // a row that no medicine has data for is not drawn
   // the catalogue's own field names (medicine.schema: form, strength), not the old guesses (dosage_form)

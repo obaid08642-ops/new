@@ -100,6 +100,9 @@ export class ConvertGuestDto {
   @IsString() phone: string;
   @IsString() @MinLength(8) password: string;
   @IsOptional() @IsString() email?: string;
+  // SEC-3: ownership proof for the claimed phone/email — an inline OTP code, or omit it when a prior
+  // /auth/verify-otp left its single-use marker for each claimed identifier.
+  @IsOptional() @IsString() otp?: string;
 }
 
 @Controller('auth')
@@ -136,6 +139,7 @@ export class AuthController {
 
   /** Converts the one-time exchange token to HttpOnly cookies without exposing tokens in JSON. */
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // H-14 defence in depth (token is 256-bit, single-use, 60 s TTL)
   @Post('session/exchange')
   async patientSessionExchange(@Body() dto: PatientSessionExchangeDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const tokens = await this.auth.exchangePatientSession(dto.exchange_token, guestMergeToken(req));
@@ -146,6 +150,7 @@ export class AuthController {
 
   /** Native clients cannot hold the web cookies: same single-use exchange token, the pair returned as JSON. */
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } }) // H-14 defence in depth (token is 256-bit, single-use, 60 s TTL)
   @Post('session/exchange-native')
   async patientSessionExchangeNative(@Body() dto: PatientSessionExchangeDto, @Req() req: Request) {
     const tokens = await this.auth.exchangePatientSession(dto.exchange_token, guestMergeToken(req));

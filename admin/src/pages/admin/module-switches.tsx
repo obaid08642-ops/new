@@ -57,7 +57,7 @@ export default function ModuleSwitchesPage() {
 
   return (
     <>
-      <Head><title>مفاتيح الخدمات | نبض</title></Head>
+      <Head><title>مفاتيح الخدمات | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">مفاتيح الخدمات</h1>
@@ -85,7 +85,7 @@ export default function ModuleSwitchesPage() {
                   aria-checked={row.enabled}
                   aria-label={`${row.enabled ? 'إيقاف' : 'تفعيل'} ${row.label}`}
                   onClick={() => ask(row)}
-                  className={`inline-flex min-h-11 min-w-11 items-center rounded-lg border px-4 text-sm font-bold ${row.enabled ? 'bg-teal-700 text-white' : 'bg-white text-slate-700'}`}
+                  className={`inline-flex min-h-11 min-w-11 items-center px-4 text-sm font-bold ${row.enabled ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
                 >
                   {row.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}
                 </button>

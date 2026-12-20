@@ -1,4 +1,5 @@
 import { resolveWithMark } from "@/lib/i18n/localized-field";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { JsonLd } from "@/components-next/json-ld";
 import { medicalWebPage, breadcrumbList, radiologyService } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
@@ -6,7 +7,7 @@ import { localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { readSegment } from "@/lib/api/entity-explore";
 import { findCatalogItem } from "@/lib/api/catalog-lookup";
@@ -52,6 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function RadiologyCityPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, serviceSlug, citySlug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -103,7 +105,7 @@ export default async function RadiologyCityPage({ params }: Props) {
                   icon={RADIOLOGY.icon}
                   tone={RADIOLOGY.tone}
                   title={resolveWithMark({ locale, ar: service.names.ar, en: service.names.en }).text} titleMark={resolveWithMark({ locale, ar: service.names.ar, en: service.names.en }).mark}
-                  chips={[service.modality, service.price !== undefined ? money(locale, service.price) : undefined].filter((chip): chip is string => Boolean(chip))}
+                  chips={[service.modality, service.price !== undefined ? money(locale, service.price, currency) : undefined].filter((chip): chip is string => Boolean(chip))}
                   actionHref={`/${locale}/diagnostics/radiology`}
                   actionLabel={t("radiology.book")}
                 />

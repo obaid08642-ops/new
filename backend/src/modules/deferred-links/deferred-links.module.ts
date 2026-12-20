@@ -12,7 +12,12 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { IsDefined, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { JwtAuthGuard, NoGuestsGuard, CurrentUser, Public } from '../../common/auth.guard';
+import { JwtAuthGuard, NoGuestsGuard, CurrentUser, Public, SelfService } from '../../common/auth.guard';
+import { currentMarketContext } from '../markets/market-context';
+import {
+  CATALOGUE_LAUNCH_MARKET, resolveCatalogueSelectorScopeFromDb,
+} from '../markets/catalogue/catalogue-market-scope';
+import { seoMarketSurface } from '../seo-search/seo-market-surface';
 
 export const DEFERRED_ENTITY_TYPES = ['medicine', 'doctor', 'facility', 'article'] as const;
 export type DeferredEntityType = (typeof DEFERRED_ENTITY_TYPES)[number];
@@ -88,6 +93,16 @@ export class DeferredLinksService {
       ? source.status === 'PUBLISHED' && source.is_deleted !== true
       : await this.projectionPublished(type, String(source.id ?? ref));
     if (!governed) throw new BadRequestException('not_public');
+    // Minting follows the request market: a share link must not carry another
+    // market's entity or origin. No context keeps today's behaviour.
+    const marketId = currentMarketContext()?.market_id;
+    let origin = 'https://nabd.plus';
+    if (marketId) {
+      if (!(await this.entityInMarket(type, source, marketId))) throw new BadRequestException('not_public');
+      const surface = seoMarketSurface(marketId);
+      if (!surface) throw new BadRequestException('not_public'); // undescribed market fails closed
+      origin = surface.origin;
+    }
 
     const id = randomUUID().replace(/-/g, '').slice(0, 12);
     const targets = clientTargets(type, String(source.slug))!;
@@ -99,7 +114,8 @@ export class DeferredLinksService {
       entity_id: String(source.id ?? ref),
       slug: String(source.slug),
       ...targets,
-      universal_url: `https://nabd.plus${targets.web_path}`,
+      universal_url: `${origin}${targets.web_path}`,
+      ...(marketId ? { market_id: marketId } : {}),
       app_url: `nabdplus://${targets.app_route.replace(/^\//, '')}`,
       created_by: user.id,
       created_at: now,
@@ -110,6 +126,24 @@ export class DeferredLinksService {
     await this.links().insertOne(doc);
     const { _id, ...out } = doc as any;
     return out;
+  }
+
+  /**
+   * Is this entity in the given market? Medicine = registration scope (empty launch
+   * set = not configured, legacy allowed; empty non-launch = offers nothing);
+   * doctor/facility/article = market stamp (unstamped = launch legacy).
+   */
+  private async entityInMarket(type: DeferredEntityType, source: any, marketId: string): Promise<boolean> {
+    if (type === 'medicine') {
+      const db = this.conn.db;
+      if (!db) return marketId === CATALOGUE_LAUNCH_MARKET;
+      const scope = await resolveCatalogueSelectorScopeFromDb(
+        { collection: (name: string) => db.collection(name) as never }, 'medicine', marketId,
+      );
+      return !scope || scope.concept_ids.includes(String(source.id));
+    }
+    const stamp = typeof source?.market_id === 'string' && source.market_id ? source.market_id : null;
+    return marketId === CATALOGUE_LAUNCH_MARKET ? stamp === null || stamp === CATALOGUE_LAUNCH_MARKET : stamp === marketId;
   }
 
   private async projectionPublished(type: DeferredEntityType, entityId: string): Promise<boolean> {
@@ -136,10 +170,24 @@ export class DeferredLinksService {
       ? await this.articlePublic(link.entity_id)
       : await this.projectionPublished(link.entity_type, link.entity_id);
     if (!stillPublic) throw new GoneException('link_unpublished');
-    await this.links().updateOne(
+    // A stamped link also revalidates its market: an entity that left the link's
+    // market since minting stays dark. Legacy unstamped links resolve as today.
+    if (typeof link.market_id === 'string' && link.market_id) {
+      const source: any = await this.conn.collection(SOURCE_COLLECTION[link.entity_type as DeferredEntityType])
+        .findOne({ id: link.entity_id });
+      if (!source || !(await this.entityInMarket(link.entity_type, source, link.market_id))) {
+        throw new GoneException('link_unpublished');
+      }
+    }
+    // F-EH-5: the guarded update's result used to be ignored — two concurrent
+    // resolves could both pass the read check above, and the loser's update
+    // matched 0 rows yet still returned success, so the single-use promise
+    // was not enforced under concurrency. The update IS the claim.
+    const claim = await this.links().updateOne(
       { id: link.id, consumed_at: null },
       { $set: { consumed_at: new Date() }, $inc: { use_count: 1 } },
     );
+    if (!claim.modifiedCount) throw new GoneException('link_used');
     const { _id, ...out } = link;
     return { ...out, consumed_at: new Date() };
   }
@@ -159,6 +207,9 @@ export class DeferredLinksController {
   constructor(private readonly svc: DeferredLinksService) {}
 
   /** Mint a deferred link (any signed-in, non-guest user; guests cannot share). */
+  // B14: @SelfService is the WriteGuard declaration for an own-account write; without it the
+  // deny-by-default guard 403'd every mint (role_declaration_missing).
+  @SelfService()
   @Post()
   @UseGuards(JwtAuthGuard, NoGuestsGuard)
   create(@CurrentUser() user: any, @Body() body: CreateDeferredLinkDto) {

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
 import { flattenResultEntries } from './lab-booking-results';
 import { withholdLegacyBeforeAcceptance } from '../provider-jobs/provider-job-privacy';
 import { assertPaymentMethod } from '../../common/payment-policy';
@@ -9,9 +10,12 @@ import { homeCollectionFee } from '../../common/provider-home-fees';
 import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { SearchService } from '../search/search.service';
 import { LAB_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional } from '@nestjs/common';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ServiceUnavailableException, Inject, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, QueryFilter } from 'mongoose';
 import { LabService, LabBooking, LabBookingState, LAB_BOOKING_TRANSITIONS, LabSample } from '../../schemas/lab.schema';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { EventBusService } from '../events/event-bus.service';
@@ -53,6 +57,10 @@ import { nearestFirst } from '../provider/services/nearest-first';
 import { publicLabFilter } from './labs-public';
 import { byRating, paged, parsePage, withProviderRating, type CataloguePage } from '../../common/catalogue-page';
 import { loadOffers, ownPrices, withOfferSummary, withOffers, type OfferSummary } from '../../common/service-offers';
+import { slotClockLabel, slotDayStart } from '../../common/market-slots';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { assertProviderLicenceCurrent } from '../../common/provider-licence';
+import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
 
 /** Public card for a provider in carousels and price lists: no contact or account details. */
 function publicProvider(p: any) {
@@ -85,9 +93,10 @@ export class LabsService {
     @Optional() private readonly insurance?: InsuranceFlowService,
     @Optional() private readonly searchEngine?: SearchService,
     @Optional() private readonly storage?: StorageService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
-  async list(opts: { sort?: string; page?: number; limit?: number; category?: string; search?: string; home_only?: boolean; insurance?: boolean; packages_only?: boolean; highest_rated?: boolean; nearest?: boolean; lowest_price?: boolean; lat?: number; lng?: number }) {
+  async list(opts: { sort?: string; page?: number; limit?: number; category?: string; search?: string; home_only?: boolean; insurance?: boolean; packages_only?: boolean; highest_rated?: boolean; nearest?: boolean; lowest_price?: boolean; lat?: number; lng?: number; market?: string }) {
     const q: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
     if (opts.category) q.category = opts.category;
     if (opts.packages_only) q.is_package = true;
@@ -96,6 +105,20 @@ export class LabsService {
     // the search box uses the home search's engine (typo tolerance, ar/en synonyms); its own text match is the fallback
     const matched = opts.search ? await matchedIds(this.searchEngine, opts.search, LAB_TYPES) : null;
     if (opts.search) { if (matched) q.id = { $in: matched }; else q.$or = labSearchClause(opts.search); }
+    // M-02 + explicit ?market= selector: the public catalogue list is scoped to the selected/request
+    // market (the registrations decide what a market offers); the scope merges with any search match
+    // set above by intersection, and joins the cache key. A selector for an unserved/unknown market
+    // closes the list (empty, in shape) — never the launch catalogue.
+    const gate = await catalogueListGate(this.svcModel.db as never, opts.market);
+    const listMarket = catalogueListMarketId(gate);
+    if (gate.state === 'closed') {
+      const p = parsePage(opts.page, opts.limit);
+      return p ? paged([], p) : [];
+    }
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+    applyCatalogueMarketScope(q, marketScope);
     
     // default: the smart ranking (most visited, searched, added to a cart and ordered first), `sort=popularity` keeps the old editorial order
     let sortObj: any = catalogueSortSpec(opts.sort);
@@ -104,14 +127,14 @@ export class LabsService {
     // 2026-10-28: the list is the CATALOGUE; each test carries what providers offer for it (count, from-price, where, insurance). The home and insurance
     // filters read those offers, so a test nobody offers yet is still listed but never found by "at home" or "insurance".
     const finish = async <T extends { id: string }>(rows: T[]): Promise<Array<T & OfferSummary> | CataloguePage<T & OfferSummary>> => {
-      const enriched = await withOfferSummary(this.svcModel.db as never, 'lab', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance });
+      const enriched = await withOfferSummary(this.svcModel.db as never, 'lab', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance, market_id: listMarket });
       return page ? paged(enriched, page) : enriched;
     };
     // Ratings are on the labs, not on the tests: "highest rated" ranks a test by the labs that run it (compatibleProviders' rule).
     const labsRunning = async () => {
-      const labs: any[] = await this.providerProfiles.find({
-        type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
-      }, { _id: 0, test_categories: 1, rating_avg: 1, rating_count: 1 }).lean();
+      const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
+        type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never,
+      } as Record<string, any>, listMarket), { _id: 0, test_categories: 1, rating_avg: 1, rating_count: 1 }).lean();
       return labs;
     };
     const runs = (svc: any, lab: any) => {
@@ -124,10 +147,10 @@ export class LabsService {
     // location the normal order is kept.
     if (opts.nearest && Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
       const here = { lat: opts.lat as number, lng: opts.lng as number };
-      const labs: any[] = await this.providerProfiles.find({
-        type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
+      const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
+        type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never,
         'geo.lat': { $type: 'number' }, 'geo.lng': { $type: 'number' },
-      }, { _id: 0, geo: 1, test_categories: 1 }).lean();
+      } as Record<string, any>, listMarket), { _id: 0, geo: 1, test_categories: 1 }).lean();
       const services: any[] = await this.svcModel.find(q, { _id: 0, __v: 0 }).lean();
       return finish(nearestFirst(services, labs, here, runs).slice(0, 120));
     }
@@ -143,14 +166,22 @@ export class LabsService {
       return finish(matched && !opts.lowest_price ? byRelevance(rows, matched) : rows);
     };
     if (!this.redis?.getWithSWR) return load();
-    const cacheKey = `cache:lab-services:public:v2:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:lab-services:public:v2:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return this.redis.getWithSWR(cacheKey, 900, load);
   }
 
 
-  async categoryCounts() {
+  async categoryCounts(market?: string) {
+    // A catalogue total read: same selector/scope as the list (closed selector = no counts).
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+    const match: Record<string, any> = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: false, category: { $ne: 'imaging' }, sample_type: { $ne: 'imaging' } };
+    applyCatalogueMarketScope(match, marketScope);
     const agg = await this.svcModel.aggregate([
-      { $match: { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: false, category: { $ne: 'imaging' }, sample_type: { $ne: 'imaging' } } },
+      { $match: match },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $project: { _id: 0, slug: '$_id', count: 1 } },
       { $sort: { count: -1 } },
@@ -164,8 +195,27 @@ export class LabsService {
     return withOffers(this.svcModel.db as never, 'lab', typeof s.toObject === 'function' ? s.toObject() : s);
   }
 
+  /**
+   * Market scope for the public detail/provider reads below (the list/categories reads were scoped
+   * first): a catalogue concept answers only where the request market's registrations offer it
+   * (empty SA registrations = not configured, empty non-SA = offers nothing — the list rule), and a
+   * stamped provider profile answers only in its own market (SA keeps unstamped legacy rows, so a
+   * correct-market lab never vanishes). No request context (jobs/scripts/bare specs) keeps today's
+   * global read, as the doctors/recruitment/home-care scope families do.
+   */
+  private async publicCatalogueScope() {
+    return resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
+  }
+
+  private scopedProfileFilter<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
   async getById(id: string) {
-    const s = await this.svcModel.findOne({ id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, __v: 0 });
+    const q: Record<string, any> = { id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(q, await this.publicCatalogueScope());
+    const s = await this.svcModel.findOne(q, { _id: 0, __v: 0 });
     if (!s) throw new NotFoundException();
     return s;
   }
@@ -173,19 +223,21 @@ export class LabsService {
   async compatibleProviders(testIds: string[], filters: { home?: boolean; insurance?: boolean } = {}) {
     const ids = [...new Set((testIds || []).filter(Boolean))];
     if (!ids.length) return [];
-    const services = await this.svcModel.find({ id: { $in: ids }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, category: 1, short_code: 1, name_ar: 1, price: 1 });
+    const serviceQuery: Record<string, any> = { id: { $in: ids }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(serviceQuery, await this.publicCatalogueScope());
+    const services = await this.svcModel.find(serviceQuery, { _id: 0, id: 1, category: 1, short_code: 1, name_ar: 1, price: 1 });
     if (services.length !== ids.length) return [];
     const categories = [...new Set(services.map((service: any) => service.category).filter(Boolean))];
-    const profiles = await this.providerProfiles.find({
-      type: { $in: ['lab', 'hospital'] },
-      status: 'active',
+    const profiles = await this.providerProfiles.find(this.scopedProfileFilter({
+      type: { $in: ['lab', 'hospital'] as never },
+      status: 'active' as never,
       public_eligibility: true,
-      medical_review_status: 'approved',
+      medical_review_status: 'approved' as never,
       account_id: { $exists: true, $ne: null },
       // The lab registration stores the tests it runs (catalog service ids) in test_categories;
       // older profiles may hold category names. Either must cover every requested test.
       $or: [{ test_categories: { $all: ids } }, ...(categories.length ? [{ test_categories: { $all: categories } }] : [])],
-    }, { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
+    } as Record<string, any>), { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
     const prices = await this.labPrices(profiles.map((p: any) => p.account_id), services as any[]);
     // Filters (QA PS gaps 4 and 5): a lab stays only when it offers EVERY requested test the asked way (home collection, insurance), by what the lab chose or registered per test.
     let kept = profiles;
@@ -209,7 +261,7 @@ export class LabsService {
         rating: profile.rating_count > 0 ? profile.rating_avg : null,
         rating_count: profile.rating_count || 0,
         price: total,
-        currency: 'SAR',
+        currency: DEFAULT_CURRENCY,
         logo: profile.logo || null,
       };
     });
@@ -218,7 +270,7 @@ export class LabsService {
   /** The public profile of an approved lab by account id (GET /labs/:id); its priced tests from its capabilities. */
   async publicLab(id: string) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new NotFoundException('lab_not_found');
-    const p: any = await this.providerProfiles.findOne(publicLabFilter(id), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
+    const p: any = await this.providerProfiles.findOne(this.scopedProfileFilter(publicLabFilter(id) as Record<string, any>) as QueryFilter<ProviderProfileDocument>, { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, description_ar: 1, description_en: 1, address: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     if (!p) throw new NotFoundException('lab_not_found');
     const items: any[] = await this.svcModel.db.collection('provider_capabilities_lab').find(
       { provider_account_id: { $eq: p.account_id }, available: true, price: { $gt: 0 } },
@@ -226,7 +278,9 @@ export class LabsService {
     ).limit(100).toArray();
     // the tests the lab runs and has priced itself (its own choice or the price it registered with), next to its older capability rows
     const runs: string[] = Array.isArray(p.test_categories) ? p.test_categories.filter((t: unknown) => typeof t === 'string') : [];
-    const catalogue: any[] = runs.length ? await this.svcModel.find({ id: { $in: runs }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1 }).lean() : [];
+    const catalogueQuery: Record<string, any> = { id: { $in: runs }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(catalogueQuery, await this.publicCatalogueScope());
+    const catalogue: any[] = runs.length ? await this.svcModel.find(catalogueQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1 }).lean() : [];
     const mine = (await ownPrices(this.svcModel.db as never, 'lab', [p.account_id], catalogue)).get(p.account_id);
     const known = new Set(items.map((i) => i.code));
     const registered = catalogue.filter((c) => mine?.has(c.id) && !known.has(c.id) && !known.has(c.short_code))
@@ -263,16 +317,25 @@ export class LabsService {
 
   // #624 carousel: popular approved tests, each with the approved labs that run it (the lab's
   // test_categories hold the test id or its category, the rule compatibleProviders uses).
-  async getCarousel(category?: string, limit = 20) {
+  async getCarousel(category?: string, limit = 20, market?: string) {
     const lim = Math.min(Math.max(Number.isFinite(limit) ? limit : 20, 1), 50);
+    // Same selector/scope as the list (and as the radiology carousel): a closed selector is an
+    // empty carousel, never the launch catalogue; the labs under each test are the list market's.
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const listMarket = catalogueListMarketId(gate);
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'lab_test', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'lab_test');
     const q: any = { active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved', is_package: { $ne: true },
       $and: [{ category: { $ne: 'imaging' } }, { sample_type: { $ne: 'imaging' } }] };
     if (category) q.category = String(category);
+    applyCatalogueMarketScope(q, marketScope);
     const services: any[] = await this.svcModel.find(q, { _id: 0, id: 1, name_ar: 1, name_en: 1, category: 1, price: 1, short_code: 1, image_url: 1 })
       .sort({ popularity: -1, name_ar: 1 }).limit(lim).lean();
-    const labs: any[] = await this.providerProfiles.find({
-      type: { $in: ['lab', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null },
-    }, { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
+    const labs: any[] = await this.providerProfiles.find(applyStampedMarketFilter({
+      type: { $in: ['lab', 'hospital'] as never }, status: 'active' as never, public_eligibility: true, medical_review_status: 'approved' as never, account_id: { $exists: true, $ne: null },
+    } as Record<string, any>, listMarket), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, test_categories: 1 }).lean();
     return services.map((svc) => {
       const runs = labs.filter((p) => {
         const cats: unknown[] = Array.isArray(p.test_categories) ? p.test_categories : [];
@@ -285,7 +348,9 @@ export class LabsService {
   // #631 price comparison: each approved lab's own price for this test - its own per-test choice, else its capability row, else the price it registered with - with whether
   // it collects at home and takes insurance FOR THIS TEST (registration maps or its own choice). Labs with no price for the test are not listed.
   async priceComparison(serviceId: string) {
-    const svc: any = await this.svcModel.findOne({ id: { $eq: String(serviceId) }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1, price: 1 }).lean();
+    const conceptQuery: Record<string, any> = { id: { $eq: String(serviceId) }, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(conceptQuery, await this.publicCatalogueScope());
+    const svc: any = await this.svcModel.findOne(conceptQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, short_code: 1, price: 1 }).lean();
     if (!svc) throw new NotFoundException('service_not_found');
     const db = this.svcModel.db as never;
     const codes = [svc.id, svc.short_code].filter(Boolean);
@@ -316,7 +381,7 @@ export class LabsService {
     if (!Array.isArray(data.items) || !data.items.length) throw new BadRequestException('items required');
     if (!data.scheduled_at) throw new BadRequestException('scheduled_at required');
     // owner decision 2026-11-09: the refund policy is agreed before the booking exists
-    const policyAcceptance = await stampAcceptance(this.bkgModel.db, refundPolicyAcceptance(user, data.refund_policy_accepted), 'lab');
+    const policyAcceptance = await stampAcceptance(this.bkgModel.db, refundPolicyAcceptance(user, data.refund_policy_accepted), 'lab', data.refund_policy_hash);
     // owner decision 1: a booking for a family member (the caller stays the booker; checked to be the caller's own member)
     const familyMemberId = await resolveFamilyMemberId(this.bkgModel.db, user.id, data.family_member_id);
     const services = await this.svcModel.find({ id: { $in: data.items.map((x: any) => x.service_id) } });
@@ -333,6 +398,7 @@ export class LabsService {
     if (!data.provider_account_id && user.role !== 'admin' && user.role !== 'system') {
       throw new BadRequestException('provider_account_id_required');
     }
+    await assertProviderLicenceCurrent(this.bkgModel.db, data.provider_account_id);   // A2: no new booking for a lapsed licence (all provider types)
     const documents: any[] = Array.isArray(data.documents) ? data.documents.map((d: any) => ({ ...d, uploaded_at: new Date() })) : [];
     // Home rule: insurance + home requires uploaded doctor_request OR preauth
     if (data.location_type === 'home' && paymentMethod === 'insurance') {
@@ -385,7 +451,7 @@ export class LabsService {
         seats,
         { provider_account_id: providerId, slot_start: slotStartOf(slotTime), capacity: slotCapacityOf(seatProfile), booking_id: bookingId },
         async (id): Promise<SeatBookingStatus> => {
-          if ((await this.bkgModel.countDocuments({ id: { $eq: id }, state: { $nin: SEAT_FREE_STATES } })) > 0) return 'live';
+          if ((await this.bkgModel.countDocuments({ id: { $eq: id }, state: { $nin: SEAT_FREE_STATES as never } })) > 0) return 'live';
           return (await this.bkgModel.countDocuments({ id: { $eq: id } })) > 0 ? 'free' : 'missing';
         },
       );
@@ -709,7 +775,9 @@ export class LabsService {
   }
 
   async mineFor(user: any) {
-    const rows = await this.bkgModel.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
+    const mineFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(mineFilter, resolveBookingsMarketScope());
+    const rows = await this.bkgModel.find(mineFilter, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
     return this.withLineNames(rows as any[]);
   }
 
@@ -808,6 +876,23 @@ export class LabsService {
   }
 
   /** Verified card payment confirms a new lab booking (server-side; the app never confirms unpaid card bookings). */
+  /**
+   * D2 (owner 2026-11-17): the lab's licence lapsed and the legal module's hourly sweep names a confirmed future booking. Cancelled through the normal `transition` as the platform (admin role): the
+   * booking emits `lab.booking_cancelled` with `cancelled_by: 'provider'`, which is what the existing finance listener refunds in full (the trip fee is kept only on a PATIENT cancel). Nothing is refunded
+   * here. A booking that is no longer CONFIRMED (the collector set off, it finished, it was cancelled) is left alone.
+   */
+  @OnEvent(LICENCE_LAPSE_CANCEL_EVENT)
+  async onLicenceLapseCancel(e: LicenceLapseCancelEvent): Promise<void> {
+    if (e?.kind !== 'lab' || !e.booking_id) return;
+    try {
+      const b: any = await this.bkgModel.findOne({ id: String(e.booking_id) }, { state: 1 }).lean();
+      if (!b || b.state !== LabBookingState.CONFIRMED) return;
+      await this.transition(String(e.booking_id), LabBookingState.CANCELLED, { id: 'system', role: 'admin' }, LICENCE_LAPSE_CANCEL_REASON);
+    } catch (err: any) {
+      new Logger('LicenceLapse').error(`licence lapse cancel failed for lab booking ${e.booking_id}: ${err?.message || err}`);
+    }
+  }
+
   @OnEvent('payment.completed')
   async confirmPaidBooking(event: any) {
     if (event?.booking_kind !== 'lab' || !event?.booking_id) return;
@@ -833,9 +918,41 @@ export class LabsService {
     const q: any = {};
     if (user.role !== 'admin') q.provider_account_id = user.id;
     if (status) q.state = status;
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
     const rows = await this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200).lean();
-    return (rows as any[]).map((r) => withholdLegacyBeforeAcceptance(r, [LabBookingState.NEW_REQUEST]));
+    const withheld = (rows as any[]).map((r) => withholdLegacyBeforeAcceptance(r, [LabBookingState.NEW_REQUEST]));
+    // Order-detail deepening (owner 2026-12-11): the card/detail opens from this row, so every
+    // test line carries its type (category, sample, fasting, preparation, turnaround). Lines
+    // booked through the quote path stored only id/name/price; fill the rest from the catalogue
+    // in one query, stored values win, and a catalogue failure never fails the inbox.
+    try {
+      const ids = [...new Set(withheld.flatMap((r: any) => (Array.isArray(r.items) ? r.items.map((i: any) => i?.service_id) : [])).filter((x: any) => typeof x === 'string' && x))];
+      if (!ids.length) return withheld;
+      const services: any[] = await this.svcModel.find(
+        { id: { $in: ids } },
+        { _id: 0, id: 1, name_ar: 1, name_en: 1, category: 1, short_code: 1, sample_type: 1, fasting_required: 1, fasting_hours: 1, preparation_ar: 1, preparation_en: 1, turnaround_hours: 1 },
+      ).lean();
+      const byId = new Map((services || []).map((svc: any) => [String(svc.id), svc]));
+      return withheld.map((r: any) => ({
+        ...r,
+        items: (Array.isArray(r.items) ? r.items : []).map((item: any) => {
+          const svc = byId.get(String(item?.service_id || ''));
+          if (!svc) return item;
+          const fill = (key: string) => (item[key] === undefined || item[key] === null || item[key] === '' ? svc[key] ?? null : item[key]);
+          return {
+            ...item,
+            name_ar: fill('name_ar'), name_en: fill('name_en'), category: fill('category'),
+            short_code: fill('short_code'), sample_type: fill('sample_type'),
+            fasting_required: fill('fasting_required'), fasting_hours: fill('fasting_hours'),
+            preparation_ar: fill('preparation_ar'), preparation_en: fill('preparation_en'),
+            turnaround_hours: fill('turnaround_hours'),
+          };
+        }),
+      }));
+    } catch {
+      return withheld;
+    }
   }
 
   /** Provider: assign technician to a booking. */
@@ -843,12 +960,20 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file — a booking whose
+    // provider_account_id is unset is not silently claimable by any lab (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     // R7-3: only a listed technician of this lab (or the caller themselves) may be assigned.
     const techId = String(body.technician_id || user.id);
     if (techId !== String(user.id)) {
       const team = await this.listTechnicians(user).catch(() => []);
       if (!team.some((t: any) => String(t.id) === techId)) throw new ForbiddenException('technician_not_on_team');
+    }
+    // CAT F2: assignTechnician had no booking-state guard, so a technician
+    // could be (re)assigned onto a REPORTED/CANCELLED booking — reassign()
+    // already refuses closed bookings for the same reason.
+    if (![LabBookingState.CONFIRMED, LabBookingState.IN_TRANSIT, LabBookingState.NEW_REQUEST].includes(b.state)) {
+      throw new BadRequestException(`cannot_assign_in_${b.state}`);
     }
     b.technician_id = techId;
     if (body.notes) b.notes = body.notes;
@@ -862,7 +987,8 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     // A file reaches a result only through /storage (type check, scan, quarantine); raw base64 or a link would skip all of it.
     if (body?.base64 || body?.url) throw new BadRequestException('raw_report_file_not_allowed');
     const storageObjectId = String(body?.report_storage_object_id || '').trim();
@@ -947,6 +1073,7 @@ export class LabsService {
       q.state = { $nin: [LabBookingState.REPORTED, LabBookingState.CANCELLED] };
     }
     
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     return this.bkgModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(Math.min(filter.limit || 200, 500));
   }
 
@@ -1221,7 +1348,8 @@ export class LabsService {
     if (!getEffectiveRoles(user).some(role => ['admin', 'lab', 'hospital'].includes(role))) throw new ForbiddenException();
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException('Booking not found');
-    if (user.role !== 'admin' && b.provider_account_id && b.provider_account_id !== user.id) throw new ForbiddenException();
+    // S4-4: fail closed like every other booking write in this file (assertBookingOwner).
+    this.assertBookingOwner(user, b);
     if ([LabBookingState.CANCELLED, LabBookingState.REPORTED].includes(b.state)) {
       throw new BadRequestException('booking_already_closed');
     }
@@ -1247,13 +1375,13 @@ export class LabsService {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.providerProfiles.findOne({
+    const profile = await this.providerProfiles.findOne(this.scopedProfileFilter({
       account_id: providerAccountId,
-      type: { $in: ['lab', 'hospital'] },
-      status: 'active',
+      type: { $in: ['lab', 'hospital'] as never },
+      status: 'active' as never,
       public_eligibility: true,
-      medical_review_status: 'approved',
-    }).lean();
+      medical_review_status: 'approved' as never,
+    } as Record<string, any>)).lean();
     if (!profile) throw new NotFoundException('provider_not_found');
     // The lab's own hours: `schedule_lab` when one was saved, else the working hours it gave at registration (nothing else ever writes schedule_lab, so without this
     // fallback a registered lab offered no slots at all; the home-care picker does the same).
@@ -1282,7 +1410,8 @@ export class LabsService {
 
     if (!windows.length) return { date: dateStr, slots: [], reason: 'closed' };
 
-    const baseDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    // the day starts at the request market's midnight, see common/market-slots.ts; `dow` above is the weekday of that same calendar day
+    const baseDate = slotDayStart(dateStr);
     const slots: { id: string; start: string; end: string; label: string; available: boolean; remaining?: number }[] = [];
     const seen = new Set<string>();
     const now = Date.now();
@@ -1300,7 +1429,7 @@ export class LabsService {
         const slotId = start.toISOString();
         if (seen.has(slotId)) continue;
         seen.add(slotId);
-        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotId.substring(11, 16), available: true });
+        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotClockLabel(start), available: true });
       }
     }
     slots.sort((x, y) => x.start.localeCompare(y.start));
@@ -1312,7 +1441,7 @@ export class LabsService {
     const booked = await this.bkgModel.find({
       provider_account_id: providerAccountId,
       scheduled_at: { $gte: startOfDay, $lt: endOfDay },
-      state: { $nin: ['CANCELLED', 'REPORTED'] },
+      state: { $nin: ['CANCELLED', 'REPORTED'] as never },
     }).select({ scheduled_at: 1 }).lean();
     // a slot is free while fewer bookings than the lab's capacity hold it (the same count the booking itself enforces)
     const capacity = slotCapacityOf(profile as any);

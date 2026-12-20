@@ -124,6 +124,56 @@ describe('InsuranceRequestView', () => {
     expect(Object.keys(posts[0][1].headers)).toContain('Idempotency-Key');
   });
 
+  it('F-01: a rejection offers the appeal; sending it posts the reason and lands on the appeal state', async () => {
+    serve(request({ state: 'REJECTED', self_pay_amount: 200, resubmission_count: 0 }), {});
+    await render(wrap(<InsuranceRequestView />));
+    expect(await screen.findByTestId('request-appeal')).toBeTruthy();
+    expect(screen.getByTestId('request-resubmit')).toBeTruthy();
+    expect(screen.getByTestId('request-cancel')).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByTestId('request-appeal')); });
+    await act(async () => { fireEvent.changeText(screen.getByTestId('request-appeal-reason'), 'The visit was medically necessary.'); });
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path === '/insurance/requests/req-1/appeal') return request({ state: 'APPEAL_PENDING', appeal: { reason: 'The visit was medically necessary.' } });
+      if (path === '/users/me/insurance') return {};
+      throw new Error(`unexpected ${path}`);
+    });
+    await act(async () => { fireEvent.press(screen.getByTestId('request-appeal-submit')); });
+    await waitFor(() => expect(screen.getByText(k('insurance.request.appeal_pending.title'))).toBeTruthy());
+    const posts = mockApiFetch.mock.calls.filter((call) => call[0] === '/insurance/requests/req-1/appeal');
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0][1].body)).toEqual({ reason: 'The visit was medically necessary.' });
+  });
+
+  it('F-01: no second appeal once one is filed, and no resubmit at the server cap', async () => {
+    serve(request({ state: 'REJECTED', self_pay_amount: 200, resubmission_count: 3, appeal: { reason: 'filed', state: 'PENDING_ADMIN_REVIEW' } }), {});
+    await render(wrap(<InsuranceRequestView />));
+    expect(await screen.findByTestId('request-accept')).toBeTruthy();
+    expect(screen.queryByTestId('request-appeal')).toBeNull();
+    expect(screen.queryByTestId('request-resubmit')).toBeNull();
+  });
+
+  it('F-01: a cancelled request under the cap resubmits back to provider review', async () => {
+    serve(request({ state: 'CANCELLED', resubmission_count: 1 }), {});
+    await render(wrap(<InsuranceRequestView />));
+    expect(await screen.findByTestId('request-resubmit')).toBeTruthy();
+    expect(screen.queryByTestId('request-cancel')).toBeNull();
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path === '/insurance/requests/req-1/resubmit') return request({ state: 'PENDING_PROVIDER_REVIEW', resubmission_count: 2 });
+      if (path === '/users/me/insurance') return {};
+      throw new Error(`unexpected ${path}`);
+    });
+    await act(async () => { fireEvent.press(screen.getByTestId('request-resubmit')); });
+    await waitFor(() => expect(screen.getByText(k('insurance.request.provider_review.title'))).toBeTruthy());
+    expect(mockApiFetch.mock.calls.filter((call) => call[0] === '/insurance/requests/req-1/resubmit')).toHaveLength(1);
+  });
+
+  it('F-01: a paid request offers no cancel', async () => {
+    serve(request({ state: 'COPAY_PAID' }), {});
+    await render(wrap(<InsuranceRequestView />));
+    expect(await screen.findByTestId('request-status')).toBeTruthy();
+    expect(screen.queryByTestId('request-cancel')).toBeNull();
+  });
+
   it('shows the provider decision as recorded: approval number, co-pay amount and percent', async () => {
     serve(request({ state: 'COPAY_PENDING', price: 200, copay_amount: 40, approval_code: 'TEST-AP-778', copay_percent: 20 }));
     await render(wrap(<InsuranceRequestView />));

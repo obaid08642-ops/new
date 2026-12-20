@@ -67,11 +67,18 @@ class FakeVision(BaseHTTPRequestHandler):
 
 def seed_medicines():
     base = '{is_deleted: false, public_eligibility: true, indexing_eligibility: true, medical_review_status: "approved", category: "medications", price: 12, createdAt: new Date(), updatedAt: new Date()}'
-    js = (f'const b = {base}; d.medicines.insertMany(['
+    # The scanner's candidates are market-scoped (slice V): a medicine is only offered in a market that
+    # registers it (catalogue_registrations), and this journey's patient is in the launch market (SA —
+    # no market header, +966 signup, default resolution). Seeding the concept rows alone therefore
+    # answers [] once any SA registration exists in the shard. Register all three in SA: the hidden
+    # one stays hidden by the public gate (public_eligibility false), not by the market gate.
+    reg = '{kind: "medicine", market_id: "SA", status: "active", effective_from: new Date(0), local_code: null, requires_prescription: null, registration_number: null, reference_price: null, reference_price_currency: null, reference_price_source: null, reference_price_updated_at: null, created_by: "live-journey", createdAt: new Date(), updatedAt: new Date()}'
+    js = (f'const b = {base}; const r = {reg}; const meds = d.medicines.insertMany(['
           f'{{...b, id: "scan-{TAG}-1", slug: "scan-{TAG}-1", name_en: "{NAME} 500 mg tablets", name_ar: "{NAME} 500", strength: "500 mg", form: "tablet", requires_prescription: false}},'
           f'{{...b, id: "scan-{TAG}-2", slug: "scan-{TAG}-2", name_en: "{NAME} 250 mg syrup", name_ar: "{NAME} 250", strength: "250 mg", form: "syrup", requires_prescription: true}},'
           f'{{...b, id: "scan-{TAG}-3", slug: "scan-{TAG}-3", name_en: "{NAME} hidden", name_ar: "{NAME} hidden", strength: "500 mg", form: "tablet", public_eligibility: false}}'
-          ']).insertedIds ? "ok" : "no"')
+          ']); const regs = d.catalogue_registrations.insertMany([1, 2, 3].map((n) => ({...r, concept_id: `scan-' + TAG + '-${n}`})));'
+          ' (meds.insertedIds && regs.insertedIds) ? "ok" : "no"')
     return mongo(js)
 
 
@@ -93,7 +100,7 @@ def restore_gateway(saved):
     mode = json.dumps(data.get('m'))
     mongo(f'd.ai_providers.deleteMany({{}}); const p = EJSON.parse({json.dumps(providers)}); if (p.length) d.ai_providers.insertMany(p);'
           f' const m = EJSON.parse({json.dumps(mode)}); if (m) d.featureflags.replaceOne({{key: "ai_mode"}}, m, {{upsert: true}}); else d.featureflags.deleteOne({{key: "ai_mode"}});'
-          f' d.medicines.deleteMany({{id: /^scan-{TAG}-/}})')
+          f' d.medicines.deleteMany({{id: /^scan-{TAG}-/}}); d.catalogue_registrations.deleteMany({{concept_id: /^scan-{TAG}-/}})')
 
 
 def main():

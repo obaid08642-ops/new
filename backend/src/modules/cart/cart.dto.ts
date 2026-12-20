@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsNumber, IsOptional, IsString, Matches } from 'class-validator';
 
 export class AddContractItemDto {
   @IsOptional()
@@ -30,56 +30,9 @@ export class UpdateContractItemDto {
 
 }
 
-export class AddDto {
-  @IsOptional()
-  @IsString()
-  service_id?: string;
-
-  @IsOptional()
-  @IsString()
-  name_ar?: string;
-
-  @IsOptional()
-  @IsIn(['lab', 'radiology', 'pharmacy', 'doctor', 'home_care'])
-  kind?: string;
-
-
-  @IsOptional()
-  @IsNumber()
-  qty?: number;
-
-
-  @IsOptional()
-  @IsString()
-  name_en?: string;
-
-  @IsOptional()
-  @IsNumber()
-  price?: number;
-
-
-  @IsOptional()
-  @IsString()
-  payment_method?: string;
-
-
-  @IsOptional()
-  @IsString()
-  insurance_provider?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  home_visit?: boolean;
-
-  @IsOptional()
-  @IsString()
-  notes?: string;
-
-  @IsOptional()
-  @IsObject()
-  meta?: Record<string, unknown>;
-
-}
+// F-6: the legacy AddDto (client-supplied price/name/meta for POST
+// /cart/lines) is deleted with the route it served — see CartController.
+// The contract path's AddContractItemDto above is the only way into the cart.
 
 export class UpdDto {
   @IsOptional()
@@ -101,6 +54,12 @@ export class CheckoutDto {
   @IsOptional()
   @IsBoolean()
   refund_policy_accepted?: boolean;
+
+  /** The hash of the refund policy the patient's screen showed (GET /refund-policy/summary); a table changed since then is refused with 409 refund_policy_changed. Optional: old clients do not send it. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  refund_policy_hash?: string;
 
   @IsOptional()
   @IsString()

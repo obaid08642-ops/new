@@ -38,7 +38,7 @@ export default function SearchPage() {
 
   return (
     <>
-      <Head><title>البحث الشامل | نبض</title></Head>
+      <Head><title>البحث الشامل | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header><h1 className="text-3xl font-bold">البحث الشامل</h1>
           <p className="mt-1 text-sm text-slate-500">بحث برقم الهوية أو الجوال أو الاسم عبر المستخدمين والمزودين والطلبات والحجوزات.</p>
@@ -46,7 +46,7 @@ export default function SearchPage() {
         <div className="flex gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void run(); }}
             placeholder="id / جوال / اسم…" className="w-full rounded-lg border p-2 text-sm" />
-          <button onClick={() => void run()} disabled={loading} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white">بحث</button>
+          <button onClick={() => void run()} disabled={loading} className="nabd-btn-primary px-4 py-2 text-sm font-bold">بحث</button>
         </div>
         {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
         {loading ? <p className="rounded-2xl border bg-white p-10 text-center text-slate-500">جارٍ البحث…</p> : null}

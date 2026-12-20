@@ -52,6 +52,29 @@ describe("patient web messages", () => {
     }
   });
 
+  it("keeps EVERY namespace at full leaf-key parity in all six locales (W-24)", () => {
+    // The named-namespace checks above covered ~19 of 82 namespaces: a key added anywhere else in ar/en
+    // only would have passed and rendered the raw key for ur/hi/bn/fil patients. This is the whole
+    // catalogue: identical leaf-key sets everywhere, and no empty string values.
+    const flatten = (value: unknown, prefix = "", out = new Map<string, unknown>()) => {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        for (const [key, child] of Object.entries(value as Record<string, unknown>)) flatten(child, prefix ? `${prefix}.${key}` : key, out);
+      } else {
+        out.set(prefix, value);
+      }
+      return out;
+    };
+    const reference = flatten(en);
+    const referenceKeys = [...reference.keys()].sort();
+    for (const [name, messages] of Object.entries({ ar, ur, hi, bn, fil })) {
+      const flat = flatten(messages);
+      expect([...flat.keys()].sort(), name).toEqual(referenceKeys);
+      for (const [key, value] of flat) {
+        if (typeof value === "string") expect(value.trim().length, `${name}:${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("does not leave raw loading labels or backend messages in the visible core", async () => {
     const [loading, loginForm] = await Promise.all([
       readFile(new URL("../../app/[locale]/dashboard/loading.tsx", import.meta.url), "utf8"),

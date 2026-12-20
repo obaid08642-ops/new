@@ -3,7 +3,7 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 
 import { Button, Card, Chip, EmptyState, Input } from '../../../../packages/ui-native/src';
-import { Chevron, Gate, ResultHero, Section, goBack } from '../consult/ConsultKit';
+import { Chevron, Gate, RX_TONE, ResultHero, Section, goBack } from '../consult/ConsultKit';
 import { HealthTabs, Notice, Panel, Row, bodyOf, rowsOf, useRemote, useTab } from '../health/HealthKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { apiFetch } from '../../utils/api';
@@ -73,7 +73,7 @@ function HelpTab() {
             </View>
           ) : null}
           {shown.length === 0 ? (
-            <EmptyState icon="question" tone="blue" title={k('set.help.faqEmpty')} body={k('set.help.faqEmptyBody')} theme={theme} />
+            <EmptyState icon="question" tone={RX_TONE} title={k('set.help.faqEmpty')} body={k('set.help.faqEmptyBody')} theme={theme} />
           ) : (
             <Card theme={theme} padding="none">
               {shown.map((faq, i) => {

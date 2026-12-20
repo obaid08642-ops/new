@@ -21,12 +21,14 @@ import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-p
 
 
 import { ApprovalWorkflowModule } from '../approval-workflow/approval-workflow.module';
+import { MarketsModule } from '../markets/markets.module';
 @Module({
   imports: [
     WorkflowEngineModule,
     SearchModule,
     InsuranceEngineModule,
     ApprovalWorkflowModule,
+    MarketsModule,
     MongooseModule.forFeature([
       { name: 'RadiologyService', schema: RadiologyServiceSchema },
       { name: ProviderProfile.name, schema: ProviderProfileSchema },

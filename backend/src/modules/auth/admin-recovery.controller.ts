@@ -1,6 +1,6 @@
 import { Body, Controller, Post, UseGuards, BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { JwtAuthGuard, Public, CurrentUser } from '../../common/auth.guard';
+import { JwtAuthGuard, Public, CurrentUser, Roles } from '../../common/auth.guard';
 import { StepUp } from '../../common/step-up.guard';
 import { AuthService } from './auth.service';
 import { AdminRecoveryService } from './admin-recovery.service';
@@ -18,6 +18,9 @@ import { AdminRecoveryRedeemDto, AdminRecoveryStartDto } from './admin-recovery.
 export class AdminRecoveryController {
   constructor(private auth: AuthService, private recovery: AdminRecoveryService) {}
 
+  // B14: declare the admin-only write (WriteGuard deny-by-default 403'd it for every caller,
+  // admins included); the handler's own role check below stays as defence in depth.
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @StepUp()
   @Post('generate')
   async generate(@CurrentUser() user: any) {

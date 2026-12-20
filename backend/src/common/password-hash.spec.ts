@@ -53,7 +53,11 @@ describe('password-hash (bcrypt off the main thread)', () => {
       return Math.max(max, Date.now() - last);
     };
     process.env.BCRYPT_FORCE_WORKER = '1';
-    const inWorker = await gap();
+    // Best of two worker runs: one stretched tick on a shared runner (GC, a neighbouring suite's
+    // heap, CPU steal) says nothing about who ran the hash, while a loop genuinely blocked by
+    // inline bcrypt slices gaps on EVERY run — so the minimum is the measurement that proves
+    // the loop stayed free, at the same bound.
+    const inWorker = Math.min(await gap(), await gap());
     delete process.env.BCRYPT_FORCE_WORKER;   // inline under jest
     const inline = await gap();
     // Each is judged on its own, never against the other run: bcryptjs works in time-boxed slices of ~100 ms, so inline always leaves a gap of

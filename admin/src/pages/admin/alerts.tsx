@@ -12,7 +12,7 @@ import { useCan } from '@/components/AdminGuard';
  * POST /admin/urgent-alerts/evaluate.
  */
 
-type Kind = 'sla_breach' | 'order_stuck' | 'payment_failures' | 'fraud_high';
+type Kind = 'sla_breach' | 'order_stuck' | 'payment_failures' | 'fraud_high' | 'catalogue_stale';
 type Params = Record<string, string | number | undefined>;
 type Alert = { id: string; kind: Kind; severity: 'high' | 'critical'; params: Params; link: string; created_at: string; read: boolean; emailed_at?: string | null };
 type AlertPage = { data: Alert[]; total: number; page: number; limit: number; unread: number };
@@ -31,6 +31,13 @@ const MESSAGE: Record<Kind, (p: Params) => string> = {
   order_stuck: (p) => `طلب ${orderRef(p)} عالق في الحالة ${p.state} أكثر من ${fmtNum(p.minutes)} دقيقة`,
   payment_failures: (p) => `${fmtNum(p.count)} مدفوعات فاشلة خلال الساعة الأخيرة (الحد ${fmtNum(p.threshold)})`,
   fraud_high: (p) => `تنبيه احتيال عالي الخطورة: ${p.flag_type} (ثقة ${fmtNum(p.confidence)}%)`,
+  catalogue_stale: (p) => p.check === 'licence_expiry'
+    ? (Number(p.days_left) < 0
+      ? `انتهى ترخيص شركة ${p.company} (${p.licence_no}) بتاريخ ${fmtDate(p.licence_expiry)}`
+      : `ترخيص شركة ${p.company} (${p.licence_no}) ينتهي ${fmtDate(p.licence_expiry)} (بعد ${fmtNum(p.days_left)} يوم)`)
+    : p.check === 'sfda_freshness'
+      ? `${fmtNum(p.count)} دواء بسعر رسمي لم يُحدَّث سعره منذ أكثر من ${fmtNum(p.threshold_days)} يوم`
+      : `مصدر بيانات شركات التأمين الرسمي قديم: جُلب بتاريخ ${fmtDate(p.retrieved_at)} (الحد ${fmtNum(p.threshold_days)} يوم)`,
 };
 
 const RULE_META: Record<Kind, { label: string; unit: string; min: number; max: number }> = {
@@ -38,10 +45,10 @@ const RULE_META: Record<Kind, { label: string; unit: string; min: number; max: n
   order_stuck: { label: 'طلب عالق', unit: 'دقيقة في حالة مفتوحة', min: 1, max: 10080 },
   payment_failures: { label: 'مدفوعات فاشلة', unit: 'عملية فاشلة خلال ساعة', min: 1, max: 10000 },
   fraud_high: { label: 'تنبيه احتيال عالي الخطورة', unit: '% حد أدنى للثقة', min: 1, max: 100 },
+  catalogue_stale: { label: 'تقادم بيانات الكتالوج', unit: 'يوم (عمر المصدر / قرب انتهاء الترخيص / عمر سعر رسمي)', min: 1, max: 3650 },
 };
 
 const announceRead = () => window.dispatchEvent(new Event('nabd:alerts-read'));
-
 export default function AlertsPage() {
   const canEditRules = useCan('ops.crons.run');
   const [page, setPage] = useState(1);
@@ -129,7 +136,7 @@ export default function AlertsPage() {
 
   return (
     <>
-      <Head><title>التنبيهات العاجلة | نبض</title></Head>
+      <Head><title>التنبيهات العاجلة | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-5 p-4 md:p-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -137,8 +144,8 @@ export default function AlertsPage() {
             <p className="mt-1 text-xs text-slate-500">تُقيَّم القواعد كل 5 دقائق حتى لو كانت شاشة «اليوم» مغلقة · غير المقروء أولاً</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/admin/today" className="rounded-lg border bg-white px-4 py-2 text-sm font-bold">اليوم</Link>
-            <button onClick={markAllRead} disabled={!inbox?.unread} className="rounded-lg border bg-white px-4 py-2 text-sm font-bold disabled:opacity-50">تعليم الكل كمقروء</button>
+            <Link href="/admin/today" className="nabd-btn-secondary px-4 py-2 text-sm font-bold">اليوم</Link>
+            <button onClick={markAllRead} disabled={!inbox?.unread} className="nabd-btn-secondary px-4 py-2 text-sm font-bold disabled:opacity-50">تعليم الكل كمقروء</button>
           </div>
         </header>
 
@@ -163,9 +170,9 @@ export default function AlertsPage() {
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <Link href={a.link} className="inline-flex min-h-11 items-center rounded border bg-white px-3 text-xs font-bold text-teal-700">فتح</Link>
+                    <Link href={a.link} className="nabd-btn-outline inline-flex min-h-11 items-center px-3 text-xs font-bold">فتح</Link>
                     {!a.read ? (
-                      <button onClick={() => markRead(a.id)} className="inline-flex min-h-11 items-center rounded border bg-white px-3 text-xs font-bold text-slate-700">تعليم كمقروء</button>
+                      <button onClick={() => markRead(a.id)} className="nabd-btn-secondary inline-flex min-h-11 items-center px-3 text-xs font-bold">تعليم كمقروء</button>
                     ) : null}
                   </div>
                 </li>
@@ -174,9 +181,9 @@ export default function AlertsPage() {
           ) : <p className="mt-2 text-sm text-slate-500">{loading ? 'جارٍ التحميل…' : 'لا توجد تنبيهات.'}</p>}
           {inbox && inbox.total > LIMIT ? (
             <nav className="mt-4 flex items-center justify-center gap-3 text-sm" aria-label="الصفحات">
-              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="min-h-11 rounded border bg-white px-4 disabled:opacity-50">السابق</button>
+              <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="nabd-btn-secondary min-h-11 px-4 disabled:opacity-50">السابق</button>
               <span>{fmtNum(page)} / {fmtNum(pages)}</span>
-              <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="min-h-11 rounded border bg-white px-4 disabled:opacity-50">التالي</button>
+              <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="nabd-btn-secondary min-h-11 px-4 disabled:opacity-50">التالي</button>
             </nav>
           ) : null}
         </article>
@@ -219,8 +226,8 @@ export default function AlertsPage() {
           {rulesMsg ? <p role="status" className="mt-3 text-sm text-slate-700">{rulesMsg}</p> : null}
           {canEditRules ? (
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={saveRules} disabled={busy || invalid || !draft.length} className="min-h-11 rounded-lg bg-teal-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">حفظ القواعد</button>
-              <button onClick={evaluateNow} disabled={busy} className="min-h-11 rounded-lg border bg-white px-5 py-2 text-sm font-bold disabled:opacity-50">تقييم الآن</button>
+              <button onClick={saveRules} disabled={busy || invalid || !draft.length} className="nabd-btn-primary min-h-11 px-5 py-2 text-sm font-bold disabled:opacity-50">حفظ القواعد</button>
+              <button onClick={evaluateNow} disabled={busy} className="nabd-btn-secondary min-h-11 px-5 py-2 text-sm font-bold disabled:opacity-50">تقييم الآن</button>
             </div>
           ) : null}
         </article>

@@ -20,7 +20,7 @@ export function summaryItems(input: SummaryInput): string[] {
   if (input.specialty) items.push(input.specialty);
   if (typeof input.rating === 'number' && input.rating > 0) {
     const count = typeof input.reviews === 'number' && input.reviews > 0 ? ` (${input.num(input.reviews)})` : '';
-    items.push(`★ ${input.num(input.rating, { maximumFractionDigits: 1 })}${count}`);
+    items.push(`${input.num(input.rating, { maximumFractionDigits: 1 })}${count}`);
   }
   if (input.feeText) items.push(input.feeText);
   if (typeof input.waitMinutes === 'number' && input.waitMinutes > 0) items.push(input.waitText(input.num(input.waitMinutes)));

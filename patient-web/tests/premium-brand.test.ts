@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NabdMark } from "../components-next/nabd-mark";
-import { VitalGlyph } from "../components-next/vital-glyph";
 
 /**
  * The brand contract. The mark is owner-approved geometry
@@ -65,9 +64,4 @@ describe("premium Nabd brand assets", () => {
     }
   });
 
-  it("renders a reusable vector glyph for each permitted vital key", () => {
-    const markup = renderToStaticMarkup(createElement(VitalGlyph, { kind: "heart_rate" }));
-    expect(markup).toContain("<svg");
-    expect(markup).not.toContain("<text");
-  });
 });

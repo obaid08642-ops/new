@@ -5,6 +5,7 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { insurerOf } from "@/lib/consult/doctor-filters";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const policySchema = z.object({
   company_id: z.string().min(1).max(128),
@@ -23,6 +24,8 @@ const policySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const body = await request.json().catch(() => null);
   const parsed = policySchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "invalid_policy_payload" }, { status: 400 });
@@ -58,7 +61,9 @@ export async function GET() {
 }
 
 /** Removes the saved policy (QA I-03: a card could only be overwritten). Signed in only; the backend clears the caller's own policy. */
-export async function DELETE() {
+export async function DELETE(request?: Request) {
+  const blocked = request ? assertSameOrigin(request) : null;
+  if (blocked) return blocked;
   const store = await cookies();
   const accessToken = store.get(authCookieNames.access)?.value;
   const noStore = { "cache-control": "no-store" };

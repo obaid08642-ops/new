@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 // R63: the checkout clears the server-side diagnostics cart after the order (the route did not exist).
-export async function DELETE() {
+export async function DELETE(request?: Request) {
+  const blocked = request ? assertSameOrigin(request) : null;
+  if (blocked) return blocked;
   const store = await cookies();
   const token = store.get(authCookieNames.access)?.value;
   if (!token) return NextResponse.json({ message: "authentication_required" }, { status: 401 });

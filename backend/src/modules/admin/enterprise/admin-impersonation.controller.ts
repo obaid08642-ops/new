@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectConnection } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
@@ -9,6 +9,7 @@ import { UserRole } from '../../../common/enums';
 import { validateReason } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
 import { StartDto, RevokeDto } from './admin-impersonation.dto';
+import { StepUp } from '../../../common/step-up.guard';
 
 @Controller('admin/impersonation')
 @UseGuards(JwtAuthGuard)
@@ -20,6 +21,7 @@ export class AdminImpersonationController {
     private readonly audit: AdminAuditService,
   ) {}
 
+  @StepUp()
   @Post('start')
   @RequirePermissions(Permission.USER_IMPERSONATE)
   async start(@Body() body: StartDto, @CurrentUser() me: any, @Req() req: any) {
@@ -47,6 +49,8 @@ export class AdminImpersonationController {
     const reason = validateReason(body?.reason);
     const existing: any = await this.conn.collection('impersonation_sessions').findOne({ id });
     if (!existing) throw new BadRequestException('impersonation_session_not_found');
+    // H-16: only the admin who started a session may revoke it — holding user.impersonate is not enough.
+    if (existing.impersonator_id !== me.id) throw new ForbiddenException('impersonation_revoke_not_owner');
     if (existing.status !== 'active') return { ok: true, status: existing.status };
     await this.conn.collection('impersonation_sessions').updateOne({ id, status: 'active' }, { $set: { status: 'revoked', revoked_by: me.id, revoked_at: new Date(), updatedAt: new Date() } });
     await this.audit.write({ action: 'impersonation_revoke', actor: me, target_type: 'user', target_id: existing.target_user_id, reason, before: { session_id: id, status: 'active' }, after: { status: 'revoked' } });

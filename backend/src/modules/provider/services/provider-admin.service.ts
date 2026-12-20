@@ -4,8 +4,11 @@ import { Injectable, BadRequestException, ConflictException, NotFoundException, 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Model } from 'mongoose';
 import { ProviderAccount, ProviderProfile, ProviderDocument, ProviderBankAccount, ProviderAuditLog, DocumentReviewStatus, BankReviewStatus } from '../schemas';
-import { ProviderAccountStatus, PROVIDER_STATUS_TRANSITIONS } from '../provider.enums';
+import { ProviderAccountStatus, PROVIDER_STATUS_TRANSITIONS, REQUIRED_DOCS_BY_PROVIDER_TYPE, normalizeProviderType, ProviderType } from '../provider.enums';
+import { licenceReviewProblems } from '../../../common/licence-review';
+import { saudiVatGateProblems } from '../../../common/saudi-vat-gate';
 import { UserRole } from '../../../common/enums';
+import { isLicenceLapsed, licenceDaysLeft } from '../../../common/provider-licence';
 import { ManualLicenseCheck, requiresScfhs } from '../../../common/scfhs-license';
 import { ScfhsLicenseService } from './scfhs-license.service';
 import { ProviderAccountRepository } from "./repositories/provideraccount.repository";
@@ -84,7 +87,7 @@ export class ProviderAdminService {
       { account_id: id, user_id: { $exists: true } },
       { projection: { _id: 0, __v: 0 } },
     );
-    return { account, profile, documents: docs, bank, onboarding: onboarding || null };
+    return { account, profile, documents: docs, bank, onboarding: onboarding || null, licence_review: this.licenceReview(account, onboarding || profile, docs) };
   }
 
   /**
@@ -106,7 +109,7 @@ export class ProviderAdminService {
       this.docs.find({ account_id: accountId }, { _id: 0, __v: 0 }),
       this.banks.findOne({ account_id: accountId }, { _id: 0, __v: 0 }),
     ]) : [null, [], null];
-    return { account, profile, documents: docs, bank, onboarding };
+    return { account, profile, documents: docs, bank, onboarding, licence_review: this.licenceReview(account, onboarding, docs) };
   }
 
   private async transition(account: ProviderAccount, to: ProviderAccountStatus, user: any, note?: string) {
@@ -145,6 +148,34 @@ export class ProviderAdminService {
    * 19.3: a doctor, pharmacist or individual nurse is approved (or brought back) only on a confirmed SCFHS licence, or
    * the admin's own manual check while the SCFHS service cannot answer. Runs before anything changes.
    */
+  /**
+   * Owner model 2026-12-11 (platform-only): the provider is licensed
+   * themselves (MoH/syndicate/SCFHS) and accepted only when the uploaded
+   * file is complete and legal. This is that completeness verdict for the
+   * review screen and for approve() — required documents present and not
+   * rejected, a licence number on file, no lapsed expiry. The SCFHS
+   * registry/manual check below stays the practitioner half.
+   */
+  private licenceReview(account: any, profile: any, docs: any[]) {
+    const type = normalizeProviderType(account?.provider_type || profile?.type || profile?.provider_type);
+    const problems = licenceReviewProblems({
+      type: type || account?.provider_type || profile?.type,
+      profile: profile ?? null,
+      documents: Array.isArray(docs) ? docs : [],
+      requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+      expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
+    });
+    // C5: a Saudi provider is not approved/listed before declaring their
+    // VAT-registration status (deemed-supplier rule); Egypt is unaffected.
+    const vatProblems = saudiVatGateProblems(profile, profile?.market_id ?? account?.market_id);
+    const all = [...problems, ...vatProblems];
+    return {
+      complete: all.length === 0,
+      problems: all,
+      required_documents: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+    };
+  }
+
   private async licenseGate(accountId: string, manual?: ManualLicenseCheck) {
     const profile: any = await this.accounts.model.db.collection('provider_profiles').findOne({ account_id: accountId, user_id: { $exists: true } });
     const check = profile && requiresScfhs(profile) ? await this.scfhs.decideFor(profile, manual) : null;
@@ -169,6 +200,16 @@ export class ProviderAdminService {
     this.assertAdmin(user);
     const a = await this.accounts.findOne({ id }); if (!a) throw new NotFoundException();
     const licenseCheck = await this.licenseGate(id, body?.manual_license_check);
+    // Platform-only model: accept only a complete, legal licence file.
+    // An unlicensed/undocumented/rejected-document/lapsed provider is
+    // refused here (nothing changes) — the admin rejects or requests
+    // changes instead of the provider reaching patients unreviewed.
+    const reviewProfile: any = await this.accounts.model.db.collection('provider_profiles').findOne({ account_id: id, user_id: { $exists: true } });
+    const reviewDocs: any[] = await this.docs.find({ account_id: id }, { _id: 0, __v: 0 });
+    const review = this.licenceReview(a, reviewProfile, reviewDocs);
+    if (!review.complete) {
+      throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: review.problems });
+    }
     await this.transition(a, ProviderAccountStatus.APPROVED, user, body?.note || body?.reason);
     a.approved_at = new Date(); a.approved_by = user.id;
     // P2.2 role flip: the login identity becomes the provider type, and every
@@ -314,10 +355,8 @@ export class ProviderAdminService {
     if (q?.type) filter.type = { $eq: String(q.type) };
     const rows: any[] = await this.accounts.model.db.collection('provider_profiles').find(filter, { projection: { _id: 0, id: 1, account_id: 1, user_id: 1, type: 1, display_name_ar: 1, display_name_en: 1, status: 1, license_status: 1, license_expiry_date: 1, suspended_reason: 1 } }).sort({ license_expiry_date: 1 }).limit(500).toArray();
     const now = Date.now();
-    return rows.map((r) => {
-      const expiry = new Date(r.license_expiry_date);
-      return { ...r, days_left: Math.ceil((expiry.getTime() - now) / (24 * 3600 * 1000)), expired: expiry.getTime() <= now };
-    });
+    // A2 (owner 2026-11-17): a licence is valid through the end of its expiry day in Riyadh time, so the list uses the same lapse rule as the monitor and the booking check (a licence expiring today is not yet expired, with 1 day left).
+    return rows.map((r) => ({ ...r, days_left: licenceDaysLeft(r.license_expiry_date, now), expired: isLicenceLapsed(r.license_expiry_date, now) }));
   }
 
   /**
@@ -404,7 +443,8 @@ export class ProviderAdminService {
     await this.restrictLogin(a);
     await this.accounts.model.db.collection('provider_profiles').updateMany(
       { account_id: id, user_id: { $exists: true } },
-      { $set: { status: 'suspended', public_eligibility: false, indexing_eligibility: false } },
+      // D2 follow-up (lead 2026-11-19): when and why, so the licence-lapse sweep can cancel the future bookings of a suspension that lasts 24 h or more (common/licence-lapse-cancel.ts)
+      { $set: { status: 'suspended', suspended_reason: 'admin_suspended', suspended_at: new Date(), public_eligibility: false, indexing_eligibility: false } },
     );
     await this.audit.create({ provider_account_id: id, actor_id: user.id, actor_role: 'admin', action: 'admin.provider_suspended', after: { reason: body?.reason } });
 
@@ -609,29 +649,9 @@ export class ProviderAdminService {
     if (!delta) throw new NotFoundException('التغييرات المطلوبة غير موجودة');
     if (delta.status !== 'pending') throw new BadRequestException(`التغييرات تمت معالجتها مسبقاً (${delta.status})`);
 
-    // F49 (ported from provider-moderation duplicate): rejected uploads must not
-    // linger — delete proposed images NOT already referenced by the live profile.
-    try {
-      let changes = delta.requested_changes || delta.changes || {};
-      if (changes && typeof changes === 'object' && typeof changes.changes === 'object' && changes.changes) changes = changes.changes;
-      else if (changes && typeof changes === 'object' && typeof changes.newData === 'object' && changes.newData) changes = changes.newData;
-      const accountId = delta.account_id || delta.provider_account_id || delta.user_id || delta.provider_id;
-      const prof: any = accountId ? await this.accounts.model.db.collection('provider_profiles').findOne(
-        { $or: [{ account_id: accountId }, { user_id: accountId }, { id: accountId }] } as any,
-      ).catch(() => null) : null;
-      const IMAGE_KEYS = ['profile_photo', 'logo', 'clinic_images', 'license_documents', 'images'];
-      for (const k of IMAGE_KEYS) {
-        if (!changes || changes[k] === undefined) continue;
-        const newVals: any[] = Array.isArray(changes[k]) ? changes[k] : [changes[k]];
-        const liveVals = new Set((Array.isArray(prof?.[k]) ? prof[k] : (prof?.[k] ? [prof[k]] : [])).map(String));
-        for (const nv of newVals) {
-          if (liveVals.has(String(nv))) continue;
-          const s2 = String(nv);
-          const url = s2.startsWith('http') ? s2 : (await this.accounts.model.db.collection('storage_objects').findOne({ id: s2 }).catch(() => null))?.external_url || null;
-          if (url) this.events.emit('storage.delete_by_url', { url });
-        }
-      }
-    } catch { /* cleanup is best-effort — the rejection itself must not fail */ }
+    // Decision of the lead, 2026-11-16: a rejected change request does NOT delete the uploaded files. The provider may re-submit (the same files, corrected), so they are kept until the
+    // final closure of the account or its erasure (`provider-erasure.service`, which deletes every file of the profile). Replaced images are still purged when a change is APPROVED
+    // (`approveDelta`, F49), because by then the old ones are really replaced.
 
     await this.accounts.model.db.collection('provider_deltas').updateOne(
       { id },

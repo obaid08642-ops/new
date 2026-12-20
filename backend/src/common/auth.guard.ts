@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, Optional, UnauthorizedException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, Optional, UnauthorizedException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { AdminSessionService } from '../modules/auth/admin-session.service';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
@@ -14,6 +14,7 @@ import { resolveEffectivePermissions } from './effective-permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { setLogUser } from './structured-logger';
+import { currentMarketContext } from '../modules/markets/market-context';
 
 /**
  * Compatibility hook for RBAC mutation handlers. Effective permissions are no
@@ -38,6 +39,16 @@ export const SelfService = () => SetMetadata(SELF_SERVICE_KEY, true);
 
 const PENDING_PROVIDER_ONBOARDING_PATH = /^\/api\/v1\/provider-onboarding\/(my-profile|step2|step3|submit|progress|contract)$/;
 
+/**
+ * Lead decision 2026-11-17 (G6 rest): a provider whose application was REJECTED or sent back for changes may see WHICH documents must be replaced (type, reason, status; never the file) and upload
+ * the replacements, and nothing else: every other provider route stays behind the approval gate. `GET /provider/kyc/documents` (the full list, with file references) stays closed to them.
+ */
+const DOC_REPLACEMENT_STATUSES = new Set(['rejected', 'needs_changes']);
+const DOC_REPLACEMENT_ROUTES: Array<{ method: string; path: RegExp }> = [
+  { method: 'GET', path: /^\/api\/v1\/provider\/kyc\/replacements$/ },
+  { method: 'POST', path: /^\/api\/v1\/provider\/kyc\/documents$/ },
+];
+
 /** Normalize role/provider_type aliases before evaluating @Roles. */
 export function normalizeEffectiveRole(value: unknown): string {
   const role = String(value || '').trim().toLowerCase();
@@ -47,6 +58,11 @@ export function normalizeEffectiveRole(value: unknown): string {
     radiology_center: UserRole.RADIOLOGY,
     radiology: UserRole.RADIOLOGY,
     hospital: UserRole.HOSPITAL,
+    // A clinic/facility/center account is the facility scope (the provider app routes it to the
+    // facility dashboard); without this its token matched no @Roles(HOSPITAL) route at all.
+    clinic: UserRole.HOSPITAL,
+    facility: UserRole.HOSPITAL,
+    center: UserRole.HOSPITAL,
     hospital_admin: UserRole.HOSPITAL_ADMIN,
     pharmacy: UserRole.PHARMACY,
     pharmacist: UserRole.PHARMACIST,
@@ -149,20 +165,29 @@ export class JwtAuthGuard implements CanActivate {
     const subjectId = payload?.id || payload?.sub;
     if (subjectId && payload?.tv !== undefined && payload?.tv !== null) {
       // Throw-safe lookup: test doubles may return non-promises or throw
-      // synchronously; any lookup failure degrades to "unknown subject".
-      const lookup = async (fn: () => any) => {
-        try { return (await fn()) || null; } catch { return null; }
+      // synchronously. A lookup FAILURE degrades to "unknown subject" (the
+      // version check is skipped, as before); a lookup that succeeds and
+      // finds NO row is different — the account was deleted (admin permanent
+      // delete / users deleteUser hard-delete the row without a token_version
+      // bump to compare against), so its still-unexpired access token must
+      // die now, not at the 1 h expiry. The old `?? 0` default let a deleted
+      // account whose token carried tv 0 straight through. Same for a
+      // deactivated user (`active: false` toggled without a bump): login
+      // already refuses them, and now so does every authenticated request.
+      const lookup = async (fn: () => any): Promise<{ row: any; failed: boolean }> => {
+        try { return { row: (await fn()) || null, failed: false }; } catch { return { row: null, failed: true }; }
       };
-      const current: any = payload?.scope === 'provider'
+      const { row: current, failed: lookupFailed } = payload?.scope === 'provider'
         ? await lookup(() => this.connection.collection('provider_accounts').findOne(
           { id: subjectId }, { projection: { token_version: 1 } },
         ))
         : await lookup(() => this.connection.collection('users').findOne(
-          { id: subjectId }, { projection: { token_version: 1 } },
+          { id: subjectId }, { projection: { token_version: 1, active: 1 } },
         ));
       const currentTv = Number(current?.token_version ?? 0);
       const tokenTv = Number(payload.tv);
-      if (tokenTv !== currentTv) {
+      const subjectGone = !lookupFailed && (!current || (payload?.scope !== 'provider' && current.active === false));
+      if (subjectGone || tokenTv !== currentTv) {
         if (isPublic) {
           req.user = undefined;
           return true;
@@ -241,12 +266,24 @@ export class JwtAuthGuard implements CanActivate {
     // accounts may access only their own onboarding/contract steps; every other
     // provider operation fails closed until the provider account is approved.
     if (payload?.scope === 'provider') {
-      const account: any = await this.connection.collection('provider_accounts').findOne(
-        { id: payload.id }, { projection: { status: 1 } },
-      );
+      // F-A9: this lookup used to be the one unwrapped DB call in the guard — a
+      // DB hiccup surfaced as an unhandled 500. Degrade to a typed 503 instead
+      // (never fail open: the approval gate below depends on this row).
+      let account: any;
+      try {
+        account = await this.connection.collection('provider_accounts').findOne(
+          { id: payload.id }, { projection: { status: 1 } },
+        );
+      } catch {
+        throw new ServiceUnavailableException('provider_account_lookup_failed');
+      }
       if (!account) throw new UnauthorizedException('provider_account_not_found');
       const path = String((req as any).path || (req as any).originalUrl || (req as any).url || '').split('?')[0];
-      if (String(account.status || '').toLowerCase() !== 'approved' && !PENDING_PROVIDER_ONBOARDING_PATH.test(path)) {
+      // B2: a restricted account (lapsed licence) keeps its login to finish existing work and upload the renewed licence; new bookings/orders/offers are refused by assertProviderLicenceCurrent.
+      const status = String(account.status || '').toLowerCase();
+      const method = String((req as any).method || 'GET').toUpperCase();
+      const replacementRoute = DOC_REPLACEMENT_STATUSES.has(status) && DOC_REPLACEMENT_ROUTES.some((r) => r.method === method && r.path.test(path));
+      if (status !== 'approved' && status !== 'restricted' && !PENDING_PROVIDER_ONBOARDING_PATH.test(path) && !replacementRoute) {
         throw new ForbiddenException('provider_approval_required');
       }
     }
@@ -285,19 +322,27 @@ export class JwtAuthGuard implements CanActivate {
       }
     }
 
-    // Ownership Isolation check
+    // Ownership Isolation check. SEC-3: the plain built-in admin role grants nothing (owner decision 29), so an
+    // admin bypasses ownership only when they actually hold a permission (custom role / direct grant / owner);
+    // super_admin always may. A permissionless admin is treated like any other non-owner.
     const ownershipOptions = this.reflector.getAllAndOverride<OwnershipOptions>(CHECK_OWNERSHIP_KEY, [ctx.getHandler(), ctx.getClass()]);
-    if (ownershipOptions && payload.role !== UserRole.SUPER_ADMIN && payload.role !== UserRole.ADMIN) {
-      const resourceId = req.params[ownershipOptions.paramName || 'id'] || 
-                         req.query[ownershipOptions.paramName || 'id'] || 
-                         req.body[ownershipOptions.paramName || 'id'];
+    let ownershipBypass = payload.role === UserRole.SUPER_ADMIN;
+    if (!ownershipBypass && ownershipOptions && payload.role === UserRole.ADMIN) {
+      ownershipBypass = (await resolveEffectivePermissions(this.connection, payload).catch(() => [])).length > 0;
+    }
+    if (ownershipOptions && !ownershipBypass) {
+      const resourceId = req.params[ownershipOptions.paramName || 'id'] ||
+                         req.query[ownershipOptions.paramName || 'id'] ||
+                         req.body?.[ownershipOptions.paramName || 'id'];
       
       if (resourceId) {
         const modelName = ownershipOptions.model;
         const model = this.connection.model(modelName);
         if (model) {
-          // Attempt string match or ObjectId match
-          const query = { id: resourceId };
+          // Attempt string match or ObjectId match ($eq-wrapped: resourceId
+          // arrives from params/query/body and must never be read as a
+          // query-operator object).
+          const query = { id: { $eq: resourceId } };
           const resource = (await model.findOne(query).lean()) as any;
           if (!resource) {
             throw new NotFoundException(`Resource ${modelName} not found`);
@@ -318,6 +363,31 @@ export class JwtAuthGuard implements CanActivate {
             throw new ForbiddenException('Access denied: You do not own this resource');
           }
         }
+      }
+    }
+
+    // SEC-3 market binding: an authenticated account writes in ITS market, not in whatever market the client
+    // header names. The X-Market hint stays for anonymous catalogue browsing and for permission-gated admin
+    // surfaces; for a patient/provider/guest write, a known account market that differs from the resolved
+    // context is refused instead of stamping child rows into the wrong market (where scoped reads then hide
+    // them). Legacy accounts with no stamped market are not blocked (backfill stamps them); reads are not
+    // bound, so cross-market catalogue browsing keeps working. Auth routes are exempt: signing in and guest
+    // conversion are how an account acquires its market in the first place.
+    const marketCtx = currentMarketContext();
+    const method = String((req as any).method || 'GET').toUpperCase();
+    const reqPath = String((req as any).path || (req as any).originalUrl || (req as any).url || '').split('?')[0];
+    if (marketCtx && subjectId && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+      && payload?.role !== UserRole.ADMIN && payload?.role !== UserRole.SUPER_ADMIN
+      && payload?.scope !== 'impersonation' && !/\/auth\//.test(reqPath)) {
+      let accountMarket: unknown;
+      try {
+        const row: any = await this.connection.collection(payload?.scope === 'provider' ? 'provider_accounts' : 'users')
+          .findOne({ id: subjectId }, { projection: { market_id: 1 } });
+        accountMarket = row?.market_id;
+      } catch { accountMarket = undefined; }
+      if (typeof accountMarket === 'string' && accountMarket && accountMarket !== marketCtx.market_id) {
+        await this.auditBlocked(subjectId, reqPath, 'market_mismatch').catch(() => undefined);
+        throw new ForbiddenException('market_mismatch');
       }
     }
 

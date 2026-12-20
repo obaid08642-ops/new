@@ -18,6 +18,7 @@ describe('AuthService guest flows cannot take over a registered account (Q91)', 
   let patientModel: any;
   let jwtService: any;
   let redisClient: any;
+  let redisService: any;
   let bindings: Map<string, any>;
 
   const victim = { id: 'victim-1', phone: '+966500000123', email: 'victim@nabd.test', is_guest: false, role: 'patient', token_version: 0 };
@@ -49,7 +50,7 @@ describe('AuthService guest flows cannot take over a registered account (Q91)', 
         { provide: 'PatientProfileRepository', useValue: patientModel },
         { provide: JwtService, useValue: jwtService },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: RedisService, useValue: { getClient: () => redisClient, setJson: jest.fn(), getJson: jest.fn(), del: jest.fn() } },
+        { provide: RedisService, useValue: (redisService = { getClient: () => redisClient, setJson: jest.fn(), getJson: jest.fn().mockResolvedValue(null), del: jest.fn().mockResolvedValue(1) }) },
         { provide: MailService, useValue: { sendOtp: jest.fn() } },
       ],
     }).compile();
@@ -112,5 +113,30 @@ describe('AuthService guest flows cannot take over a registered account (Q91)', 
     })).rejects.toThrow(ConflictException);
     expect(signedIds()).not.toContain(victim.id);
     expect(guest.save).not.toHaveBeenCalled();
+  });
+
+  // SEC-3: claiming an unregistered phone/email needs OTP ownership proof (pre-hijacking otherwise).
+  it('convert-guest without OTP proof is refused with otp_required and saves nothing', async () => {
+    const guest = { id: 'guest-2', is_guest: true, save: jest.fn() };
+    userModel.findOne.mockImplementation(async (q: any) => (q.id === guest.id ? guest : null));
+
+    await expect(service.convertGuest(guest.id, {
+      full_name: 'Attacker', phone: '0511111111', password: 'Attacker1!',
+    })).rejects.toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'otp_required' }) }));
+    expect(guest.save).not.toHaveBeenCalled();
+  });
+
+  it('convert-guest with a verified-OTP marker converts and stores the canonical phone', async () => {
+    const guest: any = { id: 'guest-3', is_guest: true, role: 'patient', token_version: 0, save: jest.fn().mockResolvedValue(undefined) };
+    userModel.findOne.mockImplementation(async (q: any) => (q.id === guest.id ? guest : null));
+    redisService.getJson.mockResolvedValue({ at: Date.now() });
+
+    const res: any = await service.convertGuest(guest.id, {
+      full_name: 'Real Owner', phone: '0511111111', password: 'OwnerPass1!',
+    });
+    expect(guest.is_guest).toBe(false);
+    expect(guest.phone).toMatch(/^\+9665/);
+    expect(res.user.id).toBe(guest.id);
+    expect(redisService.del).toHaveBeenCalled(); // marker is single-use
   });
 });

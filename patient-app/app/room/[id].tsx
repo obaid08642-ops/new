@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { useAppSelector } from '@/store/hooks';
 
@@ -55,6 +56,7 @@ ensureLiveKitGlobals();
 const liveKitUrl = process.env.EXPO_PUBLIC_LIVEKIT_URL || 'wss://live.nabd.plus';
 
 const ActiveCallView = ({ onEndCall }: { onEndCall: () => void }) => {
+  const insets = useSafeAreaInsets();
   const { c, k } = useCallUi();
   const { localParticipant } = useLocalParticipant();
   const tracks = useTracks([CameraSource]);
@@ -95,12 +97,12 @@ const ActiveCallView = ({ onEndCall }: { onEndCall: () => void }) => {
       </View>
 
       {/* Local Participant Video (PiP) */}
-      <View style={{ position: 'absolute', top: 50, end: 20, width: 110, height: 150, borderRadius: 14, backgroundColor: c.bg.elevated, overflow: 'hidden', borderWidth: 2, borderColor: c.border.strong }}>
+      <View style={{ position: 'absolute', top: insets.top + 8, end: 20, width: 110, height: 150, borderRadius: 14, backgroundColor: c.bg.elevated, overflow: 'hidden', borderWidth: 2, borderColor: c.border.strong }}>
         {localVideoTrack && !isCameraOff && Video ? <Video trackRef={localVideoTrack} style={StyleSheet.absoluteFill} /> : null}
       </View>
 
       {/* Call Controls */}
-      <View style={{ position: 'absolute', bottom: 40, start: 0, end: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingHorizontal: 16 }}>
+      <View style={{ position: 'absolute', bottom: insets.bottom + 16, start: 0, end: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingHorizontal: 16 }}>
         <CallButton label={isMuted ? k('consult.call.unmute') : k('consult.call.mute')} active={!isMuted} onPress={toggleMic} testID="room-mic" />
         <CallButton label={k('consult.call.end')} tone="danger" onPress={onEndCall} testID="room-end" />
         <CallButton label={isCameraOff ? k('consult.call.cameraOn') : k('consult.call.cameraOff')} active={!isCameraOff} onPress={toggleCamera} testID="room-camera" />

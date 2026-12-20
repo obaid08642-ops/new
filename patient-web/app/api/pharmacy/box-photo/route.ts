@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({ data_url: z.string().startsWith("data:").max(8_000_000) });
 const IMAGE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
@@ -13,6 +14,8 @@ const IMAGE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/;
  * (POST /storage/upload); the order then carries its id, and only the pharmacies asked about that order may open it.
  */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   const match = parsed.success ? IMAGE.exec(parsed.data.data_url) : null;
   if (!match) return NextResponse.json({ message: "invalid_photo" }, { status: 400 });

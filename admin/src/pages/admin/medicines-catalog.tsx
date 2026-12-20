@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useCan } from '@/components/AdminGuard';
 import { MedicineQuickEdit, SensitiveChangeList, isPublished, sensitiveChanges, type SensitiveChange } from '@/components/MedicineQuickEdit';
 import { PriceReviewQueue, type PriceReviewLine } from '@/components/PriceReviewQueue';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Unified medicines catalog manager:
@@ -19,7 +20,7 @@ import { PriceReviewQueue, type PriceReviewLine } from '@/components/PriceReview
  *    approve → applied to DB, reject → discarded
  *  - reports tab: top-selling, most-used, most-reported-unavailable
  *  - items-to-review tab (decision 12): pharmacy offer lines with no catalogue match or above the catalogue price;
- *    a not-matched line opens the create form prefilled (GET /admin/pharmacy/price-review)
+ *    a not-matched line opens the create form prefilled (GET /admin/pharmacy/price-reviews/offer-reviews)
  *
  * Backend: /medicines/admin/catalog[...], /medicines/admin/change-requests[...],
  *          /medicines/admin/reports
@@ -76,6 +77,9 @@ export default function MedicinesCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNote, setBulkNote] = useState('');
 
   // form (create / edit)
   const [formMode, setFormMode] = useState<'closed' | 'create' | 'edit'>('closed');
@@ -98,6 +102,9 @@ export default function MedicinesCatalogPage() {
   const canPrice = useCan('catalog.price.write');
   const canEditItem = canUpdate && canPrice; // PATCH /medicines/admin/catalog/:id requires both
   const canApprove = useCan('catalog.approve');
+  // The bulk-approve route itself requires catalog.update (medicines.controller),
+  // so its controls follow that permission rather than the single-item approve one.
+  const canBulkDecide = useCan('catalog.update');
   const canDelete = useCan('catalog.delete_restore');
   const canShortage = useCan('catalog.shortage.decide');
   const [importNote, setImportNote] = useState('');
@@ -121,6 +128,25 @@ export default function MedicinesCatalogPage() {
   // Partial approval: per-request field selection + admin value overrides
   const [fieldSel, setFieldSel] = useState<Record<string, Record<string, boolean>>>({});
   const [overrides, setOverrides] = useState<Record<string, Record<string, any>>>({});
+  // Q59: needs_info — the admin's clarification message per request row
+  const [infoMsg, setInfoMsg] = useState<Record<string, string>>({});
+  const [infoOpen, setInfoOpen] = useState<Record<string, boolean>>({});
+  const [infoErr, setInfoErr] = useState<Record<string, string>>({});
+
+  const askForInfo = async (r: any) => {
+    const id = r.id || r._id;
+    const message = (infoMsg[id] || '').trim();
+    if (message.length < 5) { setInfoErr(prev => ({ ...prev, [id]: 'اكتب رسالة الاستيضاح (٥ أحرف على الأقل)' })); return; }
+    setBusy(id);
+    try {
+      await apiFetch(`/medicines/admin/change-requests/${id}/needs-info`, { method: 'POST', body: JSON.stringify({ message }) });
+      setInfoOpen(prev => ({ ...prev, [id]: false }));
+      setInfoErr(prev => { const next = { ...prev }; delete next[id]; return next; });
+      await loadRequests();
+    } catch (e: any) {
+      setInfoErr(prev => ({ ...prev, [id]: e?.message || 'فشل الإجراء' }));
+    } finally { setBusy(null); }
+  };
 
   // reports
   const [reports, setReports] = useState<any>(null);
@@ -128,6 +154,7 @@ export default function MedicinesCatalogPage() {
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError('');
+    setSelected(new Set());
     try {
       const params = new URLSearchParams({ page: String(page), limit: '25' });
       if (q.trim()) params.set('q', q.trim());
@@ -312,6 +339,52 @@ export default function MedicinesCatalogPage() {
     } catch (e: any) { alert(`فشل: ${e?.message || ''}`); } finally { setBusy(null); }
   };
 
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectableItems = items.filter((m: any) => m.id && !m.is_deleted);
+  const allPageSelected = selectableItems.length > 0 && selectableItems.every((m: any) => selected.has(m.id));
+  const toggleSelectPage = () => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) selectableItems.forEach((m: any) => next.delete(m.id));
+      else selectableItems.forEach((m: any) => next.add(m.id));
+      return next;
+    });
+  };
+
+  // A4-ADM-16: POST /medicines/admin/catalog/bulk-approve existed without a
+  // medicines-page control (the generic catalog manager had one; this page
+  // only approved one item at a time). Partial failures stay visible.
+  const bulkDecide = async (approve: boolean) => {
+    if (selected.size === 0 || bulkBusy) return;
+    if (!confirm(approve ? `اعتماد ${selected.size} صنف وإظهارها للمرضى؟` : `رفض ${selected.size} صنف؟`)) return;
+    setBulkBusy(true);
+    setBulkNote('');
+    try {
+      const r: any = await apiFetch('/medicines/admin/catalog/bulk-approve', {
+        method: 'POST', body: JSON.stringify({ ids: [...selected], approve }),
+      });
+      const results = Array.isArray(r?.results) ? r.results : [];
+      const failed = results.filter((x: any) => !x.ok);
+      setBulkNote(failed.length
+        ? `اكتمل القرار الجماعي جزئياً: نجح ${results.length - failed.length} وفشل ${failed.length}.`
+        : approve ? `تم اعتماد ${selected.size} صنف.` : `تم رفض ${selected.size} صنف.`);
+      setSelected(new Set());
+      await loadCatalog();
+    } catch (e: any) {
+      setBulkNote(`فشل القرار الجماعي: ${e?.message || ''}`);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const toggleBadge = async (m: any) => {    const flagged = m.availability_status === 'admin_flagged_shortage' || m.availability_status === 'availability_may_be_limited';
     setBusy(m.id);
     try {
@@ -399,7 +472,7 @@ export default function MedicinesCatalogPage() {
 
   return (
     <>
-      <Head><title>كتالوج الأدوية | نبض</title></Head>
+      <Head><title>كتالوج الأدوية | نبض بلس</title></Head>
       <div className="p-8 space-y-6">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
@@ -409,7 +482,7 @@ export default function MedicinesCatalogPage() {
           <div className="flex gap-2">
             {(['catalog', 'review', 'requests', 'reports'] as const).map(t => (
               <button key={t} onClick={() => setTab(t)}
-                className={`px-4 py-2 rounded-lg font-bold text-sm ${tab === t ? 'bg-teal-600 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
+                className={`px-4 py-2 font-bold text-sm ${tab === t ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
                 {t === 'catalog' ? 'الكتالوج' : t === 'review' ? 'أصناف للمراجعة' : t === 'requests' ? 'طلبات التغيير' : 'التقارير'}
               </button>
             ))}
@@ -422,7 +495,7 @@ export default function MedicinesCatalogPage() {
           <>
             <div className="flex flex-wrap gap-3 items-center">
               <input value={q} onChange={e => { setQ(e.target.value); setPage(1); setScanNote(''); }} placeholder="بحث بالاسم / المادة الفعالة / الباركود / الشركة..." className="border rounded px-4 py-2 w-80 max-w-full" />
-              <button type="button" onClick={() => setScanOpen(true)} className="border border-slate-300 bg-white rounded-lg px-4 py-2 text-sm font-bold text-slate-700" aria-label={canScanWithCamera() ? 'مسح الباركود بالكاميرا' : 'إدخال الباركود'}>
+              <button type="button" onClick={() => setScanOpen(true)} className="nabd-btn-secondary px-4 py-2 text-sm font-bold" aria-label={canScanWithCamera() ? 'مسح الباركود بالكاميرا' : 'إدخال الباركود'}>
                 {canScanWithCamera() ? 'مسح الباركود' : 'إدخال باركود'}
               </button>
               <input value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} placeholder="الفئة (اختياري)" className="border rounded px-3 py-2 w-48" />
@@ -436,7 +509,7 @@ export default function MedicinesCatalogPage() {
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void importCsv(f); }} />
                 </label>
               )}
-              {canCreate ? <button onClick={openCreate} className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2 rounded-lg ms-auto">+ إضافة صنف جديد</button> : null}
+              {canCreate ? <button onClick={openCreate} className="nabd-btn-primary font-bold px-5 py-2 ms-auto">+ إضافة صنف جديد</button> : null}
             </div>
 
             {importNote && <p role="status" className="text-sm text-emerald-700">{importNote}</p>}
@@ -458,7 +531,7 @@ export default function MedicinesCatalogPage() {
                   {F('strength', 'التركيز (500mg...)', { ltr: true })}
                   {F('package_size', 'حجم العبوة')}
                   {F('barcode', 'الباركود', { ltr: true })}
-                  {F('price', 'السعر (ر.س)', { ltr: true })}
+                  {F('price', `السعر (${marketCurrencyLabel()})`, { ltr: true })}
                   <div className="flex items-end pb-1">
                     <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
                       <input type="checkbox" checked={!!form.requires_prescription} onChange={e => setForm({ ...form, requires_prescription: e.target.checked })} />
@@ -501,7 +574,7 @@ export default function MedicinesCatalogPage() {
                         <div key={i} className="relative w-24 h-24 border rounded-lg overflow-hidden bg-slate-50">
                           <img src={u} alt="" className="w-full h-full object-contain" />
                           <button type="button" onClick={() => setImageUrls(imageUrls.filter((_, x) => x !== i))}
-                            className="absolute top-1 end-1 bg-red-600 text-white rounded-full w-5 h-5 text-xs font-bold">×</button>
+                            className="nabd-btn-danger absolute top-1 end-1 w-5 h-5 text-xs font-bold">×</button>
                         </div>
                       ))}
                       {imageUrls.length < MAX_IMAGES && (
@@ -545,7 +618,7 @@ export default function MedicinesCatalogPage() {
                   </div>
                 </div>
                 <div className="flex gap-3">
-                  <button onClick={saveForm} disabled={busy === 'form'} className="bg-teal-600 text-white font-bold px-8 py-2 rounded-lg disabled:opacity-50">
+                  <button onClick={saveForm} disabled={busy === 'form'} className="nabd-btn-primary font-bold px-8 py-2 disabled:opacity-50">
                     {busy === 'form' ? '...' : 'حفظ'}
                   </button>
                   <button onClick={() => setFormMode('closed')} className="text-slate-500 font-bold px-4">إلغاء</button>
@@ -557,6 +630,19 @@ export default function MedicinesCatalogPage() {
               <div className="p-8 text-center text-slate-500">جاري التحميل...</div>
             ) : (
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                {canBulkDecide && selectableItems.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50 px-3 py-2">
+                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                      <input type="checkbox" checked={allPageSelected} onChange={toggleSelectPage} className="h-4 w-4" />
+                      تحديد كل أصناف الصفحة
+                    </label>
+                    <span className="text-xs text-slate-500">المحدد: {selected.size}</span>
+                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(true)} className="nabd-btn-success px-3 py-1.5 text-xs font-bold disabled:opacity-50">اعتماد المحدد</button>
+                    <button type="button" disabled={selected.size === 0 || bulkBusy} onClick={() => void bulkDecide(false)} className="nabd-btn-danger-outline px-3 py-1.5 text-xs font-bold disabled:opacity-50">رفض المحدد</button>
+                    {selected.size > 0 && <button type="button" disabled={bulkBusy} onClick={() => setSelected(new Set())} className="text-xs font-bold text-slate-500">مسح التحديد</button>}
+                    {bulkNote && <span role="status" className="text-xs font-bold text-slate-600">{bulkNote}</span>}
+                  </div>
+                )}
                 <DataTable
                   bare
                   dense
@@ -566,10 +652,15 @@ export default function MedicinesCatalogPage() {
                   rowClassName={(m: LooseRow) => (m.is_deleted ? 'opacity-50 bg-red-50/40' : 'hover:bg-slate-50')}
                   columns={[
                     { key: 'name', header: 'الصنف', render: (m: LooseRow) => (
-                      <>
-                        <div className="font-bold">{m.name_ar || m.name_en}</div>
-                        <div className="text-xs text-slate-400" dir="ltr">{m.name_en} {m.requires_prescription ? '· Rx' : ''}</div>
-                      </>
+                      <div className="flex items-start gap-2">
+                        {canBulkDecide && !m.is_deleted && m.id ? (
+                          <input type="checkbox" aria-label={`تحديد ${m.name_ar || m.name_en || m.id}`} checked={selected.has(String(m.id))} onChange={() => toggleSelect(String(m.id))} className="mt-1 h-4 w-4 shrink-0" />
+                        ) : null}
+                        <div>
+                          <div className="font-bold">{m.name_ar || m.name_en}</div>
+                          <div className="text-xs text-slate-400" dir="ltr">{m.name_en} {m.requires_prescription ? '· Rx' : ''}</div>
+                        </div>
+                      </div>
                     ) },
                     { key: 'category', header: 'الفئة', className: 'text-xs', render: (m: LooseRow) => <>{m.category}{m.sub_category ? ` / ${m.sub_category}` : ''}</> },
                     { key: 'ingredient', header: 'المادة الفعالة', className: 'text-xs', render: (m: LooseRow) => <span dir="ltr">{m.active_ingredient || '—'}</span> },
@@ -579,7 +670,7 @@ export default function MedicinesCatalogPage() {
                       if (!canShortage) return <span className="text-xs text-slate-500">{flagged ? 'قد يكون غير متوفر' : '—'}</span>;
                       return (
                         <button onClick={() => toggleBadge(m)} disabled={busy === m.id}
-                          className={`text-xs font-bold px-2 py-1 rounded-full border ${flagged ? 'bg-amber-100 text-amber-700 border-amber-300' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                          className={`text-xs font-bold px-2 py-1 ${flagged ? 'nabd-btn-warning-outline' : 'nabd-btn-secondary'}`}>
                           {flagged ? 'قد يكون غير متوفر ✓' : 'تفعيل شعار النقص'}
                         </button>
                       );
@@ -615,8 +706,8 @@ export default function MedicinesCatalogPage() {
                 <div className="flex justify-between items-center p-3 border-t border-slate-100 text-sm">
                   <span className="text-slate-500">صفحة {page} من {pages}</span>
                   <div className="flex gap-2">
-                    <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="px-3 py-1 border rounded disabled:opacity-40">السابق</button>
-                    <button onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages} className="px-3 py-1 border rounded disabled:opacity-40">التالي</button>
+                    <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">السابق</button>
+                    <button onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">التالي</button>
                   </div>
                 </div>
               </div>
@@ -627,9 +718,9 @@ export default function MedicinesCatalogPage() {
         {tab === 'requests' && (
           <div className="space-y-4">
             <div className="flex gap-2">
-              {['pending', 'approved', 'partially_approved', 'rejected'].map(s => (
-                <button key={s} onClick={() => setReqStatus(s)} className={`px-3 py-1.5 rounded-lg text-sm font-bold ${reqStatus === s ? 'bg-teal-600 text-white' : 'bg-white border text-slate-600'}`}>
-                  {s === 'pending' ? 'بانتظار المراجعة' : s === 'approved' ? 'معتمدة' : s === 'partially_approved' ? 'معتمدة جزئياً' : 'مرفوضة'}
+              {['pending', 'needs_info', 'approved', 'partially_approved', 'rejected'].map(s => (
+                <button key={s} onClick={() => setReqStatus(s)} className={`px-3 py-1.5 text-sm font-bold ${reqStatus === s ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
+                  {s === 'pending' ? 'بانتظار المراجعة' : s === 'needs_info' ? 'بانتظار الاستيضاح' : s === 'approved' ? 'معتمدة' : s === 'partially_approved' ? 'معتمدة جزئياً' : 'مرفوضة'}
                 </button>
               ))}
             </div>
@@ -738,11 +829,24 @@ export default function MedicinesCatalogPage() {
                           </div>
                         )}
                         {r.note && <div className="text-sm text-slate-600 mt-1">ملاحظة: {r.note}</div>}
+                        {r.info_request?.message && <div className="text-sm text-amber-700 mt-1">طلب الاستيضاح: {r.info_request.message}</div>}
+                        {r.info_response?.note && <div className="text-sm text-teal-700 mt-1">رد المقترح: {r.info_response.note}</div>}
+                        {canUpdate && (reqStatus === 'pending' || reqStatus === 'needs_info') && infoOpen[r.id || r._id] && (
+                          <div className="mt-2">
+                            <textarea value={infoMsg[r.id || r._id] || ''} onChange={e => setInfoMsg(prev => ({ ...prev, [r.id || r._id]: e.target.value }))} className="border rounded px-2 py-1.5 w-full text-sm" rows={2} placeholder="ما الذي تحتاجه من المقترح لاستكمال المراجعة؟" />
+                            {infoErr[r.id || r._id] && <div className="text-xs text-red-600 mt-1">{infoErr[r.id || r._id]}</div>}
+                            <div className="flex gap-2 mt-1">
+                              <button onClick={() => askForInfo(r)} disabled={busy === (r.id || r._id)} className="nabd-btn-warning font-bold px-3 py-1 text-sm disabled:opacity-50">إرسال طلب الاستيضاح</button>
+                              <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: false }))} className="nabd-btn-secondary font-bold px-3 py-1 text-sm">إلغاء</button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      {canUpdate && reqStatus === 'pending' && (
+                      {canUpdate && (reqStatus === 'pending' || reqStatus === 'needs_info') && (
                         <div className="flex gap-2 items-start">
-                          <button onClick={() => decideRequest(r, 'approve')} disabled={busy === (r.id || r._id)} className="bg-emerald-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">اعتماد</button>
-                          <button onClick={() => decideRequest(r, 'reject')} disabled={busy === (r.id || r._id)} className="bg-red-100 text-red-700 font-bold px-4 py-1.5 rounded-lg text-sm disabled:opacity-50">رفض</button>
+                          <button onClick={() => decideRequest(r, 'approve')} disabled={busy === (r.id || r._id)} className="nabd-btn-success font-bold px-4 py-1.5 text-sm disabled:opacity-50">اعتماد</button>
+                          <button onClick={() => setInfoOpen(prev => ({ ...prev, [r.id || r._id]: !prev[r.id || r._id] }))} disabled={busy === (r.id || r._id)} className="nabd-btn-warning-outline font-bold px-4 py-1.5 text-sm disabled:opacity-50">طلب استيضاح</button>
+                          <button onClick={() => decideRequest(r, 'reject')} disabled={busy === (r.id || r._id)} className="nabd-btn-danger-outline font-bold px-4 py-1.5 text-sm disabled:opacity-50">رفض</button>
                         </div>
                       )}
                     </div>

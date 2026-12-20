@@ -13,8 +13,11 @@ import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { LANGUAGES, useApp, type ThemeMode } from '../../context/AppContext';
 import { isValidNewPassword } from '../../utils/authSession';
 import { logout } from '../../store/slices/authSlice';
-import { getCalendarPref, onCalendarPrefChange, setCalendarPref, type CalendarPref } from '../../utils/dates';
-import { apiFetch } from '../../utils/api';
+import { fmtDate, getCalendarPref, onCalendarPrefChange, setCalendarPref, type CalendarPref } from '../../utils/dates';
+import { AGENT_SCOPE_KEYS, parseAgentConnections, type AgentConnection } from '../../utils/agentConnections';
+import { apiFetch, hasSession } from '../../utils/api';
+import { config } from '../../core/config/ConfigManager';
+import { setMarketChoice } from '../../core/config/market';
 import { logError } from '../../utils/logger';
 import { AccountScreen, ToggleRow, useFlags } from './AccountKit';
 import { NotificationAsk } from '../NotificationAsk';
@@ -54,11 +57,12 @@ export function SettingsHubView() {
         </View>
       </Card>
       <Panel testID="settings-sections">
-        <Row icon="receipt" tone="mint" title={k('set.receipts')} subtitle={k('set.receiptsHint')} onPress={go('/receipts')} testID="settings-receipts" />
+        <Row icon="receipt" tone={RX_TONE} title={k('set.receipts')} subtitle={k('set.receiptsHint')} onPress={go('/receipts')} testID="settings-receipts" />
         <Row icon="bell" tone={RX_TONE} title={k('set.notifications')} subtitle={k('set.notificationsHint')} onPress={go('/settings/notifications')} testID="settings-notifications" />
-        <Row icon="lock" tone="violet" title={k('set.privacy')} subtitle={k('set.privacyHint')} onPress={go('/settings/privacy')} testID="settings-privacy" />
+        <Row icon="lock" tone={RX_TONE} title={k('set.privacy')} subtitle={k('set.privacyHint')} onPress={go('/settings/privacy')} testID="settings-privacy" />
         <Row icon="shield-check" tone={CARE_TONE} title={k('set.security')} subtitle={k('set.securityHint')} onPress={go('/settings/security')} testID="settings-security" />
-        <Row icon="globe" tone="blue" title={k('set.language')} subtitle={k('set.languageHint')} onPress={go('/settings/language')} testID="settings-language" />
+        <Row icon="sparkle" tone={RX_TONE} title={k('set.connectedApps')} subtitle={k('set.connectedAppsHint')} onPress={go('/settings/connected-apps')} testID="settings-connected-apps" />
+        <Row icon="globe" tone={RX_TONE} title={k('set.language')} subtitle={k('set.languageHint')} onPress={go('/settings/language')} testID="settings-language" />
         <Row icon="headset" tone="ink" title={k('set.helpPolicies')} subtitle={k('set.helpPoliciesHint')} onPress={go('/settings/help')} last testID="settings-help" />
       </Panel>
       <Button label={k('set.signOut')} variant="outline" size="lg" fullWidth startIcon="sign-out" onPress={signOut} theme={theme} testID="settings-sign-out" />
@@ -106,23 +110,55 @@ const THEME_MODES: ThemeMode[] = ['system', 'light', 'dark'];
 const THEME_KEY: Record<ThemeMode, string> = { system: 'common.themeAuto', light: 'common.themeLight', dark: 'common.themeDark' };
 const CALENDARS: CalendarPref[] = ['gregory', 'hijri', 'auto'];
 
-/** `/settings/language`: the six languages, the appearance (auto, light, dark) and the calendar, on the Settings board. */
+/** `/settings/language`: country (EG-4), the market's languages, the appearance (auto, light, dark) and the calendar. */
 export function LanguageSettingsView() {
   const { k, theme, t, c, dir, flow } = useScreenUi();
   const { lang, setLang, themeMode, setThemeMode } = useApp();
   const [calendar, setCalendar] = useState<CalendarPref>(getCalendarPref());
   useEffect(() => onCalendarPrefChange(() => setCalendar(getCalendarPref())), []);
+  const [countryChoice, setCountryChoiceState] = useState<string | null>(config.marketChoice);
+  const [availableMarkets] = useState<string[]>(config.availableMarkets);
+  const [marketLocales] = useState<string[]>(config.marketLocales);
+  const countryName = (code: string) => {
+    try { return new Intl.DisplayNames([lang], { type: 'region' }).of(code) ?? code; } catch { return code; }
+  };
+  const chooseCountry = (next: string | null) => {
+    setCountryChoiceState(next);
+    void setMarketChoice(next);
+    // Stamp the account too (fire-and-forget, like setLang's locale sync) so the
+    // choice follows the user to a new device as the resolver's account candidate.
+    void (async () => {
+      try {
+        if (await hasSession()) {
+          await apiFetch('/config/market/choice', { method: 'PATCH', body: JSON.stringify({ market_id: next }) });
+        }
+      } catch { /* the device choice already applies; the stamp catches up next pick */ }
+    })();
+  };
+  const languageOptions = LANGUAGES.filter((item) => marketLocales.includes(item.code));
+  const languages = languageOptions.length ? languageOptions : LANGUAGES;
   return (
     <AccountScreen title={k('set.languageTitle')} testID="language-settings-screen">
       <Section title={k('common.theme')}>
         <Segmented label={k('common.theme')} value={themeMode} onChange={(v) => setThemeMode(v as ThemeMode)} options={THEME_MODES.map((mode) => ({ value: mode, label: k(THEME_KEY[mode]) }))} theme={theme} testID="theme-mode" />
         <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('set.themeAutoHint')}</Text>
       </Section>
+      <Section title={k('set.country')}>
+        <Card theme={theme} padding="none">
+          <View accessibilityRole="radiogroup" accessibilityLabel={k('set.country')}>
+            <Radio label={k('common.themeAuto')} meta={countryName(config.defaultCountry)} selected={countryChoice === null} onChange={() => { if (countryChoice !== null) chooseCountry(null); }} divider direction={dir} theme={theme} testID="country-automatic" />
+            {availableMarkets.map((code, i) => (
+              <Radio key={code} label={countryName(code)} meta={code} selected={countryChoice === code} onChange={() => { if (countryChoice !== code) chooseCountry(code); }} divider={i < availableMarkets.length - 1} direction={dir} theme={theme} testID={`country-${code}`} />
+            ))}
+          </View>
+        </Card>
+        <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('set.countryHint')}</Text>
+      </Section>
       <Section title={k('common.language')}>
         <Card theme={theme} padding="none">
           <View accessibilityRole="radiogroup" accessibilityLabel={k('common.language')}>
-            {LANGUAGES.map((item, i) => (
-              <Radio key={item.code} label={item.native} meta={item.label} selected={lang === item.code} onChange={() => setLang(item.code)} divider={i < LANGUAGES.length - 1} direction={dir} theme={theme} testID={`language-${item.code}`} />
+            {languages.map((item, i) => (
+              <Radio key={item.code} label={item.native} meta={item.label} selected={lang === item.code} onChange={() => setLang(item.code)} divider={i < languages.length - 1} direction={dir} theme={theme} testID={`language-${item.code}`} />
             ))}
           </View>
         </Card>
@@ -136,10 +172,10 @@ export function LanguageSettingsView() {
 
 interface SessionRow { id: string; device?: string; location?: string; time?: string; current?: boolean }
 
-/** `/settings/security`: biometric and two-step switches, change password, and the active sessions (sign one out). */
+/** `/settings/security`: biometric switch, change password, and the active sessions (sign one out). No patient two-factor switch: owner decision 2026-12-11 removed the former fake one (persisted, read by no auth path). */
 export function SecuritySettingsView() {
   const { k, theme, t, c, flow } = useScreenUi();
-  const { flags, toggle, failed } = useFlags('/users/me/security-settings', { biometric: true, two_factor: false }, 'settings:security');
+  const { flags, toggle, failed } = useFlags('/users/me/security-settings', { biometric: true }, 'settings:security');
   const sessions = useRemote(async () => rowsOf<SessionRow>(await apiFetch('/users/me/sessions')), [], 'settings:sessions');
   const [list, setList] = useState<SessionRow[]>([]);
   useEffect(() => {
@@ -212,8 +248,7 @@ export function SecuritySettingsView() {
       <Section title={k('set.security.signIn')}>
         <Panel testID="security-flags">
           <ToggleRow label={k('set.security.biometric')} hint={k('set.security.biometricHint')} value={flags.biometric !== false} onChange={(v) => void toggle('biometric', v)} testID="security-biometric" />
-          <ToggleRow label={k('set.security.twoFactor')} hint={k('set.security.twoFactorHint')} value={flags.two_factor === true} onChange={(v) => void toggle('two_factor', v)} testID="security-two-factor" />
-          <Row icon="key" tone="amber" title={k('set.security.password')} subtitle={k('set.security.passwordHint')} onPress={() => { setSaved(false); setPasswordOpen(true); }} last testID="security-password" />
+          <Row icon="key" tone={RX_TONE} title={k('set.security.password')} subtitle={k('set.security.passwordHint')} onPress={() => { setSaved(false); setPasswordOpen(true); }} last testID="security-password" />
         </Panel>
       </Section>
       <Section title={k('set.security.sessions')}>
@@ -226,7 +261,7 @@ export function SecuritySettingsView() {
                 <Row
                   key={row.id}
                   icon="user-circle"
-                  tone={row.current ? 'mint' : 'blue'}
+                  tone={row.current ? RX_TONE : 'ink'}
                   title={row.device || k('set.security.thisDevice')}
                   subtitle={[row.location, row.time].filter(Boolean).join(' · ')}
                   caption={row.current ? k('set.security.current') : undefined}
@@ -250,6 +285,66 @@ export function SecuritySettingsView() {
         <Button label={k('set.security.end')} variant="danger" size="lg" fullWidth loading={endBusy} onPress={() => void endSession()} theme={theme} testID="session-end-confirm" />
         <Button label={k('cancel')} variant="outline" size="lg" fullWidth onPress={() => setEnding(null)} theme={theme} testID="session-end-cancel" />
       </Dialog>
+    </AccountScreen>
+  );
+}
+
+/**
+ * `/settings/connected-apps`: the AI assistants the patient connected (GET /patient/agent-connections) with what each may do, and a
+ * disconnect (DELETE /patient/agent-connections/:clientId, which ends that assistant's tokens at once). Same screen as the website's.
+ */
+export function ConnectedAppsView() {
+  const { k, c, t, flow, theme } = useScreenUi();
+  const remote = useRemote(async () => parseAgentConnections(await apiFetch('/patient/agent-connections')), [], 'settings:connected-apps');
+  const [list, setList] = useState<AgentConnection[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (remote.data) setList(remote.data);
+  }, [remote.data]);
+
+  const disconnect = async (clientId: string) => {
+    if (busy) return;
+    setBusy(clientId);
+    setFailed(false);
+    try {
+      await apiFetch(`/patient/agent-connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+      setList((rows) => rows.filter((row) => row.clientId !== clientId));
+    } catch (e) {
+      logError('settings:disconnect-app', e);
+      setFailed(true);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const since = (iso?: string) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime()) ? k('set.apps.since', { date: fmtDate(d, { dateStyle: 'medium' }) }) : '';
+  };
+
+  return (
+    <AccountScreen title={k('set.connectedApps')} fallback={'/settings' as Href} testID="connected-apps-screen">
+      <Gate status={remote.status} onRetry={() => void remote.reload()}>
+        {failed ? <Notice tone="danger" text={k('set.apps.failed')} /> : null}
+        {list.length === 0 ? (
+          <Notice tone="info" text={`${k('set.apps.emptyTitle')}. ${k('set.apps.empty')}`} />
+        ) : (
+          <Panel testID="connected-apps-list">
+            {list.map((app, i) => (
+              <Row
+                key={app.clientId}
+                icon="sparkle"
+                tone="violet"
+                title={app.name ?? app.clientId}
+                subtitle={[app.scopes.map((s) => k(AGENT_SCOPE_KEYS[s])).join(' · '), since(app.connectedAt)].filter(Boolean).join('\n')}
+                trailing={<Button label={k('set.apps.disconnect')} variant="outline" size="sm" loading={busy === app.clientId} disabled={busy !== null} onPress={() => void disconnect(app.clientId)} theme={theme} testID={`connected-app-disconnect-${app.clientId}`} />}
+                last={i === list.length - 1}
+              />
+            ))}
+          </Panel>
+        )}
+        <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, ...flow }}>{k('set.apps.note')}</Text>
+      </Gate>
     </AccountScreen>
   );
 }

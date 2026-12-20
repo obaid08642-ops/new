@@ -16,6 +16,8 @@ export const HttpClient = axios.create({
 HttpClient.interceptors.request.use((request) => {
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) (request.headers as any)?.set?.(k, v);
+  // EG-4: the same explicit-choice-only x-market hint as apiFetch (see api.ts).
+  if (config.marketChoice) (request.headers as any)?.set?.('x-market', config.marketChoice);
   if (request.timeout === undefined || request.timeout === DEFAULT_TIMEOUT_MS) {
     request.timeout = timeoutFor(String(request.url || ''), request.data);
   }

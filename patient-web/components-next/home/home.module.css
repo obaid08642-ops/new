@@ -173,8 +173,8 @@
 /* ---- the AI assistant ---- */
 .ai {
   border-radius: var(--nabd-radius-3xl); padding: 20px; display: flex; flex-direction: column; gap: 16px;
-  background: linear-gradient(160deg, var(--nabd-color-bg-surface) 0%, var(--nabd-color-service-violet-bg) 100%);
-  border: 1px solid color-mix(in srgb, var(--nabd-color-service-violet-fg) 14%, transparent);
+  background: linear-gradient(160deg, var(--nabd-color-bg-surface) 0%, var(--nabd-color-service-coral-bg) 100%);
+  border: 1px solid color-mix(in srgb, var(--nabd-color-service-coral-fg) 14%, transparent);
   content-visibility: auto; contain-intrinsic-size: auto 300px;
 }
 .aiHead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -184,13 +184,13 @@
 .aiStart {
   block-size: 46px; padding-inline: 20px; border-radius: 16px; box-sizing: border-box; flex-shrink: 0;
   display: inline-flex; align-items: center; text-decoration: none; font-size: var(--nabd-font-size-body); font-weight: 700;
-  background: var(--nabd-color-service-violet-fg); color: var(--nabd-color-bg-surface);
+  background: var(--nabd-color-action-primary-bg); color: var(--nabd-color-action-primary-fg);
 }
 .aiTools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .aiTool {
   block-size: 64px; border-radius: 18px; box-sizing: border-box; padding-inline: 14px;
   display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--nabd-color-text-primary);
-  background: var(--nabd-color-bg-surface); border: 1px solid color-mix(in srgb, var(--nabd-color-service-violet-fg) 10%, transparent);
+  background: var(--nabd-color-bg-surface); border: 1px solid color-mix(in srgb, var(--nabd-color-service-coral-fg) 10%, transparent);
   font-size: var(--nabd-font-size-small); font-weight: 600;
 }
 @media (min-width: 1024px) { .aiTools { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

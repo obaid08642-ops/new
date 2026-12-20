@@ -29,4 +29,11 @@ describe("consultation payment-capabilities BFF", () => {
     state.callPatientApi.mockResolvedValue(new Response(JSON.stringify({ booking_id: "33333333-3333-4333-8333-333333333333", amount: 120, currency: "SAR", purpose: "consultation_card_payment", methods: [] }), { status: 200 }));
     expect((await GET(new Request("https://web.test"), context)).status).toBe(502);
   });
+  it("accepts a non-SAR market currency (F-10) and still rejects a code outside the market currency table", async () => {
+    state.callPatientApi.mockResolvedValue(new Response(JSON.stringify({ booking_id: appointmentId, amount: 40, currency: "BHD", purpose: "consultation_card_payment", methods: [{ id: "card", kind: "online" }] }), { status: 200 }));
+    const ok = await GET(new Request("https://web.test"), context);
+    expect(ok.status).toBe(200); expect((await ok.json()).currency).toBe("BHD");
+    state.callPatientApi.mockResolvedValue(new Response(JSON.stringify({ booking_id: appointmentId, amount: 40, currency: "XXX", purpose: "consultation_card_payment", methods: [{ id: "card", kind: "online" }] }), { status: 200 }));
+    expect((await GET(new Request("https://web.test"), context)).status).toBe(502);
+  });
 });

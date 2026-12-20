@@ -51,7 +51,11 @@ export default function NursingVisitsScreen() {
       renderItem={(v) => {
         // Home nursing: the nurse comes to the patient, as the booking flow opens it (needs-review issue 640).
         const open = (row: Rec) => () => router.push({ pathname: '/nursing/live-tracking', params: { type: 'nurse', bookingId: str(row.id) } } as unknown as Href);
+        const manage = (row: Rec) => () => router.push({ pathname: '/nursing/cancel-reschedule', params: { bookingId: str(row.id) } } as unknown as Href);
         const st = nursingStatus(v.state);
+        // audit5 F-06: a visit that is not over and whose nurse is not yet travelling can be cancelled or moved.
+        const stateUp = str(v.state).toUpperCase();
+        const manageable = !['COMPLETED', 'CANCELLED', 'ESCALATED_EMERGENCY', 'IN_TRANSIT', 'EN_ROUTE', 'ARRIVED', 'NURSE_ARRIVED', 'IN_PROGRESS', 'CARE_IN_PROGRESS', 'CARE_STARTED'].includes(stateUp);
         const when = fmt.dateTime(v.scheduled_at);
         return (
           <ApptCard
@@ -61,7 +65,7 @@ export default function NursingVisitsScreen() {
             subtitle={when}
             mode="home"
             status={{ label: k(st.key), tone: st.tone }}
-            actions={[{ label: k(st.tone === 'success' ? 'nur.visits.details' : 'nur.visits.track'), tone: 'outline', onPress: open(v) }]}
+            actions={[{ label: k(st.tone === 'success' ? 'nur.visits.details' : 'nur.visits.track'), tone: 'outline', onPress: open(v) }, ...(manageable ? [{ label: k('nur.visits.manage'), tone: 'outline' as const, onPress: manage(v) }] : [])]}
             onPress={open(v)}
           />
         );

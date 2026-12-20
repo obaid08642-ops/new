@@ -7,7 +7,7 @@ import { getPublicSpecialties } from "@/lib/api/specialties-server";
 import { isLocale } from "@/lib/i18n";
 import { specialtyLabel } from "@/lib/specialties";
 import { JsonLd } from "@/components-next/json-ld";
-import { hubMetadata } from "@/lib/seo";
+import { hubMetadata, localizedUrl } from "@/lib/seo";
 import { filterSpecialties, orderSpecialties } from "@/components-next/ui-generated/icons/specialty-look";
 import { SpecialtyGrid } from "@/components-next/consult/specialty-tiles";
 import { Button } from "@/components-next/ui-generated/components/Button";
@@ -60,7 +60,18 @@ export default async function SpecialtySelectPage({ params, searchParams }: Prop
 
   return (
     <ConsultPage locale={locale} title={t("title")} backHref={`/${locale}/consultations`} appointmentsHref={`/${locale}/appointments`}>
-      <JsonLd data={[{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }]} />
+      <JsonLd data={[
+        { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+        // The specialties as a citable list: exactly the tiles this page shows (search filter included),
+        // each named in the page's language and linked to its doctors list — no specialty the page hides.
+        {
+          "@context": "https://schema.org", "@type": "ItemList", name: t("title"),
+          itemListElement: filtered.map((s, i) => ({
+            "@type": "ListItem", position: i + 1, name: s.name,
+            url: localizedUrl(locale, `/consultations/doctors?specialty=${encodeURIComponent(String(s.slug))}`),
+          })),
+        },
+      ]} />
       <form method="get" role="search" className={styles.search}>
         <SuggestInput locale={locale} id="specialty-search" name="q" defaultValue={q} placeholder={t("searchPlaceholder")} label={t("searchLabel")} fieldClassName={styles.searchField} inputClassName={styles.searchInput}>
           <Icon name="search" size={20} tone="secondary" />

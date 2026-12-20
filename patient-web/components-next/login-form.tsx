@@ -84,7 +84,12 @@ export function LoginForm({ locale, guestBlocked = false, social = {} }: { local
     setSubmitting(true);
     try {
       const response = await fetch("/api/auth/otp/request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier: target }) });
-      if (response.ok) { router.push(`/${locale}/otp`); return; }
+      if (response.ok) {
+        // Carry the return destination through the code screen; it validates it again before honouring it.
+        const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+        router.push(next ? `/${locale}/otp?next=${encodeURIComponent(next)}` : `/${locale}/otp`);
+        return;
+      }
       const body = await response.json().catch(() => null);
       const failure = codeRequestFailure(response.status, body);
       setMessage(failure === "noChannel" ? t("codeNoChannel") : failure === "rateLimited" ? t("rateLimited") : t("unavailable"));

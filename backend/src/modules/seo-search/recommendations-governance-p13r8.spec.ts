@@ -16,6 +16,9 @@ describe('P13-R8 recommendations link governed entities only', () => {
       if (k === '$and') { if (!((v as any[]).every((c) => governsOk(row, c)))) return false; continue; }
       if (v && typeof v === 'object') {
         if ('$ne' in (v as any)) { if ((row as any)[k] === (v as any).$ne) return false; continue; }
+        if ('$in' in (v as any)) { if (!(v as any).$in.includes((row as any)[k])) return false; continue; }
+        if ('$exists' in (v as any)) { if (((row as any)[k] !== undefined) !== (v as any).$exists) return false; continue; }
+        if ('$lte' in (v as any)) { if (!((row as any)[k] <= (v as any).$lte)) return false; continue; }
         if ('$regex' in (v as any)) continue;
       }
       if ((row as any)[k] !== v) return false;
@@ -27,6 +30,7 @@ describe('P13-R8 recommendations link governed entities only', () => {
     const chain: any = {
       sort: () => chain,
       limit: () => ({ toArray: async () => docs.filter((d) => governsOk(d, (chain as any).q)) }),
+      toArray: async () => docs.filter((d) => governsOk(d, (chain as any).q)),
     };
     return {
       findOne: jest.fn(async (q: any) => docs.find((d) => governsOk(d, q)) || null),
@@ -35,7 +39,17 @@ describe('P13-R8 recommendations link governed entities only', () => {
   }
 
   function svcWith(medDocs: any[], docDocs: any[], medSeen: any[] = [], docSeen: any[] = []) {
-    const cols: any = { medicines: col(medDocs, medSeen), provider_profiles: col(docDocs, docSeen) };
+    // Market scope: recommendations read the offered-registration set; every
+    // fixture medicine is registered in the launch market so governance
+    // alone decides what these reads see (market isolation itself is
+    // covered by search-recommendations-market-scope.spec.ts).
+    const regs = medDocs.map((d) => ({
+      kind: 'medicine', concept_id: d.id, market_id: 'SA', status: 'active', effective_from: new Date(0),
+    }));
+    const cols: any = {
+      medicines: col(medDocs, medSeen), provider_profiles: col(docDocs, docSeen),
+      catalogue_registrations: col(regs), markets: col([]),
+    };
     return new SeoSearchService({ collection: jest.fn((n: string) => cols[n]) } as any);
   }
 

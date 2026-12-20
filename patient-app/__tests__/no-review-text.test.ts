@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 
 const ROOT = path.resolve(__dirname, "..");
-const LOCALES = ["ar", "en", "ur", "hi", "bn", "tl"];
+const LOCALES = ["ar", "en", "ur", "hi", "bn", "fil"];
 const SRC_DIRS = ["app", "src"];
 
 // Owner rule (2026-10-30): no user-visible text about content or medical data "needing review".

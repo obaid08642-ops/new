@@ -5,6 +5,9 @@ import { RedisService } from '../redis/redis.service';
 import { EventBusService } from './event-bus.service';
 import { buildSlug } from '../../common/slug.util';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { expectedPublication, CatalogEntityType } from './catalog-publication.service';
+import { resolveProjectionMarketStamp } from '../markets/catalogue/projection-market-stamp';
 
 export type PipelineEntityType =
   | 'doctor'
@@ -42,6 +45,21 @@ const COLLECTION_MAP: Record<PipelineEntityType, string> = {
   lab_test: CATALOG_COLLECTIONS.lab_services,
   radiology_service: CATALOG_COLLECTIONS.radiology_services,
   medicine: CATALOG_COLLECTIONS.medicines,
+};
+
+/** Pipeline type -> governed catalogue type (mirrors COLLECTION_MAP's sources). */
+const GOVERNED_TYPE: Record<PipelineEntityType, CatalogEntityType> = {
+  doctor: 'provider',
+  pharmacy: 'provider',
+  nursing: 'provider',
+  hospital: 'facility',
+  clinic: 'facility',
+  lab: 'facility',
+  radiology: 'facility',
+  service: 'home_care_service',
+  lab_test: 'lab_service',
+  radiology_service: 'radiology_service',
+  medicine: 'medicine',
 };
 
 /** Multilingual health vocabulary terms across Arabic, English, Urdu, Hindi, Tagalog, and Bengali */
@@ -218,51 +236,23 @@ export class AutoEntitySeoPipelineService {
   }
 
   /**
-   * Determine publication and indexing eligibility based on strict medical/license governance.
+   * Publication/indexing eligibility — GOVERNED, not decided here.
+   *
+   * There is exactly one publication rule, owned by the governed path
+   * (CatalogPublicationService / expectedPublication): strict opt-in —
+   * public_eligibility === true AND medical_review_status === 'approved' AND
+   * the entity type's operational test; indexing additionally requires
+   * indexing_eligibility === true. This pipeline only enriches (slug, SEO,
+   * schema) a decision it does not make. Its previous opt-out semantics
+   * (pending review passes, a missing eligibility flag passes) wrote
+   * published/indexable projections for unreviewed entities into the same
+   * public_catalog_projections the governed path keeps opt-in.
    */
   isEligible(entityType: PipelineEntityType, doc: any, action?: string): { published: boolean; indexable: boolean } {
     if (action === 'deactivate' || action === 'delete') {
       return { published: false, indexable: false };
     }
-
-    // Soft delete check
-    if (doc.is_deleted === true || doc.deleted === true) {
-      return { published: false, indexable: false };
-    }
-
-    const isCatalog = ['medicine', 'service', 'lab_test', 'radiology_service'].includes(entityType);
-
-    if (isCatalog) {
-      const active = doc.active !== false && doc.is_deleted !== true && doc.unavailable !== true;
-      const reviewOk = doc.medical_review_status !== 'rejected' && doc.medical_review_status !== 'suspended';
-      const publicEligible = doc.public_eligibility !== false;
-      const indexingEligible = doc.indexing_eligibility !== false;
-      const published = active && reviewOk && publicEligible;
-      const indexable = published && indexingEligible;
-      return { published, indexable };
-    }
-
-    // Provider check
-    const status = String(doc.status || doc.license_status || '').toLowerCase();
-    const isOperational = status === 'active' || doc.is_active === true || status === 'verified';
-    const isSuspendedOrRejected = status === 'suspended' || status === 'rejected' || doc.is_active === false;
-    if (isSuspendedOrRejected) {
-      return { published: false, indexable: false };
-    }
-
-    const isVerified =
-      doc.license_verified === true ||
-      doc.medical_review_status === 'approved' ||
-      status === 'verified' ||
-      status === 'active';
-
-    const publicEligible = doc.public_eligibility !== false;
-    const indexingEligible = doc.indexing_eligibility !== false;
-
-    const published = isOperational && isVerified && publicEligible;
-    const indexable = published && indexingEligible;
-
-    return { published, indexable };
+    return expectedPublication(GOVERNED_TYPE[entityType], doc);
   }
 
   /**
@@ -311,7 +301,7 @@ export class AutoEntitySeoPipelineService {
             streetAddress: doc.address || doc.district,
           },
           paymentAccepted: 'Cash, Credit Card, Mada, Apple Pay',
-          currenciesAccepted: 'SAR',
+          currenciesAccepted: DEFAULT_CURRENCY,
           openingHours: 'Mo-Su 00:00-23:59',
         };
 
@@ -383,7 +373,7 @@ export class AutoEntitySeoPipelineService {
           offers: doc.price ? {
             '@type': 'Offer',
             price: doc.price,
-            priceCurrency: 'SAR',
+            priceCurrency: DEFAULT_CURRENCY,
             availability: 'https://schema.org/InStock',
           } : undefined,
         };
@@ -396,7 +386,7 @@ export class AutoEntitySeoPipelineService {
           offers: doc.price ? {
             '@type': 'Offer',
             price: doc.price,
-            priceCurrency: 'SAR',
+            priceCurrency: DEFAULT_CURRENCY,
             availability: 'https://schema.org/InStock',
           } : undefined,
         };
@@ -409,7 +399,7 @@ export class AutoEntitySeoPipelineService {
           offers: doc.price ? {
             '@type': 'Offer',
             price: doc.price,
-            priceCurrency: 'SAR',
+            priceCurrency: DEFAULT_CURRENCY,
             availability: 'https://schema.org/InStock',
           } : undefined,
         };
@@ -424,7 +414,7 @@ export class AutoEntitySeoPipelineService {
           offers: doc.price ? {
             '@type': 'Offer',
             price: doc.price,
-            priceCurrency: 'SAR',
+            priceCurrency: DEFAULT_CURRENCY,
             availability: 'https://schema.org/InStock',
           } : undefined,
         };
@@ -526,9 +516,12 @@ export class AutoEntitySeoPipelineService {
     const titleAr = doc.name_ar || doc.name || doc.full_name || 'نبض بلس';
     const titleEn = doc.name_en || doc.name || doc.full_name || 'Nabd Plus';
 
+    const marketStamp = await resolveProjectionMarketStamp(this.conn as never, input.entityType, doc, String(doc.id || doc._id));
     const projection = {
       entity_type: input.entityType,
       entity_id: doc.id || String(doc._id),
+      market_id: marketStamp.market_id,
+      market_ids: marketStamp.market_ids,
       slug,
       source_collection: collection,
       source_updated_at: doc.updatedAt || now,

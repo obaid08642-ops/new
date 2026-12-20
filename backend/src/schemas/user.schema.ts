@@ -32,6 +32,16 @@ export class User {
   @Prop() district?: string;
   @Prop({ type: { lat: Number, lng: Number }, _id: false }) location?: { lat: number; lng: number };
   @Prop({ default: 'ar' }) preferred_lang: string;
+  /**
+   * EG-4/EG-8: the account's market (ISO2 market id, e.g. 'SA'/'EG'), stamped at
+   * creation from the EG-1 resolution (account-market-stamp.ts), re-stamped when
+   * the signed-in user picks a country (PUT /config/market/choice), and read server-side
+   * by AccountMarketGuard as the resolver's `account` candidate
+   * (choice > account > trusted IP > Egypt default). NO default on purpose: legacy
+   * accounts stay `undefined` and fall through to IP/default exactly as before;
+   * inventing 'SA' here would pin every existing account against the Egypt default.
+   */
+  @Prop() market_id?: string;
   /** Immutable registration-consent evidence; policy id and version are contract fields.
    *  `accepted` is declared in BOTH the @Prop type and the TS type on purpose: Mongoose
    *  casts from the decorator, so a TS-only field is silently stripped on write and a
@@ -44,8 +54,11 @@ export class User {
    * rows written before this field existed stay `undefined` (legacy allow —
    * ingestion keeps flowing until the user makes an explicit choice).
    */
-  @Prop({ type: { analytics: Boolean, marketing: Boolean, updated_at: Date }, _id: false, required: false })
-  consent_choices?: { analytics?: boolean; marketing?: boolean; updated_at?: Date };
+  // B2 (2026-12-13): health-data processing and cross-border transfer are
+  // SEPARATE purposes from analytics/marketing — each is its own explicit
+  // choice, never bundled into terms/privacy acceptance or each other.
+  @Prop({ type: { analytics: Boolean, marketing: Boolean, health_processing: Boolean, cross_border_transfer: Boolean, updated_at: Date }, _id: false, required: false })
+  consent_choices?: { analytics?: boolean; marketing?: boolean; health_processing?: boolean; cross_border_transfer?: boolean; updated_at?: Date };
   /** Opaque patient-facing identifier; never expose Mongo or account ids to clients. */
   @Prop({ unique: true, sparse: true, index: true }) health_id?: string;
   @Prop({ default: [] }) device_tokens: string[]; // Native push tokens (FCM/APNs/Expo)

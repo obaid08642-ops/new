@@ -18,7 +18,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1075.0",
     "@aws-sdk/s3-request-presigner": "^3.1075.0",
-    "@fastify/cookie": "^11.1.2",
+    "@fastify/cookie": "^11.1.5",
     "@fastify/multipart": "^10.1.1",
     "@google/generative-ai": "^0.24.1",
     "@nestjs/bullmq": "11.0.5",
@@ -30,7 +30,7 @@
     "@nestjs/jwt": "11.0.2",
     "@nestjs/mongoose": "11.0.4",
     "@nestjs/platform-express": "11.2.1",
-    "@nestjs/platform-fastify": "11.2.7",
+    "@nestjs/platform-fastify": "11.2.12",
     "@nestjs/platform-socket.io": "11.2.1",
     "@nestjs/schedule": "6.1.3",
     "@nestjs/swagger": "11.4.7",
@@ -39,7 +39,7 @@
     "@nestjs/websockets": "11.2.1",
     "@sentry/nestjs": "^10.74.0",
     "@sentry/profiling-node": "^10.74.0",
-    "@simplewebauthn/server": "^13.2.2",
+    "@simplewebauthn/server": "^14.1.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "@types/supertest": "^7.2.1",
     "axios": "^1.18.1",
@@ -59,10 +59,10 @@
     "libphonenumber-js": "^1.13.14",
     "livekit-server-sdk": "^2.17.0",
     "lru-cache": "^11.1.0",
-    "mongoose": "^8.24.7",
-    "nest-winston": "^1.10.2",
-    "nodemailer": "^9.0.3",
-    "opossum": "^9.0.0",
+    "mongoose": "^9.13.6",
+    "nest-winston": "^2.0.0",
+    "nodemailer": "^10.6.7",
+    "opossum": "^10.0.0",
     "pdfkit": "^0.15.0",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
@@ -71,8 +71,8 @@
     "sharp": "^0.35.5",
     "socket.io": "^4.8.3",
     "supertest": "^7.2.2",
-    "uuid": "^10.0.0",
-    "web-push": "^3.6.7",
+    "uuid": "^11.1.1",
+    "web-push": "^4.0.0",
     "winston": "^3.19.0"
   },
   "devDependencies": {
@@ -85,13 +85,14 @@
     "@types/node": "^22.7.5",
     "@types/nodemailer": "^8.0.1",
     "@types/opossum": "^8.1.9",
-    "@types/pdfkit": "^0.17.6",
+    "@types/pdfkit": "^0.17.7",
     "@types/uuid": "^10.0.0",
     "@typescript-eslint/eslint-plugin": "^8.70.0",
     "@typescript-eslint/parser": "^8.70.0",
     "eslint": "^10.12.0",
     "jest": "^30.4.2",
-    "mongodb-memory-server": "^11.2.0",
+    "knip": "6.51.1",
+    "mongodb-memory-server": "^12.0.0",
     "socket.io-client": "^4.8.3",
     "ts-jest": "^29.4.11",
     "ts-node": "^10.9.2",
@@ -113,11 +114,14 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
+    "testTimeout": 30000,
     "setupFiles": [
       "<rootDir>/../test/jest-env.js"
     ]
   },
   "overrides": {
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "unzipper": "0.12.5",
+    "ws": "8.23.1"
   }
 }

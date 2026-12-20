@@ -3,6 +3,8 @@
  * `GET /billing/my`, and the seller, VAT number and time inside its ZATCA phase-1 QR. Same rules as patient-web/lib/receipt:
  * nothing is invented; an invoice without a number or an amount is dropped.
  */
+import { config } from '../core/config/ConfigManager';
+
 export type ZatcaPayload = { seller: string; vatNumber: string; issuedAt: string; total: number; vat: number };
 
 export const RECEIPT_KINDS = ['pharmacy', 'order', 'appointment', 'consultation', 'lab', 'radiology', 'home_care', 'nursing'] as const;
@@ -128,7 +130,7 @@ export function extractReceipt(raw: unknown): ReceiptView | null {
   const provider: ReceiptProvider | null = p ? { nameAr: text(p.name_ar), nameEn: text(p.name_en), facility: text(p.facility_name), type: text(p.type), licence: text(p.license_number) } : null;
   return {
     invoiceNo, kind: text(r.booking_kind) ?? '', bookingId, issuedAt: seller?.issuedAt ?? text(r.issued_at) ?? text(r.createdAt), subtotal, taxInvoice, vatRate: num(r.vat_rate) ?? 0, vatAmount, total,
-    currency: text(r.currency) ?? 'SAR', qr: taxInvoice ? qr : null, seller: taxInvoice ? seller : null, sellerName: text(company?.legal_name), cancelled: r.status === 'CANCELLED',
+    currency: text(r.currency) ?? config.defaultCurrency, qr: taxInvoice ? qr : null, seller: taxInvoice ? seller : null, sellerName: text(company?.legal_name), cancelled: r.status === 'CANCELLED',
     type: text(r.type) ?? 'invoice', state: text(r.state), refundedTotal: num(r.refunded_total) ?? 0,
     creditNotes: Array.isArray(r.credit_notes) ? r.credit_notes.flatMap((n) => {
       const note = obj(n);

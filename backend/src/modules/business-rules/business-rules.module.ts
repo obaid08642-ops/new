@@ -19,6 +19,8 @@ import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-p
 import { UpdateSurgeDto, UpdateFeesDto, ValidateRulesDto } from './business-rules.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { marketParts } from '../../common/market-time';
+import { marketVatRate } from '../../common/market-tax';
 export type RuleContext = {
   kind: ServiceDomain;
   patient?: { id?: string; age?: number; sex?: 'male' | 'female'; chronic?: string[] };
@@ -31,8 +33,15 @@ export type RuleContext = {
   service_context?: 'home_visit' | 'online_consultation' | 'in_clinic' | 'pharmacy_delivery';
 };
 
-/** B4: single VAT reader — admin finance config wins, 15% KSA default stands. */
+/** B4: single VAT reader — admin finance config wins, 15% KSA default stands (SA path; non-SA markets are gated by market-tax, EG-7). */
 export async function readVatRate(db: { collection: (name: string) => any }): Promise<number> {
+  // EG-7 (money): a non-SA market never inherits the Saudi finance_config VAT —
+  // its own confirmed rate, or 0 (no VAT) while its scheme is unconfirmed.
+  // SA / no market context: the legacy reader below, unchanged.
+  return marketVatRate(() => readLegacyVatRate(db));
+}
+
+async function readLegacyVatRate(db: { collection: (name: string) => any }): Promise<number> {
   try {
     const cfg: any = await db.collection('finance_config').findOne({ key: 'commissions' });
     // tax.vat_percent is a percent (15); vat_rate, written by the old finance-suite form, is a fraction (0.15).
@@ -246,7 +255,7 @@ export class BusinessRulesService {
     // Surge: peak hours based on config
     let surge = 1;
     if (ctx.scheduled_at) {
-      const h = new Date(ctx.scheduled_at).getHours();
+      const h = marketParts(ctx.scheduled_at).hour;   // peak hours are market clock time (common/market-time.ts)
       if (h >= this.surgeConfig.startHour && h <= this.surgeConfig.endHour) {
         surge = this.surgeConfig.multiplier;
       }
@@ -301,6 +310,12 @@ export class BusinessRulesService {
 export class BusinessRulesController {
   constructor(private svc: BusinessRulesService) {}
   
+  // F-9: the surge window/multiplier was readable by ANY authenticated
+  // account (patients included) while its sibling GET config/pricing is
+  // ADMIN-only and both writes are ADMIN + FINANCE_CONFIG_EDIT. No client in
+  // the tree reads this route; it now matches the pricing sibling.
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
+  @Roles(UserRole.ADMIN)
   @Get('config/surge')
   getSurge() { return this.svc.getSurgeConfig(); }
 
@@ -313,6 +328,7 @@ export class BusinessRulesController {
   }
 
   /** P6.x-14: platform pricing (surge + fee defaults, persisted). */
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Roles(UserRole.ADMIN)
   @Get('config/pricing')
   pricing() { return this.svc.pricing(); }

@@ -6,7 +6,7 @@ import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { readPublicEntity } from "@/lib/api/public-read";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readSegment, type ExploreResult } from "@/lib/api/entity-explore";
 import { CardGrid, LandingEmpty, LandingPage, LandingSection, Notice, ServiceCard } from "@/components-next/landing/landing-kit";
 import { pickText } from "@/components-next/diagnostics/diag-parts";

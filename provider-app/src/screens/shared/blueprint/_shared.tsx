@@ -3,7 +3,7 @@ import { API_BASE } from '../../../constants';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Dimensions, Switch, Platform, Alert, Vibration,
+ Animated, FlatList, Switch, Platform, Alert, Vibration,
  ActivityIndicator, TextInput, Linking
 } from 'react-native';
 import { useTheme, useLang, useToast } from '../../../context';
@@ -18,7 +18,6 @@ import { I, IBg } from '../../../components/icons';
 import { SP, R, FS, FW, C } from '../../../constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export const { width: W, height: H } = Dimensions.get('window');
 
 
 export const _styles = StyleSheet.create({

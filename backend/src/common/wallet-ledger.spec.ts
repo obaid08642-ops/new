@@ -24,6 +24,25 @@ function fakeConn(wallets: any[], txs: any[] = []) {
       }),
       aggregate: (pipeline: any[]) => ({ toArray: async () => ['credit', 'debit'].map((type) => ({ _id: type, total: txs.filter((t) => t.type === type && t.walletId === pipeline[0].$match.walletId).reduce((s, t) => s + t.amount, 0) })).filter((r) => r.total > 0) }),
     },
+    // F-B5: the per-wallet lock store the ledger now takes around each post.
+    wallet_locks: (() => {
+      const locks: any[] = [];
+      return {
+        findOne: async (q: any) => locks.find((l) => eq(l, q)) ?? null,
+        updateOne: async (q: any, u: any, o?: any) => {
+          if (locks.find((l) => eq(l, q))) return { upsertedCount: 0 };
+          if (o?.upsert) { locks.push({ ...q, ...u.$setOnInsert }); return { upsertedCount: 1 }; }
+          return { upsertedCount: 0 };
+        },
+        findOneAndUpdate: async (q: any, u: any) => {
+          const l = locks.find((x) => eq(x, q));
+          if (!l) return null;
+          if (u.$set) Object.assign(l, u.$set);
+          return l;
+        },
+        deleteOne: async (q: any) => { const i = locks.findIndex((l) => eq(l, q)); if (i >= 0) locks.splice(i, 1); return {}; },
+      };
+    })(),
   };
   return { conn: { collection: (n: string) => collections[n] }, collections };
 }
@@ -144,5 +163,40 @@ describe('wallet entries go through the ledger, once per event', () => {
   it('the balance is credits minus debits', async () => {
     const { conn } = fakeConn([wallet()], [{ walletId: 'w1', type: 'credit', amount: 100 }, { walletId: 'w1', type: 'debit', amount: 30.5 }]);
     expect(await walletLedgerBalance(conn, 'w1')).toBe(69.5);
+  });
+
+  it('F-B5: an expired foreign lock is stolen and the post proceeds', async () => {
+    const w = wallet(); const txs: any[] = [];
+    const { conn, collections } = fakeConn([w], txs);
+    await collections.wallet_locks.updateOne(
+      { walletId: 'w1' },
+      { $setOnInsert: { walletId: 'w1', token: 'foreign', expires_at: new Date(Date.now() - 1000) } },
+      { upsert: true },
+    );
+    await expect(postWalletEntry(conn, entry)).resolves.toMatchObject({ credited: true, balance: 40 });
+  });
+
+  it('F-B5: a failed index creation fails the post and is NOT memoised — a retry succeeds', async () => {
+    jest.resetModules();
+    const fresh = await import('./wallet-ledger');
+    const w = wallet(); const txs: any[] = [];
+    const { conn, collections } = fakeConn([w], txs);
+    collections.wallet_transactions.createIndex = jest.fn(async () => { throw new Error('index boom'); });
+    await expect(fresh.postWalletEntry(conn, entry)).rejects.toThrow('index boom');
+    expect(txs).toHaveLength(0);
+    collections.wallet_transactions.createIndex = jest.fn(async () => ({}));
+    await expect(fresh.postWalletEntry(conn, entry)).resolves.toMatchObject({ credited: true, balance: 40 });
+  });
+
+  it('F-B5: a retried debit stays a benign no-op even after the wallet was drained', async () => {
+    const w = wallet(); const txs: any[] = [];
+    const { conn } = fakeConn([w], txs);
+    await postWalletEntry(conn, { ...entry, amount: 50 });                                     // credit 50
+    await postWalletEntry(conn, { ...entry, type: 'debit', amount: 50, referenceId: 'd1' });   // debit 50 → 0
+    // The same debit event retried: already recorded, so credited:false — NOT an
+    // insufficient-funds throw, even though the balance is now 0.
+    await expect(postWalletEntry(conn, { ...entry, type: 'debit', amount: 50, referenceId: 'd1' }))
+      .resolves.toMatchObject({ credited: false, balance: 0 });
+    expect(txs).toHaveLength(2);
   });
 });

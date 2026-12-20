@@ -306,8 +306,12 @@ export class UsersService {
     for (const key of UsersService.NOTIFICATION_PREFERENCES) if (typeof sourcePreferences[key] === 'boolean') preferences[key] = sourcePreferences[key];
     // Emergency alerts always go out (NotificationsService.deliveryPrefs), so the stored value is always true.
     preferences.emergency = true;
-    // The flat read the apps use: the preferences plus the two categories they share.
-    return { channels, categories, preferences: { ...preferences, appointments: categories.appointments, orders: categories.orders } };
+    // The flat read the apps use: the preferences plus the two categories they share,
+    // ALSO at the top level — the apps read stored[key] flat (useFlags), so nesting the
+    // flat keys under `preferences` alone made every toggle read back as its default
+    // after a reload (Q38 remainder). The nested shape is kept for existing readers.
+    const flat = { ...preferences, appointments: categories.appointments, orders: categories.orders };
+    return { channels, categories, preferences: flat, ...flat };
   }
 
   private validateNotificationPatch(body: any) {
@@ -400,21 +404,38 @@ export class UsersService {
     };
   }
 
-  /** 772: the privacy contract is exactly these five switches (safe defaults, all off). */
-  private static readonly PRIVACY_DEFAULTS = { location: false, analytics: false, shareData: false, marketing: false, thirdParty: false };
-
+  /**
+   * Owner decision 2026-12-11 (audit5 F-12 / audit6 B-05): of the five former privacy
+   * switches only marketing had a real consumer, so it is the whole contract now and
+   * NotificationsService.deliveryPrefs enforces it as opt-in for PROMO push/email.
+   * Location consent is the OS permission asked at the moment of use; no analytics,
+   * research-sharing or third-party-sharing flow exists to switch, so those recorded-
+   * only claims were removed instead of kept. Legacy stored keys are never returned
+   * and are dropped on the next write.
+   */
   async getPrivacySettings(id: string) {
     const stored = await this.getSetting(id, 'privacy_settings', null);
-    return { ...UsersService.PRIVACY_DEFAULTS, ...(stored && typeof stored === 'object' ? stored : {}) };
+    return { marketing: stored?.marketing === true };
   }
   async updatePrivacySettings(id: string, body: any) {
-    return this.setSetting(id, 'privacy_settings', body);
+    const next = { marketing: typeof body?.marketing === 'boolean' ? body.marketing : (await this.getPrivacySettings(id)).marketing };
+    await this.patientRepository.updateOne({ user_id: id }, { $set: { privacy_settings: next } }, { upsert: true });
+    return next;
   }
+  /**
+   * Owner decision 2026-12-11 (audit5 F-10): patient two-factor is not offered (guest
+   * ordering exists), so the former two_factor switch — persisted but read by no auth
+   * path — is removed entirely. Biometric sign-in is the only security setting; a
+   * legacy stored two_factor value is never returned and is dropped on the next write.
+   */
   async getSecuritySettings(id: string) {
-    return this.getSetting(id, 'security_settings', { biometric: false, two_factor: false });
+    const stored = await this.getSetting(id, 'security_settings', null);
+    return { biometric: stored?.biometric === true };
   }
   async updateSecuritySettings(id: string, body: any) {
-    return this.setSetting(id, 'security_settings', body);
+    const next = { biometric: typeof body?.biometric === 'boolean' ? body.biometric : (await this.getSecuritySettings(id)).biometric };
+    await this.patientRepository.updateOne({ user_id: id }, { $set: { security_settings: next } }, { upsert: true });
+    return next;
   }
 
   /**

@@ -18,6 +18,7 @@ import { RedisService } from '../redis/redis.service';
 import { issuer } from '../agent-oauth/agent-oauth.constants';
 import type { AgentPrincipal } from '../agent-oauth/agent-oauth.service';
 import type { ServiceType } from '../../schemas/appointment.schema';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 /** The assistant's tick as the create expects it: true / false as given, a MISSING argument stays missing (the rollout lets that through while REFUND_POLICY_ACCEPTANCE is optional; an explicit false is always refused). */
 const tick = (v: unknown): boolean | undefined => (v === true ? true : v === false ? false : undefined);
@@ -198,7 +199,13 @@ export class AgentToolsService {
     return { replayed: false, value };
   }
 
-  /** Every agent call leaves an audit entry with actor_type 'agent' and the client id (case 10; AC-6 admin view reads these). */
+  /**
+   * Every agent call leaves an audit entry with actor_type 'agent' and the client id (case 10; AC-6 admin view reads these).
+   * The entry carries tool + outcome only — never raw arguments or the result payload (either may
+   * contain patient PII, e.g. addresses or order contents). `ref` is a SHA-256 fingerprint of the
+   * payload/arguments so identical calls can still be correlated without storing their contents,
+   * matching the anonymous auditToolCall claim in mcp.service.ts.
+   */
   private async audit(
     requestId: string, tool: string, principal: AgentPrincipal, ok: boolean,
     errorCode: string | null, ref: unknown,
@@ -206,7 +213,7 @@ export class AgentToolsService {
     try {
       let refText = '';
       try {
-        refText = JSON.stringify(ref ?? '').slice(0, 2000);
+        refText = `sha256:${createHash('sha256').update(JSON.stringify(ref ?? '')).digest('hex')}`;
       } catch {
         refText = '';
       }
@@ -262,8 +269,37 @@ export class AgentToolsService {
     return { id: principal.patient_id, role: 'patient' as const };
   }
 
+  /**
+   * A10 (owner+lawyer decisions 2026-12-13): an agent creates a booking or
+   * order ONLY with the patient's explicit approval for THIS request. The
+   * assistant asks the patient, then sends patient_explicit_approval: true;
+   * missing or false is refused before anything is created. Approval is
+   * recorded per request (agent_approval_requests) alongside the audit log.
+   * The patient still confirms and pays themselves on Nabd Plus — no agent
+   * payment, no token payment link until the money reviewer gate opens
+   * (docs/decisions/A10-agent-payment-link.md).
+   */
+  private assertPatientApproval(tool: string, args: Record<string, unknown>) {
+    if (args.patient_explicit_approval !== true) {
+      const err = new Error('patient_explicit_approval_required') as Error & { errorCode?: string };
+      err.errorCode = 'PATIENT_APPROVAL_REQUIRED';
+      throw err;
+    }
+    void tool;
+  }
+
+  private async recordApproval(
+    principal: AgentPrincipal, tool: string, requestId: string, ref: { booking_id?: string; order_id?: string },
+  ) {
+    try {
+      await this.conn.collection('agent_approval_requests').insertOne({
+        request_id: requestId, tool, patient_id: principal.patient_id, client_id: principal.client_id,
+        explicit_approval: true, approved_at: new Date(), ...ref,
+      });
+    } catch { /* the audit log still carries the call; approval record is best-effort */ }
+  }
+
   private async run(tool: string, args: Record<string, unknown>, principal: AgentPrincipal, requestId: string) {
-    void requestId;
     const user = this.agentUser(principal);
     switch (tool) {
       case 'my_orders':
@@ -273,19 +309,19 @@ export class AgentToolsService {
       case 'consultation_slots':
         return this.consultationSlots(args);
       case 'create_pharmacy_request':
-        return (await this.idempotent(tool, args, principal, () => this.createPharmacyRequest(user, args))).value;
+        return (await this.idempotent(tool, args, principal, async () => { this.assertPatientApproval(tool, args); const v = await this.createPharmacyRequest(user, args); await this.recordApproval(principal, tool, requestId, { order_id: v.order_id }); return v; })).value;
       case 'list_offers':
         return this.listOffers(user, args);
       case 'choose_offer_link':
         return this.chooseOfferLink(user, args);
       case 'hold_consultation':
-        return (await this.idempotent(tool, args, principal, () => this.holdConsultation(user, principal, args))).value;
+        return (await this.idempotent(tool, args, principal, async () => { this.assertPatientApproval(tool, args); const v = await this.holdConsultation(user, principal, args); await this.recordApproval(principal, tool, requestId, { booking_id: v.booking_id }); return v; })).value;
       case 'hold_lab':
-        return (await this.idempotent(tool, args, principal, () => this.holdLab(user, principal, args))).value;
+        return (await this.idempotent(tool, args, principal, async () => { this.assertPatientApproval(tool, args); const v = await this.holdLab(user, principal, args); await this.recordApproval(principal, tool, requestId, { booking_id: v.booking_id }); return v; })).value;
       case 'hold_nursing':
-        return (await this.idempotent(tool, args, principal, () => this.holdNursing(user, principal, args))).value;
+        return (await this.idempotent(tool, args, principal, async () => { this.assertPatientApproval(tool, args); const v = await this.holdNursing(user, principal, args); await this.recordApproval(principal, tool, requestId, { booking_id: v.booking_id }); return v; })).value;
       case 'hold_radiology':
-        return (await this.idempotent(tool, args, principal, () => this.holdRadiology(user, principal, args))).value;
+        return (await this.idempotent(tool, args, principal, async () => { this.assertPatientApproval(tool, args); const v = await this.holdRadiology(user, principal, args); await this.recordApproval(principal, tool, requestId, { booking_id: v.booking_id }); return v; })).value;
       case 'cancel_hold':
         return (await this.idempotent(tool, args, principal, () => this.cancelHold(user, principal, args))).value;
       default: {
@@ -307,7 +343,7 @@ export class AgentToolsService {
         status: String(o.status ?? ''),
         items_count: Array.isArray(o.items) ? o.items.length : 0,
         total: (o.totals as Record<string, unknown> | undefined)?.total ?? null,
-        currency: (o.totals as Record<string, unknown> | undefined)?.currency ?? 'SAR',
+        currency: (o.totals as Record<string, unknown> | undefined)?.currency ?? DEFAULT_CURRENCY,
         tracking_url: web(`/pharmacy/broadcast-status?orderId=${encodeURIComponent(String(o.id))}`),
         created_at: o.createdAt ?? o.created_at ?? null,
       })),

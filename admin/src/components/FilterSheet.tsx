@@ -22,7 +22,7 @@ export function FilterSheet({ children, label = 'تصفية', closeLabel = 'إغ
   if (wide) return <div className={className}>{children}</div>;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={sheetOpen} className="min-h-11 rounded-lg border px-4 text-sm font-bold">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={sheetOpen} className="nabd-btn-secondary min-h-11 px-4 text-sm font-bold">
         {label}
       </button>
       {sheetOpen ? (
@@ -34,8 +34,8 @@ export function FilterSheet({ children, label = 'تصفية', closeLabel = 'إغ
               <div className="flex flex-col gap-3 [&_input]:w-full [&_select]:w-full">{children}</div>
             </div>
             <div className="flex gap-2 border-t p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-              <button type="button" onClick={() => setOpen(false)} className="min-h-11 flex-1 rounded-lg bg-teal-700 px-4 text-sm font-bold text-white">{applyLabel}</button>
-              <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-lg border px-4 text-sm">{closeLabel}</button>
+              <button type="button" onClick={() => setOpen(false)} className="nabd-btn-primary min-h-11 flex-1 px-4 text-sm font-bold">{applyLabel}</button>
+              <button type="button" onClick={() => setOpen(false)} className="nabd-btn-secondary min-h-11 px-4 text-sm">{closeLabel}</button>
             </div>
           </div>
         </div>

@@ -109,7 +109,7 @@ export default function KillSwitchesPage() {
 
   return (
     <>
-      <Head><title>مفاتيح الطوارئ | نبض</title></Head>
+      <Head><title>مفاتيح الطوارئ | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header>
           <h1 className="text-3xl font-bold">مفاتيح الطوارئ</h1>
@@ -136,7 +136,7 @@ export default function KillSwitchesPage() {
               <button
                 type="button"
                 onClick={() => open({ kind: 'emergency', next: !emergency.active })}
-                className={`min-h-11 rounded-lg px-5 font-bold text-white ${emergency.active ? 'bg-teal-700' : 'bg-rose-700'}`}
+                className={`min-h-11 px-5 font-bold ${emergency.active ? 'nabd-btn-primary' : 'nabd-btn-danger'}`}
               >
                 {emergency.active ? 'إنهاء الصيانة الطارئة' : 'تفعيل الصيانة الطارئة'}
               </button>
@@ -166,7 +166,7 @@ export default function KillSwitchesPage() {
                     aria-checked={row.value}
                     aria-label={`${row.value ? 'إيقاف' : 'تشغيل'} ${row.name}`}
                     onClick={() => open({ kind: 'switch', row, next: !row.value })}
-                    className={`inline-flex min-h-11 min-w-11 items-center rounded-lg border px-4 text-sm font-bold ${row.value ? 'bg-teal-700 text-white' : 'bg-white text-slate-700'}`}
+                    className={`inline-flex min-h-11 min-w-11 items-center px-4 text-sm font-bold ${row.value ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
                   >
                     {row.value ? 'إيقاف' : 'تشغيل'}
                   </button>

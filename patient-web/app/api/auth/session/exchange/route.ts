@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authCookieNames, otpIdentifierCookie, setSessionCookies } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { guestMergeHeaders } from "@/lib/auth/guest-merge";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const exchangeSchema = z.object({ authenticated: z.literal(true) });
 // The backend (AuthController.patientSessionExchange) answers {authenticated: true} and puts the session in two
@@ -34,6 +35,8 @@ function clearExchangeCookie(response: NextResponse, done = false) {
 }
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const exchangeToken = incomingCookie(request, "nabd_otp_exchange");
   if (!exchangeToken) return NextResponse.json({ message: "otp_exchange_required" }, { status: 400 });
 

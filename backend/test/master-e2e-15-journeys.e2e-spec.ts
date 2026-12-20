@@ -12,12 +12,20 @@
  */
 const BASE = process.env.STAGING_BASE || 'https://staging.nabd.plus/api/v1';
 
-// Known staging credentials (provided by task)
+// U-124: credentials come from the environment — never from source. This
+// block previously hardcoded staging phone numbers + a shared password in
+// the repo. Set E2E_PATIENT_IDENTIFIER / E2E_PATIENT_PASSWORD,
+// E2E_PHARMACY_IDENTIFIER / E2E_PHARMACY_PASSWORD and E2E_LAB_IDENTIFIER /
+// E2E_LAB_PASSWORD to run the suite; without them it skips itself.
+// Recorded alongside (audit6 UA-J): the default staging target is dead and
+// this suite is wired into no workflow — both are ops decisions, tracked in
+// the programme TRACKING.md, not fixed here.
 const CREDS = {
-  patient: { identifier: '+966500000091', phone: '+966500000091', password: 'Test1234!' },
-  pharmacy: { identifier: '+966501112233', phone: '+966501112233', password: 'Test1234!' },
-  lab: { identifier: '+966504445566', phone: '+966504445566', password: 'Test1234!' },
+  patient: { identifier: process.env.E2E_PATIENT_IDENTIFIER || '', phone: process.env.E2E_PATIENT_IDENTIFIER || '', password: process.env.E2E_PATIENT_PASSWORD || '' },
+  pharmacy: { identifier: process.env.E2E_PHARMACY_IDENTIFIER || '', phone: process.env.E2E_PHARMACY_IDENTIFIER || '', password: process.env.E2E_PHARMACY_PASSWORD || '' },
+  lab: { identifier: process.env.E2E_LAB_IDENTIFIER || '', phone: process.env.E2E_LAB_IDENTIFIER || '', password: process.env.E2E_LAB_PASSWORD || '' },
 };
+const HAS_CREDS = Object.values(CREDS).every((c) => c.identifier && c.password);
 
 jest.setTimeout(180_000);
 
@@ -128,7 +136,8 @@ async function login(creds: { identifier: string; phone: string; password: strin
 }
 
 // ---------- suite ----------
-describe('Master E2E 15 journeys — live staging (https://staging.nabd.plus)', () => {
+// Skips itself unless the E2E_* credentials are provided via the environment.
+(HAS_CREDS ? describe : describe.skip)('Master E2E 15 journeys — live staging (https://staging.nabd.plus)', () => {
   let patientToken: string | null = null;
   let pharmacyToken: string | null = null;
   let labToken: string | null = null;

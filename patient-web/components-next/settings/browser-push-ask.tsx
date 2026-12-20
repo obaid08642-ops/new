@@ -7,7 +7,7 @@ import { Button } from "@/components-next/ui-generated/components/Button";
 import { enableWebPush } from "@/lib/web-push";
 import styles from "./settings.module.css";
 
-type Status = "default" | "denied" | null;
+type Status = "default" | "denied" | "failed" | null;
 
 /**
  * The in-context notification prompt of the app (NotificationAsk), for this browser. It reads what the browser already says
@@ -36,7 +36,10 @@ export function BrowserPushAsk() {
   async function turnOn() {
     setBusy(true);
     try {
-      await enableWebPush();
+      // W-26: the result used to be ignored — a failed subscription (permission granted, service
+      // unreachable) silently drew nothing. Surface it and let the patient retry.
+      const result = await enableWebPush();
+      if (result === "unavailable") { setStatus("failed"); return; }
     } finally {
       setBusy(false);
       read();
@@ -45,6 +48,12 @@ export function BrowserPushAsk() {
 
   if (status === null) return null;
   if (status === "denied") return <Notice warn>{t("pushBlocked")}</Notice>;
+  if (status === "failed") return (
+    <div className={styles.askBlock}>
+      <Notice warn>{t("pushFailed")}</Notice>
+      <Button label={t("pushTurnOn")} size="md" loading={busy} onClick={() => void turnOn()} />
+    </div>
+  );
   return (
     <div className={styles.askBlock}>
       <Notice>{t("pushAsk")}</Notice>

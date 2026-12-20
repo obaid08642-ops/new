@@ -63,8 +63,6 @@ export const deepLinkingConfig = {
       'reports/passport': 'reports/passport',
       'family/emergency-contacts': 'family/emergency',
       'search': 'search',
-      // Modals & Overlays
-      'guided-tour': 'tour',
       // Catch-all
       '*': '*',
     },

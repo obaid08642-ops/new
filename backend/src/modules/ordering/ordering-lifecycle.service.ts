@@ -11,6 +11,9 @@ import { ArriveDto, ResultsDto, StaffDto } from './ordering.dto';
 import { rank, mergeWeights, reliabilityRates, round2 } from './ordering-engine';
 import { KIND_CATALOG, LIFECYCLE, OrderingService } from './ordering.service';
 import { ScheduledOnce } from '../../common/scheduled-once';
+import { cancelReasonOf } from './cancel-reason';
+import { DEFAULT_EMERGENCY_NUMBER } from '../../common/market-defaults';
+import { stampMarketFields } from '../markets/market-scope';
 
 // M7: after the booking and the safeguards. The provider confirms in time (else auto-cancel, refund started, next best offered),
 // the visit (staff, 4-digit arrival code that locks after 3 wrong tries), preparation reminders, results with trends,
@@ -182,8 +185,10 @@ export class OrderingLifecycleService implements OnModuleInit {
       id: b.id, status: b.status ?? 'pending', state: b.state, mode: b.location_type, total: b.total_price ?? b.total, price_locked_at: b.price_locked_at ?? null,
       items: (b.price_lock?.items ?? []).map((i: any) => ({ catalog_id: i.catalog_id, price: i.price })),
       confirm_deadline_at: lc.confirmed_at ? null : lc.confirm_deadline_at,
-      payment: { amount: b.total_price ?? b.total, status: b.payment_status ?? 'pending', refund_status: b.refund_status ?? null },
+      payment: { amount: b.total_price ?? b.total, status: b.payment_status ?? 'pending', refund_status: b.refund_status ?? null, refund_amount: Number.isFinite(Number(b.refund_amount)) && b.refund_amount !== null ? Number(b.refund_amount) : null },   // refund_amount: stored when the refund starts (startRefund), returned so the screen can show the figure
       alternative: lc.alternative ?? null,
+      // why it was cancelled (null when it was not): the screen shows a different title for "the provider did not confirm", "you cancelled" and "the provider cancelled"
+      cancel_reason: cancelReasonOf(b),
     };
   }
 
@@ -304,9 +309,11 @@ export class OrderingLifecycleService implements OnModuleInit {
     }
     const values = dto.values.map((v) => ({ catalog_id: v.catalog_id, value: v.value, unit: v.unit.trim(), range: { low: v.range.low, high: v.range.high }, flag: v.value < v.range.low ? 'low' : v.value > v.range.high ? 'high' : 'normal' }));
     const now = new Date();
+    // M-03: a born results row carries its booking's market (raw driver — explicit stamp in $setOnInsert).
+    const resultOnInsert = { id: `res_${randomUUID()}`, booking_id: id, patient_id: b.patient_id, provider_account_id: provider.id, created_at: now };
     const res = await this.conn.collection(RESULTS).updateOne(
       { booking_id: id },
-      { $set: { values, updated_at: now }, $setOnInsert: { id: `res_${randomUUID()}`, booking_id: id, patient_id: b.patient_id, provider_account_id: provider.id, created_at: now } },
+      { $set: { values, updated_at: now }, $setOnInsert: { ...resultOnInsert, ...stampMarketFields(resultOnInsert) } },
       { upsert: true },
     );
     if (res.upsertedCount) await this.ordering.bump(provider.id, 'completed');
@@ -353,7 +360,7 @@ export class OrderingLifecycleService implements OnModuleInit {
     const { b } = await this.ownedByPatient(user.id, id);
     if (['CANCELLED', 'REPORTED'].includes(b.state)) throw new ConflictException('booking_closed');
     const cfg = (await this.conn.collection('system_configs').findOne({ key: 'mental_health_urgent_help' }))?.value as { phone?: unknown } | undefined;
-    const call = typeof cfg?.phone === 'string' && /^[0-9+]{2,15}$/.test(cfg.phone) ? cfg.phone : '997';
+    const call = typeof cfg?.phone === 'string' && /^[0-9+]{2,15}$/.test(cfg.phone) ? cfg.phone : DEFAULT_EMERGENCY_NUMBER;
     const now = new Date();
     await this.conn.collection('admin_alerts').insertOne({
       id: `aa_${randomUUID()}`, kind: 'ordering_emergency', entity_type: 'lab_booking', entity_id: id, booking_id: id, window: now.toISOString(),

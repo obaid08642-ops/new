@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
-import { withRefundPolicy } from "@/lib/refund-policy";
+import { noteRefundPolicyChanged, withRefundPolicy } from "@/lib/refund-policy";
 import { Button } from "@/components-next/ui-generated/components/Button";
 import consult from "@/components-next/consult/consult.module.css";
 import rx from "@/components-next/pharmacy/rx.module.css";
 import styles from "@/components-next/diagnostics/diag.module.css";
 import { diagnosticOrderNextHref } from "@/lib/diagnostics-links";
-
-const TIMES = ["09:00", "10:30", "12:00", "14:00", "15:30", "17:00"];
+import { isTrustedCheckoutUrl } from "@/lib/api/pharmacy-payment";
 
 /** The checkout of the tests order (canvas/CheckoutV2): the day and time, the payment method, the address for a home sample, then the order and, for a card, the payment. The flow is unchanged; this is its markup and texts. */
 export function DiagnosticsCheckoutForm({
@@ -55,12 +54,42 @@ export function DiagnosticsCheckoutForm({
     }
     return out;
   }, [locale]);
-  const timeLabel = (hhmm: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(`2000-01-01T${hhmm}:00`));
+  const slotLabel = (iso: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(iso));
   const [day, setDay] = useState(days[0]?.iso || "");
+  // The chosen slot's ISO start, from the provider's real availability (never a fixed list).
   const [time, setTime] = useState<string | null>(null);
+  const [slotState, setSlotState] = useState<{ status: "loading" | "ready" | "error"; slots: string[] }>({ status: "loading", slots: [] });
+  const [slotReload, setSlotReload] = useState(0);
+  // One order can mix lab and radiology lines against the same provider account: its real times are the
+  // intersection of both services' free slots for the day.
+  const kindsKey = useMemo(
+    () => Array.from(new Set(items.map((id) => (id.startsWith("rad_") ? "radiology" : "lab")))).join(","),
+    [items],
+  );
+  useEffect(() => {
+    let cancelled = false;
+    setSlotState({ status: "loading", slots: [] });
+    setTime(null);
+    (async () => {
+      try {
+        const lists = await Promise.all(kindsKey.split(",").map(async (kind) => {
+          const res = await fetch(`/api/diagnostics/slots?provider=${encodeURIComponent(labId)}&kind=${kind}&date=${day}`);
+          if (!res.ok) throw new Error("slots_failed");
+          const data = (await res.json()) as { slots?: Array<{ start: string; available: boolean }> };
+          return (data.slots ?? []).filter((s) => s.available).map((s) => s.start);
+        }));
+        if (cancelled) return;
+        const [first, ...rest] = lists;
+        const common = (first ?? []).filter((start) => rest.every((list) => list.includes(start))).sort();
+        setSlotState({ status: "ready", slots: common });
+      } catch {
+        if (!cancelled) setSlotState({ status: "error", slots: [] });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [day, kindsKey, labId, slotReload]);
   const [method, setMethod] = useState<"cash" | "card" | "insurance">(initialLocation === "home" ? "card" : "cash");
   const [address, setAddress] = useState("");
-  const [insuranceProvider, setInsuranceProvider] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // the refund policy is shown before the order is made and agreed here (the backend refuses an order without it)
@@ -79,16 +108,14 @@ export function DiagnosticsCheckoutForm({
       setError(t("errAddress"));
       return;
     }
-    if (method === "insurance" && !insuranceProvider.trim()) {
-      setError(t("errInsurer"));
-      return;
-    }
-    const scheduled = new Date(`${day}T${time}:00`);
+    const scheduled = new Date(time);
     if (Number.isNaN(scheduled.getTime()) || scheduled.getTime() < Date.now()) {
       setError(t("errPast"));
       return;
     }
     setSaving(true);
+    // a mixed lab + radiology order has no single policy hash (each service has its own): the hash is only echoed when the order is of one service
+    const policyService = items.every((id) => id.startsWith("rad_")) ? "radiology" : items.some((id) => id.startsWith("rad_")) ? undefined : "lab";
     try {
       // F74: create ONE parent diagnostics order containing lab+radiology lines.
       const res = await fetch("/api/diagnostics/orders", {
@@ -106,10 +133,11 @@ export function DiagnosticsCheckoutForm({
           scheduled_at: scheduled.toISOString(),
           location_type: initialLocation,
           payment_method: method,
-        })),
+        }, policyService)),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        if (policyService && noteRefundPolicyChanged(policyService, res.status, data)) return; // the policy card shows the new text and asks for the tick again
         setError((data as { message?: string })?.message || t("errOrder"));
         return;
       }
@@ -136,7 +164,8 @@ export function DiagnosticsCheckoutForm({
           return;
         }
         const checkoutUrl = (payData as { checkout_url?: string })?.checkout_url;
-        if (checkoutUrl) {
+        if (isTrustedCheckoutUrl(checkoutUrl)) {
+          // Only an https address is followed (same rule as the pharmacy and lab pay screens); anything else falls through to the order page.
           // The order exists now, so its tests leave the cart before the page goes to the payment provider.
           await clearCart();
           window.location.href = checkoutUrl;
@@ -168,9 +197,17 @@ export function DiagnosticsCheckoutForm({
           ))}
         </div>
         <div className={consult.slots} role="group" aria-label={t("checkoutTime")}>
-          {TIMES.map((slot) => (
+          {slotState.status === "loading" ? <p className={styles.flowNote}>{t("loading")}</p> : null}
+          {slotState.status === "error" ? (
+            <p className={styles.flowNote}>
+              {t("connectionFailed")}{" "}
+              <button type="button" className={rx.textLink} onClick={() => setSlotReload((n) => n + 1)}>{t("retry")}</button>
+            </p>
+          ) : null}
+          {slotState.status === "ready" && slotState.slots.length === 0 ? <p className={styles.flowNote}>{t("noTimesDay")}</p> : null}
+          {slotState.slots.map((slot) => (
             <button key={slot} type="button" className={consult.choice} aria-pressed={time === slot} onClick={() => setTime(slot)}>
-              <bdi>{timeLabel(slot)}</bdi>
+              <bdi>{slotLabel(slot)}</bdi>
             </button>
           ))}
         </div>
@@ -187,16 +224,10 @@ export function DiagnosticsCheckoutForm({
         </div>
         {method === "card" ? <p className={styles.flowNote}>{t("payCardNote")}</p> : null}
         {method === "insurance" ? (
-          <>
-            <label className={consult.field}>
-              <span className={consult.label}>{t("insurerLabel")}</span>
-              <input className={consult.control} value={insuranceProvider} onChange={(e) => setInsuranceProvider(e.target.value)} maxLength={128} required />
-            </label>
-            <p className={styles.flowNote}>
-              {t("insuranceHint")}{" "}
-              <Link className={rx.textLink} href={`/${locale}/orders`}>{t("insuranceHintLink")}</Link>
-            </p>
-          </>
+          <p className={styles.flowNote}>
+            {t("insuranceHint")}{" "}
+            <Link className={rx.textLink} href={`/${locale}/orders`}>{t("insuranceHintLink")}</Link>
+          </p>
         ) : null}
       </section>
 

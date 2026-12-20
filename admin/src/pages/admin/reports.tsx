@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { adminFetch, apiErrorMessage, toQuery } from '@/lib/admin-client';
+import { adminFetch, apiErrorMessage, downloadAdminFile, toQuery } from '@/lib/admin-client';
 import { DataTable } from '@/components/DataTable';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -68,6 +68,7 @@ export default function ReportsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState<'csv' | 'xlsx' | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -91,23 +92,46 @@ export default function ReportsPage() {
   const csvHref = `/api/admin/admin/reports/${tab}${toQuery({ from, to: toEnd, group_by: groupBy, format: 'csv' })}`;
   const xlsxHref = `/api/admin/admin/reports/${tab}${toQuery({ from, to: toEnd, group_by: groupBy, format: 'xlsx' })}`;
 
+  // The export links cannot stay plain <a href> navigations: the backend's
+  // export guard demands a fresh X-Step-Up-Token for ?format=csv|xlsx when
+  // the admin has a passkey, and a navigation can never send that header —
+  // every passkey-enrolled admin got 403 step_up_required and no file.
+  // Fetch the bytes (ceremony + retry inside downloadAdminFile), then hand
+  // the browser a blob URL so the download still lands as a real file.
+  const download = useCallback(async (fmt: 'csv' | 'xlsx') => {
+    if (downloading) return;
+    setDownloading(fmt); setError('');
+    try {
+      const { blob, filename } = await downloadAdminFile(fmt === 'csv' ? csvHref : xlsxHref, `${tab}.${fmt}`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(apiErrorMessage(cause, 'تعذر تنزيل التقرير.'));
+    } finally {
+      setDownloading(null);
+    }
+  }, [downloading, csvHref, xlsxHref, tab]);
+
   return (
     <>
-      <Head><title>التقارير | نبض</title></Head>
+      <Head><title>التقارير | نبض بلس</title></Head>
       <section dir="rtl" className="space-y-6 p-6 md:p-8">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold">التقارير التشغيلية</h1>
             <p className="mt-1 text-sm text-slate-500">تجميعات حية من قاعدة البيانات — بلا ثوابت.</p>
           </div>
-          <a href={csvHref} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white">تصدير CSV</a>
-          <a href={xlsxHref} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">تصدير XLSX</a>
-          {CONSOLES[tab] ? <a href={CONSOLES[tab]!.href} className="rounded-lg border px-4 py-2 text-sm font-bold text-slate-700">{CONSOLES[tab]!.label}</a> : null}
+          <a href={csvHref} onClick={(e) => { e.preventDefault(); void download('csv'); }} aria-disabled={downloading === 'csv'} className={`nabd-btn-primary px-4 py-2 text-sm font-bold${downloading === 'csv' ? ' opacity-50' : ''}`}>تصدير CSV</a>
+          <a href={xlsxHref} onClick={(e) => { e.preventDefault(); void download('xlsx'); }} aria-disabled={downloading === 'xlsx'} className={`nabd-btn-success px-4 py-2 text-sm font-bold${downloading === 'xlsx' ? ' opacity-50' : ''}`}>تصدير XLSX</a>
+          {CONSOLES[tab] ? <a href={CONSOLES[tab]!.href} className="nabd-btn-secondary px-4 py-2 text-sm font-bold">{CONSOLES[tab]!.label}</a> : null}
         </header>
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === t.key ? 'bg-teal-700 text-white' : 'bg-white border'}`}>
+              className={`px-4 py-2 text-sm font-bold ${tab === t.key ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}>
               {t.label}
             </button>
           ))}
@@ -120,7 +144,7 @@ export default function ReportsPage() {
               {GROUPS[tab].map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </label>
-          <button onClick={() => void load()} className="self-end rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">تحديث</button>
+          <button onClick={() => void load()} className="nabd-btn-ink self-end px-4 py-2 text-sm font-bold">تحديث</button>
         </div>
         {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p> : null}
         {loading ? <p className="rounded-2xl border bg-white p-10 text-center text-slate-500">جارٍ إنشاء التقرير…</p> : (

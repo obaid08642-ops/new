@@ -7,6 +7,7 @@ import {
   Permission, ROLE_PERMISSIONS, RequirePermissions,
   PERMISSION_LABELS_AR,
 } from '../../../common/permissions';
+import { StepUp } from '../../../common/step-up.guard';
 import { UserRole } from '../../../common/enums';
 import {
   CUSTOM_ROLE_KEY_RE, sanitizePermissions, validateReason,
@@ -14,6 +15,7 @@ import {
 import { invalidateDynamicRoleCache } from '../../../common/auth.guard';
 import { resolveStaffAccess } from '../../../common/effective-permissions';
 import { AdminAuditService } from './audit.service';
+import { buildSecurityTunables } from './security-tunables';
 
 const CATALOG = Object.values(Permission) as string[];
 
@@ -105,6 +107,21 @@ export class AdminSecurityController {
     };
   }
 
+  // ── Security tunables (FP-A-40, E-13 phase 1) ────────────────
+
+  /**
+   * Read-only display of the security tunables enforced elsewhere (OTP
+   * limits, login lock, step-up/session TTLs, password policy), aggregated
+   * from the owning services' constants by buildSecurityTunables().
+   * There is deliberately no write route: editable-with-step-up is a later
+   * phase, not scoped here.
+   */
+  @Get('security/tunables')
+  @RequirePermissions(Permission.SECURITY_MANAGE)
+  securityTunables() {
+    return buildSecurityTunables();
+  }
+
   // ── RBAC catalog ─────────────────────────────────────────────
 
   /** Full permission catalog with Arabic labels + per-system-role defaults. */
@@ -136,6 +153,7 @@ export class AdminSecurityController {
     return docs.map(({ _id, ...r }: any) => ({ ...r, assigned_users: usageMap.get(r.key) || 0 }));
   }
 
+  @StepUp()
   @Post('rbac/roles')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async createRole(@Body() b: CreateRoleDto, @CurrentUser() me: any) {
@@ -173,6 +191,7 @@ export class AdminSecurityController {
     return clean;
   }
 
+  @StepUp()
   @Patch('rbac/roles/:id')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async updateRole(@Param('id') id: string, @Body() b: UpdateRoleDto, @CurrentUser() me: any) {
@@ -200,6 +219,7 @@ export class AdminSecurityController {
     return after;
   }
 
+  @StepUp()
   @Delete('rbac/roles/:id')
   @RequirePermissions(Permission.RBAC_MANAGE)
   async deleteRole(@Param('id') id: string, @Body() b: DeleteRoleDto, @CurrentUser() me: any) {
@@ -219,6 +239,7 @@ export class AdminSecurityController {
   }
 
   /** Assign/unassign custom roles to an admin account. */
+  @StepUp()
   @Post('rbac/users/:userId/roles')
   @RequirePermissions(Permission.USER_EDIT, Permission.RBAC_MANAGE)
   async assignUserRoles(@Param('userId') userId: string, @Body() b: AssignUserRolesDto, @CurrentUser() me: any) {

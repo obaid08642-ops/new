@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiCommerceDocumentClosedForHost } from "@/lib/seo/commerce-discovery-gate";
 
 const origin = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 const api = (process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace(/\/$/, "");
@@ -6,7 +7,9 @@ const api = (process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace
 /**
  * Universal Commerce Protocol (UCP) Discovery Endpoint (ucp.dev)
  */
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiCommerceDocumentClosedForHost(req);
+  if (closed) return closed;
   return NextResponse.json({
     ucp: {
       version: "2026-01",

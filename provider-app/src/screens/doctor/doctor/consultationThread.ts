@@ -2,6 +2,8 @@
  * Decision 24 (D1): pure helpers for the doctor's booking chat.
  * Backend: GET /chat/threads/:id/permissions, POST /chat/threads/:id/close, POST /chat/threads/:id/extend.
  */
+import { currentMarketView, SA_MARKET_VIEW } from '../../../api/market';
+
 export type ThreadStatus = 'upcoming' | 'active' | 'follow_up' | 'closed';
 
 export interface ThreadPermissions {
@@ -20,7 +22,8 @@ export interface ThreadPermissions {
   emergencyLine: string;
 }
 
-export const DEFAULT_EMERGENCY_LINE = '997';
+/** The launch market's ambulance number; the fallback in effect is the resolved market's. */
+export const DEFAULT_EMERGENCY_LINE = SA_MARKET_VIEW.emergency_numbers.ambulance;
 
 const STATUSES: ThreadStatus[] = ['upcoming', 'active', 'follow_up', 'closed'];
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -44,7 +47,7 @@ export function mapPermissions(raw: unknown): ThreadPermissions {
     extended: r.extended === true,
     remainingHours: r.remaining_hours === undefined || r.remaining_hours === null || !Number.isFinite(hours) ? null : hours,
     windowEndsAt: str(r.window_ends_at) || null,
-    emergencyLine: str(r.emergency_line) || DEFAULT_EMERGENCY_LINE,
+    emergencyLine: str(r.emergency_line) || currentMarketView().emergency_numbers.ambulance,
   };
 }
 

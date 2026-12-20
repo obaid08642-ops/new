@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Optional, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -7,7 +7,8 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 import { UserRole } from '../../../common/enums';
 import { validateReason, ReasonError } from '../../../common/rbac';
 import { AdminAuditService } from './audit.service';
-import { UpsertDto, PublishDto, ScheduleDto, UnpublishDto } from './admin-cms.dto';
+import { stampMarketFields } from '../../markets/market-scope';
+import { UpsertDto, PublishDto, ScheduleDto, UnpublishDto, DeleteArticleDto } from './admin-cms.dto';
 
 /**
  * A5 — CMS: full article authoring on top of the existing articles module —
@@ -30,6 +31,9 @@ export class AdminCmsController {
     @Optional() private readonly events?: EventEmitter2,
   ) {}
 
+  // Admin list stays GLOBAL by decision: CMS review must see every market's
+  // drafts/in-review articles (scoping it would hide correct-market rows from
+  // the reviewer). Only the public reads are market-scoped (#3122).
   @Get('articles')
   @RequirePermissions(Permission.CMS_EDIT)
   async list(@Query('status') status?: string, @Query('q') q?: string, @Query('page') page = '1', @Query('limit') limit = '25') {
@@ -69,6 +73,9 @@ export class AdminCmsController {
     if (id) {
       const before: any = await this.conn.collection('articles').findOne({ id });
       if (!before) throw new NotFoundException('article_not_found');
+      // Legacy stamp-once: an unstamped article edited in a market context
+      // takes that market; a stamped article is never re-homed by an edit.
+      Object.assign($set, stampMarketFields({ market_id: before.market_id ?? undefined, operator_id: before.operator_id ?? undefined }));
       await this.conn.collection('articles').updateOne({ id }, { $set });
       await this.audit.write({
         action: 'cms_article_update', actor: me, target_type: 'article', target_id: id, reason,
@@ -76,8 +83,11 @@ export class AdminCmsController {
       });
     } else {
       id = `art_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      // Raw insert bypasses the Mongoose stamping plugin: stamp explicitly,
+      // or a non-launch article is born unstamped = SA legacy under the
+      // scoped public reads (hidden from its own market, shown in SA).
       await this.conn.collection('articles').insertOne({
-        id, ...$set, slug: $set.slug ?? id,
+        id, ...$set, ...stampMarketFields({}), slug: $set.slug ?? id,
         tags: $set.tags ?? [], status: 'DRAFT', views: 0, is_deleted: false,
         created_by: me.id, createdAt: new Date(),
       } as any);
@@ -126,6 +136,31 @@ export class AdminCmsController {
       reason, after: { scheduled_at: at.toISOString() },
     });
     return { ok: true, id, scheduled_at: at.toISOString() };
+  }
+
+  /**
+   * A4-5 (audit4): articles could be created and (via upsert-with-id) edited
+   * but never deleted — the list already filters `is_deleted`, so deletion is
+   * a soft delete in the platform's own pattern, audited like every other
+   * CMS mutation.
+   */
+  @RequirePermissions(Permission.CMS_EDIT)
+  @Delete('articles/:id')
+  async remove(@Param('id') id: string, @Body() b: DeleteArticleDto, @CurrentUser() me: any) {
+    let reason: string;
+    try { reason = validateReason(b?.reason); } catch (e) { if (e instanceof ReasonError) throw new BadRequestException(e.code); throw e; }
+    const before: any = await this.conn.collection('articles').findOne({ id, is_deleted: { $ne: true } });
+    if (!before) throw new NotFoundException('article_not_found');
+    await this.conn.collection('articles').updateOne(
+      { id },
+      { $set: { is_deleted: true, deleted_at: new Date(), deleted_by: me.id, updatedAt: new Date() } },
+    );
+    await this.audit.write({
+      action: 'cms_article_delete', actor: me, target_type: 'article', target_id: id, reason,
+      before: { title_ar: before.title_ar, status: before.status }, after: { is_deleted: true },
+    });
+    this.events?.emit('article.changed', { id });
+    return { ok: true, id };
   }
 
   @RequirePermissions(Permission.CMS_EDIT)

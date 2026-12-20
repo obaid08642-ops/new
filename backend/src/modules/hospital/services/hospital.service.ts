@@ -16,6 +16,7 @@ import { Appointment } from '../../../schemas/appointment.schema';
 import { getEffectiveRoles } from '../../../common/auth.guard';
 import { recordAudit } from '../../../common/audit-record';
 import { DEFAULT_COMMISSION_PERCENT } from '../../../common/commission-defaults';
+import { preservedOrCreationStamp } from '../../markets/account-market-stamp';
 
 // Whitelist of permission keys a facility may grant through an invitation —
 // anything else in the payload is silently dropped (mass-assignment guard).
@@ -241,12 +242,15 @@ export class HospitalService {
       const createdUser = await this.userModel.create({
         full_name: fullName, email, password_hash,
         role: clinical ? clinical.ptype : adminRole, active: true,
-      });
+      } as never);
       userObjectId = createdUser._id;
       if (clinical) {
         const accId = createdUser.id; // same id for login user and provider account, as provider onboarding does
         // P3.0b: link to the login identity; the credential stays on users.
         await db.collection('provider_accounts').insertOne({
+          // EG-8: raw insert bypasses the plugin; staff bind to the market
+          // their login identity was created under (facility's resolution).
+          ...preservedOrCreationStamp(createdUser as any),
           id: accId, user_id: createdUser.id, email, provider_type: clinical.ptype,
           status: 'email_verified', email_verified: true,
           // raw insert: set what the ProviderAccount schema defaults would
@@ -255,6 +259,7 @@ export class HospitalService {
           createdAt: new Date(), updatedAt: new Date(),
         });
         await db.collection('provider_profiles').insertOne({
+          ...preservedOrCreationStamp(createdUser as any), // EG-8: raw insert, same binding as the account row
           // raw insert: the unique `id` (and other schema defaults) are not applied — without an id the
           // second sub-account collided on the unique index (409)
           id: randomUUID(), phones: [], enabled_modules: [], commission_rate: DEFAULT_COMMISSION_PERCENT, has_own_delivery: false,

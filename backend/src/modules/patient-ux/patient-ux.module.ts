@@ -195,7 +195,9 @@ export class PatientUxController {
 @Roles(UserRole.ADMIN)
 export class AdminRefundsController {
   constructor(private svc: PatientUxService) {}
+  @RequirePermissions(Permission.ORDER_REFUND)
   @Get() list() { return this.svc.adminListRefunds(); }
+  @RequirePermissions(Permission.ORDER_REFUND)
   @Get('pending') pending() { return this.svc.adminListRefunds('requested'); }
   // Approving marked the booking 'refunded' without a Moyasar refund (one refund path, owner decision 952).
   @RequirePermissions(Permission.ORDER_REFUND)

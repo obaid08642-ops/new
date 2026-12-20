@@ -26,7 +26,7 @@ export function GeoPicker({ value, onChange }: { value?: { region?: string; city
       <select value={region} onChange={e=>{setRegion(e.target.value); setCity(""); setDistrict(""); onChange({region:e.target.value, city:"", district:""});}} className="border rounded-lg px-3 py-2">
         <option value="">المنطقة</option>{regions.map(r=><option key={r.code} value={r.code}>{r.name_ar}</option>)}
       </select>
-      <select value={city} onChange={e=>{setCity(e.target.value); onChange({region, city:e.target.value, district});}} className="border rounded-lg px-3 py-2" disabled={!region}>
+      <select value={city} onChange={e=>{const nextCity=e.target.value; setCity(nextCity); setDistrict(""); onChange({region, city:nextCity, district:""});}} className="border rounded-lg px-3 py-2" disabled={!region}>
         <option value="">المدينة</option>{cities.map(c=><option key={c.code} value={c.code}>{c.name_ar}</option>)}
       </select>
       <select value={district} onChange={e=>{setDistrict(e.target.value); onChange({region, city, district:e.target.value});}} className="border rounded-lg px-3 py-2" disabled={!city}>

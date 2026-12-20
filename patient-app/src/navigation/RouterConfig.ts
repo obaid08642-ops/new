@@ -16,8 +16,6 @@ export const Routes = {
   Register: '/(auth)/register' as Href,
   ForgotPassword: '/(auth)/forgot-password' as Href,
   
-  // Modals
-  GuidedTour: '/guided-tour' as Href,
   
   // Dynamic Helpers
   DoctorProfile: (id: string | number) => `/consultations/doctor/${id}` as Href,

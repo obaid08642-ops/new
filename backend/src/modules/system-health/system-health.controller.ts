@@ -1,4 +1,5 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { HealthCheckService, MongooseHealthIndicator, HealthCheck } from '@nestjs/terminus';
@@ -17,6 +18,7 @@ export class SystemHealthController {
     private redisService: RedisService,
   ) {}
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('liveness')
   @HealthCheck()
   checkLiveness() {
@@ -33,6 +35,7 @@ export class SystemHealthController {
     ]);
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('readiness')
   @HealthCheck()
   async checkReadiness() {

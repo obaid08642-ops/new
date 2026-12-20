@@ -1,11 +1,15 @@
 import { SickLeaveService } from '../sick-leave/sick-leave.service';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { ownAppointmentId, ownedVisit } from './appointment-link';
 import { protectHealthDoc } from '../../common/health-fields';
 import { PROVIDER_ROLES } from '../../common/enums';
 import { isProviderRole } from '../../common/enums';
-import { Controller, Post, Get, Patch, Put, Delete, Body, Param, Query, Req, Inject } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Put, Delete, Body, Param, Query, Req, Res, Inject } from '@nestjs/common';
+import { Response } from 'express';
+import { sendReportsCsv } from '../admin/enterprise/report-export.helpers';
 import { ServiceUnavailableException, Optional } from '@nestjs/common';
 import { DisableDto, EndConsultationDto, IssueSickLeaveDto, IssueMedicalReportDto, SetAvailDto, PreviewAdHocDto, DispatchDto, WithdrawAliasDto, UploadProfileImageDto, ReplaceImageDto, AssignStaffDto } from './provider.controllers.dto';
 import { RegisterDto, LoginDto, RefreshDto, LogoutDto, SendOtpDto, VerifyEmailDto, ForgotDto, VerifyResetCodeDto, ResetDto, AddPhoneDto, UploadDocDto, UploadDocDto2, UpsertBankDto, SubmitDeltaDto, SubmitDeltaDto2, InviteDto, AcceptDto, UpdateDto2, RejectDeltaDto, RejectDeltaDto2, RejectBankDto, LicenseExpiryQueryDto, ApproveDto, RejectDto, NeedsChangesDto, SuspendDto, ReactivateDto, ReviewDocumentDto, AcceptDto2, RejectDto2, StartDto, CompleteDto, CancelDto, UpsertPharmaDto, UpsertLabDto, UpsertLabDto2, UpsertRadDto, UpsertRadDto2, UpsertDocDto, UpsertDocDto2, UpsertHcDto, UpsertHcDto2, UpsertDto, UpsertDto2 } from './provider.controllers.generated.dto';
@@ -31,6 +35,8 @@ import { ProviderImageProcessorService } from './services/provider-image-process
 import { Public, CurrentUser, Roles, SelfService } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
+import { recordAudit } from '../../common/audit-record';
 import { OtpPurpose } from './schemas';
 
 function meta(req: any) { return { ip: req?.ip || req?.headers?.['x-forwarded-for'], ua: req?.headers?.['user-agent'] }; }
@@ -53,7 +59,7 @@ export class ProviderAuthController {
   refresh(@Body() body: RefreshDto, @Req() req: any) { return this.svc.refresh({ ...body, meta: meta(req) }); }
   @SelfService()
   @Post('logout')
-  logout(@Body() body: LogoutDto, @Req() req: any) { return this.svc.logout({ ...body, meta: meta(req) }); }
+  logout(@CurrentUser() user: any, @Body() body: LogoutDto, @Req() req: any) { return this.svc.logout({ ...body, user_id: user?.id, meta: meta(req) }); }
   @Public() @Post('send-otp')
   sendOtp(@Body() body: SendOtpDto, @Req() req: any) {
     const purpose: OtpPurpose = body.purpose || OtpPurpose.EMAIL_VERIFICATION;
@@ -105,6 +111,7 @@ export class ProviderProfileController {
   @SelfService()
   @Post('kyc/documents') uploadDoc(@CurrentUser() u: any, @Body() body: UploadDocDto) { return this.svc.uploadDocument(u, body); }
   @Get('kyc/documents') listDocs(@CurrentUser() u: any) { return this.svc.listDocuments(u); }
+  @Get('kyc/replacements') listReplacements(@CurrentUser() u: any) { return this.svc.listReplacementDocuments(u); }
 
   @Get('directory') directory() { return this.svc.directory(); }
 
@@ -161,18 +168,61 @@ export class ProviderOperatorsController {
 export class ProviderAdminController {
   constructor(
     private readonly svc: ProviderAdminService,
-    private readonly processor: ProviderImageProcessorService
+    private readonly processor: ProviderImageProcessorService,
+    @Optional() @InjectConnection() private readonly conn?: Connection,
   ) {}
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get() list(@CurrentUser() u: any, @Query() q: any): Promise<any> { return this.svc.list(u, q); }
+  // FP-A-39 (E-14): providers CSV export — declared before ':id' so 'export' is
+  // not captured as an account id. Same filters as the list, paged through
+  // svc.list (100/page, the service cap) up to 5,000 rows. CSV shape = the
+  // reports shape. Reviewer hardening (PR #2907): unlike the list, this bulk
+  // dump requires the dedicated data.export permission + a fresh @StepUp()
+  // token, and writes one audit entry per execution (filter KEYS only —
+  // filter values can carry search text, which is never recorded).
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
+  @Get('export')
+  async exportProviders(@CurrentUser() u: any, @Query() q: any, @Res() res: Response) {
+    const rows: any[] = [];
+    let page = 1;
+    let total = Number.POSITIVE_INFINITY;
+    while (rows.length < Math.min(total, 5000)) {
+      const r: any = await this.svc.list(u, { ...q, page, limit: 100 });
+      total = Number(r?.total || 0);
+      const items: any[] = Array.isArray(r?.items) ? r.items : [];
+      if (!items.length) break;
+      rows.push(...items);
+      page += 1;
+    }
+    const mapped = rows.slice(0, 5000).map((i) => ({
+      id: i.id || '',
+      display_name_ar: i.display_name_ar || '',
+      display_name_en: i.display_name_en || '',
+      email: i.email || '',
+      provider_type: i.provider_type || '',
+      status: i.status || '',
+      createdAt: i.createdAt ? new Date(i.createdAt).toISOString() : '',
+    }));
+    await recordAudit(this.conn, {
+      action: 'admin_providers_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'providers', severity: 'warn',
+      details: { format: 'csv', rows: mapped.length, filter_keys: Object.keys(q || {}).filter((k) => k !== 'page' && k !== 'limit').sort() },
+    });
+    sendReportsCsv(res, 'providers', mapped);
+  }
   // Full provider file by USER id (users-management "عرض الملف" — the admin clicks
   // any provider user and must see every registration detail, same as moderation).
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('by-user/:userId') byUser(@CurrentUser() u: any, @Param('userId') userId: string) { return this.svc.detailByUser(u, userId); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('license-expiry') licenseExpiry(@CurrentUser() u: any, @Query() q: LicenseExpiryQueryDto) { return this.svc.licenseExpiryList(u, q); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('provider-deltas') getDeltas(@CurrentUser() u: any) { return this.svc.listDeltas(u); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post('provider-deltas/:id/approve') approveDelta(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.approveDelta(u, id); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post('provider-deltas/:id/reject') rejectDelta(@CurrentUser() u: any, @Param('id') id: string, @Body() body: RejectDeltaDto) { return this.svc.rejectDelta(u, id, body); }
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get(':id') detail(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.detail(u, id); }
   @RequirePermissions(Permission.FACILITY_EDIT)
   @Post(':id/approve') approve(@CurrentUser() u: any, @Param('id') id: string, @Body() body: ApproveDto) { return this.svc.approve(u, id, body); }
@@ -207,6 +257,7 @@ export class ProviderAdminController {
     return this.processor.retryFailedJobs(id);
   }
 
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get(':id/image-logs')
   async getImageLogs(@Param('id') id: string) {
     return this.processor.getImageLogs(id);
@@ -224,8 +275,6 @@ export class ProviderAdminController {
 // ============================================================================
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
 import { v4 as uuid } from 'uuid';
 import { trackingId, TRACK_PREFIX } from '../../common/tracking';
 import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
@@ -259,6 +308,11 @@ export class ProviderRequestsController {
   }
 
   // --- V3.0 DOCTOR PLATFORM ENDPOINTS ---
+  // Owner rule 2026-12-11: ending a consultation (SOAP + prescriptions + lab orders), issuing a
+  // sick leave and issuing a medical report are doctor functions. The class admits every provider
+  // role for its own requests, so these three carry their own doctor/facility gate — a lab,
+  // radiology, pharmacy or nursing account must not write prescriptions or medical reports.
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/end')
   async endConsultation(@CurrentUser() u: any, @Param('id') id: string, @Body() body: EndConsultationDto) {
     const request = await this.svc.detail(u, id);
@@ -370,12 +424,14 @@ export class ProviderRequestsController {
   }
 
   /** Issue a sick-leave certificate on a consultation of this doctor (owner decision PT-08): the rules, the serial and the verify code are in SickLeaveService. */
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/sick-leave')
   async issueSickLeave(@CurrentUser() u: any, @Param('id') id: string, @Body() body: IssueSickLeaveDto) {
     if (!this.sickLeave) throw new ServiceUnavailableException('sick_leave_unavailable');
     return this.sickLeave.issue(u, id, body);
   }
 
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post(':id/medical-report')
   async issueMedicalReport(@CurrentUser() u: any, @Param('id') id: string, @Body() body: IssueMedicalReportDto) {
     if (!body?.findings?.trim() && !body?.summary?.trim()) throw new BadRequestException('findings required');
@@ -396,7 +452,7 @@ export class ProviderRequestsController {
       tracking_id: trackingId(TRACK_PREFIX.medical_report),
       patient_id: String(patientId),
       patient_name: request.patient?.name || request.patient_name || null,
-      report_type: ['discharge_summary', 'surgery_report', 'consultation_note', 'second_opinion', 'clinic_note', 'other'].includes(body?.type) ? body.type : 'clinic_note',
+      report_type: ['discharge_summary', 'surgery_report', 'consultation_note', 'second_opinion', 'clinic_note', 'work_study_report', 'travel_report', 'follow_up_report', 'other'].includes(body?.type) ? body.type : 'clinic_note',
       title_ar: body.title_ar || 'تقرير طبي',
       title_en: body.title_en || 'Medical Report',
       summary: body.findings?.trim() || body.summary?.trim(),
@@ -492,25 +548,43 @@ export class ProviderDashboardController {
 @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
 export class ProviderCapabilitiesController {
   constructor(private readonly svc: ServiceCapabilityService) {}
+  // Owner rule 2026-12-11: each provider role manages ONLY its own catalogue. The class gate admits
+  // every provider role, so each vertical carries its own gate (a hospital/clinic runs these
+  // departments itself); ServiceCapabilityService re-checks the same rule.
   // Pharmacy inventory
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('pharmacy') listPharma(@CurrentUser() u: any) { return this.svc.listPharmacy(u); }
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('pharmacy') upsertPharma(@CurrentUser() u: any, @Body() body: UpsertPharmaDto) { return this.svc.upsertPharmacy(u, body); }
+  @Roles(UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('pharmacy/:id') delPharma(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deletePharmacy(u, id); }
   // Lab tests
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('lab') listLab(@CurrentUser() u: any) { return this.svc.listLab(u); }
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('lab') upsertLab(@CurrentUser() u: any, @Body() body: UpsertLabDto) { return this.svc.upsertLab(u, body); }
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('lab/:id') delLab(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteLab(u, id); }
   // Radiology
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('radiology') listRad(@CurrentUser() u: any) { return this.svc.listRadiology(u); }
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('radiology') upsertRad(@CurrentUser() u: any, @Body() body: UpsertRadDto) { return this.svc.upsertRadiology(u, body); }
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('radiology/:id') delRad(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteRadiology(u, id); }
   // Doctor session types
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('doctor-sessions') listDoc(@CurrentUser() u: any) { return this.svc.listDoctorSessions(u); }
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('doctor-sessions') upsertDoc(@CurrentUser() u: any, @Body() body: UpsertDocDto) { return this.svc.upsertDoctorSession(u, body); }
+  @Roles(UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('doctor-sessions/:id') delDoc(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteDoctorSession(u, id); }
   // Home care
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('home-care') listHc(@CurrentUser() u: any) { return this.svc.listHomeCare(u); }
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Post('home-care') upsertHc(@CurrentUser() u: any, @Body() body: UpsertHcDto) { return this.svc.upsertHomeCare(u, body); }
+  @Roles(UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN)
   @Delete('home-care/:id') delHc(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.deleteHomeCare(u, id); }
 }
 
@@ -536,6 +610,7 @@ export class ProviderServiceOffersController {
 @Roles(UserRole.ADMIN)
 export class AdminServiceOffersController {
   constructor(private readonly svc: ProviderServiceOffersService) {}
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get(':vertical') view(@Param('vertical') vertical: string, @Query('service_id') serviceId?: string, @Query('provider_account_id') providerAccountId?: string) {
     return this.svc.adminView(vertical, { service_id: serviceId, provider_account_id: providerAccountId });
   }
@@ -578,6 +653,7 @@ export class AdminMatchingController {
     private readonly assignment: AssignmentStrategyService,
   ) {}
   // Run matching for a request without modifying state
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('preview/:requestId') preview(@CurrentUser() u: any, @Param('requestId') id: string, @Query('limit') limit?: string) {
     return this.matching.matchForRequest(id, parseInt(limit || '10', 10) || 10);
   }
@@ -597,6 +673,7 @@ export class AdminMatchingController {
     return this.assignment.manualAssign(u, rid, pid);
   }
   // List attempts for a request
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get('attempts/:requestId') attempts(@CurrentUser() u: any, @Param('requestId') id: string) {
     return this.assignment.listAttempts(u, id);
   }

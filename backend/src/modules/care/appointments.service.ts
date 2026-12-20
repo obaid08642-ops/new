@@ -1,4 +1,5 @@
 import { SlotService } from './slot.service';
+import { SLOT_BUFFER_MS } from './slot-overlap';
 import { outcomeFor } from '../provider-no-show/provider-no-show-rules';
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance } from '../../common/refund-policy-acceptance';
@@ -16,6 +17,7 @@ import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Appointment, AppointmentDocument, APPT_STATES, APPT_TRANSITIONS, ApptState, ServiceType } from '../../schemas/appointment.schema';
 import { ProviderProfile, ProviderProfileDocument } from '../../schemas/provider-profile.schema';
 import { UserRole, ProviderType, ProviderStatus, SPECIALTY_MASTER } from '../../common/enums';
+import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 import { InsuranceFlowService } from '../insurance-engine/insurance-engine.module';
 import { SlotLocksService } from '../slot-locks/slot-locks.module';
@@ -29,6 +31,8 @@ import { assertTelehealthConsent } from '../legal/telehealth-consent';
 import { consultationPricing } from './consultation-pricing';
 import { buildQuote, readQuoteVatRate } from '../../common/quote';
 import { PAYMENT_METHODS_BY_CONTEXT } from '../../common/payment-policy';
+import { isLicenceLapsed } from '../../common/provider-licence';
+import { applyOrdersMarketScope, resolveOrdersMarketScope } from '../markets/orders-market-scope';
 
 /**
  * Appointment lifecycle service.
@@ -129,6 +133,7 @@ export class AppointmentsService {
     insurance_member_id?: string;
     for_member_id?: string; // family booking on behalf of a member
     refund_policy_accepted?: boolean; // the patient ticked "I agree" to the refund policy shown before payment
+    refund_policy_hash?: string; // the hash of the refund policy the screen showed (409 refund_policy_changed when the table changed since)
     sick_leave_requested?: boolean; // PT-08: a request for a sick leave with this consultation
     family_member_id?: string; // owner decision 1: the family member this visit is FOR (the caller stays the patient who books and pays)
     slot_lock_id?: string; // optional 10-min hold from POST /slot-locks/reserve (consumed on success, released on failure)
@@ -140,7 +145,7 @@ export class AppointmentsService {
     // Issue 955: the admin kill switch for remote consultations refuses new video/voice bookings before anything is held (a switched-off service answers its own code, not the tick's).
     if (isOnlineConsultation({ service_type: body.service_type })) await this.killSwitches?.assertOn('online_consultations');
     // owner decision 2026-11-09: the refund policy is agreed before anything is held or booked
-    const policyAcceptance = await stampAcceptance(this.connection, refundPolicyAcceptance(user, body.refund_policy_accepted), 'consultation');
+    const policyAcceptance = await stampAcceptance(this.connection, refundPolicyAcceptance(user, body.refund_policy_accepted), 'consultation', body.refund_policy_hash);
     // On-behalf family booking: patient becomes the member, booker is audited
     let patientId: string = user.id;
     let bookedBy: string | undefined;
@@ -161,7 +166,8 @@ export class AppointmentsService {
     if (!doctor) throw new NotFoundException('doctor_not_found');
     // Owner decision 2026-10-24: bookings stop the moment the SCFHS licence date passes; the daily monitor then suspends the
     // account, this check closes the hours in between.
-    if ((doctor as any).license_expiry_date && new Date((doctor as any).license_expiry_date).getTime() <= Date.now()) {
+    // A2 (owner 2026-11-17): valid through the end of the expiry day in Riyadh time (common/provider-licence.ts); the same rule now guards every provider type.
+    if (isLicenceLapsed((doctor as any).license_expiry_date)) {
       throw new BadRequestException('doctor_license_expired');
     }
     // The doctor's own block list (provider-ops blacklist, kept in step with the patient file's `blocked`): a blocked patient cannot book.
@@ -189,7 +195,7 @@ export class AppointmentsService {
 
     const duration = body.duration_minutes || 30;
     const slotEnd = new Date(slotStart.getTime() + duration * 60_000);
-    const paddedEnd = new Date(slotEnd.getTime() + 5 * 60_000); // 5-minute buffer between appointments
+    const paddedEnd = new Date(slotEnd.getTime() + SLOT_BUFFER_MS); // 5-minute buffer between appointments (shared rule: slot-overlap.ts, Q37)
 
     // Overlap Prevention Rule
     const overlapping = await this.apptModel.findOne({
@@ -362,6 +368,7 @@ export class AppointmentsService {
   async adminList(limit = 50, status?: ApptState) {
     const q: any = {};
     if (status) q.status = status;
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(limit).lean().catch(() => []);
     // The oversight list says who and with whom (two batched lookups for the page, never one per row).
     const patientIds = [...new Set(rows.map((r) => r.patient_id).filter(Boolean).map(String))];
@@ -395,6 +402,7 @@ export class AppointmentsService {
         q.patient_id = user.id;
     }
     if (status) q.status = status;
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ slot_start: -1 }).limit(200).lean();
     // needs-review 2-web#7: the list carries the doctor's name and the specialty in every locale, like the detail
     // (one lookup for all the doctors of the page), so the appointments list can say who and what.
@@ -647,6 +655,23 @@ export class AppointmentsService {
   }
 
   /**
+   * D2 (owner 2026-11-17): the doctor's licence lapsed; the legal module's hourly sweep names a confirmed future visit that must go. Cancelled through the SAME `cancel` a provider-side cancel uses,
+   * as the platform (admin role): the patient is refunded 100% to the card (calculateRefund's facility/admin branch: no wallet, no penalty on the doctor) and told the visit was cancelled, with the
+   * rebook offer the cancel notice carries. Nothing is refunded here by hand. A visit that is no longer CONFIRMED (cancelled, started, finished meanwhile) is left alone.
+   */
+  @OnEvent(LICENCE_LAPSE_CANCEL_EVENT)
+  async onLicenceLapseCancel(e: LicenceLapseCancelEvent): Promise<void> {
+    if (e?.kind !== 'appointment' || !e.booking_id) return;
+    try {
+      const appt: any = await this.apptModel.findOne({ id: String(e.booking_id) });
+      if (!appt || String(appt.status).toUpperCase() !== 'CONFIRMED') return;
+      await this.cancel(String(e.booking_id), { id: 'system', role: UserRole.ADMIN }, LICENCE_LAPSE_CANCEL_REASON);
+    } catch (err: any) {
+      this.logger.error(`licence lapse cancel failed for appointment ${e.booking_id}: ${err?.message || err}`);
+    }
+  }
+
+  /**
    * Preview the refund that would be issued if the caller cancelled now (same rules as cancel).
    * Does NOT modify the appointment.
    */
@@ -850,6 +875,7 @@ export class AppointmentsService {
     } else {
       q.patient_id = user?.id;
     }
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const rows: any[] = await this.apptModel.find(q, { _id: 0, __v: 0 }).sort({ slot_start: -1 }).limit(100);
     return rows.map((r: any) => {
       const o = r?.toObject ? r.toObject() : r;
@@ -1015,7 +1041,7 @@ export class AppointmentsService {
     }
 
     const newEnd = new Date(newStart.getTime() + appt.duration_minutes * 60_000);
-    const paddedEnd = new Date(newEnd.getTime() + 5 * 60_000);
+    const paddedEnd = new Date(newEnd.getTime() + SLOT_BUFFER_MS);
     const overlapping = await this.apptModel.findOne({
       doctor_id: appt.doctor_id,
       status: { $in: [APPT_STATES.PENDING, APPT_STATES.CONFIRMED, APPT_STATES.CHECKED_IN, APPT_STATES.IN_PROGRESS] },
@@ -1053,6 +1079,20 @@ export class AppointmentsService {
       await this.apptModel.deleteOne({ id: fresh.id }).catch(() => null);
       throw error;
     }
+    // F-05: a reschedule used to be the one state change that emitted nothing —
+    // the counterpart was never notified and realtime/slot-lock consumers never
+    // saw the old row close or the new one open. Mirror the lab/radiology
+    // booking.rescheduled shape (consumed by notifications.service) and the
+    // transition() appointment.* emissions for both rows.
+    this.events.emit('booking.rescheduled', {
+      entity_type: 'appointment',
+      entity_id: appt.id,
+      actor_role: user.role,
+      patient_account_id: appt.patient_id,
+      meta: { new_date: newStart },
+    });
+    this.events.emit('appointment.rescheduled', { id: appt.id, actor: user.id });
+    this.events.emit('appointment.confirmed', { id: fresh.id, actor: user.id });
     return fresh.toObject();
   }
 
@@ -1061,7 +1101,24 @@ export class AppointmentsService {
     if (!body?.doctorId || !body?.date) {
       throw new BadRequestException('doctorId and date are required');
     }
-    // Emit an event to be handled by a notification worker or admin dashboard
+    // F-06: a join used to persist NOTHING — it emitted an event with no
+    // consumer and returned success, so the patient was recorded nowhere (the
+    // admin waitlist view reads this same collection and stayed empty). The
+    // join now writes a real row in `waitlist_entries` (deduped per
+    // patient+doctor+date), and notifications.service offers the slot to
+    // waiting patients when a matching appointment is cancelled/rescheduled.
+    const col = this.connection.collection('waitlist_entries');
+    const existing = await col.findOne({ patient_id: user.id, doctor_id: body.doctorId, date: body.date, status: 'waiting' } as any);
+    if (!existing) {
+      await col.insertOne({
+        patient_id: user.id,
+        doctor_id: body.doctorId,
+        date: body.date,
+        status: 'waiting',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
+    }
     this.events.emit('appointment.waitlist.joined', {
       patient_id: user.id,
       doctor_id: body.doctorId,

@@ -8,7 +8,7 @@ import { setLogOutput } from './structured-logger';
 import { makeAppendOnly, AppendOnlyViolation } from './append-only';
 import { maskPii } from './structured-logger';
 
-jest.mock('@sentry/nestjs', () => ({ captureException: jest.fn(), setUser: jest.fn() }));
+jest.mock('@sentry/nestjs', () => ({ captureException: jest.fn(), setUser: jest.fn(), withScope: jest.fn((fn: (scope: { setUser: (user: unknown) => void }) => unknown) => fn({ setUser: jest.fn() })) }));
 
 function run(exception: unknown, correlationId?: string) {
   const replies: { body: any; status: number }[] = [];

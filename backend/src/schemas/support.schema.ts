@@ -38,6 +38,12 @@ export class SupportRequest extends Document {
   @Prop({ default: [] }) thread: any[]; // [{by, role, message, at}]
   @Prop() resolved_at?: Date;
   @Prop() assigned_to?: string;
+  // FP-A-33 (E-5): internal staff notes — never part of the patient-visible `thread`.
+  @Prop({ default: [] }) internal_notes: any[]; // [{by, message, at}]
+  // FP-A-33 (E-5): SLA deadline computed from `priority` (see SUPPORT_SLA_HOURS in support.service.ts).
+  @Prop({ index: true }) sla_due_at?: Date;
+  // FP-A-33 (E-5): stamped exactly once, on the first non-internal admin reply.
+  @Prop() first_response_at?: Date;
 }
 export const SupportRequestSchema = SchemaFactory.createForClass(SupportRequest);
 SupportRequestSchema.index({ user_id: 1, createdAt: -1 });

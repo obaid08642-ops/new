@@ -6,6 +6,26 @@ import { Appointment, AppointmentDocument } from '../../schemas/appointment.sche
 import { REQUEST } from '@nestjs/core';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { publicMedicineFilter } from '../medicines/public-medicine-filter';
+import { currentMarketContext } from '../markets/market-context';
+import {
+  applyCatalogueMarketScope,
+  applyStampedMarketFilter,
+  resolveCatalogueContextScopeFromDb,
+} from '../markets/catalogue/catalogue-market-scope';
+
+/**
+ * Market isolation for the home reads (same class as care discovery / seo-search):
+ * promotioncampaigns, provider_profiles and insurance_companies are market-stamped
+ * collections (market-backfill.ts) and articles carry the same stamped-family
+ * classification (unstamped = launch-market legacy content), so a request read
+ * matches its own market only —
+ * the launch market keeps unstamped legacy rows, a non-launch market never inherits
+ * them. No request context (jobs/scripts/bare specs) keeps today's global read.
+ */
+function stamped<T extends Record<string, any>>(filter: T): T {
+  const ctx = currentMarketContext();
+  return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+}
 
 /**
  * Needs-review #419: provider profiles have no top-level `name`; they carry display/registered names
@@ -25,7 +45,7 @@ export class HomeService {
   ) {}
 
   async getOffers() {
-    const campaigns = await this.promoModel.find({ status: 'active' }).limit(10).exec();
+    const campaigns = await this.promoModel.find(stamped({ status: 'active' }) as any).limit(10).exec();
 
     // Resolve real provider names/ratings — never expose raw ids or fake ratings
     const providerIds = [...new Set(campaigns.map((c: any) => c.provider_id).filter(Boolean).map(String))];
@@ -116,38 +136,57 @@ export class HomeService {
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     const db = this.promoModel.db;
     const userId = this.request.user?.id;
+    // Catalogue concepts are global rows; what this market offers is the registration
+    // layer. Empty launch-market registrations = not configured (unscoped, correct-market
+    // rows never hidden); empty non-launch = offers nothing yet, never the Saudi catalogue.
+    const [medicineScope, labScope, radiologyScope] = await Promise.all([
+      resolveCatalogueContextScopeFromDb(db as never, 'medicine'),
+      resolveCatalogueContextScopeFromDb(db as never, 'lab_test'),
+      resolveCatalogueContextScopeFromDb(db as never, 'radiology_service'),
+    ]);
 
     const [campaigns, doctors, medicines, labs, rads, articles, diseaseArticles, insurers, familyGroup]: any[] =
       await Promise.all([
-        this.promoModel.find({ $or: [{ title_ar: regex }, { title_en: regex }] }).limit(10).lean(),
-        db.collection('provider_profiles').find({
-          type: 'doctor', status: 'active',
+        // F-EH-7b: every branch now applies the same public-governance
+        // filters the catalogues enforce — search used to surface unreviewed,
+        // suspended and deleted providers/services and non-active campaigns
+        // that the offers/catalogue surfaces correctly hide.
+        // Campaigns: status 'active', exactly as getOffers (the campaign
+        // schema carries no validity-window fields).
+        this.promoModel.find(stamped({ status: 'active', $or: [{ title_ar: regex }, { title_en: regex }] }) as any).limit(10).lean(),
+        db.collection('provider_profiles').find(stamped({
+          // PUBLIC_DOCTOR-equivalent (entity-graph.service.ts): publicly
+          // eligible, medically approved, not deleted.
+          type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true },
           $or: [{ name_ar: regex }, { name_en: regex }, { specialty: regex }, { hospital: regex }],
-        } as any).limit(6).toArray(),
-        db.collection(CATALOG_COLLECTIONS.medicines).find({
+        }) as any).limit(6).toArray(),
+        db.collection(CATALOG_COLLECTIONS.medicines).find(applyCatalogueMarketScope({
           // verified alone also matched admin-added items still in medical review.
           ...publicMedicineFilter(),
           $or: [{ name_ar: regex }, { name_en: regex }, { active_ingredient: regex }],
-        } as any).limit(6).toArray(),
-        db.collection(CATALOG_COLLECTIONS.lab_services).find({
+        }, medicineScope) as any).limit(6).toArray(),
+        db.collection(CATALOG_COLLECTIONS.lab_services).find(applyCatalogueMarketScope({
+          // dbCatalog-equivalent governance: not deleted, not inactive.
+          is_deleted: { $ne: true }, is_active: { $ne: false }, active: { $ne: false },
           $or: [{ name_ar: regex }, { name_en: regex }, { short_code: regex }],
-        } as any).limit(5).toArray(),
-        db.collection(CATALOG_COLLECTIONS.radiology_services).find({
+        }, labScope) as any).limit(5).toArray(),
+        db.collection(CATALOG_COLLECTIONS.radiology_services).find(applyCatalogueMarketScope({
+          is_deleted: { $ne: true }, is_active: { $ne: false }, active: { $ne: false },
           $or: [{ name_ar: regex }, { name_en: regex }, { body_part: regex }],
-        } as any).limit(5).toArray(),
-        db.collection('articles').find({
+        }, radiologyScope) as any).limit(5).toArray(),
+        db.collection('articles').find(stamped({
           status: 'PUBLISHED',
           $or: [{ title_ar: regex }, { title_en: regex }, { excerpt_ar: regex }, { tags: regex }],
-        } as any).limit(5).toArray(),
+        }) as any).limit(5).toArray(),
         // Disease info = real published content in the chronic-diseases category
-        db.collection('articles').find({
+        db.collection('articles').find(stamped({
           status: 'PUBLISHED', category: 'أمراض مزمنة',
           $or: [{ title_ar: regex }, { excerpt_ar: regex }, { tags: regex }],
-        } as any).limit(3).toArray(),
-        db.collection('insurance_companies').find({
+        }) as any).limit(3).toArray(),
+        db.collection('insurance_companies').find(stamped({
           is_active: true,
           $or: [{ name_ar: regex }, { name_en: regex }, { code: regex }],
-        } as any).limit(4).toArray(),
+        }) as any).limit(4).toArray(),
         // Family search is strictly scoped to the requester's own group
         userId
           ? db.collection('family_groups').findOne({ 'members.user_id': userId } as any)

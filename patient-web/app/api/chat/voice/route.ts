@@ -4,6 +4,7 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { buildVoiceMessage, MAX_VOICE_BYTES, MAX_VOICE_SECONDS } from "@/lib/chat/voice-note";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const NAMES: Record<string, { name: string; mime: string }> = { "audio/wav": { name: "voice.wav", mime: "audio/wav" }, "audio/mp4": { name: "voice.m4a", mime: "audio/mp4" } };
@@ -15,6 +16,8 @@ const NAMES: Record<string, { name: string; mime: string }> = { "audio/wav": { n
  * client_message_id so a retry after a dropped connection cannot store two notes.
  */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   const threadId = form?.get("thread_id");

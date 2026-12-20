@@ -1,0 +1,281 @@
+{
+ "masters": [
+  {
+   "week": 3,
+   "file": "week_3.webp",
+   "bytes": 266868,
+   "sha256": "b35d0a08720d02917fa13c2a5b23c89cf5cb7e3df3d87aadd08658f4e1ad1836"
+  },
+  {
+   "week": 4,
+   "file": "week_4.webp",
+   "bytes": 196694,
+   "sha256": "8c15f3b8207f362e2eae4490f25e1655228243f49c26e440f1ccaa715eb72d8b"
+  },
+  {
+   "week": 5,
+   "file": "week_5.webp",
+   "bytes": 146024,
+   "sha256": "98ec618133449f862e36ada6dc3653decd9cb6c81eb684cf35b53bd25ba78007"
+  },
+  {
+   "week": 6,
+   "file": "week_6.webp",
+   "bytes": 145822,
+   "sha256": "951af392be4d247c2d707d10ff76dc8a0695e0710a5afd11b75eb88d122e42b2"
+  },
+  {
+   "week": 7,
+   "file": "week_7.webp",
+   "bytes": 141754,
+   "sha256": "175545e49771d40d03d110c1d376afccd841d5f6a65fb3813faaea5f54c5b2a3"
+  },
+  {
+   "week": 8,
+   "file": "week_8.webp",
+   "bytes": 135918,
+   "sha256": "4f99012b17f2d576e9f16cf2f75cc1941019345ae97c3dd31fdca7c81e9e7afe"
+  },
+  {
+   "week": 9,
+   "file": "week_9.webp",
+   "bytes": 161158,
+   "sha256": "a5416ea6ad945fe4357f1edf5ce9928090e81548fd7dbdcf7d2348e7bc0aaa06"
+  },
+  {
+   "week": 10,
+   "file": "week_10.webp",
+   "bytes": 179858,
+   "sha256": "df5da95a77adfbc4e5dd4e31e58f082b3664e8311da9aaa65c0cf5bfe987fc19"
+  },
+  {
+   "week": 11,
+   "file": "week_11.webp",
+   "bytes": 162800,
+   "sha256": "3136a23287bfc5f7ae53e7c31bd45638e50488daabaa5926f921d7310e445fb7"
+  },
+  {
+   "week": 12,
+   "file": "week_12.webp",
+   "bytes": 201682,
+   "sha256": "dd9014c87ec2614cb51648ea8d2c835059a008888477253c8e7569dc9b6bf446"
+  },
+  {
+   "week": 13,
+   "file": "week_13.webp",
+   "bytes": 232150,
+   "sha256": "4b7c2fdee1632919b311f3f5818f3297cbdae49002e823abff29c8960e21c8e9"
+  },
+  {
+   "week": 14,
+   "file": "week_14.webp",
+   "bytes": 218096,
+   "sha256": "5f12fe946b504dd95d098e27a157e62e984efbd29739ecf90c9e969ba5175222"
+  },
+  {
+   "week": 15,
+   "file": "week_15.webp",
+   "bytes": 155520,
+   "sha256": "4b189db93e1df0d402aa22e4db6e851c857e5cadbfd05fb1ce4cc802b6e0fb98"
+  },
+  {
+   "week": 16,
+   "file": "week_16.webp",
+   "bytes": 152690,
+   "sha256": "975f89553b6194bc2ce63047a66f49a51a11455bda07f02844e5c8da8cdb6f57"
+  },
+  {
+   "week": 17,
+   "file": "week_17.webp",
+   "bytes": 163662,
+   "sha256": "35c53091e42ee5d35e437ced853a4b3542e95af5da583b1524d75cd0db2395d3"
+  },
+  {
+   "week": 18,
+   "file": "week_18.webp",
+   "bytes": 173672,
+   "sha256": "4ff2dc3d17abf3221a85d00e5c485158bf0900ae062d9a547f8ba58660db9a80"
+  },
+  {
+   "week": 19,
+   "file": "week_19.webp",
+   "bytes": 173358,
+   "sha256": "135a24acd0fa69980b785098e15358b9641ea513625ecda0ca76875be0270cc8"
+  },
+  {
+   "week": 20,
+   "file": "week_20.webp",
+   "bytes": 156046,
+   "sha256": "08bc67a30e2e35c4754088e7291ea8e3b5df99f37c7eec656db9855e50bc5d4b"
+  },
+  {
+   "week": 21,
+   "file": "week_21.webp",
+   "bytes": 163148,
+   "sha256": "fe15f5c8ee20ad043d2a993303a16a8e8c2268849a66c312947b0020073b4a61"
+  },
+  {
+   "week": 22,
+   "file": "week_22.webp",
+   "bytes": 157124,
+   "sha256": "d76f489c5d2b1621ad6db9dbc46abf6a18be9f5b47ad53c08dd3f99f475bde14"
+  },
+  {
+   "week": 23,
+   "file": "week_23.webp",
+   "bytes": 165106,
+   "sha256": "cc8bf702e36279f95cbc84a413ccdea178a8434bdb9b4aadbf65c68881b77063"
+  },
+  {
+   "week": 24,
+   "file": "week_24.webp",
+   "bytes": 165080,
+   "sha256": "b765614120ccdc0bc5d8c5ab51892d50bfc7af2e6ce9be42bd52ccc479260dda"
+  },
+  {
+   "week": 25,
+   "file": "week_25.webp",
+   "bytes": 154840,
+   "sha256": "5b15d6465c22054d27321c4d075bc25f018d958094b14b60ae3e75be46dc65e0"
+  },
+  {
+   "week": 26,
+   "file": "week_26.webp",
+   "bytes": 161786,
+   "sha256": "ca818b99f0f0a72e641afc04b18c3baf0c7654f80936822f1c1925c526e06aba"
+  },
+  {
+   "week": 27,
+   "file": "week_27.webp",
+   "bytes": 151792,
+   "sha256": "ba19a9e79ee8e4e8813c3eefcd5b0ca67fe1ddc6ded3ec27b43618808e4e47e8"
+  },
+  {
+   "week": 28,
+   "file": "week_28.webp",
+   "bytes": 396314,
+   "sha256": "3d8e6b8bfe3233fa1aaba6755cd7d581fb2051c4d94499a0be81cd6b212eb6c2"
+  },
+  {
+   "week": 29,
+   "file": "week_29.webp",
+   "bytes": 336466,
+   "sha256": "20ca15121f60b9dbd404d19b1541515cf58033c0a6ff17b1c0005672a5a5a208"
+  },
+  {
+   "week": 30,
+   "file": "week_30.webp",
+   "bytes": 341398,
+   "sha256": "6f3701ed0e841f6ee373260e2c9a5af6fce5413f7943c505b7de7b8ec7eb8e06"
+  },
+  {
+   "week": 31,
+   "file": "week_31.webp",
+   "bytes": 347618,
+   "sha256": "5668f4956a5ba2eb5c1834261f895bb7afa9b553efa34fc482d8c5471f4b944a"
+  },
+  {
+   "week": 32,
+   "file": "week_32.webp",
+   "bytes": 349310,
+   "sha256": "aa248de62c6075c38fc6691e8ad6d84fc2050cd02b00d1bfe2a8891dab2f7edd"
+  },
+  {
+   "week": 33,
+   "file": "week_33.webp",
+   "bytes": 337626,
+   "sha256": "91fc92b16382ae541271694ce117efc3b2163034e00a384b6206199f46bf99b2"
+  },
+  {
+   "week": 34,
+   "file": "week_34.webp",
+   "bytes": 344844,
+   "sha256": "fbcecdac91c65d6adeb3cf1ff8a1a08e612c0548e01140bdcd7ecdc6fd8d904a"
+  },
+  {
+   "week": 35,
+   "file": "week_35.webp",
+   "bytes": 377446,
+   "sha256": "fdd7cae834d38e0091d2d33464c9059837d49417f2da989a12e7ea42866430ed"
+  },
+  {
+   "week": 36,
+   "file": "week_36.webp",
+   "bytes": 370690,
+   "sha256": "e83c8c95245a95bebce3a709c19cd0f33711bc7bdd795c538f98adbcf35526cb"
+  },
+  {
+   "week": 37,
+   "file": "week_37.webp",
+   "bytes": 309388,
+   "sha256": "e0debb77de23dc107392418ebe194375e58ed4aad71d27a675fe17598263d9d1"
+  },
+  {
+   "week": 38,
+   "file": "week_38.webp",
+   "bytes": 355770,
+   "sha256": "b134c9eae253ff63a1f5523a606b71e61c7194deae573a81dffe16f10b604d31"
+  },
+  {
+   "week": 39,
+   "file": "week_39.webp",
+   "bytes": 267534,
+   "sha256": "8b248a22098b3aa2f307b5cfb844dbeb5356ce4d27242ffd9b5902121ef16337"
+  },
+  {
+   "week": 40,
+   "file": "week_40.webp",
+   "bytes": 321180,
+   "sha256": "e1591c5874624359c92b48a54ed40388d014e5e01c94b0c4bd394b992747e94f"
+  }
+ ],
+ "count": 38,
+ "zip": {
+  "path": "work/maternity-wire-1213/maternity-weeks3-40-owner-upload.zip",
+  "entries": 38,
+  "testzip_bad": null,
+  "uncompressed_bytes": 8738232
+ },
+ "seed_rows": 38,
+ "seed_weeks": [
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40
+ ],
+ "old_catalogue_files_in_wt": 123
+}

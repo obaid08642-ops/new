@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /** F70: create the patient's family group. */
 export async function POST(req: Request) {
+  const blocked = assertSameOrigin(req);
+  if (blocked) return blocked;
   const store = await cookies();
   const accessToken = store.get(authCookieNames.access)?.value;
   if (!accessToken) return NextResponse.json({ message: "authentication_required" }, { status: 401 });

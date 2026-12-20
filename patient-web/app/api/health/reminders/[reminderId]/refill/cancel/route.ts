@@ -3,11 +3,14 @@ import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ reminderId: string }> };
 
 /** Stops the refill tracking of a chronic medicine (backend POST /health/reminders/:id/refill/cancel, as the app). */
 export async function POST(_request: Request, context: Context) {
+  const blocked = assertSameOrigin(_request);
+  if (blocked) return blocked;
   const { reminderId } = await context.params;
   if (!reminderId || reminderId.length > 128) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const store = await cookies();

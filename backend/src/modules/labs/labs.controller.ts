@@ -15,7 +15,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 export class LabsController {
   constructor(private readonly svc: LabsService) {}
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('services')
   services(
     @Query('category') cat?: string,
@@ -31,8 +31,10 @@ export class LabsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('sort') sort?: string,
+    @Query('market') market?: string,
   ) {
     return this.svc.list({
+      market,
       sort,
       // with `page` the answer is { data, total, page, limit, total_pages }; without it, the array as before
       page: page !== undefined ? Number(page) : undefined,
@@ -49,15 +51,15 @@ export class LabsController {
     });
   }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('packages')
-  packages() { return this.svc.list({ packages_only: true }); }
+  packages(@Query('market') market?: string) { return this.svc.list({ packages_only: true, market }); }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('categories')
-  categories() { return this.svc.categoryCounts(); }
+  categories(@Query('market') market?: string) { return this.svc.categoryCounts(market); }
 
-  @PublicCache(120, ['catalog', 'labs'])
+  @PublicCache(120, ['catalog', 'labs'], { varyMarket: true })
   @Public() @Get('services/:id')
   one(@Param('id') id: string) { return this.svc.getByIdWithOffers(id); }
 
@@ -122,6 +124,8 @@ export class LabsController {
     return this.svc.setSlotCapacity(user, body.slot_capacity);
   }
 
+  // Owner rule 2026-12-11: the lab inbox belongs to the lab (and a hospital's lab) only.
+  @Roles(UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('provider/inbox')
   providerInbox(@Query('status') st: string | undefined, @CurrentUser() user: any) {
     return this.svc.listForProvider(user, st);
@@ -179,6 +183,7 @@ export class LabsController {
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ORDER_READ)
   adminAll(@Query() q: any, @CurrentUser() u: any) {
     return this.svc.adminListAll({ 
       status: q.status, 
@@ -212,7 +217,7 @@ export class LabsController {
 
   // --- Admin Catalog CRUD ---
   @Roles(UserRole.ADMIN)
-  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/catalog')
   adminCatalog(@CurrentUser() u: any) { return this.svc.adminCatalog(u); }
 
@@ -276,9 +281,9 @@ export class LabsController {
     return this.svc.getById(id);
   }
 
-  @Public() @PublicCache(120, ['labs', 'public-catalogue']) @Get('carousel')
-  carousel(@Query('category') category?: string, @Query('limit') limit?: string) {
-    return this.svc.getCarousel(category, parseInt(limit || '20', 10));
+  @Public() @PublicCache(120, ['labs', 'public-catalogue'], { varyMarket: true }) @Get('carousel')
+  carousel(@Query('category') category?: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    return this.svc.getCarousel(category, parseInt(limit || '20', 10), market);
   }
 
   @Public() @Get('price-comparison')
@@ -294,7 +299,7 @@ export class LabsController {
     return this.svc.compatibleProviders(ids, { home: location === 'home', insurance: insurance === '1' || insurance === 'true' });
   }
 
-  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20', varyMarket: true })
   @Public() @Get('providers/:providerAccountId/slots')
   providerSlots(
     @Param('providerAccountId') providerAccountId: string,

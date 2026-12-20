@@ -25,6 +25,15 @@ def rows(r):
 def approved(admin, ptype, overrides=None, location=None):
     """A provider registers in the provider app (its own wizard payload), the admin approves it; returns its public id."""
     import j_onboarding
+    if ptype == 'hospital':
+        # A11: hospital is closed to new registrations; an existing (pre-A11)
+        # approved hospital stands in, already approved (no admin_review).
+        p = j_onboarding.existing_hospital()
+        j_onboarding.provider_after_approval(p)
+        if location:
+            r = Client(p['token'], ptype).post('/provider-onboarding/step2', {'location': location, 'city': 'الرياض'})
+            step(f'the {ptype} saves its location', r.ok, r)
+        return Client(p['token'], ptype).get('/provider-onboarding/my-profile').get('id')
     p = j_onboarding.register_type(ptype, overrides or {})
     if location:
         r = Client(p['token'], ptype).post('/provider-onboarding/step2', {'location': location, 'city': 'الرياض'})

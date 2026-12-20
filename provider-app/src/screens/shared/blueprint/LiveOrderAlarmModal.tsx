@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
  Animated, FlatList, Dimensions, Switch, Platform, Alert, Vibration,
- ActivityIndicator, TextInput, Linking
+ ActivityIndicator, TextInput, Linking,
+  useWindowDimensions,
 } from 'react-native';
 import { useTheme, useLang, useToast } from '../../../context';
 import client from '../../../api/client';
@@ -17,7 +18,6 @@ import {
 import { I, IBg } from '../../../components/icons';
 import { SP, R, FS, FW, C } from '../../../constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { W } from './_shared';
 
 export function LiveOrderAlarmModal({
  visible,
@@ -34,8 +34,9 @@ export function LiveOrderAlarmModal({
  patientName?: string;
  serviceType?: string;
 }) {
+ const { width: W } = useWindowDimensions();
  const { theme } = useTheme();
- const { lang } = useLang();
+ const { lang, t: tt } = useLang();
  const AR = lang === 'ar';
 
  const [timeLeft, setTimeLeft] = useState(timeoutSeconds);
@@ -85,11 +86,11 @@ export function LiveOrderAlarmModal({
  <Animated.View style={{ transform: [{ scale: pulseAnim }], alignItems: 'center', gap: SP.lg }}>
  
  <View style={{ width: 140, height: 140, borderRadius: 70, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center', shadowColor: theme.danger, shadowRadius: 20, shadowOpacity: 0.8 }}>
- <Text style={{ color: '#FFF', fontSize: FS['4xl'], fontWeight: '800' }}>{timeLeft}s</Text>
+ <Text style={{ color: C.white, fontSize: FS['4xl'], fontWeight: '800' }}>{timeLeft}s</Text>
  </View>
 
- <Text style={{ color: '#FFF', fontSize: FS['3xl'], fontWeight: FW.bold, textAlign: 'center' }}>
- {AR ? 'طلب كشف عاجل وارد!' : 'Incoming Urgent Request!'}
+ <Text style={{ color: C.white, fontSize: FS['3xl'], fontWeight: FW.bold, textAlign: 'center' }}>
+ {tt('rrcx.135a6089')}
  </Text>
 
  <View style={{ backgroundColor: theme.surface, padding: SP.xl, borderRadius: R.xl, width: W * 0.85, gap: SP.md, alignItems: 'center' }}>
@@ -98,17 +99,16 @@ export function LiveOrderAlarmModal({
  <NBadge label={serviceType} variant="danger" />
  
  <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: 'center', marginTop: SP.xs }}>
- {AR ? 'الرجاء الاستجابة الفورية قبل انتهاء مهلة مؤشر الاستجابة (SLA)' 
- : 'Please respond immediately before SLA countdown expiration'}
+ {tt('rrcx.ee631054')}
  </Text>
 
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, width: '100%', marginTop: SP.lg }}>
  <TouchableOpacity onPress={onDecline} style={{ flex: 1, backgroundColor: theme.surface2, borderColor: theme.border, borderWidth: 1, paddingVertical: SP.md, borderRadius: R.md, alignItems: 'center' }}>
- <Text style={{ color: theme.danger, fontWeight: FW.bold }}>{AR ? 'رفض الطلب' : 'Reject'}</Text>
+ <Text style={{ color: theme.danger, fontWeight: FW.bold }}>{tt('rrcx.9429cefa')}</Text>
  </TouchableOpacity>
 
  <TouchableOpacity onPress={onAccept} style={{ flex: 1, backgroundColor: theme.primary, paddingVertical: SP.md, borderRadius: R.md, alignItems: 'center' }}>
- <Text style={{ color: '#FFF', fontWeight: FW.bold }}>{AR ? 'قبول الطلب' : 'Accept Request'}</Text>
+ <Text style={{ color: C.white, fontWeight: FW.bold }}>{tt('rrcx.39ebfe6b')}</Text>
  </TouchableOpacity>
  </View>
  </View>

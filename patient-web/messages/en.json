@@ -20,6 +20,11 @@
     "footerSupport": "Support",
     "footerArticles": "Articles",
     "footerMap": "Map",
+    "footerAbout": "About",
+    "footerContact": "Contact",
+    "footerDataSources": "Data sources",
+    "footerMethodology": "Methodology",
+    "footerEditorial": "Editorial policy",
     "skipToContent": "Skip to content",
     "siteNotice": "Under construction — trial version; services are not yet available for real orders",
     "backToTop": "Back to top",
@@ -121,6 +126,7 @@
     "searchButton": "Search",
     "services": "Services",
     "svcConsult": "Consultations",
+    "svcInstant": "Consult now",
     "svcPharmacy": "Pharmacy",
     "svcLabs": "Labs & radiology",
     "svcNursing": "Nursing",
@@ -1035,6 +1041,8 @@
   "Metadata": {
     "siteTitle": "Nabd Plus",
     "siteDescription": "Nabd Plus digital patient portal.",
+    "catalogueDatasetName": "Nabd Plus medicines catalogue",
+    "catalogueDatasetDescription": "The public Nabd Plus catalogue of medicines and pharmacy products in Saudi Arabia: names, active ingredients, official prices and availability, published as live machine-readable feeds.",
     "publicDescription": "Nabd Plus public patient portal and medicine information catalogue.",
     "portalTitle": "Patient portal",
     "loginTitle": "Patient sign in",
@@ -1132,7 +1140,11 @@
     "unavailableTitle": "Couldn't load the settings",
     "pushAsk": "Turn on notifications in this browser to get medicine and appointment reminders and order updates.",
     "pushTurnOn": "Turn on notifications",
-    "pushBlocked": "Notifications are off in this browser. Turn them on in the browser’s site settings to receive alerts."
+    "pushBlocked": "Notifications are off in this browser. Turn them on in the browser’s site settings to receive alerts.",
+    "pushFailed": "Notifications could not be turned on. Check your connection and try again.",
+    "country": "Country",
+    "countryAutomatic": "Automatic",
+    "countryHint": "“Automatic” follows your account or location. Choosing a country pins it on this device and your account."
   },
   "Articles": {
     "title": "Health articles",
@@ -1774,6 +1786,7 @@
     "packageContent": "Package contents",
     "brandBenefits": "Brand benefits",
     "facts": "Product facts",
+    "lastReviewed": "Last medically reviewed",
     "activeIngredient": "Active ingredient",
     "form": "Dosage form",
     "strength": "Strength",
@@ -1819,7 +1832,14 @@
     "suggestSignIn": "Sign in to send your suggestion.",
     "suggestSignInAction": "Sign in",
     "coldChain": "Needs refrigeration",
-    "interactions": "Drug interactions"
+    "interactions": "Drug interactions",
+    "contraindications": "Contraindications",
+    "precautions": "Precautions",
+    "pregnancy": "Pregnancy",
+    "breastfeeding": "Breastfeeding",
+    "genericName": "Generic name",
+    "coveredByInsurance": "Covered by insurance",
+    "moreInfo": "More information"
   },
   "Wallet": {
     "wallet": "Wallet",
@@ -1937,10 +1957,14 @@
     "submit": "Confirm booking",
     "submitting": "Booking…",
     "currency": "SAR",
-    "doctorUnavailable": "Doctor unavailable",
+    "doctorUnavailable": "This doctor is not available for booking right now. Choose another doctor or try again later.",
     "doctorUnavailableBody": "We could not load this doctor right now. Try again or choose another doctor.",
     "backToDoctors": "Back to doctors",
     "bookingFailed": "Booking failed. Check the slot and the payment method.",
+    "bookingDeclined": "The provider could not accept this booking. Choose another time or doctor.",
+    "serviceUnavailable": "This service is temporarily unavailable. Please try again later.",
+    "paymentMethodNotAllowed": "This payment method cannot be used for this visit. Choose another payment method.",
+    "slotInPast": "This time has already passed. Choose a future time.",
     "fee": "Consultation fee",
     "duration": "Visit length",
     "durationValue": "{n} min",
@@ -1983,6 +2007,10 @@
     "successBody": "Your payment was confirmed and linked to your order.",
     "failedTitle": "Payment failed",
     "failedBody": "The payment did not complete. No confirmed amount was charged — you can try again.",
+    "cancelledTitle": "The payment was cancelled",
+    "cancelledBody": "You cancelled the payment. No money was taken. You can try again whenever you like.",
+    "sessionExpiredTitle": "The payment session expired",
+    "sessionExpiredBody": "The payment session expired, no money was taken. You can start the payment again.",
     "processingTitle": "Processing payment",
     "processingBody": "We are verifying the payment result with the provider. The final result will appear in your orders.",
     "reference": "Reference",
@@ -2346,6 +2374,26 @@
     "telehealthConsent": {
       "title": "Telehealth Consent",
       "description": "What you agree to before your first online consultation on Nabd Plus."
+    },
+    "about": {
+      "title": "About Nabd Plus",
+      "description": "What Nabd Plus is, who provides its services, and who operates the platform."
+    },
+    "contact": {
+      "title": "Contact Us",
+      "description": "How to reach Nabd Plus support, send a complaint, or make a privacy request."
+    },
+    "data-sources": {
+      "title": "Data Sources",
+      "description": "Where the data on Nabd Plus comes from: medicines, insurers, providers and health content."
+    },
+    "methodology": {
+      "title": "Data and Price Methodology",
+      "description": "How Nabd Plus verifies data before publishing it, how fees and prices are set, and how updates happen."
+    },
+    "editorial-policy": {
+      "title": "Editorial and Corrections Policy",
+      "description": "Who writes the health content on Nabd Plus, how it is reviewed, and how errors are corrected."
     }
   },
   "NursingVisits": {
@@ -2376,14 +2424,32 @@
     "alreadyRegistered": "This email or number is already registered. Sign in instead.",
     "rateLimited": "Too many attempts. Wait a minute and try again.",
     "incomplete": "Registration could not be completed. Your account may already exist: try signing in, or try again in a moment.",
+    "policyUnavailable": "Registration is temporarily unavailable. Please try again later.",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "errName": "Enter your name (at least 2 characters).",
     "errIdentifier": "Enter a valid email or phone number.",
     "errPassword": "The password must be at least 8 characters.",
+    "errPasswordLong": "The password is too long. Please choose a shorter one.",
+    "errPasswordCompromised": "This password has appeared in a data breach. Please choose a different one.",
     "errMismatch": "The two passwords don't match.",
     "errAgree": "Agree to the terms and privacy policy to continue.",
-    "confirm": "Confirm password"
+    "confirm": "Confirm password",
+    "otpTitle": "Confirm your mobile number",
+    "otpBody": "We sent a 6-digit code to {phone}. Enter it to finish creating your account with your guest history.",
+    "otpCode": "Verification code",
+    "otpHint": "The code expires in 5 minutes.",
+    "otpSubmit": "Verify and create account",
+    "otpBusy": "Verifying…",
+    "otpSent": "A code is on its way.",
+    "otpResend": "Resend code",
+    "otpWait": "Resend available in {seconds} seconds",
+    "otpBack": "Change mobile number",
+    "otpInvalid": "Enter the 6-digit code.",
+    "otpWrong": "That code isn't right or has expired. Request a new code and try again.",
+    "otpSendFailed": "We couldn't send a code. Try again in a moment.",
+    "otpNoChannel": "We can't send a code to this mobile number. Register with your email address instead — your guest history will still be merged.",
+    "otpSessionExpired": "Your guest session has expired. Continue as a guest again, then register."
   },
   "Otp": {
     "title": "Enter the code",
@@ -2505,6 +2571,7 @@
   "PharmacyBrowse": {
     "all": "All",
     "allTitle": "All medicines and health products",
+    "categoryDescription": "Shop {name} online — {count} products with prices and availability at {brand}.",
     "resultsFor": "Results for “{query}”",
     "searchPlaceholder": "Search by name or active ingredient…",
     "searchLabel": "Search medicines",
@@ -3103,6 +3170,7 @@
     "statPrice": "Consultation fee",
     "acceptsInsurance": "Accepts insurance",
     "acceptedInsurance": "Accepted insurance companies",
+    "insuranceDisplayOnly": "Insurers and plan families the provider contracts with are shown to help you choose only. The platform does not guarantee coverage for any service; coverage is decided by your insurer under your policy.",
     "actionBookConsultation": "Book a consultation",
     "doctorMetaFallback": "Doctor",
     "doctorMetaDescription": "{name} - {specialty}. Book an online or clinic consultation on {brand}.",
@@ -3530,6 +3598,7 @@
     "cartContinue": "Continue to book",
     "cartClear": "Empty the cart",
     "errPickTime": "Choose a day and a time",
+    "noTimesDay": "No appointment times are available on this day. Please choose another day.",
     "errAddress": "Enter the address for the home sample",
     "errInsurer": "Enter the insurance company",
     "errPast": "That time has passed. Choose a later time.",
@@ -3696,7 +3765,10 @@
     "showResultsMore": "Show more than {count} results",
     "filterCounting": "Counting…",
     "filterClearAll": "Clear all",
-    "catPackages": "Packages"
+    "catPackages": "Packages",
+    "technicianLabel": "Technician",
+    "openDicom": "Open the scan study (DICOM)",
+    "openScanImageN": "Open scan image {n}"
   },
   "OrderContext": {
     "forLabel": "For whom",
@@ -3707,6 +3779,22 @@
     "insuranceSub": "From your saved profile. Coverage is an estimate until approval"
   },
   "NursingWeb": {
+    "actionsTitle": "Visit actions",
+    "cancelVisit": "Cancel the visit",
+    "cancelConfirmVisit": "Are you sure you want to cancel this visit?",
+    "keepVisit": "Keep the visit",
+    "cancelledVisit": "The visit was cancelled.",
+    "rescheduleVisit": "Reschedule the visit",
+    "rescheduleSubmitVisit": "Confirm the new time",
+    "rescheduledVisit": "The visit was moved to the new time.",
+    "cancelReasons": {
+      "emergency": "Something urgent came up",
+      "better": "I feel better",
+      "nurse": "I want a different nurse",
+      "time": "The time does not suit me",
+      "payment": "A payment problem",
+      "other": "Another reason"
+    },
     "hubTitle": "Home care",
     "hubLinks": "Home care shortcuts",
     "browseServicesSub": "See the services and what each one includes",
@@ -3903,7 +3991,10 @@
     "errBookingTimesNeedRecurrence": "To book more than one time, choose how often it repeats.",
     "errBookingTimesOutOfRange": "The number of times is outside what this service allows.",
     "errBookingSessionsNotOffered": "This number of sessions is not offered. Choose a package from the list.",
-    "errServicePriceNotSet": "The price of this service is not set yet. Please try again later."
+    "errServicePriceNotSet": "The price of this service is not set yet. Please try again later.",
+    "sortNearest": "Nearest",
+    "nearestNoAddress": "Add a default address to sort nurses by distance.",
+    "distanceLine": "{km} km away"
   },
   "MaternityWeb": {
     "title": "Maternity",
@@ -3965,6 +4056,7 @@
     "cycleLength": "Cycle length (days)",
     "regularity": "Regularity",
     "setupRequired": "Enter the required date to complete the profile.",
+    "lmpFuture": "The first day of your last period cannot be in the future.",
     "setupFailed": "The profile could not be saved.",
     "connectionFailed": "Could not connect. Please try again.",
     "setupNotice": "Tracking is educational. It does not replace medical advice and is not contraception.",
@@ -4418,6 +4510,75 @@
       "emptyBody": "We will tell you when a nurse starts offering {service}. Ask to be notified.",
       "relatedTitle": "More home nursing services in {city}",
       "allServices": "All home nursing services in {city}"
+    },
+    "trust": {
+      "moreTitle": "More about Nabd Plus"
+    },
+    "about": {
+      "title": "About Nabd Plus",
+      "intro": "Nabd Plus is a Saudi healthcare platform. Patients find doctors and book consultations — in a clinic, by video, or as a home visit — send medicine requests that pharmacies answer with offers, and book lab tests, radiology and home nursing.",
+      "s1Title": "An intermediary platform, not a medical provider",
+      "s1Body": "Nabd Plus is an electronic intermediary. It does not provide any medical or pharmaceutical service itself, and none of its staff provides healthcare to users. The provider you choose is solely responsible for the medical or pharmaceutical service you receive.",
+      "s2Title": "Who provides the services",
+      "s2Body": "Services are provided by healthcare providers licensed in Saudi Arabia: pharmacies, doctors practising through licensed facilities, hospitals and clinics, laboratories and radiology centres, and licensed home-nursing providers. The platform verifies providers' licences when they register and periodically after that.",
+      "s3Title": "Who operates Nabd Plus",
+      "s3Body": "Nabd Plus is operated by Nabd Medical Platform, the operator named in the platform's terms of use and privacy policy. Its commercial registration, tax number and national address are as registered with the competent Saudi authorities.",
+      "s4Title": "Not for emergencies",
+      "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
+    },
+    "contact": {
+      "title": "Contact us",
+      "intro": "You can reach us through the platform itself: support questions, complaints and privacy requests each have their own route below.",
+      "s1Title": "Support and help",
+      "s1Body": "For help with an account, a booking or an order, use the support section on the website or in the app.",
+      "supportAction": "Open the support section",
+      "helpAction": "Help centre",
+      "s2Title": "Complaints",
+      "s2Body": "Complaints are received through the platform and answered within five working days.",
+      "s3Title": "Privacy requests",
+      "s3Body": "Requests about your personal data — access, correction or deletion — are made from Settings ← Privacy and data, and are answered within 30 days.",
+      "privacyAction": "Privacy and data settings",
+      "s4Title": "Emergencies",
+      "s4Body": "Nabd Plus is not for emergencies. In an emergency, call 997 immediately."
+    },
+    "dataSources": {
+      "title": "Data sources",
+      "intro": "Every kind of data shown on Nabd Plus has a named source. If a source does not state a value, we do not invent it: the field stays empty.",
+      "itemsTitle": "Where each kind of data comes from",
+      "item1Name": "Medicines",
+      "item1Body": "The medicine catalogue is built from the official registered medicine data in Saudi Arabia (Saudi Food and Drug Authority): the official name, active ingredient, strength, dosage form and the registered price. A medicine is published only after it passes the platform's medical review.",
+      "item2Name": "Health insurers",
+      "item2Body": "The insurer list comes from the official list of licensed health insurance companies published by the Insurance Authority (document dated 14 October 2026, retrieved on 16 October 2026). Insurance classes are shown only as the official source states them.",
+      "item3Name": "Doctors, facilities and pharmacies",
+      "item3Body": "Their data is what they register with the platform, checked against their licences, which the platform verifies at registration and periodically. A doctor's licence number from the Saudi Commission for Health Specialties is shown on his page, with the verified mark after the platform's approval.",
+      "item4Name": "Lab tests, radiology and home nursing",
+      "item4Body": "These services come from the platform's service catalogues, and a service is published only after it passes the platform's review. The prices and availability on a service page are set by the provider offering it.",
+      "item5Name": "Articles and condition pages",
+      "item5Body": "Medical articles are written by verified doctors and reviewed by the platform before they are published."
+    },
+    "methodology": {
+      "title": "Data and price methodology",
+      "intro": "How data earns its place on a public page, how the fees and prices you see are set, and how changes reach the site.",
+      "s1Title": "Nothing is published before it is checked",
+      "s1Body": "A medicine, doctor or service appears on a public page only after it passes the platform's checks: for medicines, publication eligibility and an approved medical review; for providers, a verified licence. What has not passed is not published, is not indexed for search, and is never presented as available.",
+      "s2Title": "How fees and prices are set",
+      "s2Body": "Consultation and service fees are set by the provider and shown before you book. Medicine prices shown are the catalogue's registered prices, and a pharmacy's offer may not exceed the catalogue price. Prices are in Saudi riyals and include value-added tax where it applies. The platform collects payment on the provider's behalf through a payment gateway licensed by the Saudi Central Bank, and does not store card data.",
+      "s3Title": "How updates happen",
+      "s3Body": "Catalogue changes are published as soon as they are approved, and the public pages and sitemaps are generated from the live catalogue, so a correction or a new listing does not wait for a site rebuild. Search engines are notified of catalogue changes. If data is delayed or unavailable, the site says so instead of presenting old data as current.",
+      "s4Title": "Corrections",
+      "s4Body": "If something on a page is wrong, the correction is made in the data itself, not just in the page text. The editorial and corrections policy describes how to report an error."
+    },
+    "editorial": {
+      "title": "Editorial and corrections policy",
+      "intro": "The health content on Nabd Plus — articles and condition pages — follows the rules on this page.",
+      "s1Title": "Who writes the content",
+      "s1Body": "Medical articles are written by verified doctors.",
+      "s2Title": "Review before publishing",
+      "s2Body": "The platform reviews medical articles before publishing them. The content is for general education only and is not a substitute for a consultation, and it never promotes medicines that require a prescription.",
+      "s3Title": "Reporting an error",
+      "s3Body": "If you find an error — in an article, a condition page, or any data on the site — tell us through the contact page. Reports are reviewed, and a confirmed error is corrected in the content and in the underlying data where that is where it came from.",
+      "s4Title": "How corrections appear",
+      "s4Body": "A correction is applied to the page itself, so every reader sees the corrected text; we do not leave a wrong version standing next to a corrected one."
     }
   },
   "InsuranceWeb": {
@@ -4449,7 +4610,8 @@
       "SELF_PAY_PENDING": "Without insurance: payment due",
       "SELF_PAY_PAID": "Without insurance: paid",
       "CANCELLED": "Cancelled",
-      "unknown": "Status unavailable"
+      "unknown": "Status unavailable",
+      "APPEAL_PENDING": "Appeal under review"
     },
     "disclaimer": "Nabd+ does not contact your insurer. The facility requests the approval from your insurer in its own systems and records the decision here. You pay only your co-pay.",
     "benefitsEmpty": "No benefits to show.",
@@ -4520,7 +4682,8 @@
         "REJECTED": "Rejected",
         "SELF_PAY_PENDING": "Without insurance: payment due",
         "SELF_PAY_PAID": "Without insurance: paid",
-        "CANCELLED": "Request cancelled"
+        "CANCELLED": "Request cancelled",
+        "APPEAL_PENDING": "Appeal under review"
       },
       "lead": {
         "PENDING_PROVIDER_REVIEW": "The facility is requesting the approval from your insurer. You will see its decision here. Nothing is charged before it.",
@@ -4530,7 +4693,8 @@
         "REJECTED": "The facility recorded that your insurer rejected the request. You can continue without insurance.",
         "SELF_PAY_PENDING": "This is the amount you owe without insurance. View the secure payment options to continue.",
         "SELF_PAY_PAID": "Your payment was received. Waiting for the payment to be verified.",
-        "CANCELLED": "This request was cancelled. No action is needed."
+        "CANCELLED": "This request was cancelled. No action is needed.",
+        "APPEAL_PENDING": "Your appeal was sent. The insurer reviews it and the decision appears here."
       },
       "checking": "Waiting for the facility to record its decision. This page refreshes by itself.",
       "amounts": "Amounts",
@@ -4562,7 +4726,13 @@
       "payNow": "Go to secure payment — {amount}",
       "missingTitle": "No insurance request",
       "missingBody": "We found no insurance request for this booking. Open your requests from the insurance page.",
-      "back": "Go back"
+      "back": "Go back",
+      "appeal": "Appeal the rejection",
+      "appealReason": "Why should the insurer review this again?",
+      "appealSubmit": "Send the appeal",
+      "resubmit": "Resubmit the request",
+      "cancel": "Cancel this request",
+      "actionFailed": "Sorry, something went wrong. Please try again."
     },
     "noteCode": {
       "coverage_decided_by_provider": "The provider decides the final coverage when it reviews your request.",
@@ -4764,16 +4934,8 @@
     "tabDelete": "Delete account",
     "privacyIntro": "Choose what you share. Each change is saved as soon as you turn a switch.",
     "pv": {
-      "location": "Location sharing",
-      "locationSub": "To find nearby providers",
-      "analytics": "Usage analytics",
-      "analyticsSub": "Help us improve the app",
-      "shareData": "Health data sharing",
-      "shareDataSub": "Share anonymized data for research",
       "marketing": "Marketing contact",
-      "marketingSub": "Receive tailored offers",
-      "thirdParty": "Third-party sharing",
-      "thirdPartySub": "Insurance and pharmacy partners"
+      "marketingSub": "Receive tailored offers"
     },
     "storageTitle": "Data storage",
     "storageEmpty": "No storage details yet.",
@@ -4799,8 +4961,6 @@
     "securityTitle": "Security",
     "biometric": "Biometric sign-in",
     "biometricSub": "Fingerprint or face sign-in on supported devices",
-    "twoFactor": "Two-factor verification",
-    "twoFactorSub": "An extra verification layer for your account",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "securityNote": "This shows the current state of your security settings. Changing them is not available on this page.",
@@ -4873,6 +5033,7 @@
     "passwordTooShort": "The new password must be at least 8 characters.",
     "passwordMismatch": "The two passwords don't match.",
     "currentWrong": "The current password is wrong.",
+    "sessionExpired": "Your session has expired. Sign in again to continue.",
     "passwordChangeFailed": "The password could not be changed. Try again.",
     "passwordChanged": "Password changed. Your other devices were signed out.",
     "savePassword": "Change password",
@@ -5209,6 +5370,48 @@
     "faqPrice": "How much is {name} on Nabd Plus?",
     "howToTitle": "How to use {name}",
     "nursingServiceWho": "{service} is a home nursing service on Nabd Plus: a nurse visits you at home in {city}. See the price and book online."
+  },
+  "SeoFaq": {
+    "title": "Frequently asked questions",
+    "doctorWhereQ": "Where does {name} practise?",
+    "doctorModesQ": "What consultation types does {name} offer?",
+    "doctorInsuranceQ": "Which insurance plans does {name} accept?",
+    "doctorInsuranceA": "{name} accepts these insurance plans: {list}.",
+    "doctorBookQ": "How do I book a consultation with {name}?",
+    "facilityWhereQ": "Where is {name} located?",
+    "facilityWhereA": "{name} is located at {address}, {place}.",
+    "facilityWherePlaceA": "{name} is located in {place}.",
+    "facilityHoursQ": "What are the working hours of {name}?",
+    "facilityDepartmentsQ": "What departments does {name} have?",
+    "facilityDepartmentsA": "{name} includes these departments: {list}.",
+    "facilityInsuranceQ": "Which insurance plans does {name} accept?",
+    "facilityInsuranceA": "{name} accepts these insurance plans: {list}.",
+    "pharmacyWhereQ": "Where is {name} located?",
+    "pharmacyWhereA": "{name} is located in {place}.",
+    "pharmacyDeliveryQ": "Does {name} deliver, and how long does delivery take?",
+    "pharmacyDeliveryA": "Estimated delivery time: {time}.",
+    "pharmacyOrderQ": "How do I order medicine from {name}?",
+    "conditionWhatQ": "What is {name}?",
+    "conditionSymptomsQ": "What are the symptoms of {name}?",
+    "conditionDoctorsQ": "Which doctors can I consult about {name}?",
+    "conditionDoctorsA": "Doctors listed on Nabd Plus for {name}: {list}.",
+    "conditionMedicinesQ": "Which medicines are related to {name}?",
+    "conditionMedicinesA": "Medicines related to {name} on Nabd Plus: {list}.",
+    "labWhereQ": "Where can I have {test} done in {city}?",
+    "labWhereA": "{test} is available in {city} at: {list}.",
+    "radiologyWhatQ": "What is {name}?",
+    "radiologyPrepQ": "How do I prepare for {name}?",
+    "radiologyDurationQ": "How long does {name} take?",
+    "radiologyResultQ": "When will the results of {name} be ready?",
+    "radiologyPriceQ": "How much does {name} cost?",
+    "nursingWhatQ": "What is {name}?",
+    "nursingPrepQ": "How do I prepare for {name}?",
+    "nursingPriceQ": "How much does {name} cost?",
+    "nursingDurationQ": "How long does {name} take?",
+    "nursingInsuranceQ": "Is {name} covered by insurance?",
+    "nursingInsuranceA": "Insurance coverage is available for {name} on Nabd Plus.",
+    "nursingCityPriceQ": "How much does {service} cost in {city}?",
+    "nursingCityProvidersQ": "How many nurses offer {service} in {city}?"
   },
   "LogForms": {
     "saveError": "Could not save. What you typed is kept; try again.",
@@ -5828,6 +6031,14 @@
     "modeVideo": "Video",
     "modeAudio": "Audio",
     "start": "Start consultation",
+    "availableTitle": "Doctors available now — choose your doctor",
+    "availableLoading": "Loading doctors available now…",
+    "availableEmpty": "No doctor is available now in this specialty. Try another specialty or book an appointment.",
+    "availableNow": "Available now",
+    "rating": "Rating {rating}",
+    "startChosen": "Request this doctor",
+    "errDoctorGone": "This doctor is no longer available now. Choose another from the list.",
+    "errConsent": "Telehealth consent must be accepted before starting.",
     "cancelled": "The request was cancelled. Nothing was charged.",
     "waitTitle": "Looking for a doctor",
     "notified": "Sent to {count} online doctors.",
@@ -5841,6 +6052,7 @@
     "expiredBody": "You can book the earliest slot or try the request again.",
     "earliest": "Earliest available slot: {when}",
     "earliestNone": "No early slot is available now.",
+    "bookEarliest": "Book this slot",
     "browseDoctors": "Browse doctors",
     "again": "Try again",
     "errSpecialty": "Choose a specialty first.",
@@ -5849,6 +6061,7 @@
     "errNoDoctors": "No doctors of this specialty are online now.",
     "errNoDoctorsHint": "Try another specialty or book a slot.",
     "errAccepted": "A doctor already accepted, so it cannot be cancelled.",
+    "errFallbackGone": "That slot is no longer available. Please try again.",
     "errNotFound": "We could not find this request.",
     "errGeneric": "Something went wrong. Try again.",
     "errResults": "The results are not ready yet.",
@@ -6016,6 +6229,7 @@
     "read": "Read the full refund policy",
     "agree": "I have read the refund policy and I agree to it",
     "needAgree": "Agree to the refund policy to continue",
+    "changed": "The refund policy was updated while you were on this page. Please read it again and agree to continue.",
     "policy_consultation_full": "Cancel at least {hours} hours before the visit and get 100% back.",
     "policy_consultation_late": "If you cancel later than that, {percent}% is returned to your card.",
     "policy_consultation_patient_no_show": "If you miss the visit, {percent}% is returned.",
@@ -6042,5 +6256,39 @@
     "policy_pharmacy_before_preparation_fee": "Cancel before the pharmacy starts preparing the order for a full refund, including the delivery fee.",
     "policy_pharmacy_after_preparation": "Once preparation has started the order cannot be cancelled. A wrong, damaged or expired item is refunded after an admin reviews your photo.",
     "policy_consultation_late_rescheduled": "If you cancel a visit that you already moved with the free reschedule, {percent}% is returned."
+  },
+  "MySuggestions": {
+    "title": "My medicine suggestions",
+    "mineLink": "My suggestions and new-medicine proposals",
+    "newTitle": "Suggest a new medicine",
+    "intro": "Can't find a medicine in the catalogue? Suggest it here. A reviewer checks every suggestion before anything is added.",
+    "nameAr": "Name in Arabic",
+    "nameEn": "Name in English",
+    "nameRequired": "Enter the medicine name in Arabic or English.",
+    "noteLabel": "Note (optional)",
+    "send": "Send suggestion",
+    "sending": "Sending…",
+    "sentTitle": "Suggestion sent.",
+    "sentBody": "It is now waiting for review; nothing is added to the catalogue until it is approved.",
+    "failTitle": "It did not go through.",
+    "failBody": "Please try again.",
+    "signIn": "Sign in to continue.",
+    "signInAction": "Sign in",
+    "mineTitle": "My suggestions",
+    "empty": "You have not sent any suggestions yet.",
+    "loading": "Loading…",
+    "loadFailed": "Your suggestions could not be loaded. Please try again later.",
+    "statusPending": "Under review",
+    "statusNeedsInfo": "More information requested",
+    "statusApproved": "Approved",
+    "statusRejected": "Rejected",
+    "needsInfoFrom": "The reviewer asks:",
+    "respondNote": "Your reply",
+    "respondValue": "Corrected value",
+    "respondSend": "Send reply",
+    "respondedTag": "Reply sent — your suggestion is under review again.",
+    "typeNewItem": "New medicine suggestion",
+    "typeFieldEdit": "Correction suggestion",
+    "typeOther": "Suggestion"
   }
 }

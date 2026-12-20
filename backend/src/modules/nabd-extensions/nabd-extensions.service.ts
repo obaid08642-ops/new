@@ -1,4 +1,4 @@
-import { postWalletEntry, WalletInsufficientError } from '../../common/wallet-ledger';
+import { stampMarketFields } from '../markets/market-scope';
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, Inject } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Model, Connection } from 'mongoose';
@@ -9,7 +9,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType, NotificationPriority } from '../../common/enums';
 import { UniversalActivity, UniversalActivityDocument } from '../../schemas/universal-activity.schema';
 import { Wallet, WalletDocument, WalletTransaction, WalletTransactionDocument } from '../../schemas/wallet.schema';
-import { ReferralCode, ReferralCodeDocument, ReferralReward, ReferralRewardDocument } from '../../schemas/referral.schema';
 import { FeatureFlag, FeatureFlagDocument } from '../../schemas/feature-flag.schema';
 import { TreatmentProgram, TreatmentProgramDocument } from '../../schemas/treatment-program.schema';
 import { SlaLog, SlaLogDocument } from '../../schemas/sla-log.schema';
@@ -26,8 +25,6 @@ import { User, UserDocument } from '../../schemas/user.schema';
 import { UniversalActivityRepository } from "./repositories/universalactivity.repository";
 import { WalletRepository } from "./repositories/wallet.repository";
 import { WalletTransactionRepository } from "./repositories/wallettransaction.repository";
-import { ReferralCodeRepository } from "./repositories/referralcode.repository";
-import { ReferralRewardRepository } from "./repositories/referralreward.repository";
 import { FeatureFlagRepository } from "./repositories/featureflag.repository";
 import { TreatmentProgramRepository } from "./repositories/treatmentprogram.repository";
 import { SlaLogRepository } from "./repositories/slalog.repository";
@@ -51,8 +48,6 @@ export class NabdExtensionsService {
     @Inject('UniversalActivityRepository') private readonly activityModel: UniversalActivityRepository,
     @Inject('WalletRepository') private readonly walletModel: WalletRepository,
     @Inject('WalletTransactionRepository') private readonly walletTxModel: WalletTransactionRepository,
-    @Inject('ReferralCodeRepository') private readonly referralCodeModel: ReferralCodeRepository,
-    @Inject('ReferralRewardRepository') private readonly referralRewardModel: ReferralRewardRepository,
     @Inject('FeatureFlagRepository') private readonly featureFlagModel: FeatureFlagRepository,
     @Inject('TreatmentProgramRepository') private readonly treatmentProgramModel: TreatmentProgramRepository,
     @Inject('SlaLogRepository') private readonly slaLogModel: SlaLogRepository,
@@ -85,6 +80,20 @@ export class NabdExtensionsService {
       metadata,
       timestamp: new Date(),
     });
+  }
+
+  /**
+   * Platform-tail F-5: PATCH notifications/:id/read (and the 'all' form)
+   * delegated to NotificationsService, which enforces ownership atomically.
+   * The UniversalActivity entry stays — as the audit trail of the mark, not
+   * as a substitute for it (which is all it was before this fix).
+   */
+  async markNotificationRead(user: any, id: string) {
+    const result = id === 'all'
+      ? await this.notificationsService.markAllRead(user)
+      : await this.notificationsService.markRead(id, user);
+    await this.logActivity(id === 'all' ? 'notifications.read_all' : 'notifications.read', user.id, undefined, { notificationId: id });
+    return result;
   }
 
   @OnEvent('appointment.created')
@@ -126,80 +135,21 @@ export class NabdExtensionsService {
     });
   }
 
-  async processWalletTransaction(opts: {
-    ownerId: string;
-    ownerType: 'patient' | 'provider';
-    amount: number;
-    type: 'credit' | 'debit';
-    referenceType: 'booking' | 'refund' | 'referral';
-    referenceId: string;
-    description: string;
-  }) {
-    // Through the wallet ledger (common/wallet-ledger.ts): one keyed row per wallet, direction and business event, then the balance is
-    // set from the ledger sum. It used to read the balance, add to it and save, which two requests at once could overwrite.
-    try {
-      const out = await postWalletEntry(this.conn, opts, { createWalletIfMissing: true });
-      return { credited: out.credited, balance: out.balance };
-    } catch (e) {
-      if (e instanceof WalletInsufficientError) throw new BadRequestException('Insufficient wallet balance');
-      throw e;
-    }
-  }
+  // Wallet: POINTS ONLY (owner 2026-12-11, legal/security). There is no patient
+  // money wallet: no balance to top up, spend or withdraw — rewards are loyalty
+  // points (modules/loyalty, modules/referral). The dead processWalletTransaction
+  // money-credit path (no caller since the referral duplicate was removed) is
+  // deleted so it cannot be revived by accident. Provider earnings/payouts are a
+  // separate ledger (provider-ops/finance-suite), untouched by this rule. The one
+  // surviving patient-wallet write is orders' refund of a legacy wallet_applied
+  // amount back to its owner — returning the patient's own money, not a wallet product.
 
-  // Referral
-  async generateReferralCode(ownerId: string): Promise<string> {
-    const existing = await this.referralCodeModel.findOne({ ownerId });
-    if (existing) return existing.code;
-
-    const code = `NABD-${ownerId.substring(0, 5).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-    await this.referralCodeModel.create({ ownerId, code, useCount: 0 });
-    return code;
-  }
-
-  async claimReferral(refereeId: string, code: string) {
-    const referralCode = await this.referralCodeModel.findOne({ code });
-    if (!referralCode) throw new NotFoundException('Referral code not found');
-    if (referralCode.ownerId === refereeId) throw new BadRequestException('Cannot use your own referral code');
-
-    const alreadyRewarded = await this.referralRewardModel.findOne({ refereeId });
-    if (alreadyRewarded) throw new BadRequestException('Referral reward already claimed');
-
-    // Create reward record
-    const reward = await this.referralRewardModel.create({
-      referrerId: referralCode.ownerId,
-      refereeId,
-      rewardType: 'wallet',
-      amount: 50, // 50 SAR bonus
-      status: 'completed',
-    });
-
-    referralCode.useCount += 1;
-    await referralCode.save();
-
-    // Credit referrer wallet
-    await this.processWalletTransaction({
-      ownerId: referralCode.ownerId,
-      ownerType: 'patient',
-      amount: 50,
-      type: 'credit',
-      referenceType: 'referral',
-      referenceId: reward.id,
-      description: `Referral bonus for recruiting user ${refereeId}`,
-    });
-
-    // Credit referee wallet
-    await this.processWalletTransaction({
-      ownerId: refereeId,
-      ownerType: 'patient',
-      amount: 50,
-      type: 'credit',
-      referenceType: 'referral',
-      referenceId: reward.id,
-      description: `Welcome referral bonus using code ${code}`,
-    });
-
-    return { success: true, rewardAmount: 50 };
-  }
+  // Referral: REMOVED (BACKEND-2 referral duplicate). generateReferralCode/claimReferral
+  // instantly credited 50 SAR of wallet cash to both parties at claim time, outside every
+  // guard of the canonical programme (modules/referral/referral.service.ts: loyalty points,
+  // reward only on the referee's first completed booking, account-age + phone/device
+  // one-person rules with unique indexes, monthly cap). No client called these methods —
+  // patient/provider apps use /referrals/*. Do not re-add a crediting path here.
 
   // Feature Flags
   async getFlags() {
@@ -265,7 +215,7 @@ export class NabdExtensionsService {
 
   // Care Program
   async enrollProgram(patientId: string, programType: 'diabetes' | 'hypertension' | 'pregnancy') {
-    const existing = await this.treatmentProgramModel.findOne({ patientId, programType });
+    const existing = await this.treatmentProgramModel.findOne({ patientId, programType: programType as never });
     if (existing) return existing;
 
     const nextSchedule = new Date();
@@ -342,7 +292,7 @@ export class NabdExtensionsService {
   }
 
   async completeProgramSession(patientId: string, programType: string, sessionId: string) {
-    let program = await this.treatmentProgramModel.findOne({ patientId, programType });
+    let program = await this.treatmentProgramModel.findOne({ patientId, programType: programType as never });
     if (!program) {
       program = await this.enrollProgram(patientId, programType as any);
     }
@@ -416,7 +366,7 @@ export class NabdExtensionsService {
   }
 
   // SLA Cron running every 1 minute
-  @Cron('*/1 * * * *')
+  @Cron('*/1 * * * *', { timeZone: 'UTC' })
   @ScheduledOnce()
   async runSlaAudit() {
     this.logger.log('Running SLA Audit Cron job...');
@@ -425,7 +375,7 @@ export class NabdExtensionsService {
 
     // Find pending orders assigned over SLA limit
     const orders = await this.orderModel.find({
-      state: 'CREATED',
+      state: 'CREATED' as never,
       createdAt: { $lt: fiveMinutesAgo },
     });
 
@@ -451,7 +401,7 @@ export class NabdExtensionsService {
 
       // Notify admins so a human reassigns the order to another pharmacy
       try {
-        await (this.orderModel as any).db.collection('notifications').insertOne({
+        await (this.orderModel as any).db.collection('notifications').insertOne({ ...stampMarketFields({}),
           id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
           role: 'admin',
           title_key: 'تجاوز مهلة استجابة الصيدلية',
@@ -466,7 +416,7 @@ export class NabdExtensionsService {
 
   // Provider Ranking
   async rankProviders(lat: number, lng: number, type: string) {
-    const list = await this.providerProfileModel.find({ type, status: 'verified' }).lean();
+    const list = await this.providerProfileModel.find({ type: type as never, status: 'verified' as never }).lean();
     const ranked = [];
 
     for (const p of list) {
@@ -576,7 +526,7 @@ export class NabdExtensionsService {
   }
 
   // Expiry notifications cron checking inventory for items expiring in less than 90 days
-  @Cron('0 0 * * *') // Daily at midnight
+  @Cron('0 0 * * *', { timeZone: 'UTC' }) // Daily at midnight
   @ScheduledOnce()
   async checkInventoryExpiry() {
     this.logger.log('Checking inventory expiry schedules...');
@@ -704,19 +654,31 @@ export class NabdExtensionsService {
     ]);
   }
 
-  // Corporate accounts coverage limit checking
-  async verifyCorporateCredit(companyName: string, employeeId: string, requestedAmount: number): Promise<{ approved: boolean; limitRemaining: number }> {
+  // Corporate accounts coverage limit checking.
+  // B5-H4: this used to spend ANY company's credit for ANY caller — the controller never passed
+  // the caller, the employee was never verified, a negative amount REDUCED usedCredit, and the
+  // read-modify-write raced. Now: the caller is passed in and may only draw as themself (the
+  // codebase has no corporate roster/membership store — the authenticated identity is the only
+  // membership fact that exists, so employeeId must equal it), non-positive amounts are refused,
+  // and the draw is one atomic conditional update (the cap predicate rides in the filter, so
+  // two parallel draws cannot both pass the limit check).
+  async verifyCorporateCredit(callerId: string, companyName: string, employeeId: string, requestedAmount: number): Promise<{ approved: boolean; limitRemaining: number }> {
+    if (!(Number(requestedAmount) > 0)) throw new BadRequestException('requested_amount_must_be_positive');
+    if (!callerId || String(employeeId ?? '') !== String(callerId)) throw new ForbiddenException('employee_mismatch');
+
     const corp = await this.corporateModel.findOne({ companyName });
     if (!corp) throw new NotFoundException('Corporate account not found');
 
-    if (corp.usedCredit + requestedAmount > corp.individualCreditLimit) {
-      return { approved: false, limitRemaining: corp.individualCreditLimit - corp.usedCredit };
+    const updated: any = await this.corporateModel.findOneAndUpdate(
+      { companyName, $expr: { $lte: [{ $add: ['$usedCredit', requestedAmount] }, '$individualCreditLimit'] } },
+      { $inc: { usedCredit: requestedAmount } },
+      { new: true },
+    );
+    if (!updated) {
+      const fresh: any = await this.corporateModel.findOne({ companyName });
+      return { approved: false, limitRemaining: Math.max(0, Number(fresh?.individualCreditLimit ?? 0) - Number(fresh?.usedCredit ?? 0)) };
     }
-
-    corp.usedCredit += requestedAmount;
-    await corp.save();
-
-    return { approved: true, limitRemaining: corp.individualCreditLimit - corp.usedCredit };
+    return { approved: true, limitRemaining: Number(updated.individualCreditLimit) - Number(updated.usedCredit) };
   }
 
   // ==========================================

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Fragment, useMemo, useState } from "react";
@@ -24,6 +25,7 @@ const SORTS: Array<{ key: SortKey; labelKey: "sCheap" | "sNear" | "sFast" | "sRa
 
 /** Ord05: best match per group, the compare list (sort and filters) and, when no single provider covers a group, the suggested split. */
 export function ProvidersClient({ locale, kind, place, pay, who, item, point }: Props) {
+  const currency = useMarketCurrency();
   const t = useTranslations("OrderingFlow");
   const router = useRouter();
   const { lines } = useOrderLines(kind, item);
@@ -52,7 +54,7 @@ export function ProvidersClient({ locale, kind, place, pay, who, item, point }: 
           {best ? <p className={styles.sub}>{t("best")}</p> : null}
           <h3 className={styles.title}>{nameOfRow(r) ?? t("unnamedProvider")}</h3>
         </div>
-        <span className={styles.priceBig}><bdi>{moneyText(locale, r.total)}</bdi></span>
+        <span className={styles.priceBig}><bdi>{moneyText(locale, r.total, currency)}</bdi></span>
       </div>
       <div className={styles.chips}>
         {pay === "insurance" ? <StatusChip label={r.inNetwork ? t("inNet") : t("outNet")} tone={r.inNetwork ? DIAG_TONES.good : DIAG_TONES.quiet} /> : null}
@@ -97,7 +99,7 @@ export function ProvidersClient({ locale, kind, place, pay, who, item, point }: 
                   </li>
                 ))}
               </ul>
-              <div className={styles.lineTotal}><span>{t("total")}</span><bdi>{moneyText(locale, g.split.total)}</bdi></div>
+              <div className={styles.lineTotal}><span>{t("total")}</span><bdi>{moneyText(locale, g.split.total, currency)}</bdi></div>
             </div>
           ) : null}
           {g.empty ? <p className={styles.note} role="status">{g.mode === "home" ? t("altTitle") : t("altTitleCentre")} <Link href={basketHref}>{t("backToBasket")}</Link></p> : null}
@@ -117,7 +119,7 @@ export function ProvidersClient({ locale, kind, place, pay, who, item, point }: 
                                 <span className={styles.itemName}>{pickName(locale, lines.find((x) => x.id === l.catalogId)?.nameAr, lines.find((x) => x.id === l.catalogId)?.nameEn) ?? t("unnamedItem")}</span>
                                 {l.coverage ? <span className={styles.chips}><CoverageChip coverage={l.coverage} /></span> : null}
                               </span>
-                              <span className={styles.price}><bdi>{moneyText(locale, l.price)}</bdi></span>
+                              <span className={styles.price}><bdi>{moneyText(locale, l.price, currency)}</bdi></span>
                             </li>
                           ))}
                         </ul>
@@ -125,7 +127,7 @@ export function ProvidersClient({ locale, kind, place, pay, who, item, point }: 
                       {(() => {
                         const share = insuredShareLine(g.bestMatch, pay);
                         if (!share) return null;
-                        return <p className={styles.sub}>{share.kind === "estimate" ? t("shareEstimate", { p: moneyText(locale, share.amount) }) : t("shareAccepted")}</p>;
+                        return <p className={styles.sub}>{share.kind === "estimate" ? t("shareEstimate", { p: moneyText(locale, share.amount, currency) }) : t("shareAccepted")}</p>;
                       })()}
                     </>
                   ) : null}

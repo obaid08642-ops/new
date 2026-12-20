@@ -17,6 +17,11 @@ export enum MedicalReportType {
   SECOND_OPINION = 'second_opinion',
   MEDICAL_CERTIFICATE = 'medical_certificate',
   REFERRAL = 'referral',
+  // DOC-12: the provider app's report chips for work/study, travel and chronic follow-up used to
+  // reuse 'other'/'consultation_note', so the stored type could not tell those reports apart.
+  WORK_STUDY_REPORT = 'work_study_report',
+  TRAVEL_REPORT = 'travel_report',
+  FOLLOW_UP_REPORT = 'follow_up_report',
   OTHER = 'other',
 }
 

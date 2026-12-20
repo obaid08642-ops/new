@@ -17,6 +17,7 @@ import { LocalTimeLine } from "@/components-next/consult/local-time-line";
 import { ReceiptSync } from "@/components-next/consult/receipt-sync";
 import { newestIncomingId } from "@/lib/chat/receipts";
 import styles from "@/components-next/consult/consult.module.css";
+import { getMarketConfig } from "@/lib/market/market-config";
 
 type Props = { params: Promise<{ locale: string; threadId: string }> };
 
@@ -57,7 +58,8 @@ export default async function ChatThreadPage({ params }: Props) {
   const thread = extractChatThreadSummaries({ data: [threadRaw] })[0];
   const threadRecord = asRecord(asRecord(threadRaw)?.data) ?? asRecord(threadRaw);
   // The server's rules (GET /chat/threads/:id/permissions). If that answer is missing the page keeps to is_active, as before.
-  const permissions = await getPatientChatPermissions(token, threadId).then(async (r) => (r.ok ? parseThreadPermissions(await r.json().catch(() => null)) : null), () => null);
+  const emergencyLine = (await getMarketConfig()).emergency_numbers.ambulance;
+  const permissions = await getPatientChatPermissions(token, threadId).then(async (r) => (r.ok ? parseThreadPermissions(await r.json().catch(() => null), emergencyLine) : null), () => null);
   const closed = permissions ? permissions.readOnly : threadRecord?.is_active === false;
   const bookingId = typeof threadRecord?.booking_id === "string" ? threadRecord.booking_id : "";
   const isConsultation = threadRecord?.booking_kind === "consultation" && bookingId.length > 0;
@@ -78,7 +80,7 @@ export default async function ChatThreadPage({ params }: Props) {
   return (
     <ConsultPage locale={locale} title={title} backHref={isConsultation ? `${back}/${encodeURIComponent(bookingId)}` : back}>
       {thread ? <ReceiptSync threadId={threadId} upToMessageId={newestIncomingId(messages)} /> : null}
-      <Notice>{t("emergency")} <a href={`tel:${permissions?.emergencyLine ?? "997"}`}>{t("emergencyCall")}</a></Notice>
+      <Notice>{t("emergency")} <a href={`tel:${permissions?.emergencyLine ?? emergencyLine}`}>{t("emergencyCall")}</a></Notice>
       {banner ? <p className={styles.rowSub} data-testid="chat-window-banner">{t(`window.${banner.statusKey}`)}{banner.remaining ? ` · ${t(`window.${banner.remaining.key}`, { count: banner.remaining.count })}` : ""}</p> : null}
       {messages.length === 0 ? (
         <ConsultState kind="empty" icon="chat-circle-text" title={t("messagesTitle")} body={t("empty")} />

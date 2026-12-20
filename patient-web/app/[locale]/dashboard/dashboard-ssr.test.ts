@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ accessToken: "dashboard-server-token-never-in-html", redirect: vi.fn(), profile: vi.fn(), appointment: vi.fn() }));
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "nabd_access" ? { value: state.accessToken } : undefined) }) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "nabd_access" ? { value: state.accessToken } : undefined) }),
+  // PACK C: W-07's requirePatientAccess reads headers() for the resume/login redirect;
+  // the mock must provide it (no x-nabd-path here, so the redirect target is the dashboard/login default).
+  headers: async () => ({ get: () => null }),
+}));
 vi.mock("next/navigation", () => ({ redirect: state.redirect, useRouter: () => ({ push: vi.fn() }), usePathname: () => "/ar/dashboard" }));
 vi.mock("next-intl", async () => (await import("@/tests/helpers/intl")).nextIntlMock("en"));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, setRequestLocale: vi.fn() }));

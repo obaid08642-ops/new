@@ -133,13 +133,14 @@ export class UsersController {
 
   @Post('me/consent-choices')
   setMyConsentChoices(@CurrentUser('id') id: string, @Body() body: ConsentChoicesDto) {
-    return this.pdpl.setConsentChoices(id, { analytics: body.analytics, marketing: body.marketing });
+    return this.pdpl.setConsentChoices(id, { analytics: body.analytics, marketing: body.marketing, health_processing: body.health_processing, cross_border_transfer: body.cross_border_transfer });
   }
   @Delete('me/sessions/:jti')
   @RequireIdempotency()
   revokeSession(@CurrentUser('id') id: string, @Param('jti') jti: string) {
     return this.users.revokeSession(id, jti);
   }
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   @Roles(UserRole.ADMIN)
   list(@Query('role') role: UserRole, @Query('search') search: string) {

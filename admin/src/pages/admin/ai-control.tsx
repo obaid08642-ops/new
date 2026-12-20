@@ -1,3 +1,4 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
@@ -53,14 +54,14 @@ export default function AiControlPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">بوابة الذكاء الاصطناعي (Multi-Provider Gateway)</h1>
+      <Head><title>التحكم في الذكاء الاصطناعي | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">بوابة الذكاء الاصطناعي (Multi-Provider Gateway)</h1>
       <p className="text-sm text-gray-500 mb-6">توجيه تلقائي بالأولوية + fallback عند الحد/الفشل — تحكم كامل بدون نشر.</p>
 
       <div className="bg-white p-4 rounded-lg shadow border mb-6 flex items-center gap-4 flex-wrap">
         <span className="font-bold">وضع التشغيل:</span>
         <button
           onClick={() => setMode('auto')}
-          className={`px-4 py-2 rounded-lg font-bold text-sm ${data.mode === 'auto' ? 'bg-teal-600 text-white' : 'bg-gray-100'}`}
+          className={`px-4 py-2 font-bold text-sm ${data.mode === 'auto' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`}
         >
           تلقائي (Fallback + Round Robin)
         </button>
@@ -122,11 +123,11 @@ export default function AiControlPage() {
                   <div className={`h-1.5 rounded-full ${quotaPct > 85 ? 'bg-red-500' : 'bg-teal-500'}`} style={{ width: `${quotaPct}%` }} />
                 </div>
               )}
-              <div className="text-xs text-gray-400 mt-1">أولوية {p.priority} · مفتاح {p.has_key ? '✓' : '✗'}</div>
+              <div className="text-xs text-gray-400 mt-1">أولوية {p.priority} · مفتاح {p.has_key ? '✓' : '×'}</div>
               <button
                 onClick={() => toggle(p.key, p.enabled)}
                 disabled={busy === p.key}
-                className={`mt-3 w-full py-2 rounded-lg text-sm font-bold ${p.enabled ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-teal-600 text-white hover:bg-teal-700'}`}
+                className={`mt-3 w-full py-2 text-sm font-bold ${p.enabled ? 'nabd-btn-danger-outline' : 'nabd-btn-primary'}`}
               >
                 {busy === p.key ? '...' : p.enabled ? 'تعطيل' : 'تفعيل'}
               </button>

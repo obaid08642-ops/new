@@ -1,8 +1,10 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 const TABS = [
   { key: 'pending', label: 'قيد الانتظار' },
@@ -21,6 +23,9 @@ export default function ShortageReportsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
+  // §6.1: the rejection reason is asked in the shared confirm dialog, not window.prompt.
+  const [pendingReject, setPendingReject] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -39,13 +44,31 @@ export default function ShortageReportsPage() {
   useEffect(() => { load(); }, [tab, page]);
 
   const act = async (reportId: string, action: 'approve' | 'reject') => {
-    const reason = action === 'reject' ? prompt('سبب الرفض (اختياري):') ?? '' : '';
+    if (action === 'reject') { setReason(''); setPendingReject(reportId); return; }
     setActing(reportId);
     try {
       await apiFetch(`/medicines/admin/shortage-reports/${reportId}/${action}`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: '' }),
       });
+      load();
+    } catch (e: any) {
+      alert('فشل الإجراء: ' + (e?.message || ''));
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const submitReject = async () => {
+    if (!pendingReject) return;
+    const reportId = pendingReject;
+    setActing(reportId);
+    try {
+      await apiFetch(`/medicines/admin/shortage-reports/${reportId}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      setPendingReject(null);
       load();
     } catch (e: any) {
       alert('فشل الإجراء: ' + (e?.message || ''));
@@ -68,7 +91,7 @@ export default function ShortageReportsPage() {
 
   return (
     <div className="p-8" dir="rtl">
-      <h1 className="text-2xl font-bold mb-2">بلاغات نقص الأدوية</h1>
+      <Head><title>بلاغات نقص الأدوية | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-2">بلاغات نقص الأدوية</h1>
       <p className="text-sm text-gray-500 mb-6">
         سير العمل: بلاغ المزود ← اعتمادك ← تظهر شارة "قد يكون غير متوفر" على المنتج (يبقى قابلاً للشراء مع تحذير).
       </p>
@@ -79,7 +102,7 @@ export default function ShortageReportsPage() {
           <button
             key={t.key}
             onClick={() => { setTab(t.key); setPage(1); }}
-            className={`px-4 py-2 rounded-lg font-bold text-sm ${tab === t.key ? 'bg-blue-600 text-white' : 'bg-white border text-gray-700'}`}
+            className={`px-4 py-2 font-bold text-sm ${tab === t.key ? 'nabd-btn-info' : 'nabd-btn-secondary'}`}
           >
             {t.label} {t.key !== 'all' && counts[t.key] != null ? `(${counts[t.key]})` : ''}
           </button>
@@ -90,7 +113,7 @@ export default function ShortageReportsPage() {
         {loading ? (
           <div className="p-8 text-center text-gray-500">جاري التحميل...</div>
         ) : reports.length === 0 ? (
-          <div className="p-8 text-center text-gray-400">لا توجد بلاغات {tab === 'pending' ? 'قيد الانتظار 🎉' : ''}</div>
+          <div className="p-8 text-center text-gray-400">لا توجد بلاغات {tab === 'pending' ? 'قيد الانتظار' : ''}</div>
         ) : (
           <DataTable
             bare
@@ -121,14 +144,14 @@ export default function ShortageReportsPage() {
                       <button
                         onClick={() => act(r.id, 'approve')}
                         disabled={acting === r.id}
-                        className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700 disabled:opacity-50"
+                        className="nabd-btn-success px-3 py-1 text-xs disabled:opacity-50"
                       >
                         اعتماد (إظهار الشارة)
                       </button>
                       <button
                         onClick={() => act(r.id, 'reject')}
                         disabled={acting === r.id}
-                        className="bg-red-100 text-red-700 px-3 py-1 rounded text-xs hover:bg-red-200 disabled:opacity-50"
+                        className="nabd-btn-danger-outline px-3 py-1 text-xs disabled:opacity-50"
                       >
                         رفض
                       </button>
@@ -137,7 +160,7 @@ export default function ShortageReportsPage() {
                   {canDecide && r.status === 'approved' && r.medicine_id && (
                     <button
                       onClick={() => clearBadge(r.medicine_id)}
-                      className="bg-amber-100 text-amber-800 px-3 py-1 rounded text-xs hover:bg-amber-200"
+                      className="nabd-btn-warning-outline px-3 py-1 text-xs"
                     >
                       إزالة الشارة (توفر المخزون)
                     </button>
@@ -149,12 +172,22 @@ export default function ShortageReportsPage() {
         )}
         {total > 20 && (
           <div className="p-3 border-t flex justify-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1 border rounded">السابق</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} className="nabd-btn-secondary px-3 py-1">السابق</button>
             <span className="px-2 py-1 text-sm">{page}</span>
-            <button onClick={() => setPage(p => p + 1)} className="px-3 py-1 border rounded">التالي</button>
+            <button onClick={() => setPage(p => p + 1)} className="nabd-btn-secondary px-3 py-1">التالي</button>
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={pendingReject !== null}
+        title="سبب رفض بلاغ النقص"
+        confirmLabel="رفض"
+        busy={acting !== null}
+        onConfirm={() => void submitReject()}
+        onCancel={() => setPendingReject(null)}
+      >
+        <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} className="w-full rounded-lg border p-2" aria-label="سبب رفض بلاغ النقص" placeholder="سبب الرفض (اختياري)" />
+      </ConfirmDialog>
     </div>
   );
 }

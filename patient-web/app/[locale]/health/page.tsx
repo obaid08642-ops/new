@@ -85,11 +85,11 @@ export default async function HealthPage({ params }: Props) {
       <div className={styles.toolbar}>
         <span />
         <Link href={`/${locale}/reports/passport`} className={styles.iconButton} aria-label={t("healthId")}>
-          <FIcon icon="identification-card" glyph={FILL_IDENTIFICATION_CARD} tone="blue" size={32} chip="none" />
+          <FIcon icon="identification-card" glyph={FILL_IDENTIFICATION_CARD} tone={CORAL} size={32} chip="none" />
         </Link>
       </div>
 
-      <RowCard href={`${base}/profile`} icon="identification-card" tone="blue" title={t("fileTitle")} sub={t("fileSub")} caret={<Icon name={caret} size={16} tone="secondary" />} />
+      <RowCard href={`${base}/profile`} icon="identification-card" tone={CORAL} title={t("fileTitle")} sub={t("fileSub")} caret={<Icon name={caret} size={16} tone="secondary" />} />
 
       {nextAppointment ? (
         <RowCard
@@ -171,11 +171,11 @@ export default async function HealthPage({ params }: Props) {
         {[
           { href: `${base}/records?tab=reports`, icon: "file-text" as const, tone: TEAL, label: t("tabReports") },
           { href: `${base}/records?tab=prescriptions`, icon: "prescription" as const, tone: CORAL, label: t("tabPrescriptions") },
-          { href: `${base}/records?tab=timeline`, icon: "clock-counter-clockwise" as const, tone: "blue" as const, label: t("tabTimeline") },
+          { href: `${base}/records?tab=timeline`, icon: "clock-counter-clockwise" as const, tone: CORAL, label: t("tabTimeline") },
           { href: `${base}/medications`, icon: "pill" as const, tone: CORAL, label: t("medicationsTitle") },
           { href: `${base}/profile?tab=conditions`, icon: "heartbeat" as const, tone: CORAL, label: t("hubChronic"), sub: t("hubChronicHint") },
           { href: `${base}/vitals?tab=trends`, icon: "chart-line-up" as const, tone: CORAL, label: t("hubTrends"), sub: t("hubTrendsHint") },
-          { href: `${base}/sleep`, icon: "moon" as const, tone: "violet" as const, label: t("sleepTitle") },
+          { href: `${base}/sleep`, icon: "moon" as const, tone: CORAL, label: t("sleepTitle") },
           ...(wearablesOn() ? [{ href: `${base}/wearables`, icon: care.icon, tone: care.tone, label: t("wearablesTitle") }] : []),
         ].map((row) => (
           <li key={row.href}>
@@ -190,7 +190,7 @@ export default async function HealthPage({ params }: Props) {
       <RowsCard label={t("hubMoreTitle")}>
         {[
           { href: `/${locale}/family`, icon: "users-three" as const, tone: "peach" as const, label: t("hubFamily"), sub: t("hubFamilyHint") },
-          { href: `/${locale}/family/chat`, icon: "chat-circle-text" as const, tone: "blue" as const, label: t("hubFamilyChat"), sub: t("hubFamilyChatHint") },
+          { href: `/${locale}/family/chat`, icon: "chat-circle-text" as const, tone: CORAL, label: t("hubFamilyChat"), sub: t("hubFamilyChatHint") },
           { href: `/${locale}/nursing`, icon: "first-aid-kit" as const, tone: TEAL, label: t("hubNursing"), sub: t("hubNursingHint") },
           { href: `/${locale}/programs/active`, icon: "clipboard-text" as const, tone: TEAL, label: t("hubPrograms"), sub: t("hubProgramsHint") },
           { href: `/${locale}/articles`, icon: "clipboard-text" as const, tone: SERVICE_ICONS.nutrition.tone, label: t("hubArticles"), sub: t("hubArticlesHint") },

@@ -8,6 +8,27 @@ import json, os, re, time, uuid, urllib.request, urllib.error, urllib.parse
 
 BASE = os.environ.get('NABD_API', 'http://127.0.0.1:8002/api/v1')
 MAIL = os.environ.get('NABD_MAIL', '/tmp/nabd-mail.jsonl')
+# Passkeys for the gate admins. run_gate.sh seeds a software-authenticator credential for
+# admin@nabd.test + owner@nabd.test straight into the database (tools/live/seed_passkey_db.js) right
+# after seed_admin.js, and keeps the private key in this per-run file — never in the repo. An enrolled account
+# meets two ceremonies the password-only seed never had: passkey login (auth.service.ts gives an admin
+# WITH a passkey no OTP fallback) and step-up (@StepUp() routes; audit5 S1 refuses an account with no
+# passkey outright). The helpers below complete both, the way the real admin client does.
+PASSKEY_FILE = os.environ.get('LIVE_PASSKEY_FILE') or '/tmp/nabd-live-passkeys.json'
+_LIVE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Two passkey credentials per gate account (seed_passkey_db.js, v10): the
+# API/software authenticator signs the `accounts` credential and the
+# browser's virtual authenticator signs the `browser_accounts` credential.
+# Each has its own passkey_credentials row and its own server-side
+# signature counter, so no ordering between browser and API ceremonies
+# can collide: one credential shared by two signers failed the server's
+# monotonic-counter check the moment the API assertions advanced the
+# stored counter past the browser's range (the reports-export step-up was
+# refused with "counter value 300012 was lower than expected"). The
+# browser entry still reserves a range per run (BROWSER_COUNTER_RANGE)
+# because a fresh browser context re-adds its credential from the key
+# file and its counter must keep increasing across runs.
+BROWSER_COUNTER_RANGE = 100000
 # 7C: admin hardening headers. The gate backend requires every direct
 # /api/v1/admin/* call to carry an enrolled device id (C2) and the network
 # gate token (C3). Non-admin clients are unaffected.
@@ -144,6 +165,11 @@ class Client:
         self.token, self.label = token, label
         # 7C: admin API clients carry the device + gate headers the backend requires.
         self.is_admin = admin or 'admin' in str(label or '')
+        # The gate account this session belongs to, when it has an enrolled passkey: req() then answers
+        # a @StepUp() refusal with the real step-up ceremony (step_up_token) and retries once. Set by
+        # j_admin.login for the seeded gate admins; None for every other client (patients, sub-admins
+        # created mid-journey — they hold no step-up identity and their refusals stay refusals).
+        self.stepup_email = None
 
     def req(self, method, path, body=None, headers=None, idem=True):
         # Owner decision 2026-11-09: every patient create of a booking or an order carries the refund-policy tick. The journeys play an updated client: the field is added unless the
@@ -196,6 +222,23 @@ class Client:
                     return self.req(method, path, body, headers, idem)
                 finally:
                     self._busy_tries = 0 if tries == 0 else tries
+        # Step-up (@StepUp() routes): the guard answers 403 step_up_required / step_up_invalid when the call
+        # carries no (or a spent) single-use token. The real admin client (admin/src/lib/step-up.ts) performs
+        # the passkey ceremony for the exact action and retries once with x-step-up-token; a gate client whose
+        # account has an enrolled passkey does the same here. The guard refused before the handler ran, so the
+        # retry is the first execution, with a fresh idempotency key. When the ceremony cannot complete, the
+        # original refusal is returned untouched — a step that needs step-up then fails honestly.
+        if (status == 403 and self.stepup_email and not getattr(self, '_stepup_retrying', False)
+                and not getattr(self, '_in_stepup', False) and isinstance(parsed, dict)
+                and (parsed.get('message') in ('step_up_required', 'step_up_invalid')
+                     or parsed.get('code') in ('step_up_required', 'step_up_invalid'))):
+            token = step_up_token(self, method, path)
+            if token:
+                self._stepup_retrying = True
+                try:
+                    return self.req(method, path, body, {**(headers or {}), 'x-step-up-token': token}, idem)
+                finally:
+                    self._stepup_retrying = False
         return Resp(status, parsed, hdrs)
 
     def get(self, p, **kw): return self.req('GET', p, **kw)
@@ -230,6 +273,136 @@ def mail_to(to, since, timeout=10):
                 return hits
         time.sleep(0.5)
     return []
+
+
+def passkey_entry(email):
+    """The enrolled software-authenticator record for a gate account (key file written by
+    seed_passkey_db.js), or None when this run has none for the account."""
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            return (json.load(f).get('accounts') or {}).get((email or '').lower())
+    except Exception:
+        return None
+
+
+def browser_passkey_entry(email):
+    """The enrolled BROWSER record for a gate account (key file
+    `browser_accounts`, seeded by seed_passkey_db.js next to the API
+    record): a different credential id and keypair from passkey_entry,
+    so the virtual authenticator's signature counter lives on its own
+    server-side row and can never collide with the API ceremonies'."""
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            return (json.load(f).get('browser_accounts') or {}).get((email or '').lower())
+    except Exception:
+        return None
+
+
+def webauthn_assertion(email, challenge):
+    """One assertion from the gate account's enrolled authenticator (tools/live/webauthn_assert.js),
+    as an AuthenticationResponseJSON dict — or None when the account has no usable credential here."""
+    import subprocess
+    if not challenge or not passkey_entry(email):
+        return None
+    try:
+        out = subprocess.run(['node', os.path.join(_LIVE_DIR, 'webauthn_assert.js')],
+                             input=json.dumps({'email': email, 'challenge': challenge}),
+                             capture_output=True, text=True, timeout=30)
+        if out.returncode == 0:
+            return json.loads(out.stdout)
+    except Exception:
+        pass
+    return None
+
+
+def step_up_token(client, method, path):
+    """The step-up ceremony of the real admin client (admin/src/lib/step-up.ts), server to server:
+    assertion options for the signed-in admin, one assertion from the enrolled authenticator, then
+    the single-use token bound to the exact action the guard recomputes from the request —
+    `METHOD:/api/v1/<concrete path>` (query excluded). Returns the token, or None when any leg
+    fails (no passkey, refused assertion): the caller then surfaces the guard's original refusal."""
+    email = getattr(client, 'stepup_email', None)
+    if not email:
+        return None
+    p = path
+    if p.startswith('http'):
+        p = urllib.parse.urlparse(p).path
+    elif not p.startswith('/api/v1'):
+        p = '/api/v1' + p
+    action = f"{method}:{p.split('?')[0]}"
+    client._in_stepup = True
+    try:
+        r = client.post('/auth/step-up/options', {})
+        assertion = webauthn_assertion(email, r.get('challenge')) if r.ok else None
+        if not assertion:
+            return None
+        r = client.post('/auth/step-up/issue', {'identifier': email, 'action': action, 'response': assertion})
+        return r.get('token') if r.ok else None
+    finally:
+        client._in_stepup = False
+
+
+def browser_passkey_authenticator(ctx, page, email):
+    """Register the gate account's BROWSER passkey as a Chromium virtual authenticator (CDP
+    WebAuthn), so the real browser login's passkey step completes against the browser
+    credential seeded for this account. It is a DIFFERENT credential from the API
+    ceremonies' (seed_passkey_db.js seeds one row per signer): each signer verifies
+    against its own server-side counter row, so browser and API assertions can
+    interleave freely — the v8 range split over a single shared credential could
+    not survive that (the API assertions advanced the stored counter past the
+    browser's range and the browser's step-up was refused as a suspected clone).
+    The stored browser counter still jumps BROWSER_COUNTER_RANGE ahead at setup
+    and the browser counts from the pre-jump value, because a fresh browser
+    context re-adds the credential from the key file and its counter must keep
+    increasing across runs. Returns False — a failed step, never a silent
+    skip — when no browser credential is enrolled."""
+    import base64
+    entry = browser_passkey_entry(email)
+    if not entry:
+        step('browser passkey: enrolled browser credential present for the virtual authenticator', False,
+             f'no browser passkey for {email} in {PASSKEY_FILE} (seed_passkey_db.js runs at gate setup)')
+        return False
+    try:
+        with open(PASSKEY_FILE, encoding='utf8') as f:
+            data = json.load(f)
+        data.setdefault('browser_accounts', {})
+        acct = data['browser_accounts'][email.lower()]
+        start = int(acct.get('counter') or 0)
+        acct['counter'] = start + BROWSER_COUNTER_RANGE
+        tmp = PASSKEY_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf8') as f:
+            json.dump(data, f)
+        os.replace(tmp, PASSKEY_FILE)
+        os.chmod(PASSKEY_FILE, 0o600)
+    except Exception as e:
+        step('browser passkey: counter range reserved for the virtual authenticator', False, str(e))
+        return False
+    def _std_b64(b64url):
+        # The key file stores base64url (webauthn_authenticator.js's format);
+        # Chrome's WebAuthn.addCredential validates STANDARD base64 and rejects
+        # '-'/'_' outright ("Invalid parameters") — a random key file contains
+        # one with near-certainty, which is why the browser journeys crashed at
+        # this call in CI. Convert before handing the credential over.
+        raw = base64.urlsafe_b64decode(b64url + '=' * (-len(b64url) % 4))
+        return base64.b64encode(raw).decode()
+    credential = {
+        'credentialId': _std_b64(entry['credential_id']),
+        'isResidentCredential': True,
+        'rpId': os.environ.get('WEBAUTHN_RP_ID') or os.environ.get('PASSKEY_RP_ID') or 'nabd.plus',
+        'privateKey': _std_b64(entry['private_key']),
+        'signCount': start,
+    }
+    if entry.get('user_id'):
+        credential['userHandle'] = base64.b64encode(str(entry['user_id']).encode()).decode()
+    cdp = ctx.new_cdp_session(page)
+    cdp.send('WebAuthn.enable')
+    v = cdp.send('WebAuthn.addVirtualAuthenticator', {'options': {
+        'protocol': 'ctap2', 'transport': 'internal', 'hasResidentKey': True,
+        'hasUserVerification': True, 'isUserVerified': True, 'automaticPresenceSimulation': True,
+    }})
+    cdp.send('WebAuthn.addCredential', {'authenticatorId': v['authenticatorId'], 'credential': credential})
+    step('browser passkey: virtual authenticator holds the enrolled credential', True, '')
+    return True
 
 
 def uniq(prefix='u'):
@@ -300,6 +473,34 @@ class WebClient(Client):
         return next((c.value for c in self.jar if c.name == name), None)
 
 
+def web_step_up_token(client, method, bff_path):
+    """The step-up ceremony of the real admin client, driven through the BFF
+    (admin/src/lib/step-up.ts): assertion options and issue are BFF routes
+    (/api/admin/auth/step-up/*, proxied 1:1 to /api/v1/auth/step-up/*), and the
+    token is bound to the action stepUpAction computes from the BFF path —
+    `METHOD:/api/v1/<rest after /api/admin/>`, segments re-encoded, query
+    excluded. Returns the token, or None when any leg fails (no passkey,
+    refused assertion): the caller then surfaces the guard's original refusal."""
+    email = getattr(client, 'stepup_email', None)
+    if not email:
+        return None
+    rest = bff_path.split('?')[0]
+    if rest.startswith('/api/admin/'):
+        rest = rest[len('/api/admin/'):]
+    rest = '/'.join(urllib.parse.quote(urllib.parse.unquote(seg), safe="-_.!~*'()") for seg in rest.split('/'))
+    action = f"{method.upper()}:/api/v1/{rest}"
+    client._in_stepup = True
+    try:
+        r = client.post('/api/admin/auth/step-up/options', {})
+        assertion = webauthn_assertion(email, r.get('challenge')) if r.ok else None
+        if not assertion:
+            return None
+        r = client.post('/api/admin/auth/step-up/issue', {'identifier': email, 'action': action, 'response': assertion})
+        return r.get('token') if r.ok else None
+    finally:
+        client._in_stepup = False
+
+
 class AdminWeb(WebClient):
     """admin/src/utils/api.ts: fetchWithAdminGuard -> /api/admin/<path>, x-admin-csrf on writes."""
 
@@ -314,7 +515,29 @@ class AdminWeb(WebClient):
             path = '/api/admin/' + path[len('/admin/'):]
         elif not path.startswith('/api/') and not path.startswith('http'):
             path = '/api/admin' + path
-        return super().req(method, path, body, h, idem)
+        r = super().req(method, path, body, h, idem)
+        # Step-up (@StepUp() routes): the real admin client answers the guard's
+        # 403 step_up_required / step_up_invalid with the passkey ceremony for the
+        # exact action (admin/src/lib/step-up.ts) and retries once with
+        # x-step-up-token; a gate panel session whose account has an enrolled
+        # passkey does the same here. WebClient.req carries no such retry of its
+        # own, so without this every @StepUp() call through the panel session —
+        # the client the journeys drive for admin operations — surfaced the
+        # refusal untouched. The guard refused before the handler ran, so the
+        # retry is the first execution. When the ceremony cannot complete, the
+        # original refusal is returned untouched.
+        if (r.status == 403 and self.stepup_email and not getattr(self, '_stepup_retrying', False)
+                and not getattr(self, '_in_stepup', False) and isinstance(r.body, dict)
+                and (r.body.get('message') in ('step_up_required', 'step_up_invalid')
+                     or r.body.get('code') in ('step_up_required', 'step_up_invalid'))):
+            token = web_step_up_token(self, method, path)
+            if token:
+                self._stepup_retrying = True
+                try:
+                    return self.req(method, path, body, {**(headers or {}), 'x-step-up-token': token}, idem)
+                finally:
+                    self._stepup_retrying = False
+        return r
 
 
 def web_login(ctx, base, identifier, password, path='/api/auth/login'):

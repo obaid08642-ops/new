@@ -4,7 +4,7 @@ import { UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { UseGuards } from '@nestjs/common';
 import {
-  Controller, Get, Post, Put, Patch, Delete, Body, Query, Param, Req,
+  Controller, Get, Post, Put, Patch, Delete, Body, Query, Param, Req, UnauthorizedException,
 } from '@nestjs/common';
 import { LoyaltyService } from './loyalty.service';
 import { CreateChallengeDto, CreateRewardDto, UpdateChallengeDto, UpdateLoyaltyConfigDto, UpdateRewardDto } from './loyalty-admin.dto';
@@ -15,6 +15,18 @@ import { CreateChallengeDto, CreateRewardDto, UpdateChallengeDto, UpdateLoyaltyC
 export class LoyaltyController {
   constructor(private readonly loyaltyService: LoyaltyService) {}
 
+  // Same fail-closed pattern as maternity/mental-health: a token whose user
+  // carries no id must NOT fall back to a shared bucket. The old guest
+  // fallback pooled every such caller's points, transactions and claims into
+  // ONE shared loyalty account.
+  private authenticatedUserId(req: any): string {
+    const userId = req?.user?.id;
+    if (typeof userId !== 'string' || userId.trim().length === 0) {
+      throw new UnauthorizedException('authenticated_patient_required');
+    }
+    return userId;
+  }
+
   @Get('config')
   getConfig() {
     return this.loyaltyService.getConfig();
@@ -23,25 +35,25 @@ export class LoyaltyController {
   /** GET /api/v1/loyalty/account — Current user's points + tier */
   @Get('account')
   getAccount(@Req() req: any) {
-    return this.loyaltyService.getAccount(req.user?.id ?? 'guest');
+    return this.loyaltyService.getAccount(this.authenticatedUserId(req));
   }
 
   /** GET /api/v1/loyalty/transactions — Points history */
   @Get('transactions')
   getTransactions(@Req() req: any, @Query('page') page: string) {
-    return this.loyaltyService.getTransactions(req.user?.id ?? 'guest', +page || 1);
+    return this.loyaltyService.getTransactions(this.authenticatedUserId(req), +page || 1);
   }
 
   /** GET /api/v1/loyalty/challenges — Active challenges + user progress */
   @Get('challenges')
   getChallenges(@Req() req: any) {
-    return this.loyaltyService.getActiveChallenges(req.user?.id ?? 'guest');
+    return this.loyaltyService.getActiveChallenges(this.authenticatedUserId(req));
   }
 
   /** POST /api/v1/loyalty/challenges/:id/join — Persisted opt-in to a challenge */
   @Post('challenges/:id/join')
   joinChallenge(@Req() req: any, @Param('id') id: string) {
-    return this.loyaltyService.joinChallenge(req.user?.id, id);
+    return this.loyaltyService.joinChallenge(this.authenticatedUserId(req), id);
   }
 
   /** GET /api/v1/loyalty/rewards — Available rewards catalog */
@@ -53,13 +65,13 @@ export class LoyaltyController {
   /** POST /api/v1/loyalty/rewards/:id/claim — Claim a reward */
   @Post('rewards/:id/claim')
   claimReward(@Req() req: any, @Param('id') rewardId: string) {
-    return this.loyaltyService.claimReward(req.user?.id ?? 'guest', rewardId);
+    return this.loyaltyService.claimReward(this.authenticatedUserId(req), rewardId);
   }
 
   /** GET /api/v1/loyalty/rewards/claimed — User's claimed rewards */
   @Get('rewards/claimed')
   getClaimedRewards(@Req() req: any) {
-    return this.loyaltyService.getClaimedRewards(req.user?.id ?? 'guest');
+    return this.loyaltyService.getClaimedRewards(this.authenticatedUserId(req));
   }
 }
 

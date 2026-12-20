@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 
-import { Button } from '../../../../packages/ui-native/src';
+import { Button, Input } from '../../../../packages/ui-native/src';
 import { Gate, InfoRow, ResultHero, Section, useConsultFormat, type GateStatus } from '../consult/ConsultKit';
 import { Notice, Panel, rowsOf } from '../health/HealthKit';
 import { useScreenUi } from '../screen/ScreenKit';
@@ -32,6 +32,7 @@ const HERO: Record<Action, { icon: 'clock-counter-clockwise' | 'check-circle' | 
   covered: { icon: 'check-circle', tone: 'success' },
   checkout_copay: { icon: 'credit-card', tone: 'warning' },
   accept_self_pay: { icon: 'x-circle', tone: 'danger' },
+  appeal_pending: { icon: 'clock-counter-clockwise', tone: 'info' },
   checkout_self_pay: { icon: 'credit-card', tone: 'warning' },
   paid: { icon: 'check-circle', tone: 'info' },
   unavailable: { icon: 'warning', tone: 'danger' },
@@ -148,6 +149,52 @@ export function InsuranceRequestView() {
     }
   };
 
+  // audit5 F-01: the request's own next steps, mirroring the server's guards exactly — appeal only
+  // from REJECTED with no appeal on file, resubmit from REJECTED/CANCELLED while the count is under
+  // the server's cap of 3, cancel from any state the server accepts (it refuses COPAY_PAID; an
+  // already-cancelled request has nothing left to cancel).
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState('');
+  const [acting, setActing] = useState(false);
+  const canAppeal = request?.state === 'REJECTED' && !request.appeal_filed;
+  const canResubmit = (request?.state === 'REJECTED' || request?.state === 'CANCELLED') && (request?.resubmission_count ?? 0) < 3;
+  const canCancel = !!request && request.state !== 'COPAY_PAID' && request.state !== 'CANCELLED';
+
+  const runRequestAction = async (call: () => Promise<void>) => {
+    if (acting) return;
+    setActing(true);
+    setError('');
+    try {
+      await call();
+    } catch (reason) {
+      logError('insurance:request:action', reason);
+      setError(k('insurance.request.failed'));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const submitAppeal = () =>
+    runRequestAction(async () => {
+      if (!request || !appealReason.trim()) return;
+      setRequest(parseInsuranceCopayRequest(await apiFetch(`/insurance/requests/${encodeURIComponent(request.id)}/appeal`, { method: 'POST', body: JSON.stringify({ reason: appealReason.trim() }) })));
+      setAppealOpen(false);
+      setAppealReason('');
+    });
+
+  const submitResubmit = () =>
+    runRequestAction(async () => {
+      if (!request) return;
+      setRequest(parseInsuranceCopayRequest(await apiFetch(`/insurance/requests/${encodeURIComponent(request.id)}/resubmit`, { method: 'POST', body: JSON.stringify({}) })));
+    });
+
+  const submitCancel = () =>
+    runRequestAction(async () => {
+      if (!request) return;
+      await apiFetch(`/insurance/requests/${encodeURIComponent(request.id)}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+      await load(true);
+    });
+
   const money = (n: number) => `${fmt.money(n)} ${k('consult.currency')}`;
   const payable = action === 'checkout_copay' ? request?.copay_amount : action === 'checkout_self_pay' ? request?.self_pay_amount : 0;
   const hero = HERO[action];
@@ -186,6 +233,15 @@ export function InsuranceRequestView() {
             {action === 'accept_self_pay' ? <Button label={k('insurance.request.acceptSelfPay')} fullWidth loading={submitting} onPress={() => void proceed()} theme={theme} testID="request-accept" /> : null}
             {action === 'checkout_copay' || action === 'checkout_self_pay' ? <Button label={k('insurance.request.payNow', { amount: money(payable ?? 0) })} fullWidth loading={submitting} onPress={() => void proceed()} theme={theme} testID="request-pay" /> : null}
             {action === 'accept_self_pay' || action === 'unavailable' ? <Button label={k('insurance.request.back')} variant="ghost" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace(INSURANCE_HUB))} theme={theme} testID="request-back" /> : null}
+            {canAppeal && !appealOpen ? <Button label={k('insurance.request.appeal')} variant="outline" fullWidth loading={acting} onPress={() => setAppealOpen(true)} theme={theme} testID="request-appeal" /> : null}
+            {canAppeal && appealOpen ? (
+              <Section title={k('insurance.request.appeal')}>
+                <Input label={k('insurance.request.appealReason')} value={appealReason} onChange={setAppealReason} multiline rows={3} theme={theme} testID="request-appeal-reason" />
+                <Button label={k('insurance.request.appealSubmit')} fullWidth loading={acting} disabled={!appealReason.trim()} onPress={() => void submitAppeal()} theme={theme} testID="request-appeal-submit" />
+              </Section>
+            ) : null}
+            {canResubmit ? <Button label={k('insurance.request.resubmit')} variant="outline" fullWidth loading={acting} onPress={() => void submitResubmit()} theme={theme} testID="request-resubmit" /> : null}
+            {canCancel ? <Button label={k('insurance.request.cancel')} variant="ghost" fullWidth loading={acting} onPress={() => void submitCancel()} theme={theme} testID="request-cancel" /> : null}
           </>
         ) : null}
       </Gate>

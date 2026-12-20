@@ -6,7 +6,10 @@ import { getPublicArticleCategories, getPublicArticles } from "@/lib/api/article
 import { parseArticleCategories, parseArticleList } from "@/lib/api/articles";
 import { isOutage } from "@/lib/api/outage";
 import { PublicDataUnavailableError } from "@/lib/api/public-unavailable";
-import { isLocale, locales } from "@/lib/i18n";
+import { isLocale, locales, type Locale } from "@/lib/i18n";
+import { defaultOgImage } from "@/lib/seo";
+import { JsonLd } from "@/components-next/json-ld";
+import { breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
 import { pickTab } from "@/lib/health/view";
 import { ConsultPage } from "@/components-next/consult/consult-page";
 import { ConsultState } from "@/components-next/consult/consult-state";
@@ -44,6 +47,8 @@ export async function articlesMetadata({ params }: Omit<Props, "searchParams">):
         "x-default": `${origin}/ar/articles`,
       },
     },
+    openGraph: { type: "website", url: `${origin}/${locale}/articles`, title: t("title"), description: t("notice"), images: [{ url: defaultOgImage(), width: 1200, height: 630, alt: t("title") }] },
+    twitter: { card: "summary_large_image", title: t("title"), description: t("notice"), images: [defaultOgImage()] },
     robots: { index: true, follow: true },
   };
 }
@@ -67,6 +72,7 @@ export async function ArticlesView({ params, searchParams }: Props, renderSaved?
 
   const frame = (body: ReactNode) => (
     <ConsultPage locale={locale} title={t("title")} backHref={`/${locale}`}>
+      <JsonLd data={[medicalWebPage({ title: t("title"), locale: locale as Locale, path: "/articles" }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("title"), locale: locale as Locale, path: "/articles" }])]} />
       <HealthTabs label={t("title")} base={base} active={tab} options={[{ value: "all", label: t("tabAll") }, { value: "saved", label: t("tabSaved") }]} />
       {body}
     </ConsultPage>

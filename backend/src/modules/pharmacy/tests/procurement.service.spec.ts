@@ -148,6 +148,13 @@ describe('ProcurementService', () => {
       const dto = { status: ProcurementStatus.APPROVED_BY_PHARMACY };
       await expect(service.submitPharmacyFeedback(PHARMACY_ID, REQ_ID, dto as any)).rejects.toThrow(BadRequestException);
     });
+
+    it('F-B2-1: a malformed request id is a 404, not a BSON 500', async () => {
+      const dto = { status: ProcurementStatus.APPROVED_BY_PHARMACY };
+      await expect(service.submitPharmacyFeedback(PHARMACY_ID, 'not-an-object-id', dto as any)).rejects.toThrow(NotFoundException);
+      await expect(service.getPharmacyRequest(PHARMACY_ID, 'not-an-object-id')).rejects.toThrow(NotFoundException);
+      expect(mockProcurementModel.findOne).not.toHaveBeenCalled();
+    });
   });
 
   // ─── adminCancelRequest ───────────────────────────────────────────────────
@@ -179,6 +186,20 @@ describe('ProcurementService', () => {
       const req = makeDoc(makeReq({ status: ProcurementStatus.PENDING_ADMIN_REVIEW }));
       mockProcurementModel.findById.mockResolvedValue(req);
       await expect(service.adminCompleteRequest(REQ_ID)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('adminExportCsv (SEC-5 F3)', () => {
+    it('neutralizes spreadsheet formulas in pharmacist-supplied name and notes', async () => {
+      mockProcurementModel.findById.mockReturnValue({
+        lean: jest.fn().mockResolvedValue({
+          items: [{ raw_name_string: '=2+5+cmd', requested_quantity: 3, category_group: 'medical', medicine_id: null, notes: '@SUM(1+1)' }],
+        }),
+      });
+      const csv = await service.adminExportCsv(REQ_ID);
+      expect(csv).toContain(`"'=2+5+cmd"`);
+      expect(csv).toContain(`"'@SUM(1+1)"`);
+      expect(csv).not.toContain('"=2+5');
     });
   });
 });

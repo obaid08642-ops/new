@@ -8,6 +8,7 @@ import type { FillIconName, ServiceTone } from "@/components-next/ui-generated/i
 import { ConsultPage } from "@/components-next/consult/consult-page";
 import { CareHero } from "@/components-next/care/care-kit";
 import { GuestAction, GuestDoctors } from "./guest-service";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { guestDoctorLabels } from "./guest-labels";
 
 /** How many doctors the guest page lists; the full list is one tap away ("see all"). */
@@ -30,13 +31,13 @@ export async function GuestSpecialtyPage({ locale, title, tone, icon, heroTitle,
   action: { id: string; title: string; body: string; label: string; next: string };
   children?: ReactNode;
 }) {
-  const [read, labels] = await Promise.all([readPublicDoctorsOf(specialty), guestDoctorLabels(specialty, doctorsTitle)]);
+  const [read, labels, market] = await Promise.all([readPublicDoctorsOf(specialty), guestDoctorLabels(specialty, doctorsTitle), getSharedMarketConfig()]);
   const doctors = read.failed ? [] : extractDoctors(read.body).slice(0, GUEST_DOCTORS);
   return (
     <ConsultPage locale={locale} title={title} backHref={`/${locale}`}>
       <CareHero tone={tone} icon={icon} label={title} title={heroTitle} lines={[heroBody]} />
       <GuestAction id={action.id} title={action.title} body={action.body} label={action.label} href={signInHref(locale, action.next)} />
-      <GuestDoctors locale={locale} id={`${action.id}-doctors`} specialty={specialty} failed={read.failed} doctors={doctors} labels={labels} />
+      <GuestDoctors locale={locale} currency={market.currency.code} id={`${action.id}-doctors`} specialty={specialty} failed={read.failed} doctors={doctors} labels={labels} />
       {children}
     </ConsultPage>
   );

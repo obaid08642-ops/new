@@ -298,6 +298,7 @@ export function MapPinCard({
   address,
   distance,
   actionLabel,
+  onAction,
   startIcon = 'pin',
   loading = false,
   disabled = false,
@@ -312,7 +313,7 @@ export function MapPinCard({
       </div>
       {distance ? <span className="nabd-map-pin-card__distance">{distance}</span> : null}
       {actionLabel ? (
-        <button type="button" aria-label={actionLabel} className="nabd-map-pin-card__action">
+        <button type="button" aria-label={actionLabel} className="nabd-map-pin-card__action" disabled={disabled} onClick={onAction}>
           <Icon name="caret-left" size={18} />
         </button>
       ) : null}
@@ -384,11 +385,11 @@ export function Tabs({ items, value, onChange, variant = 'line', fullWidth = fal
   );
 }
 
-export function NavBar({ title, showBack = false, backLabel = 'Back', actions = [], testID }: NavBarProps) {
+export function NavBar({ title, showBack = false, backLabel = 'Back', onBack, actions = [], testID }: NavBarProps) {
   return (
     <header data-testid={testID} className="nabd-nav-bar">
       {showBack ? (
-        <button type="button" aria-label={backLabel} className="nabd-nav-bar__action">
+        <button type="button" aria-label={backLabel} className="nabd-nav-bar__action" onClick={onBack}>
           {/* The chevron points the way the reader travels, which in RTL is the
               opposite of the LTR glyph — hence the two variants. */}
           <Icon name="caret-right" size={20} />
@@ -396,7 +397,7 @@ export function NavBar({ title, showBack = false, backLabel = 'Back', actions = 
       ) : null}
       <h1 className="nabd-nav-bar__title">{title}</h1>
       {actions.map((a) => (
-        <button key={a.name} type="button" aria-label={a.label} disabled={a.disabled} className="nabd-nav-bar__action">
+        <button key={a.name} type="button" aria-label={a.label} disabled={a.disabled} className="nabd-nav-bar__action" onClick={a.onAction}>
           <Icon name={a.name} size={20} />
         </button>
       ))}

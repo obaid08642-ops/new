@@ -1,6 +1,8 @@
+import Head from 'next/head';
 import React, { useEffect, useState } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 const KIND_AR: Record<string, string> = { pharmacy: 'صيدلية', lab: 'تحاليل', radiology: 'أشعة', nursing: 'تمريض', consultation: 'استشارة' };
 const STATE_AR: Record<string, string> = { REQUESTED: 'مطلوب', MATCHING: 'جاري المطابقة', ASSIGNED: 'تم الإسناد', CONFIRMED: 'مؤكد', IN_PROGRESS: 'قيد التنفيذ', ESCALATED_TO_ADMIN: 'متأخر — تصعيد' };
@@ -110,7 +112,7 @@ export default function MasterDashboard() {
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">مركز القيادة (Master Command Center)</h1>
+          <Head><title>مركز القيادة | نبض بلس</title></Head><h1 className="text-3xl font-bold text-slate-900">مركز القيادة (Master Command Center)</h1>
           <p className="text-slate-500 mt-1">المقاييس الطبية ومراقبة النظام الحيّة (Live Telemetry KPIs)</p>
         </div>
         {healthData && (
@@ -184,14 +186,14 @@ export default function MasterDashboard() {
                 { key: 'kind', header: 'النوع', className: 'font-bold', render: ({ o }) => KIND_AR[o.kind] || o.kind },
                 { key: 'state', header: 'الحالة', render: ({ o, isDelayed }) => (
                   <span className={`px-2 py-1 border rounded-full text-xs font-bold ${isDelayed ? 'bg-red-100 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                    {STATE_AR[o.universal_state] || o.universal_state || o.domain_state} {isDelayed ? '⚠️' : ''}
+                    {STATE_AR[o.universal_state] || o.universal_state || o.domain_state}
                   </span>
                 ) },
                 { key: 'elapsed', header: 'المنقضي', render: ({ isDelayed, elapsedLabel }) => <span className={`font-bold ${isDelayed ? 'text-red-600' : 'text-slate-500'}`}>{elapsedLabel}</span> },
-                { key: 'total', header: 'القيمة', className: 'font-bold', render: ({ o }) => `${Math.round(Number(o.total) || 0)} ر.س` },
+                { key: 'total', header: 'القيمة', className: 'font-bold', render: ({ o }) => `${Math.round(Number(o.total) || 0)} ${marketCurrencyLabel()}` },
                 { key: 'actions', header: 'تواصل', actions: true, render: ({ o }) => (
                   <div onClick={e => e.stopPropagation()}>
-                    {o.provider_phone ? <a href={`tel:${o.provider_phone}`} className="text-xs bg-teal-600 text-white px-2 py-1 rounded-lg">اتصال</a> : (o.kind && o.id ? <a href={`/admin/orders/${encodeURIComponent(o.kind)}/${encodeURIComponent(o.id)}`} className="text-xs bg-slate-100 border px-2 py-1 rounded-lg">تفاصيل</a> : null)}
+                    {o.provider_phone ? <a href={`tel:${o.provider_phone}`} className="nabd-btn-primary text-xs px-2 py-1">اتصال</a> : (o.kind && o.id ? <a href={`/admin/orders/${encodeURIComponent(o.kind)}/${encodeURIComponent(o.id)}`} className="nabd-btn-secondary text-xs px-2 py-1">تفاصيل</a> : null)}
                   </div>
                 ) },
               ]}
@@ -217,7 +219,7 @@ export default function MasterDashboard() {
             <div className="relative w-full h-full min-h-[400px]">
               {/* Interactive heat density visualization */}
               {heatmapData.map((cluster, index) => (
-                <button key={index} onClick={() => setSelectedCluster(cluster)} className="absolute flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 cursor-pointer" style={{ left: `${cluster.coordinates?.[0] ?? 50}%`, top: `${cluster.coordinates?.[1] ?? 50}%` }}>
+                <button key={index} onClick={() => setSelectedCluster(cluster)} className="absolute flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 cursor-pointer" style={{ insetInlineStart: `${cluster.coordinates?.[0] ?? 50}%`, top: `${cluster.coordinates?.[1] ?? 50}%` }}>
                   <div className={`rounded-full animate-ping opacity-75 absolute ${cluster.demandType === 'home_nursing' || cluster.demandType === 'nursing' ? 'bg-indigo-400' : cluster.demandType === 'pharmacy' || cluster.demandType === 'pharmacy_broadcasts' ? 'bg-amber-400' : 'bg-teal-400'}`} style={{ width: `${cluster.density}px`, height: `${cluster.density}px` }}></div>
                   <div className={`rounded-full relative z-10 flex items-center justify-center text-xs font-bold text-white ${cluster.demandType === 'home_nursing' || cluster.demandType === 'nursing' ? 'bg-indigo-600' : cluster.demandType === 'pharmacy' || cluster.demandType === 'pharmacy_broadcasts' ? 'bg-amber-600' : 'bg-teal-600'}`} style={{ width: `${Math.max(28, cluster.density / 2)}px`, height: `${Math.max(28, cluster.density / 2)}px` }}>
                     {cluster.count ?? cluster.density}
@@ -238,7 +240,7 @@ export default function MasterDashboard() {
           <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-bold text-slate-900">تفاصيل بؤرة الطلب</h3>
-              <button onClick={() => setSelectedCluster(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+              <button onClick={() => setSelectedCluster(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">المنطقة:</span><span className="font-bold">{selectedCluster.region}</span></div>
@@ -246,7 +248,7 @@ export default function MasterDashboard() {
               <div className="flex justify-between"><span className="text-slate-500">عدد الطلبات:</span><span className="font-bold text-teal-700">{selectedCluster.count ?? selectedCluster.density}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">كثافة الطلب النسبية:</span><span className="font-bold">{selectedCluster.density}%</span></div>
             </div>
-            <button onClick={() => setSelectedCluster(null)} className="w-full px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-sm font-bold">إغلاق</button>
+            <button onClick={() => setSelectedCluster(null)} className="nabd-btn-primary w-full px-4 py-2 text-sm font-bold">إغلاق</button>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { createHash, createHmac } from 'crypto';
+import { currentMarketContext } from '../markets/market-context';
 
 /** AC-1 (docs/review/AGENT_COMMERCE_SPEC_2026-10-12.md): scopes an AI assistant can ask a patient for. */
 export const AGENT_SCOPES = ['agent:read', 'agent:order', 'agent:book'] as const;
@@ -65,11 +66,25 @@ export function agentSigningSecret(): string {
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export const b64url = (b: Buffer) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+/** Approved 2026-12-13 (A10: bookings + human-paid link only): OAuth discovery is market-scoped.
+ * The launch market keeps today's issuer/host byte-identical. Another market advertises discovery
+ * only when its own OAUTH_ISSUER_<MARKET> and MCP_PUBLIC_URL_<MARKET> slots are set (empty =
+ * fail-closed 503 at the controller, never the Saudi issuer relabelled for Egypt). */
+export function marketOAuthHosts(marketId: string | undefined = currentMarketContext()?.market_id): { issuer: string; mcpHost: string } | null {
+  if (!marketId || marketId === 'SA') return { issuer: issuer(), mcpHost: mcpHost() };
+  const iss = (process.env[`OAUTH_ISSUER_${marketId}`] || '').trim();
+  const host = (process.env[`MCP_PUBLIC_URL_${marketId}`] || '').trim();
+  if (!iss || !host) return null;
+  return { issuer: trimSlash(iss), mcpHost: trimSlash(host) };
+}
+
 export function authorizationServerMetadata() {
-  const api = `${mcpHost()}/api/v1/oauth`;
+  const hosts = marketOAuthHosts();
+  if (!hosts) return null;
+  const api = `${hosts.mcpHost}/api/v1/oauth`;
   return {
-    issuer: issuer(),
-    authorization_endpoint: `${issuer()}/oauth/authorize`,
+    issuer: hosts.issuer,
+    authorization_endpoint: `${hosts.issuer}/oauth/authorize`,
     token_endpoint: `${api}/token`,
     registration_endpoint: `${api}/register`,
     revocation_endpoint: `${api}/revoke`,
@@ -79,17 +94,19 @@ export function authorizationServerMetadata() {
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
     scopes_supported: [...AGENT_SCOPES],
-    service_documentation: `${issuer()}/auth.md`,
+    service_documentation: `${hosts.issuer}/auth.md`,
   };
 }
 
 export function protectedResourceMetadata() {
+  const hosts = marketOAuthHosts();
+  if (!hosts) return null;
   return {
-    resource: mcpResource(),
-    authorization_servers: [issuer()],
+    resource: `${hosts.mcpHost}/api/v1/mcp`,
+    authorization_servers: [hosts.issuer],
     scopes_supported: [...AGENT_SCOPES],
     bearer_methods_supported: ['header'],
     resource_name: 'Nabd Plus MCP server',
-    resource_documentation: `${issuer()}/auth.md`,
+    resource_documentation: `${hosts.issuer}/auth.md`,
   };
 }

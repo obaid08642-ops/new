@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /**
  * PDPL Art. 20 (portability) and Art. 23 (erasure) for the web client.
@@ -41,6 +42,8 @@ export async function GET() {
 }
 
 export async function DELETE(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const input = eraseSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return NextResponse.json({ message: "invalid_erasure_payload" }, { status: 400 });
 

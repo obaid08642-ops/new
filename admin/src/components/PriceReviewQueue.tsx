@@ -4,9 +4,10 @@ import { dateLocale } from '../utils/dates';
 
 /**
  * Decision 12 queue: pharmacy offer lines with no catalogue match (`not_verified`) or priced above the catalogue
- * price (`price_above_catalogue`). Rows come from GET /admin/pharmacy/price-review (one row per offer, written by
- * PharmacyOfferService.reportPriceReview); "close" is POST /admin/pharmacy/price-review/:id/resolve (price_confirmed: the line was checked), the one route that closes a review. A line that matches
+ * price (`price_above_catalogue`). Rows come from GET /admin/pharmacy/price-reviews/offer-reviews (one row per offer, written by
+ * PharmacyOfferService.reportPriceReview); "close" is POST /admin/pharmacy/price-reviews/offer-reviews/:id/resolve (price_confirmed: the line was checked), the one route that closes a review. A line that matches
  * no catalogue item offers "create a catalogue item from this line" (the create form, prefilled).
+ * (FP-A-43: these are the merged-queue routes; the retired singular /admin/pharmacy/price-review routes are gone.)
  */
 
 export type PriceReviewLine = {
@@ -41,7 +42,7 @@ const REASON_LABELS: Record<PriceReviewLine['reason'], string> = {
   price_above_catalogue: 'أعلى من سعر الكتالوج',
 };
 
-const BASE = '/api/admin/admin/pharmacy/price-review';
+const BASE = '/api/admin/admin/pharmacy/price-reviews/offer-reviews';
 
 export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFromLine: (line: PriceReviewLine) => void; canCreate: boolean }) {
   const [status, setStatus] = useState<'open' | 'closed'>('open');
@@ -110,7 +111,7 @@ export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFrom
                   </div>
                 </div>
                 {row.status === 'open' ? (
-                  <button type="button" onClick={() => void close(row)} disabled={busy === row.id} className="border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50">
+                  <button type="button" onClick={() => void close(row)} disabled={busy === row.id} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold disabled:opacity-50">
                     تمت المراجعة
                   </button>
                 ) : null}
@@ -131,7 +132,7 @@ export function PriceReviewQueue({ onCreateFromLine, canCreate }: { onCreateFrom
                       <span className="text-xs text-slate-500">الصنف موجود في الكتالوج بلا سعر مرجعي — أضف السعر المرجعي من تعديل الصنف.</span>
                     ) : null}
                     {line.reason === 'not_verified' && !line.catalogue_item_id && canCreate ? (
-                      <button type="button" onClick={() => onCreateFromLine(line)} className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs">
+                      <button type="button" onClick={() => onCreateFromLine(line)} className="nabd-btn-primary font-bold px-3 py-1.5 text-xs">
                         إنشاء صنف في الكتالوج من هذا السطر
                       </button>
                     ) : null}

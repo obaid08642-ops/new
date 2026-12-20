@@ -5,6 +5,7 @@
  * Exposes reject/decline broadcast logging rejections to the Shortage Engine.
  */
 import { hasInsuranceContract, policyClass, policyCompanyKeys } from '../../../common/insurance-policy';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ServiceUnavailableException, Logger, Inject } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
@@ -66,7 +67,7 @@ export class PharmacyBroadcastService {
   private async assertActiveNotifiedPharmacy(user: any, broadcast?: any) {
     if (!user?.id) throw new ForbiddenException('pharmacy_identity_required');
     const account: any = await this.profiles.db.collection('provider_accounts').findOne({
-      id: user.id, provider_type: 'pharmacy', status: { $in: ['approved', 'active'] },
+      id: user.id, provider_type: 'pharmacy' as never, status: { $in: ['approved', 'active'] },
     });
     if (!account) throw new ForbiddenException('approved_pharmacy_account_required');
     if (broadcast && (!Array.isArray(broadcast.notified_pharmacies) || !broadcast.notified_pharmacies.includes(user.id))) {
@@ -108,10 +109,25 @@ export class PharmacyBroadcastService {
       attachments: (Array.isArray(order?.prescription_attachments) ? order.prescription_attachments : [])
         .filter((a: any) => a && a.uri && (a.type === 'image' || a.type === 'pdf'))
         .map((a: any) => ({ type: a.type, uri: a.uri })),
+      // Order-detail deepening (owner 2026-12-11): the pharmacy prices from the Rx/photo BEFORE
+      // accepting, so the line carries strength/form/regimen and the order says whether a
+      // prescription or a manual photo backs it (entered lines are allowed only then, offer service).
+      has_prescription: !!order?.prescription_id || (Array.isArray(order?.prescription_attachments) && order.prescription_attachments.some((a: any) => a && a.uri)),
+      manual_request: order?.manual_request && (order.manual_request.name || order.manual_request.photo_uri) ? {
+        name: order.manual_request.name || null,
+        details: order.manual_request.details || null,
+        qty: Number(order.manual_request.qty || 1),
+        photo_uri: typeof order.manual_request.photo_uri === 'string' && order.manual_request.photo_uri ? order.manual_request.photo_uri : null,
+      } : null,
       items: (order?.items || []).map((item: any) => ({
         order_item_id: item.id,
         name_ar: item.name_ar || item.raw_name || null,
         name_en: item.name_en || null,
+        generic_name: item.generic_name || null,
+        dosage: item.dosage || null,
+        form: item.form || null,
+        frequency: item.frequency || null,
+        duration: item.duration || null,
         qty_requested: Number(item.qty || 0),
         matched_sku: item.matched_sku || null,
         // Needs-review issue 541: the patient's line note reaches the pharmacy that prices it.
@@ -416,10 +432,10 @@ export class PharmacyBroadcastService {
   // ============== INTERNAL: geo filter ==============
   /** Eligible, approved and available recipient set computed server-side for a given round. */
   async findEligiblePharmaciesWithin(center: any, radius_km: number, opts?: { extended?: boolean; pickup?: boolean; district?: string | null; insurance?: { companyKeys: string[]; cls: string } }) {
-    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ provider_type: 'pharmacy', status: { $in: ['approved', 'active'] } }).project({ id: 1 }).toArray();
+    const accs = await (this.profiles as any).db.collection('provider_accounts').find({ provider_type: 'pharmacy' as never, status: { $in: ['approved', 'active'] } }).project({ id: 1 }).toArray();
     if (!accs.length || !Number.isFinite(Number(center?.lat)) || !Number.isFinite(Number(center?.lng)) || !Number.isFinite(Number(radius_km)) || Number(radius_km) <= 0) return [];
     const ids = accs.map((a: any) => a.id);
-    const profs = await this.profiles.find({ account_id: { $in: ids }, provider_type: 'pharmacy' }).lean();
+    const profs = await this.profiles.find({ account_id: { $in: ids }, provider_type: 'pharmacy' as never }).lean();
     const avs = await this.avails.find({ provider_account_id: { $in: ids }, status: { $in: [ProviderAvailabilityStatus.ACCEPTING_ORDERS, ProviderAvailabilityStatus.ONLINE] } }).lean();
     const okIds = new Set(avs.map(a => a.provider_account_id));
     const policyDoc: any = await this.configs.findOne({ key: 'pharmacy_platform_radius_km' }).lean();
@@ -459,13 +475,17 @@ export class PharmacyBroadcastService {
 
   /** Admin monitor: latest broadcasts with order state (no pharmacy scoping). */
   async adminList(limit = 50): Promise<any[]> {
-    const bcs = await this.broadcasts.find({}, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(limit).lean().catch(() => []);
+    const filter: any = {};
+    applyPharmacyMarketScope(filter, resolvePharmacyMarketScope());
+    const bcs = await this.broadcasts.find(filter, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(limit).lean().catch(() => []);
     return bcs;
   }
 
   async listForPharmacy(user: any): Promise<any> {
     await this.assertActiveNotifiedPharmacy(user);
-    const bcs = await this.broadcasts.find({ notified_pharmacies: user.id, lock_state: { $in: ['open'] } }).sort({ createdAt: -1 }).lean();
+    const bcFilter: any = { notified_pharmacies: user.id, lock_state: { $in: ['open'] } };
+    applyPharmacyMarketScope(bcFilter, resolvePharmacyMarketScope());
+    const bcs = await this.broadcasts.find(bcFilter).sort({ createdAt: -1 }).lean();
     const orders = await this.orders.find({ id: { $in: bcs.map(b => b.order_id) } }).lean();
     const ordersMap = new Map(orders.map(o => [o.id, o]));
     const viewer = await this.viewerProfile(user.id);
@@ -488,7 +508,9 @@ export class PharmacyBroadcastService {
    */
   async listRefillsForPharmacy(user: any): Promise<any[]> {
     await this.assertActiveNotifiedPharmacy(user);
-    const bcs = await this.broadcasts.find({ notified_pharmacies: user.id }).sort({ createdAt: -1 }).limit(300).lean();
+    const bcFilter: any = { notified_pharmacies: user.id };
+    applyPharmacyMarketScope(bcFilter, resolvePharmacyMarketScope());
+    const bcs = await this.broadcasts.find(bcFilter).sort({ createdAt: -1 }).limit(300).lean();
     const orders = await this.orders.find({ id: { $in: bcs.map((b) => b.order_id) }, refill_of: { $type: 'string' } }).lean();
     const byId = new Map(orders.map((o: any) => [o.id, o]));
     const viewer = await this.viewerProfile(user.id);

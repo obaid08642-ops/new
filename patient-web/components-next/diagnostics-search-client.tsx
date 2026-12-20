@@ -9,11 +9,13 @@ import consult from "@/components-next/consult/consult.module.css";
 import { FieldText } from "@/components-next/ui/localized-field";
 import type { FieldMark } from "@/lib/i18n/localized-field";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 
 export type SearchRow = { id: string; name: string; /** set when the name is not in the page language (lang/dir and the note) */ nameMark?: FieldMark; /** the name in every language, for the filter */ search?: string; category?: string; price?: number };
 
 /** The live filter of the diagnostics search (canvas/Search): one field over the tests the server sent; each result goes to the test's page. */
 export function DiagnosticsSearchClient({ services, initialQuery, locale }: { services: SearchRow[]; initialQuery: string; locale: string }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("DiagWeb");
   const [q, setQ] = useState(initialQuery);
   const results = useMemo(() => {
@@ -37,7 +39,7 @@ export function DiagnosticsSearchClient({ services, initialQuery, locale }: { se
               href={`/${locale}/diagnostics/test-detail?testId=${encodeURIComponent(s.id)}`}
               title={<FieldText text={s.name} mark={s.nameMark} />}
               note={s.category}
-              price={s.price !== undefined ? formatPrice(locale, s.price).text : undefined}
+              price={s.price !== undefined ? formatPrice(locale, s.price, currency).text : undefined}
             />
           ))}
         </TestList>

@@ -39,6 +39,7 @@ export class AdminDisputesController {
 
   private static DISPUTE_CATEGORIES = ['COMPLAINT', 'PAYMENT', 'ORDER_ISSUE'];
 
+  @RequirePermissions(Permission.DISPUTES_RESOLVE)
   @Get()
   async list(
     @Query('status') status = 'open',
@@ -122,6 +123,7 @@ export class AdminDisputesController {
     };
   }
 
+  @RequirePermissions(Permission.DISPUTES_RESOLVE)
   @Get(':id')
   async detail(@Param('id') id: string) {
     const t: any = await this.conn.collection('supportrequests').findOne({ id }, { projection: { _id: 0 } });

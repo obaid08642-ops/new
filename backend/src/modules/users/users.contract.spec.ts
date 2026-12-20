@@ -21,7 +21,17 @@ describe('Users notification/session contract bridge', () => {
       channels: { push: false, email: false },
       categories: { appointments: true, orders: true, health: true, chat: false, account: true, marketing: false },
       preferences: { general: true, offers: true, medications: true, doctorMessages: true, emergency: true, sound: true, vibration: true, appointments: true, orders: true },
+      // Q38: the flat keys also at the top level — the apps read stored[key] flat.
+      general: true, offers: true, medications: true, doctorMessages: true, emergency: true, sound: true, vibration: true, appointments: true, orders: true,
     });
+  });
+
+  it('a flat PATCH reads back flat at the top level (the reload the apps do)', async () => {
+    const service = serviceFor();
+    const out: any = await service.updateNotificationSettings('patient-1', { offers: false, medications: false });
+    expect(out.offers).toBe(false);
+    expect(out.medications).toBe(false);
+    expect(out.preferences).toMatchObject({ offers: false, medications: false });
   });
 
   it('merges only allowlisted boolean channels/categories and persists the safe DTO', async () => {
@@ -33,6 +43,7 @@ describe('Users notification/session contract bridge', () => {
       channels: { push: true, email: true },
       categories: { appointments: true, orders: true, health: true, chat: false, account: true, marketing: true },
       preferences: { general: true, offers: true, medications: true, doctorMessages: true, emergency: true, sound: true, vibration: true, appointments: true, orders: true },
+      general: true, offers: true, medications: true, doctorMessages: true, emergency: true, sound: true, vibration: true, appointments: true, orders: true,
     });
 
     expect(service.patientRepository.updateOne).toHaveBeenCalledWith(

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /** A photo of the insurance card, as the app sends it (POST /insurance/ocr-extract { image_base64, mime_type }). */
 const schema = z.object({
@@ -15,6 +16,8 @@ const schema = z.object({
 const FIELDS = ["policy_number", "national_id", "member_name", "expiry_date", "provider"] as const;
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "invalid_card_image" }, { status: 400 });
   const store = await cookies();

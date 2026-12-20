@@ -2,7 +2,9 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Head from 'next/head';
 import { apiFetch } from '../../utils/api';
 import { dateLocale } from '../../utils/dates';
+import { useCan } from '@/components/AdminGuard';
 import { DataTable, type LooseRow } from '@/components/DataTable';
+import { marketCurrencyLabel } from '../../lib/market-switch';
 
 /**
  * Pharmacy → warehouse procurement (B2B):
@@ -22,6 +24,8 @@ const STATUS_AR: Record<string, { ar: string; cls: string }> = {
 };
 
 export default function PharmacyProcurementPage() {
+  // PATCH /admin/extended-operations/issue-quote/:id needs pharmacy.inventory.edit; the page itself only needs pharmacy.inventory.read
+  const canIssueQuote = useCan('pharmacy.inventory.edit');
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -92,14 +96,14 @@ export default function PharmacyProcurementPage() {
 
   return (
     <>
-      <Head><title>طلبات توريد الصيدليات | نبض</title></Head>
+      <Head><title>طلبات توريد الصيدليات | نبض بلس</title></Head>
       <div className="p-8 space-y-6">
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-2xl font-black text-slate-800">طلبات توريد الصيدليات (B2B)</h1>
             <p className="text-sm text-slate-500 mt-1">طلبات النواقص الواردة من الصيدليات — راجع الأصناف ثم أصدر عرض السعر.</p>
           </div>
-          <button onClick={load} className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-bold text-sm">تحديث</button>
+          <button onClick={load} className="nabd-btn-primary px-4 py-2 font-bold text-sm">تحديث</button>
         </div>
 
         {error && <div className="p-3 bg-red-50 border border-red-300 text-red-700 rounded">{error}</div>}
@@ -132,7 +136,7 @@ export default function PharmacyProcurementPage() {
                     )}
                       <button
                       onClick={() => { setSelected(isOpen ? null : r); setItemPrices({}); setItemQties({}); setItemDiscounts({}); }}
-                      className="bg-teal-600 text-white text-sm font-bold px-4 py-1.5 rounded-lg"
+                      className="nabd-btn-primary text-sm font-bold px-4 py-1.5"
                     >
                       {isOpen ? 'إغلاق' : 'مراجعة وإصدار عرض'}
                     </button>
@@ -157,7 +161,7 @@ export default function PharmacyProcurementPage() {
                               placeholder="1"
                             />
                           ) },
-                          { key: 'price', header: 'سعر الوحدة (ر.س)', render: ({ i }) => (
+                          { key: 'price', header: `سعر الوحدة (${marketCurrencyLabel()})`, render: ({ i }) => (
                             <input
                               value={itemPrices[i] || ''}
                               onChange={e => setItemPrices(prev => ({ ...prev, [i]: e.target.value.replace(/[^\d.]/g, '') }))}
@@ -183,12 +187,12 @@ export default function PharmacyProcurementPage() {
                         ]}
                       />
 
-                      {r.status === 'PENDING_ADMIN_REVIEW' && (
+                      {canIssueQuote && r.status === 'PENDING_ADMIN_REVIEW' && (
                         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-lg p-3">
                           <div className="text-lg font-black text-slate-800">
-                            الإجمالي: <span dir="ltr">{totalOf(r).toFixed(2)}</span> ر.س
+                            الإجمالي: <span dir="ltr">{totalOf(r).toFixed(2)}</span> {marketCurrencyLabel()}
                           </div>
-                          <button onClick={issueQuote} disabled={busy} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2 rounded-lg disabled:opacity-50">
+                          <button onClick={issueQuote} disabled={busy} className="nabd-btn-success font-bold px-6 py-2 disabled:opacity-50">
                             {busy ? '...' : 'إصدار عرض السعر للصيدلية'}
                           </button>
                         </div>

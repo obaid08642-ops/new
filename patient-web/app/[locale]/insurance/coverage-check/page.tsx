@@ -8,6 +8,7 @@ import { ConsultPage } from "@/components-next/consult/consult-page";
 import { Notice } from "@/components-next/consult/consult-parts";
 import { ButtonLink } from "@/components-next/pharmacy/button-link";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { StatusBadge } from "@/components-next/insurance/insurance-kit";
 import forms from "@/components-next/consult/consult.module.css";
 import rx from "@/components-next/pharmacy/rx.module.css";
@@ -27,6 +28,7 @@ export default async function InsuranceCoverageCheckPage({ params, searchParams 
   const sp = await searchParams;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations("InsuranceWeb");
   const token = await requirePatientAccess(locale);
   const serviceType = (sp.service_type || sp.q || "").trim();
@@ -79,7 +81,7 @@ export default async function InsuranceCoverageCheckPage({ params, searchParams 
         <section className={rx.card} aria-label={t("coverage.copayTitle")}>
           <ul className={styles.amounts}>
             {result.copayPercent !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.youPay")}</span><span className={styles.amountValue}><bdi>{new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(result.copayPercent / 100)}</bdi></span></li> : null}
-            {result.copayFlat !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.cap")}</span><span className={styles.amountValue}><bdi>{formatPrice(locale, result.copayFlat).text}</bdi></span></li> : null}
+            {result.copayFlat !== undefined ? <li><span className={styles.amountLabel}>{t("coverage.cap")}</span><span className={styles.amountValue}><bdi>{formatPrice(locale, result.copayFlat, currency).text}</bdi></span></li> : null}
           </ul>
           <p className={styles.note}>{t("coverage.finalNote")}</p>
         </section>

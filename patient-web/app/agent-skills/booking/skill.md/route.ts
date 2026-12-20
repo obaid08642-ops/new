@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 const skill = `# Nabd Plus Healthcare Booking Skill (Agent Skill)
 
@@ -21,7 +22,9 @@ Enables authorized AI agents and LLM assistants to discover verified healthcare 
 - Authenticated holds: a signed-in patient's agent (OAuth 2.1, see /auth.md) prepares holds and requests through the MCP agent tools, which return the patient's Nabd Plus page URL (order tracking / booking status) where the patient selects, confirms and pays.
 `;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   return new NextResponse(skill, {
     headers: {
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",

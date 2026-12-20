@@ -14,6 +14,8 @@ import { isConsultationThread } from '../chat/chat.service';
 import { MediaCleanupService } from './media-cleanup.service';
 import { MEDIA_PURPOSE_TO_UPLOAD, UploadSecurityService } from '../storage/upload-security.service';
 import { FilePendingScanException, PENDING_PREFIX, isPendingKey, isUnscanned } from '../storage/pending-scan';
+import { Permission } from '../../common/permissions';
+import { hasEffectivePermission } from '../../common/effective-permissions';
 
 @Controller('media')
 @SelfService()
@@ -116,7 +118,7 @@ export class MediaController {
   private async verifyChatUploadAllowed(threadId: string, userId: string) {
     try {
       const ChatThreadModel = this.connection.model('ChatThread');
-      const thread = await ChatThreadModel.findOne({ id: { $eq: threadId }, participant_ids: { $eq: userId } });
+      const thread = await ChatThreadModel.findOne({ id: { $eq: threadId }, participant_ids: { $eq: userId } }) as { participant_ids?: string[]; booking_id?: string } | null;
       if (!thread) throw new NotFoundException('thread_not_found');
 
       if (thread.participant_ids && thread.participant_ids.length >= 2) {
@@ -135,13 +137,13 @@ export class MediaController {
           throw new ForbiddenException('معرف الحجز غير موجود.');
         }
         const AppointmentModel = this.connection.model('Appointment');
-        const appt = await AppointmentModel.findOne({ id: { $eq: thread.booking_id } });
+        const appt = await AppointmentModel.findOne({ id: { $eq: thread.booking_id } }) as Record<string, unknown> | null;
         if (!appt) {
           throw new ForbiddenException('لم يتم العثور على الاستشارة المرتبطة.');
         }
         // the same Decision 24 state the messages use: closed_at, extended_until and the completion time decide, so an upload and a message agree
         const SystemConfigModel = this.connection.model('SystemConfig');
-        const sysConfig = await SystemConfigModel.findOne({ key: 'system_config' });
+        const sysConfig = await SystemConfigModel.findOne({ key: 'system_config' }) as { value?: { consultation_followup_hours?: number } } | null;
         const followupHours = sysConfig?.value?.consultation_followup_hours ?? CONSULTATION_FOLLOWUP_HOURS_DEFAULT;
         const state = consultationState(appt, thread, followupHours);
         if (!state.can_upload) {
@@ -169,7 +171,10 @@ export class MediaController {
     if (!keyStr) {
       throw new BadRequestException('key is required');
     }
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    // SEC-3: deleting another account's media (or any object by key) needs the media.delete permission;
+    // the plain built-in admin role grants nothing (owner decision 29). The owner still deletes their own file.
+    const isAdmin = user?.role === UserRole.SUPER_ADMIN
+      || ((user?.role === UserRole.ADMIN) && await hasEffectivePermission(this.connection, user, Permission.MEDIA_DELETE).catch(() => false));
     const asset: any = /^[0-9a-f-]{36}$/i.test(keyStr) ? await this.assets.findOne({ id: { $eq: keyStr } }).lean() : null;
     if (asset) {
       if (!isAdmin && asset.owner_id !== user?.id) throw new ForbiddenException('not_owner');

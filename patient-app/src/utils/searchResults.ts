@@ -1,4 +1,5 @@
 import { SERVICE_ICONS, type FillIconName, type ServiceTone } from '../../../packages/ui/icons/fill';
+import { isRouteHidden, type DisabledModules } from './moduleSwitches';
 
 /**
  * Global search (D-29, GET /search?q=&locale= : the grouped home search): what a result is, which filled icon and
@@ -159,4 +160,23 @@ export function routeFor(r: SearchResult): { pathname: string; params?: Record<s
     case 'مقال': return `/articles/${r.slug || id}`;
     default: return null;
   }
+}
+
+/**
+ * The results whose module is switched on. GET /search is not module-governed on the backend (the switch
+ * middleware's route map has no `search` prefix), so the grouped answer still carries medicines, doctors,
+ * tests, nursing and articles of a switched-off module; drawing them would land the tap on the route
+ * gate's "service unavailable" overlay. Each row is judged by the route it opens, the same table every
+ * other entry point asks. A row that opens nowhere is kept, as before.
+ */
+export function visibleResults(rows: SearchResult[], disabled: DisabledModules): SearchResult[] {
+  if (disabled.size === 0) return rows;
+  return rows.filter((r) => {
+    const target = routeFor(r);
+    if (!target) return true;
+    const route = typeof target === 'string'
+      ? target
+      : target.pathname + (target.params ? `?${new URLSearchParams(target.params).toString()}` : '');
+    return !isRouteHidden(route, disabled);
+  });
 }

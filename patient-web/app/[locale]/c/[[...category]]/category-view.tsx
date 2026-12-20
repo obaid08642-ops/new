@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -51,6 +52,53 @@ function parsePage(raw?: string) {
   return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 1;
 }
 
+/** The product count of the addressed category from the public tree, or null when the segment does not resolve to a tree node (the tree has names only, no ids — audit6 W-45). */
+async function categoryProductCount(locale: Locale, decoded: string[]): Promise<number | null> {
+  const { data } = await readPublicCategories(locale);
+  if (!data) return null;
+  const [main, sub] = decoded;
+  const top = data.categories.find((c) => c.name === main);
+  if (!top) return null;
+  if (!sub) return top.count;
+  const n = top.subs?.[sub];
+  return typeof n === "number" ? n : null;
+}
+
+/**
+ * hreflang alternates of a category page: each locale's OWN name for the same category, joined
+ * across the six category trees on the Arabic canonical name (`ar_name`/`sub_ar_names`) — the same
+ * join the categories sitemap makes, so the two surfaces declare identical alternates. Reusing the
+ * current locale's name under every locale pointed alternates at non-canonical URLs. The catalogue
+ * root and the "all" listing keep the same path in every locale; when the trees cannot be read or
+ * carry no Arabic name yet (older backend), the same-path set stays as the fallback.
+ */
+async function categoryLanguageAlternates(locale: Locale, decoded: string[], path: string): Promise<Record<string, string>> {
+  const samePath = {
+    ...Object.fromEntries(locales.map((supportedLocale) => [supportedLocale, localizedUrl(supportedLocale, path)])),
+    "x-default": localizedUrl("ar", path),
+  };
+  if (decoded.length === 0 || decoded.length > 2 || decoded[0] === "all" || decoded[0] === "الكل") return samePath;
+  const trees = await Promise.all(locales.map(async (l) => ({ locale: l, tree: (await readPublicCategories(l)).data })));
+  const own = trees.find((x) => x.locale === locale)?.tree?.categories.find((c) => c.name === decoded[0]);
+  if (!own?.ar_name) return samePath;
+  const arSub = decoded[1] ? own.sub_ar_names?.[decoded[1]] : undefined;
+  if (decoded[1] && !arSub) return samePath;
+  const languages: Record<string, string> = {};
+  for (const { locale: l, tree } of trees) {
+    const node = tree?.categories.find((c) => c.ar_name === own.ar_name);
+    if (!node) continue;
+    if (!decoded[1]) {
+      languages[l] = localizedUrl(l, `/c/${encodeURIComponent(node.name)}`);
+    } else {
+      const sub = Object.entries(node.sub_ar_names ?? {}).find(([, ar]) => ar === arSub)?.[0];
+      if (sub) languages[l] = localizedUrl(l, `/c/${encodeURIComponent(node.name)}/${encodeURIComponent(sub)}`);
+    }
+  }
+  if (!Object.keys(languages).length) return samePath;
+  if (languages.ar) languages["x-default"] = languages.ar;
+  return languages;
+}
+
 export async function categoryMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, category } = await params;
   if (!isLocale(locale)) return {};
@@ -60,26 +108,40 @@ export async function categoryMetadata({ params, searchParams }: Props): Promise
   const page = parsePage((await searchParams)?.page);
   const name = decoded[decoded.length - 1];
   const path = `/c${decoded.length ? `/${decoded.map(encodeURIComponent).join("/")}` : ""}`;
+  // W-09: a category path that does not resolve against the catalogue tree must not advertise itself as
+  // indexable — the view answers it with a real 404, and the metadata mirrors that with noindex (the
+  // doctors-by-city pattern). A tree that cannot be read proves nothing, so the metadata then stays as-is.
+  let indexable = page <= 1;
+  if (decoded.length > 2) indexable = false;
+  else if (decoded.length > 0 && decoded[0] !== "all" && decoded[0] !== "الكل") {
+    const tree = (await readPublicCategories(locale as Locale)).data;
+    if (tree) {
+      const active = tree.categories.find((c) => c.name === decoded[0]);
+      if (!active) indexable = false;
+      else if (decoded[1] && !Object.prototype.hasOwnProperty.call(active.subs, decoded[1])) indexable = false;
+    }
+  }
   const canonical = localizedUrl(locale, path);
+  const languages = await categoryLanguageAlternates(locale as Locale, decoded, path);
   const title = name ? name : t("allTitle");
-  const description = `${title} — ${brand}`;
+  // A real description when the segment resolves in the category tree (name + product count,
+  // localised); the bare "name — brand" remains only for segments the tree does not know.
+  let description = `${title} — ${brand}`;
+  if (name) {
+    const count = await categoryProductCount(locale as Locale, decoded);
+    if (count != null) description = t("categoryDescription", { name, count, brand });
+  }
   return {
     title,
     description,
-    alternates: {
-      canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((supportedLocale) => [supportedLocale, localizedUrl(supportedLocale, path)])),
-        "x-default": localizedUrl("ar", path),
-      },
-    },
+    alternates: { canonical, languages },
     openGraph: {
       type: "website",
       url: canonical,
       title,
       description,
     },
-    robots: page > 1 ? { index: false, follow: true } : { index: true, follow: true },
+    robots: indexable ? { index: true, follow: true } : { index: false, follow: true },
   };
 }
 
@@ -88,6 +150,7 @@ export async function CategoryView({ params, searchParams }: Props) {
   if (!isLocale(locale)) notFound();
   const typedLocale = locale as Locale;
   setRequestLocale(typedLocale);
+  const currency = (await getSharedMarketConfig()).currency.code;
   const t = await getTranslations("PharmacyBrowse");
   const decoded = (category || []).map((c) => decodeURIComponent(c));
   if (decoded.length > 2) notFound();
@@ -127,6 +190,14 @@ export async function CategoryView({ params, searchParams }: Props) {
   const activeCategory = isAll ? undefined : categories.find((c) => c.name === main);
   // the API sends a count per sub-category; it orders the chips and is never shown (owner, 2026-10-26)
   const subs = activeCategory ? Object.entries(activeCategory.subs).sort((a, b) => b[1] - a[1]) : [];
+
+  // W-09: a category path that does not resolve against the tree this page already fetched is a real 404,
+  // not an indexable empty page. (A failed tree read threw above; a null tree proves nothing and keeps the
+  // previous behaviour.)
+  if (!isAll && tree) {
+    if (!activeCategory) notFound();
+    if (sub && !Object.prototype.hasOwnProperty.call(activeCategory.subs, sub)) notFound();
+  }
 
   // The active filters as removable chips (addition a): each link is the same page without that one filter.
   const hrefWithout = (drop: Array<keyof typeof filters>) => {
@@ -188,6 +259,7 @@ export async function CategoryView({ params, searchParams }: Props) {
       <>
         <ProductGrid
           locale={locale}
+          currency={currency}
           priorityCount={2}
           items={items.map((it) => ({
             id: it.id,

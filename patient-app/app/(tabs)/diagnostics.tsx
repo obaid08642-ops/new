@@ -228,12 +228,6 @@ export default function DiagnosticsHub() {
     </ScrollView>
   );
   const payer = effectivePay === 'insurance' ? 'insurance' : 'cash';
-  const testCard = (test: CatalogItem, art: DiagArtKey, idPrefix: string, width?: number) => (
-    <CatalogueCard key={`${idPrefix}-${test.id}`} item={test} kind="lab" art={art} place={place} payer={payer} idPrefix={idPrefix} width={width} />
-  );
-  const scanCard = (rad: CatalogItem, art: DiagArtKey, idPrefix: string, width?: number) => (
-    <CatalogueCard key={`${idPrefix}-${rad.id}`} item={rad} kind="radiology" art={art} place={place} idPrefix={idPrefix} width={width} />
-  );
   // the end of the list opens the next page (a ScrollView's scroll position in place of a list's onEndReached)
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const m = e.nativeEvent;
@@ -326,8 +320,8 @@ export default function DiagnosticsHub() {
             {onlyPackages ? (
               <View style={{ gap: 12 }} testID="diag-packages-list">
                 {view.p.length === 0 ? <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, textAlign: 'center' }}>{k('diag.empty.noMatch')}</Text> : null}
-                {view.p.map((pkg) => (
-                  <CatalogueCard key={`diag-pkg-${pkg.id}`} item={pkg} kind="lab" art={catalogArt('lab', pkg)} place={place} payer={payer} idPrefix="diag-pkg" isPackage />
+                {view.p.map((pkg, i) => (
+                  <CatalogueCard key={pkg.id} item={pkg} kind="lab" art={catalogArt('lab', pkg)} place={place} payer={payer} testID={`diag-pkg-${i}`} isPackage />
                 ))}
               </View>
             ) : null}
@@ -361,7 +355,7 @@ export default function DiagnosticsHub() {
 
             {showTests && popular.length > 0 ? (
               <Section title={k('diag.hub.popular')}>
-                <Strip>{popular.map((test) => testCard(test, catalogArt('lab', test), 'diag-popular', 300))}</Strip>
+                <Strip>{popular.map((test, i) => <CatalogueCard key={test.id} item={test} kind="lab" art={catalogArt('lab', test)} place={place} payer={payer} testID={`diag-popular-${i}`} width={300} />)}</Strip>
               </Section>
             ) : null}
 
@@ -369,7 +363,7 @@ export default function DiagnosticsHub() {
               <Section title={k('diag.hub.allTests')}>
                 <View style={{ gap: 12 }}>
                   {shownTests.length === 0 && !catalog.loading ? <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, textAlign: 'center' }}>{k('diag.empty.noMatch')}</Text> : null}
-                  {shownTests.map(({ item, art }) => testCard(item, art, 'diag-test'))}
+                  {shownTests.map(({ item, art }, i) => <CatalogueCard key={item.id} item={item} kind="lab" art={art} place={place} payer={payer} testID={`diag-test-${i}`} />)}
                   {catalog.loadingMore ? <Skeleton lines={2} theme={theme} /> : null}
                 </View>
               </Section>
@@ -401,14 +395,14 @@ export default function DiagnosticsHub() {
             <ToneNote icon="info" tone={RAD_TONE} text={place === 'home' ? k('diag.hub.radNoteHome') : k('diag.hub.radNoteClinic')} />
             {popular.length > 0 ? (
               <Section title={k('diag.hub.popular')}>
-                <Strip>{popular.map((rad) => scanCard(rad, catalogArt('radiology', rad), 'diag-popular', 300))}</Strip>
+                <Strip>{popular.map((rad, i) => <CatalogueCard key={rad.id} item={rad} kind="radiology" art={catalogArt('radiology', rad)} place={place} testID={`diag-popular-${i}`} width={300} />)}</Strip>
               </Section>
             ) : null}
             <Text accessibilityRole="header" style={{ ...scale(t, 'h4'), color: c.text.primary, ...flow }}>{k('diag.hub.allScans')}</Text>
             {shownRads.length > 0 || cat !== 'all' ? (
               <View style={{ gap: 12 }}>
                 {shownRads.length === 0 && !catalog.loading ? <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, textAlign: 'center' }}>{k('diag.empty.noMatch')}</Text> : null}
-                {shownRads.map(({ item, art }) => scanCard(item, art, 'diag-scan'))}
+                {shownRads.map(({ item, art }, i) => <CatalogueCard key={item.id} item={item} kind="radiology" art={art} place={place} testID={`diag-scan-${i}`} />)}
                 {catalog.loadingMore ? <Skeleton lines={2} theme={theme} /> : null}
               </View>
             ) : (

@@ -110,19 +110,19 @@ export class ProviderJobsService {
 
     const [ordersJobs, labsJobs, radsJobs, homeJobs, apptsJobs] = await Promise.all([
       kindAllowed('pharmacy')
-        ? this.orders.find({ pharmacy_id: providerId, state: { $in: universalsToDomainStates('pharmacy') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.orders.find({ pharmacy_id: providerId, state: { $in: universalsToDomainStates('pharmacy') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('lab')
-        ? this.labs.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('lab') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.labs.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('lab') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('radiology')
-        ? this.rads.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('radiology') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.rads.find({ provider_account_id: providerId, state: { $in: universalsToDomainStates('radiology') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('nursing')
-        ? this.home.find({ $or: [{ provider_id: providerId }, { account_id: providerId }], state: { $in: universalsToDomainStates('nursing') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.home.find({ $or: [{ provider_id: providerId }, { account_id: providerId }], state: { $in: universalsToDomainStates('nursing') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
       kindAllowed('consultation')
-        ? this.appts.find({ $or: [{ doctor_user_id: providerId }, { account_id: providerId }], status: { $in: universalsToDomainStates('consultation') } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
+        ? this.appts.find({ $or: [{ doctor_user_id: providerId }, { account_id: providerId }], status: { $in: universalsToDomainStates('consultation') as never } }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(50).lean()
         : Promise.resolve([]),
     ]);
 
@@ -138,11 +138,34 @@ export class ProviderJobsService {
       title_ar: x.items?.[0]?.name_ar || x.service_name_ar || (kind === 'pharmacy' ? 'طلب صيدلية' : kind === 'lab' ? 'تحاليل' : kind === 'radiology' ? 'أشعة' : kind === 'nursing' ? 'رعاية منزلية' : 'استشارة'),
       payment_method: x.payment_method || 'cash',
       payment_status: x.payment_status || (x.payment_method === 'cash' ? 'cash_on_delivery' : 'pending'),
-      insurance_provider: x.insurance_provider || null,
+      // Nursing/facility detail depth: a home-care booking carries its insurer in
+      // insurance_details (no top-level provider/member), so the queue fell back to
+      // null and the nurse/facility decided blind on coverage.
+      insurance_provider: x.insurance_provider || x.insurance_details?.company_name_ar || x.insurance_details?.company_name_en || null,
+      insurance_member_id: x.insurance_member_id || x.insurance_details?.member_id || x.insurance_details?.memberId || null,
       insurance_status: x.insurance_status || null,
+      // Order-detail deepening (owner 2026-12-11): the doctor's card/detail shows cash vs
+      // insurance AND why the patient booked. title_ar alone was the service name, never the
+      // complaint; symptoms/notes are the patient's own words for this visit.
+      complaint: (Array.isArray(x.symptoms) && x.symptoms.length ? x.symptoms.join('، ') : null)
+        || (typeof x.patient_notes === 'string' && x.patient_notes.trim() ? x.patient_notes.trim() : null)
+        || (typeof x.notes === 'string' && x.notes.trim() ? x.notes.trim() : null),
       address: x.address || x.delivery_address || null,
       contact: x.contact || null,
       service_type: x.service_type || null, // consultation: clinic/video/home
+      // Nursing order detail (the #3046 residual): what the visit IS — service in
+      // both languages, its duration and the booking choice the patient made —
+      // instead of title_ar alone. Absent on other kinds (null, screen hides).
+      service_name_ar: x.service_name_ar || null,
+      service_name_en: x.service_name_en || null,
+      duration: x.duration || null,
+      sessions_count: x.sessions_count ?? null,
+      booking_mode: x.booking_mode || null,
+      recurrence: x.recurrence || null,
+      hours: x.hours ?? null,
+      shift: x.shift || null,
+      period: x.period || null,
+      days: x.days ?? null,
       createdAt: x.createdAt,
       updatedAt: x.updatedAt,
     });
@@ -266,17 +289,27 @@ export class ProviderJobsService {
     const kind = this.kindAliases[type];
     if (!kind) throw new NotFoundException('invalid_type');
     const entity = await this.findEntity(kind, id, user.id);
-    const status = insuranceDetails?.approvalStatus || 'PENDING';
+    const status = String(insuranceDetails?.approvalStatus || 'PENDING').toUpperCase();
+    // B5-M4: a coverage DECISION is not the provider's to stamp on their own job. This route
+    // records the provider's insurance SUBMISSION only (PENDING / SUBMITTED); decisions —
+    // APPROVED / PARTIAL / REJECTED — run through the governed decision paths, which record
+    // the decision reference and the decider (home-care coverage-decision for visits, the
+    // provider-requests insurance-copay path for consultations, the production module's
+    // insurance-decision for orders). This module's own accept flow says the same: insurance
+    // "is decided through the coverage decision, not here".
+    if (!['PENDING', 'SUBMITTED'].includes(status)) {
+      throw new BadRequestException('insurance_decision_requires_coverage_decision');
+    }
     entity.insurance_details = {
       ...(entity.insurance_details || {}),
       ...insuranceDetails,
       approvalStatus: status,
-      // Only stamp approval metadata when the claim is actually approved —
-      // a PENDING submission must not look approved downstream.
-      ...(status === 'APPROVED' ? { approvalDate: new Date(), approvedBy: user.id } : {}),
       submittedBy: user.id,
       submittedAt: new Date(),
     };
+    // A caller-supplied approval stamp is never persisted from this route.
+    delete entity.insurance_details.approvedBy;
+    delete entity.insurance_details.approvalDate;
     if (entity.markModified) {
       entity.markModified('insurance_details');
     }

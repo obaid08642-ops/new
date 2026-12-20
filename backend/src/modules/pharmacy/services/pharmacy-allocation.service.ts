@@ -1,4 +1,5 @@
-import { shadowFields } from '../../../common/halala-shadow';
+import { moneyShadows } from '../../../common/halala-shadow';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, ConflictException, ServiceUnavailableException, Inject, Logger } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
@@ -12,10 +13,14 @@ import { PharmacyAllocationRepository } from "./repositories/pharmacyallocation.
 import { PharmacyOrderRepository } from "./repositories/pharmacyorder.repository";
 import { PharmacyInventoryItemRepository } from "./repositories/pharmacyinventoryitem.repository";
 import { isProviderRole } from '../../../common/enums';
+import { OnEvent } from '@nestjs/event-emitter';
+import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../../common/licence-lapse-cancel';
 import { settlementDelayDefault, DEFAULT_COMMISSION_PERCENT, DEFAULT_VAT_PERCENT } from '../../../common/commission-defaults';
 import { deliveryModeOf, type DeliveryMode } from '../../../common/tax-registration';
 import { assertSubstituteInsidePrescription } from './rx-rules';
-import { roundSar } from '../../../common/money';
+import { pharmacyCurrency, roundAmount, settlementAmounts } from '../pharmacy-money';
+import { roundToCurrency } from '../../../common/money-minor';
+import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
 
 function assertProvider(u: any) { if (!u || !isProviderRole(u.role)) throw new ForbiddenException('provider_scope_required'); }
 function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new ForbiddenException('patient_scope_required'); }
@@ -29,7 +34,8 @@ function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new Forbi
  *  - 'pharmacy_own': a pharmacy with its own couriers set its own fee: it is the pharmacy's, part of its gross (commission by the usual rules).
  */
 export function pharmacySettlementGross(a: any, order?: any): { gross: number; platformDeliveryFee: number; delivery_mode: DeliveryMode } {
-  const round2 = roundSar;
+  const cur = pharmacyCurrency(a);
+  const round2 = (n: number) => roundToCurrency(n, cur);   // the Saudi currency: exactly roundSar, as before
   const total = round2(Number(a?.totals?.total) || 0);
   const fee = round2(Number(a?.totals?.delivery_fee) || 0);
   const delivery_mode = deliveryModeOf(a, order);
@@ -98,6 +104,7 @@ export class PharmacyAllocationService {
   async listForProvider(user: any, status?: string) {    assertProvider(user);
     const q: any = { pharmacy_account_id: user.id };
     if (status) q.status = status;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const rows: AllocationRow[] = await this.allocs.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100).lean();
     // Each row says whether its order waits for this pharmacy to record the insurer's
     // decision (relay only, owner decision 35), so the Orders card can open that form inline.
@@ -129,14 +136,61 @@ export class PharmacyAllocationService {
   async detail(user: any, id: string): Promise<any> {
     const a = await this.allocs.findOne({ id }, { _id: 0, __v: 0 }).lean();
     if (!a) throw new NotFoundException('allocation_not_found');
-    if (user.role === 'provider' && a.pharmacy_account_id !== user.id) throw new ForbiddenException('not_yours');
-    const order: any = await this.orders.findOne({ id: a.order_id }, { _id: 0, __v: 0, patient_account_id: 0 }).lean();
+    // Role scope (#3038): the caller is a pharmacy (or admin); another pharmacy never reads this
+    // allocation. The old check compared against the legacy 'provider' role only, so a pharmacy
+    // token for a different pharmacy passed it.
+    if (user.role !== 'admin' && a.pharmacy_account_id !== user.id) throw new ForbiddenException('not_yours');
+    const raw: any = await this.orders.findOne({ id: a.order_id }, { _id: 0, __v: 0 }).lean();
     // Master spec: patient contact is revealed to the pharmacy ONLY after the patient selected this offer.
+    // (The projection used to drop patient_account_id before this lookup, so contact was always null.)
+    const selected = !!raw && raw.selected_allocation_id === a.id && raw.selected_offer_id === a.offer_id;
     let patient_contact: any = null;
-    if (order && order.selected_allocation_id === a.id && order.selected_offer_id === a.offer_id) {
-      const patient: any = await this.orders.db.collection('users').findOne({ id: order.patient_account_id });
+    if (selected && raw.patient_account_id) {
+      const patient: any = await this.orders.db.collection('users').findOne({ id: raw.patient_account_id });
       if (patient) patient_contact = { name: patient.full_name || patient.name || null, phone: patient.phone || null };
     }
+    // Order-detail deepening (owner 2026-12-11): a purpose-built view — everything the pharmacy
+    // needs to dispense (lines with strength/form, Rx/photo attachments, notes, payment/insurance,
+    // delivery) and nothing else. The raw order also carried the split decision naming other
+    // pharmacies, attribution, refund-acceptance and idempotency keys; none of that is the
+    // pharmacy's business. Exact address follows the contact rule (selected offer only).
+    const ins = raw?.insurance_details || null;
+    const order = raw ? {
+      id: raw.id,
+      status: raw.status,
+      items: Array.isArray(raw.items) ? raw.items : [],
+      has_prescription: !!raw.prescription_id || (Array.isArray(raw.prescription_attachments) && raw.prescription_attachments.some((x: any) => x && x.uri)),
+      prescription_attachments: (Array.isArray(raw.prescription_attachments) ? raw.prescription_attachments : [])
+        .filter((x: any) => x && x.uri && (x.type === 'image' || x.type === 'pdf'))
+        .map((x: any) => ({ type: x.type, uri: x.uri })),
+      manual_request: raw.manual_request || null,
+      patient_notes: typeof raw.patient_notes === 'string' && raw.patient_notes.trim() ? raw.patient_notes : null,
+      payment_method: raw.payment_method || null,
+      payment_status: raw.payment_status || null,
+      coverage_mode: raw.coverage_mode || raw.payment_mode || null,
+      insurance_details: ins ? {
+        company_name_ar: ins.company_name_ar || null,
+        company_name_en: ins.company_name_en || null,
+        category: ins.category || ins.tier || ins.network || null,
+        policy_number: ins.policyNumber || ins.policy_number || null,
+        member_id: ins.memberId || ins.member_id || null,
+      } : null,
+      insurance_decision: raw.insurance_decision || null,
+      insurance_status: raw.insurance_status || null,
+      copay: raw.copay ?? null,
+      delivery: raw.delivery || null,
+      fulfillment: raw.fulfillment || null,
+      delivery_address: selected ? (raw.delivery_address || null) : null,
+      approx_area: raw.delivery_address?.district || raw.delivery_address?.city || null,
+      totals: raw.totals || null,
+      pricing_snapshot: raw.pricing_snapshot || null,
+      scheduled_at: raw.scheduled_at || null,
+      selected_allocation_id: raw.selected_allocation_id || null,
+      selected_offer_id: raw.selected_offer_id || null,
+      // the insurance-decision screens read the contact off the order; top level stays for the orders card
+      patient_contact,
+      createdAt: raw.createdAt || null,
+    } : null;
     return { ...a, order, patient_contact };
   }
 
@@ -351,7 +405,7 @@ export class PharmacyAllocationService {
 
   /** P13-R2: keep the order's server-authoritative totals with the decided allocation. */
   private async syncOrderTotalsToAllocation(order: any, a: any, now: Date, event: string) {
-    const totals = { subtotal: a.totals.subtotal, delivery_fee: a.totals.delivery_fee || 0, total: a.totals.total, currency: a.totals.currency || 'SAR' };
+    const totals = { subtotal: a.totals.subtotal, delivery_fee: a.totals.delivery_fee || 0, total: a.totals.total, currency: a.totals.currency || DEFAULT_CURRENCY };
     // Pre-selection composition allocations carry no offer binding yet; only
     // bound allocations own a pricing snapshot (the fulfilment gate reads it).
     const set: any = { totals };
@@ -399,8 +453,8 @@ export class PharmacyAllocationService {
       if (!snapshotHash) return false;
       const payment: any = await this.orders.db.collection('pharmacy_payment_evidence').findOne({
         order_id: order.id, selected_offer_id: a.offer_id, selected_offer_version: a.offer_version,
-        quote_snapshot_hash: snapshotHash, amount: Math.round(amount * 100) / 100,
-        currency: String(a.totals?.currency || 'SAR'), payer_account_id: order.patient_account_id,
+        quote_snapshot_hash: snapshotHash, amount: roundAmount(amount, String(a.totals?.currency || DEFAULT_CURRENCY)),
+        currency: String(a.totals?.currency || DEFAULT_CURRENCY), payer_account_id: order.patient_account_id,
         status: 'confirmed', gateway_payment_id: { $exists: true }, webhook_event_id: { $exists: true },
       });
       return !!payment;
@@ -500,13 +554,14 @@ export class PharmacyAllocationService {
     const isCod = method === 'cod' || order.status === PharmacyOrderState.COD_DUE_ON_DELIVERY;
     if (isCod) {
       // Master spec: COD delivery requires collection proof matching the selected quote total exactly.
-      const expected = Math.round(Number(order.pricing_snapshot?.totals?.total ?? a.totals?.total) * 100) / 100;
+      const cur = pharmacyCurrency(a);
+      const expected = roundAmount(Number(order.pricing_snapshot?.totals?.total ?? a.totals?.total), cur);
       const collected = Number(body?.collection?.amount_collected);
       const collMethod = body?.collection?.method;
       if (!['cash', 'card_terminal'].includes(String(collMethod)) || !Number.isFinite(collected)) {
         throw new BadRequestException('cod_collection_proof_required');
       }
-      if (Math.round(collected * 100) / 100 !== expected) {
+      if (roundAmount(collected, cur) !== expected) {
         throw new BadRequestException('collected_amount_must_match_selected_quote_total');
       }
       await this.orders.db.collection('pharmacy_payment_evidence').insertOne({
@@ -516,15 +571,15 @@ export class PharmacyAllocationService {
         allocation_id: a.id,
         selected_offer_id: a.offer_id,
         selected_offer_version: a.offer_version,
-        amount: Math.round(collected * 100) / 100,
-        currency: String(a.totals?.currency || 'SAR'),
+        amount: roundAmount(collected, cur),
+        currency: String(a.totals?.currency || DEFAULT_CURRENCY),
         method: collMethod,
         collected_by: user.id,
         collected_at: new Date(),
         status: 'confirmed',
       });
       await this.orders.updateOne({ id: a.order_id }, {
-        $set: { 'delivery.collection_proof': { method: collMethod, amount_collected: Math.round(collected * 100) / 100, collected_by: user.id, collected_at: new Date() } },
+        $set: { 'delivery.collection_proof': { method: collMethod, amount_collected: roundAmount(collected, cur), collected_by: user.id, collected_at: new Date() } },
       });
     }
     const fromStatus = a.status;
@@ -567,26 +622,25 @@ export class PharmacyAllocationService {
     const cfg: any = await this.orders.db.collection('finance_config').findOne({ key: 'commissions' });
     const pct = Number(cfg?.service_types?.pharmacy?.percent ?? DEFAULT_COMMISSION_PERCENT);
     const vatPct = Number(cfg?.tax?.vat_percent ?? DEFAULT_VAT_PERCENT);
-    const commission = Math.round(gross * pct) / 100;
-    const vat = Math.round(commission * vatPct) / 100;
+    const cur = pharmacyCurrency(a);   // the allocation's own currency (the Saudi default: the same arithmetic as before)
+    const { commission, vat, net, codOwed } = settlementAmounts(gross, platformDeliveryFee, pct, vatPct, cur);
     const now = new Date();
     if (isCod) {
       await ledger.insertOne({
         id: `le_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         provider_account_id: a.pharmacy_account_id, type: 'provider_debit', state: 'cleared',
         // the pharmacy collected the whole cash: it owes the commission, the VAT on it and the delivery fee the platform keeps
-        amount: Math.round((commission + vat + platformDeliveryFee) * 100) / 100,
+        amount: codOwed,
         ref_type: refType, ref_id: refId, order_id: a.order_id,
         gross, commission_percent: pct, commission, vat, platform_delivery_fee: platformDeliveryFee, delivery_mode,
         description: 'COD commission + VAT + platform delivery fee owed to platform (cash collected by pharmacy)',
         actor_id: 'system', createdAt: now,
         // R11 P1: integer shadows next to the doubles
-        ...shadowFields({ amount: Math.round((commission + vat + platformDeliveryFee) * 100) / 100, gross, commission, vat }, ['amount', 'gross', 'commission', 'vat']),
+        ...moneyShadows({ amount: codOwed, gross, commission, vat }, ['amount', 'gross', 'commission', 'vat'], cur),
       });
       return;
     }
     const delayDays = Number(cfg?.settlement?.delay_days?.pharmacy ?? cfg?.settlement?.delay_days?.default ?? settlementDelayDefault());
-    const net = Math.round((gross - commission - vat) * 100) / 100;
     await ledger.insertOne({
       id: `earn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       provider_account_id: a.pharmacy_account_id, type: 'provider_earning', state: 'pending',
@@ -596,7 +650,7 @@ export class PharmacyAllocationService {
       description: 'Pharmacy order earning (escrow until settlement delay)',
       actor_id: 'system', createdAt: now,
       // R11 P1: integer shadows next to the doubles
-      ...shadowFields({ amount: net, gross, commission, vat }, ['amount', 'gross', 'commission', 'vat']),
+      ...moneyShadows({ amount: net, gross, commission, vat }, ['amount', 'gross', 'commission', 'vat'], cur),
     });
   }
 
@@ -632,6 +686,24 @@ export class PharmacyAllocationService {
     await this.notif.notifyPatientAllocationCancelled(a, reason);
     await this.bus.emit({ type: 'allocation.cancelled', entity_type: 'allocation', entity_id: a.id, actor_account_id: user.id, actor_role: 'provider', pharmacy_account_id: user.id, reason_code: reason || 'pharmacy_cancelled', meta: { order_id: a.order_id } });
     return a.toObject();
+  }
+
+  /**
+   * D2 (owner 2026-11-17): the pharmacy's licence lapsed and the legal module's hourly sweep names an allocation it has not started (pending review, partially confirmed, confirmed) once the 24 h grace
+   * after the lapse is over. Cancelled through the pharmacy's OWN `cancel` (the same path as "the pharmacy cancels": stock released, patient told, and when it was the order's only live allocation the
+   * order is cancelled as a PROVIDER cancel, which ProviderCancelRefundListener refunds in full, delivery fee included). Nothing is refunded here. An allocation that is preparing, ready, out for
+   * delivery or finished is left alone (the pharmacy finishes existing work, rule B2).
+   */
+  @OnEvent(LICENCE_LAPSE_CANCEL_EVENT)
+  async onLicenceLapseCancel(e: LicenceLapseCancelEvent): Promise<void> {
+    if (e?.kind !== 'pharmacy_allocation' || !e.booking_id) return;
+    try {
+      const a: any = await this.allocs.findOne({ id: String(e.booking_id) });
+      if (!a || ![PharmacyAllocationState.PENDING_REVIEW, PharmacyAllocationState.PARTIALLY_CONFIRMED, PharmacyAllocationState.CONFIRMED].includes(a.status)) return;
+      await this.cancel({ id: a.pharmacy_account_id, role: 'pharmacy' }, String(e.booking_id), LICENCE_LAPSE_CANCEL_REASON);
+    } catch (err: any) {
+      this.logger.error(`licence lapse cancel failed for pharmacy allocation ${e.booking_id}: ${err?.message || err}`);
+    }
   }
 
   /**

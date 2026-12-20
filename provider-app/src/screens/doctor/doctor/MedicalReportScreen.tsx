@@ -39,26 +39,30 @@ import { fmtDate } from '../../../utils/dates';
 
 export function MedicalReportScreen({ apt, onBack }: { apt: any; onBack: () => void }) {
  const { theme } = useTheme();
- const { lang } = useLang();
+ const { lang, t: tt } = useLang();
  const { show } = useToast();
  const AR = lang === 'ar';
  const [type, setType] = useState('');
  const [findings, setFindings] = useState('');
  const [conclusion, setConclusion] = useState('');
  const [recs, setRecs] = useState('');
+ // DOC-08: the issue response (tracking_id + verify_url) is shown to the doctor before leaving.
+ const [issued, setIssued] = useState<{ tracking_id: string; verify_url: string } | null>(null);
 
  const REPORT_TYPES = [
- // `id` is the report type the server stores (consultation_note, clinic_note, other, ...); the label is the title on the report
+ // `id` is the report type the server stores; every chip has its OWN type (DOC-12: work/study,
+ // travel and chronic follow-up used to collapse into 'other'/'consultation_note', so the stored
+ // report_type could not tell them apart — the distinct title alone carried the difference).
  { id: 'consultation_note', ar: 'تقرير طبي عام', en: 'General Medical Report' },
- { id: 'other', ar: 'تقرير للعمل/الدراسة', en: 'Work / Study Report' },
- { id: 'other', ar: 'تقرير لتأمين السفر', en: 'Travel Insurance Report' },
- { id: 'consultation_note', ar: 'تقرير متابعة مزمن', en: 'Chronic Follow-up' },
+ { id: 'work_study_report', ar: 'تقرير للعمل/الدراسة', en: 'Work / Study Report' },
+ { id: 'travel_report', ar: 'تقرير لتأمين السفر', en: 'Travel Insurance Report' },
+ { id: 'follow_up_report', ar: 'تقرير متابعة مزمن', en: 'Chronic Follow-up' },
  { id: 'clinic_note', ar: 'تقرير عيادي مفصّل', en: 'Detailed Clinical Report' },
  ];
 
  return (
  <NScroll>
- <NHeader title={AR ? ' كتابة تقرير طبي' : ' Medical Report'} onBack={onBack} />
+ <NHeader title={tt('sxu.01d20d3c')} onBack={onBack} />
 
  <NCard style={{ marginBottom: SP.xl, flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, alignItems: 'center' }}>
  <NAvatar name={apt?.patient ?? 'مريض'} size={44} />
@@ -71,70 +75,87 @@ export function MedicalReportScreen({ apt, onBack }: { apt: any; onBack: () => v
  <View style={{ marginBottom: SP.lg }}>
  <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: theme.text,
  textAlign: AR ? 'right' : 'left', marginBottom: SP.sm }}>
- {AR ? 'نوع التقرير' : 'Report Type'}<Text style={{ color: theme.danger }}> *</Text>
+ {tt('sxu.4853782e')}<Text style={{ color: theme.danger }}> *</Text>
  </Text>
  {REPORT_TYPES.map((t, i) => (
- <TouchableOpacity key={i} onPress={() => setType(AR ? t.ar : t.en)}
+ <TouchableOpacity key={i} onPress={() => setType(t.id)}
  style={[styles.rTypeRow, {
- backgroundColor: type === (AR ? t.ar : t.en) ? theme.primaryLight : theme.surface2,
- borderColor: type === (AR ? t.ar : t.en) ? theme.primary : theme.border,
+ backgroundColor: type === t.id ? theme.primaryLight : theme.surface2,
+ borderColor: type === t.id ? theme.primary : theme.border,
  }]}>
  <Text style={{
- flex: 1, color: type === (AR ? t.ar : t.en) ? theme.primary : theme.text,
- fontWeight: type === (AR ? t.ar : t.en) ? FW.bold : FW.reg,
+ flex: 1, color: type === t.id ? theme.primary : theme.text,
+ fontWeight: type === t.id ? FW.bold : FW.reg,
  textAlign: AR ? 'right' : 'left',
  }}>{AR ? t.ar : t.en}</Text>
- {type === (AR ? t.ar : t.en) && <Text style={{ color: theme.primary }}></Text>}
+ {type === t.id && <Text style={{ color: theme.primary }}></Text>}
  </TouchableOpacity>
  ))}
  </View>
 
  <NInput
- label={AR ? 'النتائج السريرية' : 'Clinical Findings'}
- placeholder={AR ? 'اذكر الأعراض والفحوصات والنتائج...' : 'State symptoms, examinations and findings...'}
+ label={tt('sxu.7010072e')}
+ placeholder={tt('sxu.cf597402')}
  value={findings} onChange={setFindings} multi lines={5} icon="" required
  />
  <NInput
- label={AR ? 'الاستنتاج والتشخيص' : 'Conclusion & Diagnosis'}
- placeholder={AR ? 'التشخيص النهائي...' : 'Final diagnosis...'}
+ label={tt('sxu.5386bd23')}
+ placeholder={tt('sxu.215d37b3')}
  value={conclusion} onChange={setConclusion} multi lines={3} icon=""
  />
  <NInput
- label={AR ? 'التوصيات والعلاج' : 'Recommendations & Treatment'}
- placeholder={AR ? 'العلاج والتوصيات...' : 'Treatment and recommendations...'}
+ label={tt('sxu.4e3909ad')}
+ placeholder={tt('sxu.f948f67d')}
  value={recs} onChange={setRecs} multi lines={3} icon=""
  />
 
  <NCard style={{ backgroundColor: theme.infoBg, marginBottom: SP.xl }}>
  <Text style={{ fontSize: FS.sm, color: theme.info, textAlign: AR ? 'right' : 'left' }}>
-  {AR
- ? 'التقرير الطبي موقّع بتوقيع رقمي وبرمز QR موثّق من وزارة الصحة.'
- : 'Medical report is digitally signed with MOH-verified QR code.'}
+  {tt('sxu.3655808d')}
  </Text>
  </NCard>
 
+ {issued ? (
+ <NCard style={{ backgroundColor: theme.successBg || theme.surface2, gap: SP.sm }}>
+ <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
+ {tt('medReport.issuedTitle')}
+ </Text>
+ <Text style={{ fontSize: FS.sm, color: theme.text, textAlign: AR ? 'right' : 'left' }}>
+ {tt('medReport.trackingId')}: {issued.tracking_id}
+ </Text>
+ <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: AR ? 'right' : 'left' }}>
+ {tt('medReport.verifyUrl')}: {issued.verify_url}
+ </Text>
+ <NBtn label={tt('medReport.done')} onPress={onBack} style={{ marginTop: SP.sm }} />
+ </NCard>
+ ) : (
  <NBtn
- label={AR ? ' إصدار التقرير الطبي' : ' Issue Medical Report'}
+ label={tt('sxu.22c214f4')}
  disabled={!type || !findings.trim()}
  onPress={async () => {
    try {
      if (!apt?.id || !apt?.patient_id) {
-       show(AR ? 'لا يمكن إصدار التقرير دون حجز ومريض مرتبطين' : 'Cannot issue a report without a linked appointment and patient', 'error');
+       show(tt('sxu.f7386598'), 'error');
        return;
      }
-     await client.post(`/provider/requests/${apt.id}/medical-report`, {
+     const chosen = REPORT_TYPES.find((t) => t.id === type) || REPORT_TYPES[0];
+     const res: any = await client.post(`/provider/requests/${apt.id}/medical-report`, {
        patient_id: apt.patient_id,
-       type: (REPORT_TYPES.find((t) => t.ar === type || t.en === type) || REPORT_TYPES[0]).id,
-       ...(() => { const t = REPORT_TYPES.find((x) => x.ar === type || x.en === type); return t ? { title_ar: t.ar, title_en: t.en } : {}; })(),
+       type: chosen.id,
+       title_ar: chosen.ar, title_en: chosen.en,
        findings, conclusion, recommendations: recs
      });
-     show(AR ? 'تم إصدار التقرير الطبي ' : 'Report issued ', 'success');
-     onBack();
+     // DOC-08: keep the server's tracking id + verification URL on screen instead of
+     // discarding the response and navigating away.
+     const d = res?.data || {};
+     if (d.tracking_id) setIssued({ tracking_id: String(d.tracking_id), verify_url: String(d.verify_url || '') });
+     else { show(tt('sxu.d12ddca2'), 'success'); onBack(); }
    } catch (err) {
-     show(serverMessage(err, AR ? 'حدث خطأ' : 'Failed to issue report'), 'error');
+     show(serverMessage(err, tt('sxu.8589a419')), 'error');
    }
  }}
  />
+ )}
  </NScroll>
  );
 }

@@ -21,19 +21,22 @@ type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ tab?
 const TABS = ["privacy", "data", "delete"] as const;
 type Tab = (typeof TABS)[number];
 
-const PRIVACY_KEYS = ["location", "analytics", "shareData", "marketing", "thirdParty"] as const;
+// Owner decision 2026-12-11: marketing consent is the only privacy switch — enforced
+// server-side as opt-in for PROMO push/email. The former location/analytics/shareData/
+// thirdParty switches enforced nothing and were removed with their claims.
+const PRIVACY_KEYS = ["marketing"] as const;
 type PrivacyKey = (typeof PRIVACY_KEYS)[number];
-const DEFAULTS: Record<PrivacyKey, boolean> = { shareData: false, analytics: true, location: true, marketing: false, thirdParty: false };
+const DEFAULTS: Record<PrivacyKey, boolean> = { marketing: false };
 
 function extract(payload: unknown): Record<PrivacyKey, boolean> {
   const root = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : null;
   const src = (root && typeof root.data === "object" ? (root.data as Record<string, unknown>) : root) || {};
   const pick = (key: PrivacyKey) => (typeof src[key] === "boolean" ? (src[key] as boolean) : DEFAULTS[key]);
-  return { shareData: pick("shareData"), analytics: pick("analytics"), location: pick("location"), marketing: pick("marketing"), thirdParty: pick("thirdParty") };
+  return { marketing: pick("marketing") };
 }
 
 /**
- * `/settings/privacy` (merge map section 3): three tabs, `?tab=privacy|data|delete`. Privacy is the five switches
+ * `/settings/privacy` (merge map section 3): three tabs, `?tab=privacy|data|delete`. Privacy is the marketing-consent switch
  * (/users/me/privacy-settings), My data is the storage summary (/users/me/storage) and the PDPL export, Delete account is the
  * password-confirmed erasure. `/settings/data` redirects to `?tab=data`.
  */

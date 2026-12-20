@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ reminderId: string }> };
 const idSchema = z.string().min(1).max(128);
@@ -16,6 +17,8 @@ async function tokenOr401() {
 
 /** F69: edit a medication reminder (same endpoint as the app). */
 export async function PATCH(req: Request, context: Context) {
+  const blocked = assertSameOrigin(req);
+  if (blocked) return blocked;
   const { reminderId } = await context.params;
   if (!idSchema.safeParse(reminderId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const accessToken = await tokenOr401();
@@ -34,6 +37,8 @@ export async function PATCH(req: Request, context: Context) {
 
 /** F69: delete a medication reminder (same endpoint as the app). */
 export async function DELETE(req: Request, context: Context) {
+  const blocked = assertSameOrigin(req);
+  if (blocked) return blocked;
   const { reminderId } = await context.params;
   if (!idSchema.safeParse(reminderId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const accessToken = await tokenOr401();

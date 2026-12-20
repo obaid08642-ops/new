@@ -294,6 +294,29 @@ describe('email provider chain', () => {
       expect((await other.sharedProviderState()).find((s) => s.provider === 'resend')?.last_error).toBe('resend_http_500');
     });
 
+    it('stores an SDK-reported Resend failure as resend_http_<status>, like the REST providers', async () => {
+      // Regression (live gate j_mail_rotation, red since the Dec 2026 rotation made Resend the failing
+      // "second" provider): the fake answers 500 with {message:'resend drill failure'}; the Resend SDK
+      // surfaces that text as error.message, and sendViaResend used to store it verbatim — while Brevo
+      // and Mailjet store '<provider>_http_<status>'. The gate asserts 'http_500' in last_error.
+      // This test drives the real SDK path (no dispatch stub): a mocked SDK client returning
+      // an ErrorResponse with statusCode 500 must land in mail_quota as 'resend_http_500'.
+      delete process.env.BREVO_API_KEY;
+      delete process.env.MAILJET_API_KEY;
+      delete process.env.MAILJET_SECRET_KEY;
+      const svc = new MailService(new EventEmitter2(), conn);
+      svc.now = () => JAN_15;
+      (svc as unknown as { resend: unknown }).resend = {
+        emails: {
+          send: async () => ({ data: null, error: { name: 'internal_server_error', message: 'resend drill failure', statusCode: 500 } }),
+        },
+      };
+      const result = await svc.send('a@example.test', 's', '<p>x</p>');
+      expect(result.ok).toBe(false);
+      const other = makeService(conn);
+      expect((await other.sharedProviderState()).find((s) => s.provider === 'resend')?.last_error).toBe('resend_http_500');
+    });
+
     it('keep-alive: once a week per non-primary provider, never the primary, not twice across two processes', async () => {
       process.env.OPS_ALERT_EMAIL = 'ops@example.test';
       const a = makeService(conn);

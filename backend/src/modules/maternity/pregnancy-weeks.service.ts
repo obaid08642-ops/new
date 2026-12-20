@@ -6,6 +6,8 @@ import { Article } from '../../schemas/article.schema';
 import { PregnancyWeek } from '../../schemas/pregnancy-week.schema';
 import { AdminAuditService } from '../admin/enterprise/audit.service';
 import { UpsertPregnancyWeekDto } from './pregnancy-weeks.dto';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 
 export const FIRST_WEEK = 1;
 export const LAST_WEEK = 42;
@@ -80,10 +82,16 @@ export class PregnancyWeeksService {
   /** GET /maternity/content: the published entry of `week` and its published articles; `null` week (no pregnancy) answers empty. */
   async contentFor(week: number | null): Promise<MaternityContent> {
     if (week === null) return { week: null, week_content: null, read_this_week: [] };
+    // "Read this week" articles are market-stamped content (unstamped = launch
+    // legacy, never Egypt's): an Egypt reader must never get launch articles.
+    // No request context keeps launch behaviour. The week entry itself is the
+    // one global admin catalogue (no market field) and stays shared.
+    const articleFilter: Record<string, unknown> = { pregnancy_week: { $eq: week }, status: 'PUBLISHED', is_deleted: { $ne: true } };
+    applyStampedMarketFilter(articleFilter, currentMarketContext()?.market_id ?? CATALOGUE_LAUNCH_MARKET);
     const [entry, articles] = await Promise.all([
       this.weeks.findOne({ week: { $eq: week }, published: true }, { _id: 0, __v: 0 }).lean<WeekRow | null>(),
       this.articles
-        .find({ pregnancy_week: { $eq: week }, status: 'PUBLISHED', is_deleted: { $ne: true } }, ARTICLE_FIELDS)
+        .find(articleFilter, ARTICLE_FIELDS)
         .sort({ published_at: -1 })
         .limit(READ_THIS_WEEK_LIMIT)
         .lean<WeekArticle[]>(),

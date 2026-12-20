@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 const skill = `# Nabd Plus Medicine & Pharmacy Ordering Skill (Agent Skill)
 
@@ -23,7 +24,9 @@ Enables AI agents and LLM assistants to search the verified Saudi medicine catal
 - Product Feed: https://api.nabd.plus/api/v1/public/ai-catalog/products
 `;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   return new NextResponse(skill, {
     headers: {
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",

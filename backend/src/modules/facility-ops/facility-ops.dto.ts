@@ -1,4 +1,4 @@
-import { IsArray, IsDateString, IsDefined, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsDateString, IsDefined, IsIn, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class CreateShiftDto {
   @IsOptional()
@@ -74,8 +74,12 @@ export class CreateWardDto {
   @IsString()
   name: string;
 
+  // F-EH-11: total_beds drives a per-bed create loop — unbounded it could
+  // mint thousands of bed rows (or a negative-count ward). Audit bounds.
   @IsDefined()
   @IsNumber()
+  @Min(0)
+  @Max(500)
   total_beds: number;
 }
 export class AdmitDto {
@@ -103,7 +107,8 @@ export class BookSurgeryDto {
   @IsOptional() @IsArray() @IsString({ each: true }) assistants?: string[];
   @IsDefined() @IsString() ot_room_number: string;
   @IsDefined() @IsDateString() scheduled_at: string;
-  @IsDefined() @IsNumber() duration_mins: number;
+  // F-EH-11: a non-positive duration inverts the OT overlap math.
+  @IsDefined() @IsNumber() @Min(1) @Max(1440) duration_mins: number;
 }
 
 export class DischargeDto {

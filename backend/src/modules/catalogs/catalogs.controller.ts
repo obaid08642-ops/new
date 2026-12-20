@@ -9,6 +9,10 @@ import { PublicCache } from '../../common/public-cache.decorator';
 import { CATALOG_COLLECTIONS } from './catalog-collections';
 import { toPublicMedicine } from '../medicines/public-medicine';
 import { toPublicCatalogRow } from './public-catalog-row';
+import { familyLabel, type CatalogueFamily } from '../markets/catalogue/family-labels';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
+import type { CatalogueKind } from '../markets/catalogue/catalogue-registration.schema';
+import { currentMarketContext } from '../markets/market-context';
 import { IsBoolean, IsDefined, IsNumber, IsOptional, IsString } from 'class-validator';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
@@ -40,15 +44,44 @@ const DB_COLLECTIONS: Record<string, string> = {
 
 const CATALOGS = ['insurance', 'labs', 'radiology', 'nursing', 'specialties', 'medicines'] as const;
 
+/**
+ * Market isolation for the unified public catalogue (same class as the home /
+ * care / doctors / offers market-scope slices): this was the last public read
+ * answering every market's catalogue on every surface — the family_label was
+ * already market-scoped (EG-7, varyMarket cache), the ROWS were not.
+ * - Concept branches (medicines/labs/radiology/nursing/specialties) are global
+ *   rows; what a market offers is the registration layer, so the read is
+ *   restricted to the request market's offered concept ids
+ *   (`resolveCatalogueContextScopeFromDb` + `applyCatalogueMarketScope`):
+ *   empty launch (SA) registrations = not configured, legacy unscoped so
+ *   correct-market rows never vanish; empty non-launch = offers nothing yet,
+ *   scoped to empty (this endpoint's existing empty answer,
+ *   `catalog_unavailable`) — a new market never inherits the Saudi catalogue.
+ * - Insurance companies/networks are market-STAMPED collections
+ *   (market-backfill.ts): non-launch matches its stamp exactly (unstamped is
+ *   never Egypt's), launch keeps unstamped legacy rows, another market's
+ *   stamped network never rides along as a plan.
+ * No request context (jobs/scripts/bare specs) keeps today's global read,
+ * exactly as the other scoped families do. Admin specialties stay global.
+ */
+const CATALOGUE_KIND_BY_TYPE: Record<string, CatalogueKind> = {
+  medicines: 'medicine',
+  labs: 'lab_test',
+  radiology: 'radiology_service',
+  nursing: 'nursing_service',
+  specialties: 'specialty',
+};
+
 @Controller('catalogs')
 @UseInterceptors(RedisCacheInterceptor, StripInternalReviewFieldsInterceptor)
 export class CatalogsController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
 
-  // 14.7: reference catalogues are anonymous and identical for every caller (both languages in one
-  // body), so they keep the Redis/edge cache they had before the per-route policy.
+  // 14.7: reference catalogues are anonymous (both languages in one body), so they keep the
+  // Redis/edge cache they had before the per-route policy — keyed by resolved market (varyMarket),
+  // because both the family labels and now the rows themselves are market-scoped.
   @Public()
-  @PublicCache(300, ['catalogs'])
+  @PublicCache(300, ['catalogs'], { varyMarket: true }) // family_label is market-scoped (EG-7): the shared cache must key by resolved market, never serve EG labels to SA
   @Get(':type')
   async getCatalog(@Param('type') type: string, @Query('sort') sort?: string) {
     if (!CATALOGS.includes(type as any)) throw new NotFoundException('catalog_not_found');
@@ -60,13 +93,15 @@ export class CatalogsController {
   private async medicinesCatalog() {
     // P5.1: medicines read ONLY the canonical medicines collection through the
     // same governance gate as the public catalog (no static fallback).
+    const filter: Record<string, any> = {
+      is_deleted: { $ne: true },
+      public_eligibility: true,
+      indexing_eligibility: true,
+      medical_review_status: 'approved',
+    };
+    applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.conn as never, 'medicine'));
     const rows = await this.conn.collection(CATALOG_COLLECTIONS.medicines)
-      .find({
-        is_deleted: { $ne: true },
-        public_eligibility: true,
-        indexing_eligibility: true,
-        medical_review_status: 'approved',
-      } as any)
+      .find(filter as any)
       .limit(2000).toArray().catch(() => []);
     if (!rows.length) throw new NotFoundException('catalog_unavailable');
     return (rows as any[]).map(({ _id, ...r }: any) => ({
@@ -77,14 +112,18 @@ export class CatalogsController {
       is_active: true,
       // Issue 1555: public fields only, never the governance, audit or stock fields of the record.
       ...toPublicMedicine(r),
+      // EG-7: the pharmacy category family label for THIS market (missing = nulls; the row keeps its raw category)
+      family_label: familyLabel('pharma_category', r.category),
     }));
   }
 
   private async dbCatalog(type: string, collection: string, sort?: string) {
     // P5.1: DB is the single source of truth — no static fallback.
     // Boot seeds (CatalogsSeedService, insert-only) populate fresh envs.
+    const filter: Record<string, any> = { $or: [{ is_active: true }, { active: { $ne: false } }, { is_active: { $exists: false } }], is_deleted: { $ne: true } };
+    applyCatalogueMarketScope(filter, await resolveCatalogueContextScopeFromDb(this.conn as never, CATALOGUE_KIND_BY_TYPE[type]));
     const rows = await this.conn.collection(collection)
-      .find({ $or: [{ is_active: true }, { active: { $ne: false } }, { is_active: { $exists: false } }], is_deleted: { $ne: true } } as any)
+      .find(filter as any)
       .limit(500).toArray().catch(() => []);
     const live = (rows as any[]).filter((r: any) => r.is_active !== false && r.active !== false);
     if (!live.length) throw new NotFoundException('catalog_unavailable');
@@ -104,14 +143,27 @@ export class CatalogsController {
       // The stored picture or none. This used to invent `https://cdn.nabd.plus/<type>/<code>.png`, a file that was never uploaded: on production
       // all 83 lab, 25 radiology and 15 nursing addresses it made answered 404 (QA 2026-10-26). From `null` the client draws its own icon.
       image_url: (typeof r.image_url === 'string' && r.image_url.trim()) || null,
+      // EG-7: family label for THIS market (specialty / lab category / radiology modality / nursing category);
+      // an unlabelled family resolves source:'missing' with nulls — never an invented term
+      family_label: familyLabel(
+        ({ specialties: 'specialty', labs: 'lab_category', radiology: 'radiology_modality', nursing: 'nursing_category' } as Record<string, CatalogueFamily>)[type],
+        type === 'specialties' ? r.code : type === 'radiology' ? r.modality : r.category,
+      ),
     }));
   }
 
   private async insuranceCatalog() {
     // P5.1: DB-only (companies + networks); empty → 404, never static.
+    const marketId = currentMarketContext()?.market_id;
+    const companyFilter: Record<string, any> = { is_active: true };
+    const networkFilter: Record<string, any> = { catalog_status: { $ne: 'retired' } };
+    if (marketId) {
+      applyStampedMarketFilter(companyFilter, marketId);
+      applyStampedMarketFilter(networkFilter, marketId);
+    }
     const [companies, networks] = await Promise.all([
-      this.conn.collection(CATALOG_COLLECTIONS.insurance_companies).find({ is_active: true }).sort({ name_en: 1 }).toArray().catch(() => []),
-      this.conn.collection('insurance_networks').find({ catalog_status: { $ne: 'retired' } }).toArray().catch(() => []),
+      this.conn.collection(CATALOG_COLLECTIONS.insurance_companies).find(companyFilter).sort({ name_en: 1 }).toArray().catch(() => []),
+      this.conn.collection('insurance_networks').find(networkFilter).toArray().catch(() => []),
     ]);
     if (!companies.length) throw new NotFoundException('catalog_unavailable');
     const byCompany = new Map<string, any[]>();
@@ -124,13 +176,16 @@ export class CatalogsController {
       code: c.code,
       name_ar: c.name_ar,
       name_en: c.name_en,
-      image_url: c.logo_url || c.image_url || `https://cdn.nabd.plus/insurance/${c.code}.png`,
+      // CAT F4: no fabricated CDN URL — a company without a stored logo has no
+      // image (null), never a guessed cdn.nabd.plus path that 404s.
+      image_url: c.logo_url || c.image_url || null,
       is_active: c.is_active !== false,
       plans: (byCompany.get(c.id) || []).sort((a: any, b: any) => (a.tier_level || 0) - (b.tier_level || 0)).map(toPublicCatalogRow),
     }));
   }
 
   // P6.x-2: admin-managed reference specialties (public list hides inactive).
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/specialties')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

@@ -6,9 +6,9 @@ import { queryInt } from '../../common/safe-query';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { ingredientsVocabulary } from './ingredients';
 import { CurrentUser, JwtAuthGuard, Public, Roles } from '../../common/auth.guard';
-import { UserRole } from '../../common/enums';
+import { PROVIDER_ROLES, UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
-import { SuggestChangeDto, SuggestNewItemDto, AdminUpdateCatalogDto, AdminCreateDto, LookupBarcodeDto, CompareDto, ReportShortageDto, RejectShortageDto, SetAvailabilityDto, SuggestImageDto, RejectImageDto, RejectChangeDto, AdminDeleteDto, ImportJsonDto, ImportCsvDto, ManualEntryDto, ApproveChangeDto, AdminApproveCatalogDto, AdminBulkApproveCatalogDto} from './medicines.dto';
+import { SuggestChangeDto, SuggestNewItemDto, AdminUpdateCatalogDto, AdminCreateDto, LookupBarcodeDto, CompareDto, ReportShortageDto, RejectShortageDto, SetAvailabilityDto, SuggestImageDto, RejectImageDto, RejectChangeDto, NeedsInfoChangeDto, RespondChangeDto, AdminDeleteDto, ImportJsonDto, ImportCsvDto, ManualEntryDto, ApproveChangeDto, AdminApproveCatalogDto, AdminBulkApproveCatalogDto} from './medicines.dto';
 
 /** GET /medicines/stream: calls being served by this process, and the most it serves at once. */
 let activeCatalogueStreams = 0;
@@ -78,7 +78,7 @@ export class MedicinesController {
   }
 
   @Public()
-  @PublicCache(300, ['medicines'])
+  @PublicCache(300, ['medicines'], { varyMarket: true })
   @Get('autocomplete')
   async autocomplete(@Query('q') q: string) {
     return toPublicMedicine(await this.svc.autocomplete(q));
@@ -102,14 +102,14 @@ export class MedicinesController {
   }
 
   @Public()
-  @PublicCache(300, ['medicines', 'public-catalogue'])
+  @PublicCache(300, ['medicines', 'public-catalogue'], { varyMarket: true })
   @Get('categories')
   categoriesList() {
     return this.svc.categories();
   }
 
   @Public()
-  @PublicCache(300, ['medicines', 'public-catalogue'])
+  @PublicCache(300, ['medicines', 'public-catalogue'], { varyMarket: true })
   @Get('filters')
   filters() {
     return this.svc.filters();
@@ -126,7 +126,7 @@ export class MedicinesController {
 
   /** Smart Cache: Top 50 hot medicines (daily cron, weighted 50/30/20) */
   @Public()
-  @PublicCache(300, ['medicines'])
+  @PublicCache(300, ['medicines'], { varyMarket: true })
   @Get('hot')
   async hot() {
     return toPublicMedicine(await this.svc.hot());
@@ -217,6 +217,7 @@ export class MedicinesController {
   }
 
   /** Admin: list image suggestions */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/image-suggestions')
   @Roles(UserRole.ADMIN)
   imageSuggestions(@Query('status') status?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
@@ -253,7 +254,22 @@ export class MedicinesController {
     return this.svc.suggestNewItem(user || { id: 'guest', role: 'guest' }, body || {});
   }
 
+  /** Signed-in reporter: their own change requests (incl. needs_info + the admin's message) */
+  @Get('my-change-requests')
+  @Roles(UserRole.PATIENT, UserRole.ADMIN, ...PROVIDER_ROLES) // Q59: the class default is ADMIN, but a suggestion's reporter is any registered account (the suggest routes are public) — the service enforces ownership by reporter id
+  myChangeRequests(@CurrentUser() user: any, @Query('status') status?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.svc.listMyChangeRequests(user.id, status, queryInt(page, 1), queryInt(limit, 20));
+  }
+
+  /** Signed-in reporter: answer a needs_info request on their own suggestion */
+  @Post('change-requests/:requestId/respond')
+  @Roles(UserRole.PATIENT, UserRole.ADMIN, ...PROVIDER_ROLES) // Q59: same reporter set as my-change-requests above
+  respondChange(@Param('requestId') requestId: string, @CurrentUser() user: any, @Body() body: RespondChangeDto) {
+    return this.svc.respondToChangeRequest(requestId, user, body || {});
+  }
+
   /** Admin: the closed lists the ingredients review form offers (INN table, dosage forms, routes, strength units). Admin-only. */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/ingredients/vocab')
   @Roles(UserRole.ADMIN)
   ingredientsVocab() {
@@ -261,6 +277,7 @@ export class MedicinesController {
   }
 
   /** Admin: unified change-request inbox (all types) */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/change-requests')
   @Roles(UserRole.ADMIN)
   changeRequests(@Query('status') status?: string, @Query('type') type?: string, @Query('page') page?: string, @Query('limit') limit?: string) {
@@ -281,6 +298,14 @@ export class MedicinesController {
   @Roles(UserRole.ADMIN)
   rejectChange(@Param('requestId') requestId: string, @CurrentUser('id') by: string, @Body() body: RejectChangeDto) {
     return this.svc.rejectChangeRequest(requestId, by, body?.reason);
+  }
+
+  /** Admin: ask the reporter for clarification (Q59 needs_info state) */
+  @RequirePermissions(Permission.CATALOG_UPDATE)
+  @Post('admin/change-requests/:requestId/needs-info')
+  @Roles(UserRole.ADMIN)
+  needsInfoChange(@Param('requestId') requestId: string, @CurrentUser('id') by: string, @Body() body: NeedsInfoChangeDto) {
+    return this.svc.requestChangeInfo(requestId, by, body?.message);
   }
 
   /** Admin: direct edit of any catalog item (search → edit → save) */
@@ -363,6 +388,7 @@ export class MedicinesController {
   }
 
   /** Admin: sales & shortage analytics for the catalog screen. */
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/reports')
   @Roles(UserRole.ADMIN)
   adminReports() {
@@ -393,7 +419,7 @@ export class MedicinesController {
     activeCatalogueStreams++;
     try {
     // Public endpoint: the same public catalogue gate as the search (approved and public only).
-    const filter = this.svc.publicStreamFilter(search, category && category !== 'all' ? category : undefined);
+    const filter = await this.svc.publicStreamFilterScoped(search, category && category !== 'all' ? category : undefined);
     const svcAny: any = this.svc as any;
     try {
       raw.write('{"items":[');
@@ -491,6 +517,7 @@ export class MedicinesController {
     return this.svc.createManualEntry(body, user.id, user.role);
   }
 
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/pending-review')
   @Roles(UserRole.ADMIN)
   pendingLegacyDisabled(): never {
@@ -574,7 +601,7 @@ export class PublicMedicinesController {
   constructor(private svc: MedicinesService) {}
 
   @Public()
-  @PublicCache(300, ['catalog', 'medicines'], { cacheControl: 'public, s-maxage=300, stale-while-revalidate=600' })
+  @PublicCache(300, ['catalog', 'medicines'], { varyMarket: true, cacheControl: 'public, s-maxage=300, stale-while-revalidate=600' })
   @Get('medicines')
   list(
     @Query('search') search?: string,

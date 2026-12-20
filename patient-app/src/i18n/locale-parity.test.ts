@@ -12,13 +12,13 @@ import ar from './locales/ar.json';
 import bn from './locales/bn.json';
 import en from './locales/en.json';
 import hi from './locales/hi.json';
-import tl from './locales/tl.json';
+import tl from './locales/fil.json';
 import ur from './locales/ur.json';
 
 type Dictionary = Record<string, unknown>;
 
 /**
- * `tl.json` is the filename on disk; `fil` is the contract language code. `index.ts`
+ * `fil.json` is the filename on disk and `fil` is the contract language code (renamed from tl.json; device code 'tl' still maps to 'fil'). `index.ts`
  * binds `fil: tlLocale` at load time, so the file name is a packaging detail only.
  */
 const SECONDARY = { ur, hi, bn, fil: tl } as const;
@@ -73,6 +73,36 @@ describe('patient app six-locale parity', () => {
         .map(([k]) => k)
         .sort();
       expect(arabic).toEqual([]);
+    },
+  );
+
+  /**
+   * Placeholder parity: a renamed or dropped `{name}` renders literally (or
+   * drops the value) on a localized screen while every key-parity check above
+   * still passes. Every locale must carry exactly the English placeholder
+   * multiset. The one legitimate exception is Arabic singular/dual copy
+   * (`…countOne` / `…countTwo`): "مركز واحد" / "مركزان" already say the number,
+   * so `{n}` is dropped there and only there.
+   */
+  const placeholders = (value: unknown): string[] =>
+    typeof value === 'string'
+      ? [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+      : [];
+
+  it.each(Object.entries({ ar: arKeys, ...secondaryKeys }))(
+    '%s carries the same placeholders as English',
+    (lang, have) => {
+      const mismatched = Object.keys(enKeys)
+        .filter((key) => {
+          const want = placeholders(enKeys[key]);
+          const got = placeholders(have[key]);
+          if (lang === 'ar' && /(?:One|Two)$/.test(key)) {
+            return got.some((name) => !want.includes(name));
+          }
+          return JSON.stringify(got) !== JSON.stringify(want);
+        })
+        .sort();
+      expect(mismatched).toEqual([]);
     },
   );
 });

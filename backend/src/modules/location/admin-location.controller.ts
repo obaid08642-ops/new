@@ -21,6 +21,7 @@ export class AdminLocationController {
     private readonly geo: LocationService,
   ) {}
 
+  @RequirePermissions(Permission.MARKETS_READ)
   @Get()
   async list(@Query('type') type?: string, @Query('parent') parent?: string, @Query('q') q?: string, @Query('include_inactive') includeInactive?: string) {
     const filter: any = {};
@@ -39,7 +40,7 @@ export class AdminLocationController {
     if (!['region', 'city', 'district', 'sub_area'].includes(type)) throw new BadRequestException('invalid_type');
     if (await this.locations.findOne({ code: { $eq: code } }).lean()) throw new BadRequestException('code_exists');
     if (parent_code && !(await this.locations.findOne({ code: { $eq: parent_code } }).lean())) throw new BadRequestException('parent_not_found');
-    const doc = await this.locations.create({ code, name_ar, name_en, type, parent_code: parent_code || null, aliases: Array.isArray(aliases) ? aliases : [], is_active: true });
+    const doc = await this.locations.create({ code, name_ar, name_en, type, parent_code: parent_code || null, aliases: Array.isArray(aliases) ? aliases : [], is_active: true } as never);
     return doc.toObject();
   }
 

@@ -35,7 +35,7 @@ export class DatabaseHealthChecker {
       const duration = Date.now() - startTime;
       
       if (duration > 500) {
-        console.warn(`[DatabaseHealthChecker] Ping took ${duration}ms, database may be slow.`);
+        if (__DEV__) console.warn(`[DatabaseHealthChecker] Ping took ${duration}ms, database may be slow.`);
       }
       return true;
     } catch (error) {

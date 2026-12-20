@@ -124,9 +124,12 @@ describe('12.A6 — @nabd/ui-native renders the shared geometry', () => {
     const strokes = paths.map((n) => (n.props.stroke as { payload?: number })?.payload);
     expect(strokes).toContain(paper); // the tick on the mint ring
 
+    // v7 frameless artwork: the mint disc carries a self-colour (mint) stroke,
+    // never the old ink outline/frame.
     const outlined = circles.filter((n) => n.props.stroke !== undefined);
     expect(outlined.length).toBeGreaterThan(0);
-    expect(outlined.some((n) => (n.props.stroke as { payload?: number })?.payload === ink)).toBe(true);
+    expect(outlined.every((n) => (n.props.stroke as { payload?: number })?.payload === mint)).toBe(true);
+    expect(outlined.some((n) => (n.props.stroke as { payload?: number })?.payload === ink)).toBe(false);
   });
 
   it('draws all nine illustrated icons from the shared geometry', () => {

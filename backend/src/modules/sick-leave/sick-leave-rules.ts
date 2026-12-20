@@ -1,20 +1,25 @@
 import { BadRequestException } from '@nestjs/common';
 import { randomInt } from 'crypto';
+import { marketParts, requestTimezone } from '../../common/market-time';
 
 /**
  * Owner decision PT-08 (2026-11-09): a sick leave is a stamped certificate. These are its rules, as pure functions.
  *  - It cannot start before the day of the consultation it was issued on (no back-dating), and not more than 30 days after it.
  *  - It lasts 1 to 30 days; the end date is the last day OFF (inclusive): 3 days from the 9th end on the 11th.
- *  - Days are Saudi calendar days (Asia/Riyadh, UTC+3 all year) and are stored as the UTC midnight of that calendar date.
+ *  - Days are the RESOLVED MARKET's calendar days (requestTimezone: Asia/Riyadh launch, Africa/Cairo Egypt) and are stored as the UTC midnight of that calendar date.
  */
 export const MAX_LEAVE_DAYS = 30;
 export const MAX_START_AFTER_CONSULTATION_DAYS = 30;
-const RIYADH_OFFSET_MS = 3 * 3600_000;
 const DAY_MS = 86_400_000;
 
-/** The calendar day ('YYYY-MM-DD') of a moment in Riyadh. */
+/** The calendar day ('YYYY-MM-DD') of a moment in the resolved market's time zone. */
+export function marketDay(d: Date): string {
+  return marketParts(d, requestTimezone()).date;
+}
+
+/** @deprecated Launch-market name kept for existing callers/tests; resolves the market zone like marketDay. */
 export function riyadhDay(d: Date): string {
-  return new Date(d.getTime() + RIYADH_OFFSET_MS).toISOString().slice(0, 10);
+  return marketDay(d);
 }
 const dayMs = (day: string) => Date.parse(`${day}T00:00:00.000Z`);
 

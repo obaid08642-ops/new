@@ -1,3 +1,4 @@
+import { runSerialized } from '../../common/scheduled-once';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectConnection } from '@nestjs/mongoose';
@@ -27,8 +28,12 @@ export class FinanceIntegrityService {
   private get runs() { return this.conn.collection(RUNS); }
   private get findings() { return this.conn.collection(FINDINGS); }
 
-  @Cron('40 1 * * *')   // 04:40 Riyadh, after the nightly dump window
+  @Cron('10 1 * * *', { timeZone: 'UTC' })   // 2026-11-14: 04:10 Riyadh; heavy nightly jobs run one at a time (serial group 'nightly-heavy') and 30 minutes apart, before the 03:00 UTC dump
   async daily() {
+    await runSerialized('nightly-heavy', 'FinanceIntegrity.daily', () => this.dailyRun());
+  }
+
+  private async dailyRun() {
     const day = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS);
     try { await this.runLedgerCheck(new Date(Date.now() - 2 * DAY_MS), day); } catch (e: any) { this.logger.error(`ledger check failed: ${e?.message}`); }
     if (process.env.FINANCE_RECONCILE_MOYASAR === '1') {
@@ -64,8 +69,8 @@ export class FinanceIntegrityService {
     for (let i = 0; i < orderIds.length; i += 200) {
       const chunk = orderIds.slice(i, i + 200);
       const rows: any[] = await ledger.find({ $or: [{ order_id: { $in: chunk } }, { ref_id: { $in: chunk }, type: 'provider_earning' }] } as any, { projection: { _id: 0 } }).toArray();
-      const tx: any[] = await this.conn.collection('transactions').find({ booking_id: { $in: chunk } } as any, { projection: { _id: 0, id: 1, booking_id: 1, amount: 1, refunded_amount: 1, amount_halalas: 1, refunded_amount_halalas: 1, status: 1, method: 1 } }).toArray();
-      const mp: any[] = await this.conn.collection('moyasar_payments').find({ booking_id: { $in: chunk } } as any, { projection: { _id: 0, moyasar_id: 1, booking_id: 1, amount: 1, refunded_amount: 1, amount_halalas: 1, refunded_amount_halalas: 1, status: 1 } }).toArray();
+      const tx: any[] = await this.conn.collection('transactions').find({ booking_id: { $in: chunk } } as any, { projection: { _id: 0, id: 1, booking_id: 1, amount: 1, refunded_amount: 1, amount_halalas: 1, refunded_amount_halalas: 1, currency: 1, amount_minor: 1, refunded_amount_minor: 1, status: 1, method: 1 } }).toArray();
+      const mp: any[] = await this.conn.collection('moyasar_payments').find({ booking_id: { $in: chunk } } as any, { projection: { _id: 0, moyasar_id: 1, booking_id: 1, amount: 1, refunded_amount: 1, amount_halalas: 1, refunded_amount_halalas: 1, currency: 1, amount_minor: 1, refunded_amount_minor: 1, status: 1 } }).toArray();
       for (const id of chunk) {
         const mine = rows.filter((r) => r.order_id === id || (r.type === 'provider_earning' && r.ref_id === id));
         const ctx: OrderContext = {
@@ -73,8 +78,8 @@ export class FinanceIntegrityService {
           ledger: mine,
           earnings: mine.filter((r) => r.type === 'provider_earning'),
           payments: [
-            ...tx.filter((t) => t.booking_id === id).map((t) => ({ kind: 'transaction' as const, id: t.id, amount: t.amount, refunded_amount: t.refunded_amount, amount_halalas: t.amount_halalas, refunded_amount_halalas: t.refunded_amount_halalas, status: t.status, method: t.method })),
-            ...mp.filter((m) => m.booking_id === id).map((m) => ({ kind: 'moyasar_payment' as const, id: m.moyasar_id, amount: m.amount, refunded_amount: m.refunded_amount, amount_halalas: m.amount_halalas, refunded_amount_halalas: m.refunded_amount_halalas, status: m.status })),
+            ...tx.filter((t) => t.booking_id === id).map((t) => ({ kind: 'transaction' as const, id: t.id, amount: t.amount, refunded_amount: t.refunded_amount, amount_halalas: t.amount_halalas, refunded_amount_halalas: t.refunded_amount_halalas, currency: t.currency, amount_minor: t.amount_minor, refunded_amount_minor: t.refunded_amount_minor, status: t.status, method: t.method })),
+            ...mp.filter((m) => m.booking_id === id).map((m) => ({ kind: 'moyasar_payment' as const, id: m.moyasar_id, amount: m.amount, refunded_amount: m.refunded_amount, amount_halalas: m.amount_halalas, refunded_amount_halalas: m.refunded_amount_halalas, currency: m.currency, amount_minor: m.amount_minor, refunded_amount_minor: m.refunded_amount_minor, status: m.status })),
           ],
         };
         found.push(...checkOrder(ctx));

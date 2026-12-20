@@ -1,6 +1,7 @@
+import Head from 'next/head';
 import React, { useState, useEffect } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
-import ProviderFullDetail from '@/components/ProviderFullDetail';
+import ProviderFullDetail, { StorageFileLink } from '@/components/ProviderFullDetail';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GeoPicker } from "../../components/GeoPicker";
 
@@ -25,7 +26,7 @@ interface DeltaMutation {
   oldData?: { [key: string]: any };
   newData: { [key: string]: any };
   /** a credentials change: the proof the provider uploaded (oldData holds the values before) */
-  proof?: { document_id: string; doc_type: string; review_status?: string | null }[];
+  proof?: { document_id: string; doc_type: string; storage_object_id?: string | null; review_status?: string | null }[];
   target?: string;
 }
 
@@ -51,7 +52,21 @@ export default function ProviderModeration() {
       .finally(() => setDetailLoading(false));
   }, [selectedProvider?.id]);
 
-  // Approve form (replaces the three window.prompt dialogs): reason + commissions + summary + confirm.
+  // One reason dialog for the reactivate / reject / request-changes / delta decisions (the shared ConfirmDialog, not the browser prompt: no focus trap, no keyboard, unstyled).
+  // The handler opens it; the request runs with the reason once it has 5 characters (the server audits it).
+  const [reasonAsk, setReasonAsk] = useState<{ title: string; hint: string; run: (reason: string) => Promise<void> } | null>(null);
+  const [reasonText, setReasonText] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const askReason = (title: string, hint: string, run: (reason: string) => Promise<void>) => { setReasonText(''); setReasonError(''); setReasonAsk({ title, hint, run }); };
+  const confirmReason = () => {
+    if (!reasonAsk) return;
+    if (reasonText.trim().length < 5) { setReasonError('يرجى إدخال سبب لا يقل عن 5 أحرف'); return; }
+    const { run } = reasonAsk;
+    setReasonAsk(null);
+    void run(reasonText.trim());
+  };
+
+  // Approve form (replaces the three browser prompts): reason + commissions + summary + confirm.
   const [approveFor, setApproveFor] = useState<Provider | null>(null);
   const [approveReason, setApproveReason] = useState('');
   const [approveCash, setApproveCash] = useState('');
@@ -231,10 +246,25 @@ export default function ProviderModeration() {
     }
   };
 
+  // A3-3: suspend an approved provider from this page (the action used to exist only in
+  // users-management, so a moderator reviewing a provider had to leave the queue to stop them).
+  // Same route + reason discipline as reactivate below: POST /admin/providers/:id/suspend { reason }.
+  const handleSuspend = (id: string) => askReason('سبب إيقاف المزود', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${id}/suspend`, {
+        method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert('تم إيقاف المزود — لن يظهر للمرضى حتى إعادة تفعيله.');
+      setPendingProviders(prev => prev.filter(p => p.id !== id));
+      setSelectedProvider(null);
+    } catch (err: any) {
+      alert('فشل الإيقاف: ' + (err?.message || 'خطأ'));
+    }
+  });
+
   // P6.x-8: reactivate a suspended provider (reason audited server-side).
-  const handleReactivate = async (id: string) => {
-    const reason = window.prompt('سبب إعادة التفعيل (يُحفظ في سجل التدقيق — 5 أحرف على الأقل):', '');
-    if (!reason || reason.trim().length < 5) return;
+  const handleReactivate = (id: string) => askReason('سبب إعادة التفعيل', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
     try {
       const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${id}/reactivate`, {
         method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
@@ -244,20 +274,16 @@ export default function ProviderModeration() {
     } catch (err: any) {
       alert('فشل التفعيل: ' + (err?.message || 'خطأ'));
     }
-  };
+  });
 
   // Reject (the reason is shown to the provider, who fixes and resubmits; the documents are kept, private) and request-changes (the same, for a specific change).
   // Both use the routes POST /admin/providers/:id/reject and :id/request-changes; the body field differs (reason / note).
-  const handleDecision = async (id: string, kind: 'reject' | 'request-changes') => {
+  const handleDecision = (id: string, kind: 'reject' | 'request-changes') => {
     const reject = kind === 'reject';
-    const reason = window.prompt(
-      reject
-        ? 'سبب رفض المزود (يراه المزود ويصحّح ما طُلب ثم يعيد التقديم؛ تبقى الوثائق محفوظة بشكل خاص ولا تُحذف، ويُحفظ السبب في سجل التدقيق، 5 أحرف على الأقل):'
-        : 'ما المطلوب تعديله؟ (يصل للمزود ويُحفظ في سجل التدقيق — 5 أحرف على الأقل):',
-      '',
-    );
-    if (reason === null) return;
-    if (reason.trim().length < 5) { alert('يرجى إدخال سبب لا يقل عن 5 أحرف'); return; }
+    askReason(
+      reject ? 'سبب رفض المزود' : 'ما المطلوب تعديله؟',
+      reject ? 'يراه المزود ويصحّح ما طُلب ثم يعيد التقديم؛ تبقى الوثائق محفوظة بشكل خاص ولا تُحذف، ويُحفظ السبب في سجل التدقيق، 5 أحرف على الأقل' : 'يصل للمزود ويُحفظ في سجل التدقيق — 5 أحرف على الأقل',
+      async (reason) => {
     try {
       const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${id}/${kind}`, {
         method: 'POST',
@@ -275,12 +301,11 @@ export default function ProviderModeration() {
       console.error(e);
       alert(reject ? 'خطأ في الرفض' : 'خطأ في طلب التعديلات');
     }
+      },
+    );
   };
 
-  const handleCommitDelta = async (id: string) => {
-    const reason = window.prompt('سبب اعتماد التعديلات (يُحفظ في سجل التدقيق — 5 أحرف على الأقل):', '');
-    if (reason === null) return;
-    if (reason.trim().length < 5) { alert('يرجى إدخال سبب لا يقل عن 5 أحرف'); return; }
+  const handleCommitDelta = (id: string) => askReason('سبب اعتماد التعديلات', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
     try {
         const res = await fetchWithAdminGuard(`/api/admin/admin/providers/provider-deltas/${id}/approve`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
       if (res.ok) {
@@ -295,12 +320,9 @@ export default function ProviderModeration() {
       console.error(e);
       alert('خطأ في ترحيل التعديلات');
     }
-  };
+  });
 
-  const handleRejectDelta = async (id: string) => {
-    const reason = window.prompt('سبب رفض التعديلات (يُحفظ في سجل التدقيق — 5 أحرف على الأقل):', '');
-    if (reason === null) return;
-    if (reason.trim().length < 5) { alert('يرجى إدخال سبب رفض لا يقل عن 5 أحرف'); return; }
+  const handleRejectDelta = (id: string) => askReason('سبب رفض التعديلات', 'يُحفظ في سجل التدقيق — 5 أحرف على الأقل', async (reason) => {
     try {
         const res = await fetchWithAdminGuard(`/api/admin/admin/providers/provider-deltas/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
       if (res.ok) {
@@ -315,20 +337,21 @@ export default function ProviderModeration() {
       console.error(e);
       alert('خطأ في رفض التعديلات');
     }
-  };
+  });
 
   return (
     <div className="p-8 h-full flex flex-col">
       <div className="mb-6 flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
+          <Head><title>إدارة المزودين | نبض بلس</title></Head><h1 className="text-3xl font-bold text-gray-900">إدارة المزودين (Provider Moderation)</h1>
           <p className="text-gray-500 mt-1">مركز التحقق من الوثائق ومعاينة التعديلات الحيوية</p>
         </div>
+        <a href="/api/admin/admin/providers/export?status=pending" className="nabd-btn-outline self-center px-4 py-2 font-bold">تصدير CSV</a>
         <div className="flex border border-gray-300 rounded-lg overflow-hidden bg-white">
-          <button className={`px-6 py-2 font-bold ${activeTab === 'onboarding' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => { setActiveTab('onboarding'); setSelectedDelta(null); }}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'onboarding' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => { setActiveTab('onboarding'); setSelectedDelta(null); }}>
             توثيق التسجيل (Onboarding)
           </button>
-          <button className={`px-6 py-2 font-bold ${activeTab === 'deltas' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => { setActiveTab('deltas'); setSelectedProvider(null); }}>
+          <button className={`px-6 py-2 font-bold ${activeTab === 'deltas' ? 'nabd-btn-primary' : 'nabd-btn-secondary'}`} onClick={() => { setActiveTab('deltas'); setSelectedProvider(null); }}>
             تعديلات الحسابات (Delta Mutations)
           </button>
         </div>
@@ -392,32 +415,35 @@ export default function ProviderModeration() {
               </div>
 
               <div className="p-6 border-t border-gray-200 bg-slate-50 flex flex-wrap gap-4">
-                <button onClick={() => openApprove(selectedProvider)} className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                <button onClick={() => openApprove(selectedProvider)} className="nabd-btn-primary flex-1 font-bold py-3 text-lg">
                   Approve Provider (اعتماد)
                 </button>
-                <button onClick={() => handleDecision(selectedProvider.id, 'request-changes')} className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold py-3 rounded-lg shadow-sm border border-amber-200 transition text-lg">
+                <button onClick={() => handleDecision(selectedProvider.id, 'request-changes')} className="nabd-btn-warning-outline flex-1 font-bold py-3 text-lg">
                   Request changes (طلب تعديلات)
                 </button>
-                <button onClick={() => handleDecision(selectedProvider.id, 'reject')} className="flex-1 bg-white hover:bg-red-50 text-red-700 font-bold py-3 rounded-lg shadow-sm border border-red-300 transition text-lg">
+                <button onClick={() => handleDecision(selectedProvider.id, 'reject')} className="nabd-btn-danger-outline flex-1 font-bold py-3 text-lg">
                   Reject (رفض)
                 </button>
-                <button onClick={() => handleReactivate(selectedProvider.id)} className="flex-1 bg-green-100 hover:bg-green-200 text-green-700 font-bold py-3 rounded-lg shadow-sm border border-green-200 transition text-lg">
+                <button onClick={() => handleReactivate(selectedProvider.id)} className="nabd-btn-success-outline flex-1 font-bold py-3 text-lg">
                   Reactivate (إعادة تفعيل)
                 </button>
+                <button onClick={() => handleSuspend(selectedProvider.id)} className="nabd-btn-danger flex-1 font-bold py-3 text-lg">
+                  Suspend (إيقاف)
+                </button>
                 {['pending', 'under_review'].includes(String(providerDetail?.bank?.review_status)) && (
-                  <button onClick={() => handleApproveBank(selectedProvider.id)} disabled={bankBusy} className="flex-1 bg-white hover:bg-slate-100 text-slate-700 font-bold py-3 rounded-lg shadow-sm border border-slate-300 transition text-lg disabled:opacity-50">
+                  <button onClick={() => handleApproveBank(selectedProvider.id)} disabled={bankBusy} className="nabd-btn-secondary flex-1 font-bold py-3 text-lg disabled:opacity-50">
                     Approve bank account (اعتماد الحساب البنكي)
                   </button>
                 )}
                 {['pending', 'under_review'].includes(String(providerDetail?.bank?.review_status)) && (
-                  <button onClick={() => setBankRejectOpen((v) => !v)} disabled={bankBusy} className="flex-1 bg-white hover:bg-red-50 text-red-700 font-bold py-3 rounded-lg shadow-sm border border-red-300 transition text-lg disabled:opacity-50">
+                  <button onClick={() => setBankRejectOpen((v) => !v)} disabled={bankBusy} className="nabd-btn-danger-outline flex-1 font-bold py-3 text-lg disabled:opacity-50">
                     Reject bank account (رفض الحساب البنكي)
                   </button>
                 )}
                 {bankRejectOpen && (
                   <div className="w-full flex flex-col gap-2">
                     <textarea value={bankReason} onChange={(e) => setBankReason(e.target.value)} maxLength={500} rows={2} placeholder="سبب الرفض (يظهر لمقدم الخدمة)" className="w-full border rounded-lg p-2" />
-                    <button onClick={() => handleRejectBank(selectedProvider.id)} disabled={bankBusy || !bankReason.trim()} className="bg-red-600 text-white font-bold py-2 rounded-lg disabled:opacity-50">تأكيد الرفض</button>
+                    <button onClick={() => handleRejectBank(selectedProvider.id)} disabled={bankBusy || !bankReason.trim()} className="nabd-btn-danger font-bold py-2 disabled:opacity-50">تأكيد الرفض</button>
                   </div>
                 )}
               </div>
@@ -456,7 +482,11 @@ export default function ProviderModeration() {
                         <p className="font-bold text-gray-600 mb-1">المستندات المرفوعة كإثبات</p>
                         {selectedDelta.proof && selectedDelta.proof.length > 0
                           ? selectedDelta.proof.map((pd) => (
-                              <p key={pd.document_id} className="text-gray-700" dir="ltr">{pd.doc_type} · {pd.review_status || '—'}</p>
+                              <p key={pd.document_id} className="text-gray-700 flex items-center gap-2" dir="ltr">
+                                <span>{pd.doc_type} · {pd.review_status || '—'}</span>
+                                {/* A3-2: the backend supplies the proof document's storage id — the admin must be able to SEE the licence before approving a credential change (C-43). */}
+                                <StorageFileLink id={pd.storage_object_id} label="عرض المستند" />
+                              </p>
                             ))
                           : <p className="text-red-600">لم يرفع المزود مستنداً لهذا التعديل.</p>}
                       </div>
@@ -469,10 +499,10 @@ export default function ProviderModeration() {
               </div>
 
               <div className="p-6 border-t border-gray-200 bg-white flex gap-4">
-                <button onClick={() => handleCommitDelta(selectedDelta.id)} className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-lg shadow transition text-lg">
+                <button onClick={() => handleCommitDelta(selectedDelta.id)} className="nabd-btn-warning flex-1 font-bold py-3 text-lg">
                   تأكيد واعتماد التعديلات
                 </button>
-                <button onClick={() => handleRejectDelta(selectedDelta.id)} className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 rounded-lg shadow-sm border border-gray-300 transition text-lg">
+                <button onClick={() => handleRejectDelta(selectedDelta.id)} className="nabd-btn-secondary flex-1 font-bold py-3 text-lg">
                   رفض التعديلات
                 </button>
               </div>
@@ -526,6 +556,12 @@ export default function ProviderModeration() {
             {approveError && <p role="alert" className="rounded bg-rose-50 p-2 text-sm text-rose-700">{approveError}</p>}
           </>
         )}
+      </ConfirmDialog>
+
+      <ConfirmDialog open={reasonAsk !== null} title={reasonAsk?.title ?? ''} confirmLabel="تأكيد" onConfirm={confirmReason} onCancel={() => { setReasonAsk(null); setReasonError(''); }}>
+        <p className="text-slate-600">{reasonAsk?.hint}</p>
+        <textarea value={reasonText} onChange={(e) => setReasonText(e.target.value)} rows={3} aria-label={reasonAsk?.title} className="w-full rounded-lg border p-2" />
+        {reasonError ? <p role="alert" className="text-sm text-rose-700">{reasonError}</p> : null}
       </ConfirmDialog>
     </div>
   );

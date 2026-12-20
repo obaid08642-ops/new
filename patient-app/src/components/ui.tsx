@@ -3,13 +3,12 @@
 import React from 'react';
 import {
   View, Text, TouchableOpacity, TextInput, StyleSheet,
-  ActivityIndicator, ViewStyle, TextStyle, StyleProp, Image,
+  ActivityIndicator, ViewStyle, TextStyle, StyleProp,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeColors, useApp } from '../context/AppContext';
 import { autoTranslate } from '../i18n';
 import { Icon, IconName } from './Icon';
-import { tokens } from '../../../packages/design-tokens/dist/ts/tokens';
 
 /* ----------------------------- Text ----------------------------- */
 // AppText guarantees Cairo font + correct RTL alignment, fixing the
@@ -96,19 +95,19 @@ export function Button({
   const isRtlLang = lang === 'ar' || lang === 'ur';
   const heights: Record<BtnSize, number> = { sm: 40, md: 50, lg: 56 };
   const fontSizes: Record<BtnSize, number> = { sm: 13, md: 15, lg: 17 };
-  const radius = 16;
+  const radius = 18; // v7 frameless: softer corners, same box
 
   const bg: Record<BtnVariant, string> = {
     primary: 'transparent',
-    secondary: colors.secondary,
-    outline: 'transparent',
+    secondary: colors.primarySurface,
+    outline: colors.primarySurface ?? 'transparent',
     ghost: 'transparent',
     danger: colors.error,
     gradient: 'transparent',
   };
   const fg: Record<BtnVariant, string> = {
     primary: colors.textInverse,
-    secondary: colors.textInverse,
+    secondary: colors.primary,
     outline: colors.primary,
     ghost: colors.primary,
     danger: colors.textInverse,
@@ -137,15 +136,16 @@ export function Button({
     paddingHorizontal: 18,
     opacity: disabled ? 0.5 : 1,
     width: full ? '100%' : undefined,
-    borderWidth: variant === 'outline' ? 1.5 : 0,
-    borderColor: variant === 'outline' ? colors.primary : 'transparent',
+    // v7 frameless: no frame on any variant; outline carries a soft tint instead
+    borderWidth: 0,
+    borderColor: 'transparent',
     backgroundColor: bg[variant],
   };
 
   if (variant === 'gradient' || variant === 'primary') {
     const gradientColors = (variant === 'primary' 
       ? [colors.primary, colors.primaryDark || colors.primary] 
-      : [colors.primary, colors.secondary]) as [string, string];
+      : [colors.primary, colors.primaryDark || colors.primary]) as [string, string];
     return (
       <TouchableOpacity onPress={onPress} disabled={disabled || loading} activeOpacity={0.88} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={[{ width: full ? '100%' : undefined }, style]} accessibilityRole="button" accessibilityLabel={typeof translatedLabel === 'string' ? translatedLabel : undefined} accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}>
         <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={base}>
@@ -190,130 +190,13 @@ export function Card({ children, style, onPress, padding = 16, elevated = true }
   };
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.9} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" style={[cardStyle, style]}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.9} hitSlop={4} accessibilityRole="button" style={[cardStyle, style]}>
         {children}
       </TouchableOpacity>
     );
   }
   return <View style={[cardStyle, style]}>{children}</View>;
 }
-
-/* --------------------------- Doctor Card --------------------------- */
-interface DoctorCardProps {
-  doctor: {
-    id: string;
-    name: string;
-    deg: string;
-    spec: string;
-    rating: number;
-    reviews: number;
-    price: number;
-    wait: string;
-    exp: number;
-    online: boolean;
-    clinic: boolean;
-    home: boolean;
-    ins: boolean;
-    hospital: string;
-    slot: string;
-  };
-  onPress: () => void;
-  onBook: () => void;
-  style?: StyleProp<ViewStyle>;
-}
-
-export function DoctorCard({ doctor, onPress, onBook, style }: DoctorCardProps) {
-  const { colors, isDark } = useApp();
-  const tone = tokens(isDark ? 'dark' : 'light').color.service[String(doctor.id) === '2' ? 'violet' : 'blue'];
-  const cg = [tone.bg, tone.bg] as [string, string];
-  const icColor = tone.fg;
-
-  return (
-    <Card padding={0} style={[{ overflow: 'hidden' }, style]}>
-      <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-        <View style={{ padding: 14 }}>
-          <View style={styles_dc.docRow}>
-            <LinearGradient colors={cg} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles_dc.avatarContainer}>
-              <Icon name="doctor" size={38} color={icColor} />
-            </LinearGradient>
-            <View style={styles_dc.docInfo}>
-              <AppText variant="h5" style={{ fontWeight: '800' }}>{doctor.name}</AppText>
-              {!!doctor.deg && <Badge label={doctor.deg} color={colors.primary} />}
-              {!!doctor.spec && <AppText variant="bodyXS" color={colors.textSecondary}>{doctor.spec}</AppText>}
-              {doctor.rating != null && (
-                <View style={styles_dc.ratingRow}>
-                  <Icon name="star" size={12} color={colors.gold} />
-                  <AppText variant="labelSM" color={colors.gold}>{doctor.rating}</AppText>
-                  {doctor.reviews != null && <AppText variant="caption" color={colors.textTertiary}>({doctor.reviews})</AppText>}
-                </View>
-              )}
-            </View>
-          </View>
-          
-          <View style={[styles_dc.meta, { borderColor: colors.borderLight }]}>
-            <View style={styles_dc.metaItem}>
-              <AppText variant="labelSM" color={colors.textPrimary}>{doctor.exp != null ? `${doctor.exp} سنة` : '—'}</AppText>
-              <AppText variant="caption" color={colors.textTertiary}>خبرة</AppText>
-            </View>
-            <View style={styles_dc.metaItem}>
-              <AppText variant="labelSM" color={colors.secondary}>{doctor.wait || '—'}</AppText>
-              <AppText variant="caption" color={colors.textTertiary}>انتظار</AppText>
-            </View>
-            <View style={styles_dc.metaItem}>
-              <View style={styles_dc.modeChips}>
-                {doctor.online && <View style={[styles_dc.modeChip, { backgroundColor: colors.primarySurface }]}><Icon name="video" size={11} color={colors.primary} /></View>}
-                {doctor.clinic && <View style={[styles_dc.modeChip, { backgroundColor: colors.primarySurface }]}><Icon name="hospital" size={11} color={colors.primary} /></View>}
-                {doctor.home && <View style={[styles_dc.modeChip, { backgroundColor: colors.primarySurface }]}><Icon name="home" size={11} color={colors.primary} /></View>}
-                {!doctor.online && !doctor.clinic && !doctor.home && <AppText variant="caption" color={colors.textTertiary}>—</AppText>}
-              </View>
-              <AppText variant="caption" color={colors.textTertiary}>الزيارة</AppText>
-            </View>
-          </View>
-          
-          {(!!doctor.hospital || doctor.ins) && (
-            <View style={styles_dc.footerRow}>
-              {doctor.ins && <Badge label="تأمين" color={colors.success} icon="shield" />}
-              {!!doctor.hospital && (
-                <>
-                  <Icon name="location" size={12} color={colors.textTertiary} />
-                  <AppText variant="caption" color={colors.textTertiary} numberOfLines={1} style={{ flex: 1 }}>{doctor.hospital}</AppText>
-                </>
-              )}
-            </View>
-          )}
-        </View>
-        
-        <View style={[styles_dc.bottomBar, { backgroundColor: colors.primary }]}>
-          <View style={{ alignItems: 'flex-start', gap: 2 }}>
-            {doctor.rating != null && (
-              <AppText variant="labelSM" color={colors.textInverse} style={{ fontWeight:"800" }}> {doctor.rating}{doctor.reviews != null ? ` (${doctor.reviews})` : ''}</AppText>
-            )}
-            {!!doctor.slot && <AppText variant="caption" color={colors.textInverse} style={{ fontWeight:'400' }}> {doctor.slot}</AppText>}
-          </View>
-          <TouchableOpacity onPress={onBook} activeOpacity={0.8} style={[styles_dc.bookBtn, { backgroundColor: colors.surface }]}>
-            <AppText variant="labelSM" color={colors.primary} style={{ fontWeight: '800' }}>{doctor.price != null ? `احجز ${doctor.price} ر.س` : 'احجز الآن'}</AppText>
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    </Card>
-  );
-}
-
-const styles_dc = StyleSheet.create({
-  docRow: { flexDirection: 'row-reverse', gap: 12 },
-  avatarContainer: { width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  docInfo: { flex: 1, alignItems: 'flex-end', gap: 3 },
-  ratingRow: { flexDirection: 'row-reverse', gap: 4, alignItems: 'center' },
-  meta: { flexDirection: 'row-reverse', justifyContent: 'space-around', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 10, marginTop: 12 },
-  metaItem: { alignItems: 'center', gap: 2, flex: 1 },
-  modeChips: { flexDirection: 'row-reverse', gap: 3 },
-  modeChip: { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  footerRow: { flexDirection: 'row-reverse', gap: 8, alignItems: 'center', marginTop: 10 },
-  bottomBar: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', padding: 12 },
-  bookBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 18, height: 42, borderRadius: 14 },
-  priceRow: { flexDirection: 'row-reverse', alignItems: 'baseline', gap: 2 },
-  slotRow: { flexDirection: 'row-reverse', gap: 3, alignItems: 'center' },
-});
 
 /* ----------------------------- Input ----------------------------- */
 interface InputProps {
@@ -369,7 +252,7 @@ export function Input({
           textAlignVertical={multiline ? 'top' : 'center'}
         />
         {iconRight && (
-          <TouchableOpacity onPress={onIconRightPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity onPress={onIconRightPress} hitSlop={8}>
             <Icon name={iconRight} size={18} color={colors.textTertiary} />
           </TouchableOpacity>
         )}

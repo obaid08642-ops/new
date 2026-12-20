@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { trackingId, TRACK_PREFIX } from '../common/tracking';
 import { InsuranceDetails, InsuranceDetailsSchema } from './insurance.schema';
 import { halalaShadowPlugin } from '../common/halala-shadow';
+import { minorShadowPlugin } from '../common/minor-shadow';
 
 @Schema({ timestamps: true, collection: 'lab_services' })
 export class LabService extends Document {
@@ -95,7 +96,10 @@ export const LAB_BOOKING_TRANSITIONS: Record<string, any[]> = {
   [LabBookingState.CANCELLED]: [],
 };
 
-@Schema({ timestamps: true })
+// The explicit collection name is load-bearing (M-03b fix, 2026-12-05): the M-01 market plugin resolves
+// scoped collections by this name — a name-derived schema is invisible to it and its rows are born
+// without market_id, which the market-scoped booking lists then hide.
+@Schema({ timestamps: true, collection: 'labbookings' })
 export class LabBooking extends Document {
   @Prop({ required: true, unique: true, default: () => uuidv4() }) id: string;
   @Prop({ unique: true, default: () => trackingId(TRACK_PREFIX.lab_booking) }) tracking_id: string;
@@ -171,8 +175,12 @@ export const LabBookingSchema = SchemaFactory.createForClass(LabBooking);
 // R11 P1: the booking's own SAR doubles get an integer `<field>_halalas` next to them (halalaShadowPlugin); the backfill uses the same list.
 export const LAB_BOOKING_HALALA_FIELDS = ['total', 'service_fee', 'home_visit_fee', 'transportation_fee', 'total_price', 'insurance_copay'];
 halalaShadowPlugin(LabBookingSchema, LAB_BOOKING_HALALA_FIELDS);
+minorShadowPlugin(LabBookingSchema, LAB_BOOKING_HALALA_FIELDS, { hideCurrency: true });
 LabBookingSchema.index({ patient_id: 1, createdAt: -1 });
 LabBookingSchema.index({ state: 1, scheduled_at: 1 });
+// The urgent-alert job (admin/alerts, every 5 minutes) and the admin "today" screen ask for breached SLAs (sla_due_at < t, not closed, oldest first). No index held sla_due_at, so each run
+// scanned the whole collection (explain, ops-alert-indexes.spec.ts); it only grows with launch traffic. The stuck-order query is already served by the state-prefixed indexes.
+LabBookingSchema.index({ sla_due_at: 1, state: 1 }, { name: 'alerts_sla_due_v1' });
 
 @Schema({ timestamps: true, collection: 'lab_samples' })
 export class LabSample extends Document {

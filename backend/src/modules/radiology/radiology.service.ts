@@ -2,13 +2,17 @@ import { MAX_SLOT_CAPACITY, confirmSeat, ensureSeatIndex, releaseSeat, reserveSe
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Optional, ServiceUnavailableException, Logger } from '@nestjs/common';
 import { withholdLegacyBeforeAcceptance } from '../provider-jobs/provider-job-privacy';
 import { assertPaymentMethod } from '../../common/payment-policy';
 import { assertScanned } from '../storage/pending-scan';
 import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { SearchService } from '../search/search.service';
 import { RADIOLOGY_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { stampMarketFields } from '../markets/market-scope';
 import { randomUUID } from 'crypto';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
@@ -27,6 +31,7 @@ import { RadiologyBooking } from './schemas/radiology-booking.schema';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 import { InsuranceFlowService } from '../insurance-engine/insurance-engine.module';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
 import { RedisService } from '../redis/redis.service';
 import { reviewUpdate, invalidateCatalogCache } from '../../common/catalog-review';
 import { getEffectiveRoles } from '../../common/auth.guard';
@@ -53,6 +58,11 @@ const ALLOWED_ROLES_PROVIDER = ['radiology', 'admin', 'hospital'];
 
 import { nearestFirst } from '../provider/services/nearest-first';
 import { NAME_PROJECTION, withItemNames, withScanNames } from '../../common/booking-names';
+import { slotClockLabel, slotDayStart } from '../../common/market-slots';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { holidayOn } from '../markets/market-calendar';
+import { assertProviderLicenceCurrent } from '../../common/provider-licence';
 
 /** Public card for a provider in carousels and price lists: no contact or account details. */
 function publicProvider(p: any) {
@@ -122,6 +132,7 @@ export class RadiologyOpsService {
     @Optional() private readonly approvals?: ApprovalWorkflowService,
     @Optional() @InjectConnection() private readonly conn?: Connection,
     @Optional() private readonly searchEngine?: SearchService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   // ──────────────────────────────────────────────
@@ -203,6 +214,27 @@ export class RadiologyOpsService {
   }
 
   /** Verified card payment confirms a new radiology booking. */
+  /**
+   * D2 (owner 2026-11-17): the centre's licence lapsed and the legal module's hourly sweep names a confirmed future booking. Cancelled through the normal `transition` as the platform (admin role): it emits
+   * `radiology.booking_cancelled` with `cancelled_by: 'provider'`, which the existing finance listener refunds in full. Nothing is refunded here. A booking no longer CONFIRMED is left alone.
+   */
+  @OnEvent(LICENCE_LAPSE_CANCEL_EVENT)
+  async onLicenceLapseCancel(e: LicenceLapseCancelEvent): Promise<void> {
+    const centre = e?.kind === 'radiology_center';
+    if ((e?.kind !== 'radiology' && !centre) || !e.booking_id) return;
+    try {
+      // The ops bookings keep their lifecycle in `state` (CONFIRMED); the older centre bookings in `status` (ACCEPTED, or CONFIRMED of the ops vocabulary). Nothing else is cancelled.
+      const b: any = centre
+        ? await this.centerBkgModel.findOne({ id: String(e.booking_id) }, { status: 1 }).lean()
+        : await this.bkgModel.findOne({ id: String(e.booking_id) }, { state: 1 }).lean();
+      const confirmed = centre ? ['ACCEPTED', 'CONFIRMED'].includes(String(b?.status)) : b?.state === RadiologyBookingState.CONFIRMED;
+      if (!b || !confirmed) return;
+      await this.transition(String(e.booking_id), RadiologyBookingState.CANCELLED, { id: 'system', role: 'admin' }, LICENCE_LAPSE_CANCEL_REASON);
+    } catch (err: any) {
+      new Logger('LicenceLapse').error(`licence lapse cancel failed for radiology booking ${e.booking_id}: ${err?.message || err}`);
+    }
+  }
+
   @OnEvent('payment.completed')
   async confirmPaidBooking(event: any) {
     if (event?.booking_kind !== 'radiology' || !event?.booking_id) return;
@@ -483,6 +515,23 @@ export class RadiologyOpsService {
    *  - a new scan goes through the approval workflow the lab dashboard uses (`/approval-workflow/requests`);
    *  - a schedule update is a settings change waiting for review (`provider_deltas`, applied on approval).
    */
+  /**
+   * A5-N2: read-back for the availability editor. `schedule` is the APPROVED schedule from
+   * provider_settings (the same document radiologyWindows() consumes for slot generation);
+   * `pending` is the newest still-pending schedule_update delta's value, or null. Read-only.
+   */
+  async mySchedule(user: any) {
+    const accountId = user.account_id ?? user.id;
+    if (!this.conn) return { schedule: null, pending: null };
+    const settings: any = await this.conn.collection('provider_settings')
+      .findOne({ provider_id: { $eq: accountId } }, { projection: { _id: 0, radiology_schedule: 1 } }).catch(() => null);
+    const schedule = settings?.radiology_schedule ?? null;
+    const delta: any = await this.conn.collection('provider_deltas')
+      .find({ provider_id: accountId, status: 'pending', 'requested_changes.settings_key': 'radiology_schedule' } as any)
+      .sort({ createdAt: -1 }).limit(1).toArray().then((rows: any[]) => rows[0] ?? null).catch(() => null);
+    return { schedule, pending: delta?.requested_changes?.value ?? null };
+  }
+
   async catalogDeltaRequest(user: any, body: any) {
     if (!this.approvals || !this.conn) throw new ServiceUnavailableException('approval_workflow_unavailable');
     const accountId = user.account_id ?? user.id;
@@ -496,7 +545,9 @@ export class RadiologyOpsService {
         requested_changes: { settings_key: 'radiology_schedule', value },
         status: 'pending', createdAt: new Date(), updatedAt: new Date(),
       };
-      await this.conn.collection('provider_deltas').insertOne(delta as any);
+      // SEC-3: raw insert bypasses the Mongoose stamping plugin; stamp the request market at the insert
+      // site like every other provider_deltas writer, or the row vanishes from market-scoped admin reads.
+      await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
       return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target: 'settings' } };
     }
     if (!String(body?.name_en || body?.name_ar || '').trim()) throw new BadRequestException('name_required');
@@ -532,11 +583,23 @@ export class RadiologyOpsService {
     // the search box uses the home search's engine (typo tolerance, ar/en synonyms); its own text match is the fallback
     const matched = opts.search?.trim() ? await matchedIds(this.searchEngine, opts.search, RADIOLOGY_TYPES) : null;
     if (opts.search?.trim()) { if (matched) q.id = { $in: matched }; else q.$or = radiologySearchClause(opts.search).$or; }
+    // M-02 + explicit ?market= selector (see labs list): selected/request market scope, merged by
+    // intersection, in the cache key; an unserved/unknown selector closes the list empty, in shape.
+    const gate = await catalogueListGate(this.svcModel.db as never, opts.market);
+    const listMarket = catalogueListMarketId(gate);
+    if (gate.state === 'closed') {
+      const p = parsePage(opts.page, opts.limit);
+      return p ? paged([], p) : [];
+    }
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'radiology_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
+    applyCatalogueMarketScope(q, marketScope);
     const page = parsePage(opts.page, opts.limit);
     // 2026-10-28: the list is the CATALOGUE; each scan carries what providers offer for it (count, from-price, where, insurance). The home and insurance
     // filters read those offers, so a scan nobody offers yet is still listed (and found by "all") but never by "at home" or "insurance".
     const finish = async <T extends { id: string }>(rows: T[]): Promise<Array<T & OfferSummary> | CataloguePage<T & OfferSummary>> => {
-      const enriched = await withOfferSummary(this.svcModel.db as never, 'radiology', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance });
+      const enriched = await withOfferSummary(this.svcModel.db as never, 'radiology', rows, { home_only: !!opts.home_only, insurance: !!opts.insurance, market_id: listMarket });
       return page ? paged(enriched, page) : enriched;
     };
     // every scan carries its category (= its modality) so a client can pick the illustration
@@ -551,10 +614,10 @@ export class RadiologyOpsService {
     // compatibleProviders: the centre's equipment_list holds the scan id or its modality).
     if (opts.nearest && Number.isFinite(opts.lat) && Number.isFinite(opts.lng)) {
       const here = { lat: opts.lat as number, lng: opts.lng as number };
-      const centres: any[] = await this.profileModel.find({
+      const centres: any[] = await this.profileModel.find(applyStampedMarketFilter({
         type: { $in: ['radiology', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
         'geo.lat': { $type: 'number' }, 'geo.lng': { $type: 'number' },
-      }, { _id: 0, geo: 1, equipment_list: 1 }).lean();
+      } as Record<string, any>, listMarket), { _id: 0, geo: 1, equipment_list: 1 }).lean();
       const services: any[] = await this.svcModel.find(q).lean();
       return finish(withCategory(nearestFirst(services, centres, here, performs).slice(0, 120)));
     }
@@ -564,9 +627,9 @@ export class RadiologyOpsService {
       if (matched) services = byRelevance(services, matched);   // the sorts below (rating, price) still reorder
       if (opts.highest_rated) {
         // ratings are on the centres, not on the scans: a scan is ranked by the centres that perform it
-        const centres: any[] = await this.profileModel.find({
+        const centres: any[] = await this.profileModel.find(applyStampedMarketFilter({
           type: { $in: ['radiology', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
-        }, { _id: 0, equipment_list: 1, rating_avg: 1, rating_count: 1 }).lean();
+        } as Record<string, any>, listMarket), { _id: 0, equipment_list: 1, rating_avg: 1, rating_count: 1 }).lean();
         return finish(withCategory(withProviderRating(services, centres, performs).sort(byRating)));
       }
       // lowest price first; a scan without a real price (0 or missing) is not the cheapest
@@ -577,13 +640,37 @@ export class RadiologyOpsService {
       return finish(withCategory(services));
     };
     if (!this.redis?.getWithSWR) return load();
-    const cacheKey = `cache:radiology-services:public:v2:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:radiology-services:public:v2:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return this.redis.getWithSWR(cacheKey, 900, load);
   }
 
 
-  async modalities() {
-    return this.svcModel.distinct('modality', { is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' });
+  async modalities(market?: string) {
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'radiology_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
+    const q: Record<string, any> = { is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(q, marketScope);
+    return this.svcModel.distinct('modality', q);
+  }
+
+  /**
+   * Market scope for the public detail/provider reads below (list/modalities/carousel were scoped
+   * first): a catalogue concept answers only where the request market's registrations offer it
+   * (empty SA registrations = not configured, empty non-SA = offers nothing — the list rule), and a
+   * stamped centre profile answers only in its own market (SA keeps unstamped legacy rows, so a
+   * correct-market centre never vanishes). No request context (jobs/scripts/bare specs) keeps
+   * today's global read, as the doctors/recruitment/home-care scope families do.
+   */
+  private async publicCatalogueScope() {
+    return resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
+  }
+
+  private scopedProfileFilter<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
   }
 
   async getById(id: string) {
@@ -592,7 +679,9 @@ export class RadiologyOpsService {
     const base = { is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' } as const;
     const or: Record<string, unknown>[] = [{ id: { $eq: id } }, { short_code: { $eq: id } }];
     if (Types.ObjectId.isValid(id)) or.unshift({ _id: { $eq: new Types.ObjectId(id) } });
-    const svc = await this.svcModel.findOne({ ...base, $or: or }).lean();
+    const q: Record<string, any> = { ...base, $or: or };
+    applyCatalogueMarketScope(q, await this.publicCatalogueScope());
+    const svc = await this.svcModel.findOne(q).lean();
     if (!svc) throw new NotFoundException();
     return svc;
   }
@@ -608,14 +697,16 @@ export class RadiologyOpsService {
   async compatibleProviders(serviceIds: string[]) {
     const ids = [...new Set((serviceIds || []).filter(Boolean))];
     if (!ids.length) return [];
-    const services = await this.svcModel.find({ id: { $in: ids }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
+    const serviceQuery: Record<string, any> = { id: { $in: ids }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(serviceQuery, await this.publicCatalogueScope());
+    const services = await this.svcModel.find(serviceQuery, { _id: 0, id: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
     if (services.length !== ids.length) return [];
     const modalities = [...new Set((services as any[]).map((sv) => sv.modality).filter(Boolean))];
-    const profiles = await this.profileModel.find({
+    const profiles = await this.profileModel.find(this.scopedProfileFilter({
       type: { $in: ['radiology', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
       account_id: { $exists: true, $ne: null },
       $or: [{ equipment_list: { $all: ids } }, ...(modalities.length ? [{ equipment_list: { $all: modalities } }] : [])],
-    }, { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
+    } as Record<string, any>), { _id: 0, account_id: 1, id: 1, name_ar: 1, name_en: 1, home_visit_supported: 1, rating_avg: 1, rating_count: 1, logo: 1 }).limit(50).lean();
     // each centre's own total for the requested scans (its price per scan, a missing one at the catalogue price); null when some scan has no price at all
     const prices = await ownPrices(this.svcModel.db as never, 'radiology', (profiles as any[]).map((p) => p.account_id), services as any[]);
     return (profiles as any[]).map((profile) => {
@@ -628,22 +719,29 @@ export class RadiologyOpsService {
         id: profile.account_id, facility_id: profile.id, name: profile.name_ar || profile.name_en,
         homeVisitAvailable: Boolean(profile.home_visit_supported),
         rating: profile.rating_count > 0 ? profile.rating_avg : null, logo: profile.logo || null,
-        price, currency: 'SAR',
+        price, currency: DEFAULT_CURRENCY,
       };
     });
   }
 
   // #624 carousel: popular approved scans, each with the approved centers equipped for it (the
   // center's equipment_list holds the scan id or its modality, the rule compatibleProviders uses).
-  async getCarousel(modality?: string, limit = 20) {
+  async getCarousel(modality?: string, limit = 20, market?: string) {
     const lim = Math.min(Math.max(Number.isFinite(limit) ? limit : 20, 1), 50);
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const listMarket = catalogueListMarketId(gate);
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'radiology_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'radiology_service');
     const q: any = { is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
     if (modality) q.modality = String(modality);
+    applyCatalogueMarketScope(q, marketScope);
     const services: any[] = await this.svcModel.find(q, { _id: 0, id: 1, name_ar: 1, name_en: 1, modality: 1, body_part: 1, short_code: 1, price: 1, image_url: 1 })
       .sort({ popularity: -1, name_ar: 1 }).limit(lim).lean();
-    const centers: any[] = await this.profileModel.find({
+    const centers: any[] = await this.profileModel.find(applyStampedMarketFilter({
       type: { $in: ['radiology', 'hospital'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved', account_id: { $exists: true, $ne: null },
-    }, { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, equipment_list: 1 }).lean();
+    } as Record<string, any>, listMarket), { _id: 0, account_id: 1, name_ar: 1, name_en: 1, logo: 1, rating_avg: 1, rating_count: 1, equipment_list: 1 }).lean();
     return services.map((svc) => {
       const fit = centers.filter((p) => {
         const eq: unknown[] = Array.isArray(p.equipment_list) ? p.equipment_list : [];
@@ -656,7 +754,9 @@ export class RadiologyOpsService {
   // #631 price comparison: each approved centre's own price for this scan - its own per-scan choice, else its capability row, else the price it registered with - with whether it
   // takes insurance and does home visits FOR THIS SCAN. Centres with no price for the scan are not listed.
   async priceComparison(serviceId: string) {
-    const svc: any = await this.svcModel.findOne({ id: { $eq: String(serviceId) }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' }, { _id: 0, id: 1, name_ar: 1, name_en: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
+    const conceptQuery: Record<string, any> = { id: { $eq: String(serviceId) }, is_deleted: false, active: true, public_eligibility: true, medical_review_status: 'approved' };
+    applyCatalogueMarketScope(conceptQuery, await this.publicCatalogueScope());
+    const svc: any = await this.svcModel.findOne(conceptQuery, { _id: 0, id: 1, name_ar: 1, name_en: 1, modality: 1, body_part: 1, short_code: 1, price: 1 }).lean();
     if (!svc) throw new NotFoundException('service_not_found');
     if (!svc.modality) return { service_id: svc.id, name_ar: svc.name_ar, name_en: svc.name_en, catalog_price: svc.price ?? null, offers: [] };
     const offers = ((await loadOffers(this.svcModel.db as never, 'radiology', [svc])).get(svc.id) ?? []).filter((o) => o.price !== null);
@@ -680,7 +780,7 @@ export class RadiologyOpsService {
     const serviceId = typeof body?.service_id === 'string' ? body.service_id : '';
     if (!serviceId || serviceId.length > 128) throw new BadRequestException('service_id_required');
     // owner decision 2026-11-09: the refund policy is agreed before the booking exists
-    const policyAcceptance = await stampAcceptance(this.svcModel.db, refundPolicyAcceptance(user, body?.refund_policy_accepted), 'radiology');
+    const policyAcceptance = await stampAcceptance(this.svcModel.db, refundPolicyAcceptance(user, body?.refund_policy_accepted), 'radiology', body?.refund_policy_hash);
     // owner decision 1: a booking for a family member (the caller stays the booker; checked to be the caller's own member)
     const familyMemberId = await resolveFamilyMemberId(this.svcModel.db, user.id, body?.family_member_id);
     const svc: any = await this.getById(serviceId).catch(() => null);
@@ -694,6 +794,7 @@ export class RadiologyOpsService {
       if (!providerId) throw new BadRequestException('provider_not_found');
     }
     if (!providerId && !isAdmin) throw new BadRequestException('provider_account_id_required');
+    await assertProviderLicenceCurrent(this.svcModel.db, providerId);   // A2: no new booking for a lapsed licence (all provider types)
     if (providerId && !isAdmin) {
       // a centre may perform the scan by its equipment, or by having declared it in its ordering catalogue (what a quote lists)
       const ok = (await this.compatibleProviders([svc.id])).some((p: any) => p.id === providerId)
@@ -774,19 +875,47 @@ export class RadiologyOpsService {
   async mineFor(user: any) {
     // Older bookings may sit in the center store (patient_id = the user's Mongo _id).
     const me: any = await this.userModel.findOne({ id: user.id }, { _id: 1 }).lean();
+    const scope = resolveBookingsMarketScope();
+    const currentFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(currentFilter, scope);
+    const centerFilter: any = { patient_id: me?._id };
+    applyBookingsMarketScope(centerFilter, scope);
     const [current, center] = await Promise.all([
-      this.bkgModel.find({ patient_id: user.id }).sort({ createdAt: -1 }).lean(),
-      me?._id ? this.centerBkgModel.find({ patient_id: me._id }).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
+      this.bkgModel.find(currentFilter).sort({ createdAt: -1 }).lean(),
+      me?._id ? this.centerBkgModel.find(centerFilter).sort({ createdAt: -1 }).lean() : Promise.resolve([]),
     ]);
     const all = [...(current as any[]), ...(center as any[]).map((c) => ({ ...c, state: c.state || c.status }))]
       .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     return this.withNames(all);
   }
 
-  /** Issue 1832: every line carries `names` and the booking `scan_names` (six languages), resolved from the catalogue by `service_id` in one query. */
+  /** Issue 1832: every line carries `names` and the booking `scan_names`, resolved from the catalogue by `service_id` in one query.
+   *  Order-detail deepening (owner 2026-12-11): the same query also fills the exam type the centre
+   *  prepares for (modality, body part, contrast, preparation, duration) when the stored line lacks
+   *  it (older bookings), so inbox and detail show the exam, not only its name. Stored values win. */
   private async withNames(bookings: any[]) {
-    const named = await withItemNames(bookings, (ids) => this.svcModel.find({ id: { $in: ids } }, NAME_PROJECTION).lean() as any);
-    return named.map(withScanNames);
+    const projection = { ...NAME_PROJECTION, modality: 1, body_part: 1, short_code: 1, contrast_required: 1, preparation_ar: 1, preparation_en: 1, fasting_required: 1, fasting_hours: 1, estimated_duration_minutes: 1 };
+    const catalogue = new Map<string, any>();
+    const named = await withItemNames(bookings, async (ids) => {
+      const rows: any[] = await this.svcModel.find({ id: { $in: ids } }, projection).lean() as any;
+      for (const row of rows || []) if (row?.id) catalogue.set(String(row.id), row);
+      return rows;
+    });
+    return named.map((b: any) => withScanNames({
+      ...b,
+      items: (Array.isArray(b.items) ? b.items : []).map((item: any) => {
+        const svc = catalogue.get(String(item?.service_id || ''));
+        if (!svc) return item;
+        const fill = (key: string) => (item[key] === undefined || item[key] === null || item[key] === '' ? svc[key] ?? null : item[key]);
+        return {
+          ...item,
+          modality: fill('modality'), body_part: fill('body_part'), short_code: fill('short_code'),
+          contrast_required: fill('contrast_required'), preparation_ar: fill('preparation_ar'),
+          preparation_en: fill('preparation_en'), fasting_required: fill('fasting_required'),
+          fasting_hours: fill('fasting_hours'), estimated_duration_minutes: fill('estimated_duration_minutes'),
+        };
+      }),
+    }));
   }
 
   async getBooking(id: string, user: any) {
@@ -862,9 +991,12 @@ export class RadiologyOpsService {
   async listForProvider(user: any, status?: string) {
     const q: any = { provider_account_id: { $eq: user.account_id ?? user.id } };
     if (status) q.state = { $eq: status };
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     const rows = await this.bkgModel.find(q).sort({ scheduled_at: 1 }).lean();
     // R7 (13.R4): a request nobody has accepted shows the area only, not the patient's phone and exact address.
-    return (rows as any[]).map((r) => ({ ...withholdLegacyBeforeAcceptance(r, [RadiologyBookingState.NEW_REQUEST, RadiologyBookingState.PENDING]), ...reportApprovalFor(r, user.id) }));
+    const withheld = (rows as any[]).map((r) => ({ ...withholdLegacyBeforeAcceptance(r, [RadiologyBookingState.NEW_REQUEST, RadiologyBookingState.PENDING]), ...reportApprovalFor(r, user.id) }));
+    // the inbox card/detail opens from this row: it carries the exam lines like the detail read does
+    return this.withNames(withheld);
   }
 
   async assignTechnician(id: string, user: any, body: any) {
@@ -879,6 +1011,7 @@ export class RadiologyOpsService {
     const q: any = {};
     if (opts.status) q.state = { $eq: opts.status };
     if (opts.insurance_status) q.insurance_status = { $eq: opts.insurance_status };
+    applyBookingsMarketScope(q, resolveBookingsMarketScope());
     const limit = opts.limit || 50;
     return this.bkgModel.find(q).sort({ createdAt: -1 }).limit(limit).lean();
   }
@@ -888,9 +1021,14 @@ export class RadiologyOpsService {
     // app-level UUID — resolve both forms before unioning.
     const me: any = await this.userModel.findOne({ id: user.id }, { _id: 1 }).lean();
     const ids: any[] = me?._id ? [user.id, me._id] : [user.id];
+    const scope = resolveBookingsMarketScope();
+    const legacyFilter: any = { patient_id: { $in: ids }, state: RadiologyBookingState.REPORT_READY };
+    applyBookingsMarketScope(legacyFilter, scope);
+    const centerFilter: any = { patient_id: { $in: ids }, status: RadiologyBookingState.REPORT_READY };
+    applyBookingsMarketScope(centerFilter, scope);
     const [legacy, center] = await Promise.all([
-      this.bkgModel.find({ patient_id: { $in: ids }, state: RadiologyBookingState.REPORT_READY }, { _id: 0, __v: 0 }).lean(),
-      this.centerBkgModel.find({ patient_id: { $in: ids }, status: RadiologyBookingState.REPORT_READY }, { _id: 0, __v: 0 }).lean(),
+      this.bkgModel.find(legacyFilter, { _id: 0, __v: 0 }).lean(),
+      this.centerBkgModel.find(centerFilter, { _id: 0, __v: 0 }).lean(),
     ]);
     return [...(legacy as any[]), ...(center as any[])].sort((a: any, b: any) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
   }
@@ -1002,13 +1140,13 @@ export class RadiologyOpsService {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.profileModel.findOne({
+    const profile = await this.profileModel.findOne(this.scopedProfileFilter({
       account_id: providerAccountId,
       type: { $in: ['radiology', 'hospital'] },
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
-    }).lean();
+    } as Record<string, any>)).lean();
     if (!profile) throw new NotFoundException('provider_not_found');
     // The centre's own approved availability schedule wins; a centre that never saved one keeps the opening hours of its profile.
     const settings: any = this.conn
@@ -1021,6 +1159,12 @@ export class RadiologyOpsService {
 
     const date = new Date(dateStr + 'T00:00:00Z');
     if (isNaN(date.getTime())) return { date: dateStr, slots: [], reason: 'invalid_date' };
+
+    // A market holiday closes the day for routine booking (F-17): the market calendar is the state's
+    // closure list, and a centre's weekly pattern does not reopen it. Context-less calls (jobs and
+    // internal reads) keep today's behaviour exactly.
+    const marketCtx = currentMarketContext();
+    if (marketCtx && holidayOn(marketCtx.config.calendar, dateStr)) return { date: dateStr, slots: [], reason: 'holiday' };
 
     const dow = date.getUTCDay();
     const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -1038,7 +1182,8 @@ export class RadiologyOpsService {
 
     if (!windows.length) return { date: dateStr, slots: [], reason: 'closed' };
 
-    const baseDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    // the day starts at the request market's midnight, see common/market-slots.ts; `dow` above is the weekday of that same calendar day
+    const baseDate = slotDayStart(dateStr);
     const slots: { id: string; start: string; end: string; label: string; available: boolean }[] = [];
     const seen = new Set<string>();
     const now = Date.now();
@@ -1056,7 +1201,7 @@ export class RadiologyOpsService {
         const slotId = start.toISOString();
         if (seen.has(slotId)) continue;
         seen.add(slotId);
-        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotId.substring(11, 16), available: true });
+        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotClockLabel(start), available: true });
       }
     }
     slots.sort((x, y) => x.start.localeCompare(y.start));

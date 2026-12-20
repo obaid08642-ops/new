@@ -1,4 +1,5 @@
 import { LocalizedField } from "@/components-next/ui/localized-field";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { SUGGEST_SCOPES } from "@/lib/search/suggest";
 import { notFound, redirect } from "next/navigation";
 import { pickName } from "@/lib/i18n/localized";
@@ -35,6 +36,7 @@ function matchesSearch(item: { nameAr?: string; nameEn?: string }, needle: strin
 
 /** The home care hub (canvas/ServiceHub): the ways in (services, providers, my visits) and the patient's own home care bookings. */
 export default async function HomeCarePage({ params, searchParams }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -89,7 +91,7 @@ export default async function HomeCarePage({ params, searchParams }: Props) {
                 href={serviceHref(item.id)}
                 title={pickName(locale, item.names) ? <LocalizedField locale={locale} ar={item.names.ar} en={item.names.en} /> : t("serviceUnavailable")}
                 sub={item.duration}
-                price={item.price !== undefined ? money(locale, item.price) : undefined}
+                price={item.price !== undefined ? money(locale, item.price, currency) : undefined}
                 cta={t("bookCta")}
                 icon={serviceIcon(item.id, item.category, item.nameAr, item.nameEn)}
               />
@@ -103,7 +105,7 @@ export default async function HomeCarePage({ params, searchParams }: Props) {
       ) : (
         <RowList label={t("servicesTitle")}>
           {services.map((item) => {
-            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price });
+            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price, currency });
             return (
               <li key={item.id}>
                 <RowCard href={serviceHref(item.id)} icon={serviceIcon(item.id, item.category, item.nameAr, item.nameEn)} tone={NURSING.tone} title={pickName(locale, item.names) ? <LocalizedField locale={locale} ar={item.names.ar} en={item.names.en} /> : t("serviceUnavailable")} sub={offer.line} extra={<ServiceChips extras={offer.chips} />} caret={caret} />
@@ -158,6 +160,7 @@ const GUEST_ROWS = 6;
  * providers (the public GET /providers?type=home_care). The patient's own bookings are read only with a session.
  */
 async function GuestHomeCare({ locale }: { locale: Locale }) {
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations("NursingWeb");
   const g = await getTranslations("GuestServices");
   const w = await getTranslations("DiagWeb");
@@ -173,7 +176,7 @@ async function GuestHomeCare({ locale }: { locale: Locale }) {
       <GuestList failed={servicesRead.failed} count={services.length} error={serviceLabels.error} empty={serviceLabels.empty}>
         <RowList label={g("homeCare.servicesTitle")}>
           {services.map((item) => {
-            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price });
+            const offer = nursingOfferLine({ locale, tr: (key, values) => w(key, values), offer: item.offer, price: item.price, currency });
             return (
               <li key={item.id}>
                 <RowCard

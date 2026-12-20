@@ -1,4 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
 import { EventBusService } from './event-bus.service';
@@ -9,6 +10,7 @@ import { EventBusService } from './event-bus.service';
 export class AdminEventsController {
   constructor(private bus: EventBusService) {}
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get()
   async list(
     @Query('type') type?: string,
@@ -23,6 +25,7 @@ export class AdminEventsController {
     return this.bus.list({ type, entity_type, entity_id, pharmacy_account_id, patient_account_id, since, limit: limit ? parseInt(limit, 10) : undefined });
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('trace')
   async trace(@Query('entity_type') entity_type: string, @Query('entity_id') entity_id: string) {
     return this.bus.list({ entity_type, entity_id, limit: 500 });

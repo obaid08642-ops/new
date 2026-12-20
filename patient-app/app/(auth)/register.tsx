@@ -52,9 +52,11 @@ export default function RegisterScreen() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await registerPatient(apiFetch, { name: form.name, identifier: form.identifier, password: form.password, locale: i18nManager.currentLanguage });
+      const res = await registerPatient(apiFetch, { name: form.name, identifier: form.identifier, password: form.password, locale: i18nManager.currentLanguage });
       setLoading(false);
-      router.push({ pathname: '/(auth)/otp', params: { identifier: form.identifier.trim(), mode: 'register' } });
+      // The account exists even when no code could be sent (otp_no_channel: no e-mail, no signed-in device; there is
+      // no SMS) — the OTP screen then says so via sent=0 and offers resend, exactly as the web register form does.
+      router.push({ pathname: '/(auth)/otp', params: { identifier: form.identifier.trim(), mode: 'register', ...(res.otp_sent === false ? { sent: '0' } : {}) } });
     } catch (err: any) {
       setErrorMessage(serverMessage(err, 'auth.forgot.sendFailed'));
       setLoading(false);

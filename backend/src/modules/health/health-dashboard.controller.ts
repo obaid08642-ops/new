@@ -3,6 +3,7 @@
  * Reports live status of every infrastructure dependency + runtime metrics.
  */
 import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../common/auth.guard';
@@ -47,6 +48,7 @@ export class HealthDashboardController {
     }
   }
 
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get()
   async dashboard() {
     const t0 = Date.now();

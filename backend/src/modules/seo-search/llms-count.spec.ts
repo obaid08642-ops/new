@@ -3,7 +3,11 @@ import { SeoSearchController } from './seo-search.module';
 async function llms(count: number): Promise<string> {
   let body = '';
   const res: any = { setHeader: () => undefined, send: (b: string) => { body = b; } };
-  const ctrl = new SeoSearchController({ catalogCount: async () => count } as any);
+  const ctrl = new SeoSearchController({
+    catalogCount: async () => count,
+    // EG-9: the document gate; SA is served by definition
+    feedGate: async () => ({ marketId: 'SA', surface: { origin: 'https://nabd.plus', locales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'], currency: 'SAR' } }),
+  } as any);
   await ctrl.llmsTxt(res);
   return body;
 }

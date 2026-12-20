@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard, Public, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
@@ -29,6 +30,7 @@ export class RumController {
 export class RumAdminController {
   constructor(private readonly rum: RumService) {}
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('summary')
   async summary(@Query() query: RumSummaryQueryDto) {
     return this.rum.summary(query.days ?? 1);

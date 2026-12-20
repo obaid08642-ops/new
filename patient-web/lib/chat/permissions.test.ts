@@ -18,6 +18,12 @@ describe("thread permissions (decision 24)", () => {
     const p = parseThreadPermissions({ can_chat: true, status_code: "active", emergency_line: "javascript:1" });
     expect(p).toMatchObject({ canVoice: false, canCall: false, online: false, emergencyLine: "997" });
   });
+  it("the emergency fallback is the resolved market's number when the caller passes it (Egypt 123)", () => {
+    const p = parseThreadPermissions({ can_chat: true, status_code: "active" }, "123");
+    expect(p?.emergencyLine).toBe("123");
+    const bad = parseThreadPermissions({ can_chat: true, status_code: "active", emergency_line: "x" }, "not-a-number");
+    expect(bad?.emergencyLine).toBe("997");
+  });
   it("banner: state plus hours, or minutes under an hour, only in the follow-up window", () => {
     expect(windowBanner(parseThreadPermissions({ ...base, remaining_hours: 5.4 }))).toEqual({ statusKey: "follow_up", remaining: { key: "hoursLeft", count: 5 } });
     expect(windowBanner(parseThreadPermissions({ ...base, remaining_hours: 0.5 }))).toEqual({ statusKey: "follow_up", remaining: { key: "minutesLeft", count: 30 } });

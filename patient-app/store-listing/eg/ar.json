@@ -1,0 +1,12 @@
+{
+  "locale": "ar",
+  "market": "EG",
+  "status": "DRAFT — pending EG launch",
+  "sourceStrings": "Copy built from the app's own strings: src/i18n/locales/<locale>.json keys common.appName, common.tagline, set.about.body, plus feature words from src/i18n/index.ts.",
+  "note": "EG launch variant: same feature copy (the copy makes no market-specific claim); drafted for the EG launch, pending the EG launch decision and, for ar, the same authored source as SA.",
+  "title": "نبض بلس: طبيب وصيدلية وتحاليل",
+  "subtitle": "رعايتك الصحية المتكاملة",
+  "shortDescription": "احجز طبيبك، واطلب من الصيدلية، واحجز التحاليل والأشعة والتمريض المنزلي",
+  "keywords": "طبيب,صيدلية,تحاليل,أشعة,تمريض منزلي,استشارة طبية,أسعار الأدوية,حجز موعد,وصفة طبية,سجل صحي",
+  "fullDescription": "نبض بلس يجمع استشارات الأطباء والصيدلية والتحاليل والتمريض وسجلك الصحي في تطبيق واحد.\n\nمع نبض بلس يمكنك:\n- البحث عن طبيب وحجز استشارة في العيادة أو بمكالمة\n- معرفة أسعار الأدوية والطلب من الصيدلية\n- حجز التحاليل والأشعة\n- طلب التمريض المنزلي وخدمات الرعاية المنزلية\n- حفظ سجلك الصحي ووصفاتك وتذكيرات أدويتك في مكان واحد\n\nتظهر الأسعار قبل إتمام الطلب لتتمكن من المقارنة بين الصيدليات والخدمات أولاً."
+}

@@ -1,5 +1,7 @@
+import Head from 'next/head';
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/api';
+import { useCan } from '@/components/AdminGuard';
 
 type NursingRequest = {
   id: string; patient_id: string; state: string; service: string;
@@ -10,6 +12,8 @@ type Provider = { provider_id: string; name: string; city?: string | null };
 
 /** R6-1: wired to the real API — eligible nurses, provider_id, state/service/scheduled time, reassign + cancel. */
 export default function NursingPortalPage() {
+  // POST /admin/nursing/requests/:id/(assign|reassign|cancel) needs order.reassign; the page itself only needs appointment.read
+  const canReassign = useCan('order.reassign');
   const [requests, setRequests] = useState<NursingRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -65,7 +69,7 @@ export default function NursingPortalPage() {
 
   return (
     <div className="p-4 sm:p-8">
-      <h1 className="text-2xl font-bold mb-6">إدارة طلبات التمريض المنزلي (Home Nursing Control)</h1>
+      <Head><title>إدارة طلبات التمريض المنزلي | نبض بلس</title></Head><h1 className="text-2xl font-bold mb-6">إدارة طلبات التمريض المنزلي (Home Nursing Control)</h1>
       {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {loading ? (
         <div className="p-8 text-center text-gray-500">جاري التحميل...</div>
@@ -85,7 +89,7 @@ export default function NursingPortalPage() {
                   {req.state}
                 </span>
               </div>
-              {req.state !== 'CANCELLED' && req.state !== 'COMPLETED' && (
+              {canReassign && req.state !== 'CANCELLED' && req.state !== 'COMPLETED' && (
                 <div className="flex flex-wrap items-end gap-3 border-t pt-4">
                   <label className="text-sm">ممرض مؤهل:
                     <select
@@ -103,14 +107,14 @@ export default function NursingPortalPage() {
                   <button
                     disabled={working === `assign:${req.id}` || working === `reassign:${req.id}`}
                     onClick={() => void decide(req.id, req.provider_id ? 'reassign' : 'assign')}
-                    className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 disabled:opacity-50"
+                    className="nabd-btn-info px-4 py-2 font-bold disabled:opacity-50"
                   >
                     {req.provider_id ? 'إعادة تعيين' : 'تعيين'}
                   </button>
                   <button
                     disabled={working === `cancel:${req.id}`}
                     onClick={() => void decide(req.id, 'cancel')}
-                    className="border border-red-300 text-red-700 px-4 py-2 rounded font-bold disabled:opacity-50"
+                    className="nabd-btn-danger-outline px-4 py-2 font-bold disabled:opacity-50"
                   >
                     إلغاء
                   </button>

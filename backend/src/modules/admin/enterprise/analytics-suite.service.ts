@@ -3,6 +3,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { reportAggregate, cachedReport } from '../../../common/reports/report-read';
 import { ORDER_KINDS } from './orders-console.service';
+import { applyReportsMarketScope, resolveReportsMarketScope, type ReportsMarketScope } from '../../markets/reports-market-scope';
 
 // ── Pure analytics math (unit-tested, cross-checked vs SQL) ──────────────
 
@@ -93,13 +94,15 @@ export class AnalyticsSuiteService {
    * registered → verified → first booking → repeat booking.
    */
   async funnel(from: string, to: string) {
-    return cachedReport(this.conn, 'analytics.funnel', { from, to }, REPORT_TTL_SEC, () => this.funnelCompute(from, to));
+    // M-05: the resolved market rides in the snapshot params — a cached SA report is never served to a BH request.
+    const scope = resolveReportsMarketScope();
+    return cachedReport(this.conn, 'analytics.funnel', { from, to, market: scope?.market_id ?? null }, REPORT_TTL_SEC, () => this.funnelCompute(from, to, scope));
   }
 
-  private async funnelCompute(from: string, to: string) {
+  private async funnelCompute(from: string, to: string, scope: ReportsMarketScope | null) {
     const { f, t } = this.range(from, to);
     const users = this.conn.collection('users');
-    const windowMatch = { role: 'patient', createdAt: { $gte: f, $lte: t } };
+    const windowMatch = applyReportsMarketScope({ role: 'patient', createdAt: { $gte: f, $lte: t } }, scope);
 
     // first/repeat booking per user across every vertical
     const unionPipeline = ORDER_KINDS.flatMap((k) => [
@@ -113,7 +116,7 @@ export class AnalyticsSuiteService {
     const bookingCounts = await Promise.all(
       ORDER_KINDS.map((k) =>
         reportAggregate(this.conn, k.collection, [
-          { $match: { createdAt: { $gte: f, $lte: t } } },
+          { $match: applyReportsMarketScope({ createdAt: { $gte: f, $lte: t } }, scope) },
           { $group: { _id: `$${k.patientField}`, n: { $sum: 1 }, first_at: { $min: '$createdAt' } } },
         ]).toArray().catch(() => [] as any[]),
       ),
@@ -147,13 +150,14 @@ export class AnalyticsSuiteService {
 
   /** Weekly cohorts with D1/D7/D30 retention + LTV per vertical. */
   async cohorts(from: string, to: string) {
-    return cachedReport(this.conn, 'analytics.cohorts', { from, to }, REPORT_TTL_SEC, () => this.cohortsCompute(from, to));
+    const scope = resolveReportsMarketScope();
+    return cachedReport(this.conn, 'analytics.cohorts', { from, to, market: scope?.market_id ?? null }, REPORT_TTL_SEC, () => this.cohortsCompute(from, to, scope));
   }
 
-  private async cohortsCompute(from: string, to: string) {
+  private async cohortsCompute(from: string, to: string, scope: ReportsMarketScope | null) {
     const { f, t } = this.range(from, to);
     const users = await this.conn.collection('users')
-      .find({ role: 'patient', createdAt: { $gte: f, $lte: t } }, { projection: { id: 1, createdAt: 1 } })
+      .find(applyReportsMarketScope({ role: 'patient', createdAt: { $gte: f, $lte: t } }, scope), { projection: { id: 1, createdAt: 1 } })
       .limit(20000).toArray();
 
     // activity days: bookings + payments timestamps per user
@@ -167,7 +171,7 @@ export class AnalyticsSuiteService {
     };
     await Promise.all(ORDER_KINDS.map(async (k) => {
       const rows = await this.conn.collection(k.collection)
-        .find({ [k.patientField]: { $in: users.map((u: any) => u.id) } }, { projection: { [k.patientField]: 1, createdAt: 1 } })
+        .find(applyReportsMarketScope({ [k.patientField]: { $in: users.map((u: any) => u.id) } }, scope), { projection: { [k.patientField]: 1, createdAt: 1 } })
         .limit(50000).toArray().catch(() => []);
       for (const r of rows as any[]) addAct(r[k.patientField], r.createdAt);
     }));
@@ -177,7 +181,7 @@ export class AnalyticsSuiteService {
     // LTV per cohort via gateway payments
     const ids = users.map((u: any) => u.id);
     const ltvRows = await reportAggregate(this.conn, 'moyasar_payments', [
-      { $match: { patient_id: { $in: ids }, status: { $in: ['paid', 'confirmed', 'succeeded'] } } },
+      { $match: applyReportsMarketScope({ patient_id: { $in: ids }, status: { $in: ['paid', 'confirmed', 'succeeded'] } }, scope) },
       { $lookup: { from: 'users', localField: 'patient_id', foreignField: 'id', as: 'u' } },
       { $unwind: '$u' },
       { $group: { _id: '$patient_id', ltv: { $sum: '$amount' }, orders: { $sum: 1 } } },
@@ -205,17 +209,18 @@ export class AnalyticsSuiteService {
 
   /** Provider league table: acceptance, response time, cancellations, rating. */
   async providerLeague(from: string, to: string, domain?: string) {
-    return cachedReport(this.conn, 'analytics.providerLeague', { from, to, domain }, REPORT_TTL_SEC, () => this.providerLeagueCompute(from, to, domain));
+    const scope = resolveReportsMarketScope();
+    return cachedReport(this.conn, 'analytics.providerLeague', { from, to, domain, market: scope?.market_id ?? null }, REPORT_TTL_SEC, () => this.providerLeagueCompute(from, to, domain, scope));
   }
 
-  private async providerLeagueCompute(from: string, to: string, domain?: string) {
+  private async providerLeagueCompute(from: string, to: string, domain: string | undefined, scope: ReportsMarketScope | null) {
     const { f, t } = this.range(from, to);
     const kinds = domain ? ORDER_KINDS.filter((k) => k.kind === domain) : ORDER_KINDS;
     const rows: any[] = [];
     for (const k of kinds) {
       if (!k.providerField) continue;
       const agg = await reportAggregate(this.conn, k.collection, [
-        { $match: { createdAt: { $gte: f, $lte: t } } },
+        { $match: applyReportsMarketScope({ createdAt: { $gte: f, $lte: t } }, scope) },
         { $group: {
           _id: `$${k.providerField}`,
           total: { $sum: 1 },
@@ -291,9 +296,10 @@ export class AnalyticsSuiteService {
 
   /** Cancellation & payment-failure anomalies (z-score vs trailing 14d). */
   async anomalies(daysBack = 45) {
+    const scope = resolveReportsMarketScope();
     const since = new Date(Date.now() - daysBack * 86_400_000);
     const dailyFromMatch = (col: string, stateField: string, states: string[]) => reportAggregate(this.conn, col, [
-      { $match: { createdAt: { $gte: since } } },
+      { $match: applyReportsMarketScope({ createdAt: { $gte: since } }, scope) },
       { $group: {
         _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
         total: { $sum: 1 },
@@ -311,7 +317,7 @@ export class AnalyticsSuiteService {
       })),
       (async () => {
         const rows = await reportAggregate(this.conn, 'moyasar_payments', [
-          { $match: { createdAt: { $gte: since } } },
+          { $match: applyReportsMarketScope({ createdAt: { $gte: since } }, scope) },
           { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, failed: { $sum: { $cond: [{ $eq: ['$status', 'failed'] }, 1, 0] } }, total: { $sum: 1 } } },
           { $sort: { _id: 1 } },
         ]).toArray().catch(() => [] as any[]);

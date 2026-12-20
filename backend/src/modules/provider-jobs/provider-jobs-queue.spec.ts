@@ -83,3 +83,34 @@ describe('generic job step: lookup and repeat', () => {
     expect(entity.state_history[0]).toMatchObject({ state: 'CONFIRMED', from: 'PENDING', to: 'CONFIRMED' });
   });
 });
+
+describe('provider job queue: nursing order detail fields', () => {
+  it('a nursing job carries service, duration, booking choice and the insurance_details insurer/member', async () => {
+    const svc = build({ home: [{
+      id: 'n1', patient_id: 'p1', state: 'PROVIDER_ASSIGNED', createdAt: new Date(),
+      service_name_ar: 'حقنة عضلية', service_name_en: 'IM injection', duration: 'hour',
+      sessions_count: 3, booking_mode: 'programme', recurrence: 'daily', days: 3,
+      payment_method: 'insurance', insurance_status: 'approved',
+      insurance_details: { company_name_ar: 'بوبا', member_id: 'M-9' },
+      notes: 'يفضل الصباح', total: 450, scheduled_at: new Date('2026-12-13T09:00:00Z'),
+      address: { address: 'حي النرجس، شارع 1', district: 'النرجس', city: 'الرياض' },
+    }] });
+    svc.allowedKindsFor = async () => new Set(['nursing']);
+    const [job] = await svc.queue({ id: 'prov-1', role: 'nursing' }, 'incoming');
+    expect(job).toMatchObject({
+      kind: 'nursing', service_name_ar: 'حقنة عضلية', service_name_en: 'IM injection',
+      duration: 'hour', sessions_count: 3, booking_mode: 'programme', recurrence: 'daily', days: 3,
+      insurance_provider: 'بوبا', insurance_member_id: 'M-9', insurance_status: 'approved',
+      complaint: 'يفضل الصباح', total: 450,
+    });
+  });
+
+  it('negative control: a lab job gains no invented nursing fields', async () => {
+    const svc = build({ labs: [LAB] });
+    const [job] = await svc.queue({ id: 'prov-1', role: 'lab' }, 'incoming');
+    expect(job.service_name_ar).toBeNull();
+    expect(job.duration).toBeNull();
+    expect(job.insurance_provider).toBeNull();
+    expect(job.insurance_member_id).toBeNull();
+  });
+});

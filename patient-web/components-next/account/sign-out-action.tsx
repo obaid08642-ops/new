@@ -18,7 +18,9 @@ export function SignOutAction({ locale }: { locale: Locale }) {
   async function signOut() {
     if (busy) return;
     setBusy(true);
+    // W-26: explicit error branch, deliberately fail-open — see SignOutButton (local sign-out always completes).
     try { await fetch("/api/auth/logout", { method: "POST" }); }
+    catch { /* local sign-out proceeds */ }
     finally { clearSwr(); forgetRecentSearches(); announceSignedOut(); router.replace(`/${locale}`); router.refresh(); }
   }
 

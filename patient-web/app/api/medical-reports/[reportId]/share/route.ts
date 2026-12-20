@@ -5,6 +5,7 @@ import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { parseReportShares, shareIdSchema } from "@/lib/consult/report-share";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Ctx = { params: Promise<{ reportId: string }> };
 const bodySchema = z.object({ doctor_profile_id: shareIdSchema, doctor_name: z.string().trim().max(160).optional() }).strict();
@@ -23,6 +24,8 @@ export async function GET(_request: Request, { params }: Ctx) {
 
 /** Share the report with a doctor (POST /medical-reports/:id/share). */
 export async function POST(request: Request, { params }: Ctx) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { reportId } = await params;
   const input = bodySchema.safeParse(await request.json().catch(() => null));
   if (!input.success || !shareIdSchema.safeParse(reportId).success) return NextResponse.json({ message: "invalid_share" }, { status: 400 });

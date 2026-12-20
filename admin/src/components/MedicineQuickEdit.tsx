@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { LooseRow } from './DataTable';
+import { marketCurrencyLabel } from '../lib/market-switch';
 
 /**
  * Quick edit of the fields an admin changes most on a phone: price, prescription flag, controlled flag (decision 10),
@@ -56,7 +57,7 @@ export type SensitiveChange = { label: string; from: string; to: string };
 export function sensitiveChanges(stored: LooseRow, next: { price: number; requires_prescription: boolean; controlled?: boolean }): SensitiveChange[] {
   const out: SensitiveChange[] = [];
   if (Number(stored.price || 0) !== Number(next.price || 0)) {
-    out.push({ label: 'السعر (ر.س)', from: String(Number(stored.price || 0)), to: String(Number(next.price || 0)) });
+    out.push({ label: `السعر (${marketCurrencyLabel()})`, from: String(Number(stored.price || 0)), to: String(Number(next.price || 0)) });
   }
   if (!!stored.requires_prescription !== !!next.requires_prescription) {
     out.push({ label: 'يتطلب وصفة طبية', from: stored.requires_prescription ? 'نعم' : 'لا', to: next.requires_prescription ? 'نعم' : 'لا' });
@@ -162,7 +163,7 @@ export function MedicineQuickEdit({ medicine, onClose, onSaved }: { medicine: Lo
           <p className="mt-1 text-sm text-slate-600">{medicine.name_ar || medicine.name_en}</p>
         </div>
 
-        <label className="block text-sm font-bold text-slate-700">السعر (ر.س)
+        <label className="block text-sm font-bold text-slate-700">السعر ({marketCurrencyLabel()})
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" dir="ltr" className="mt-1 w-full rounded border px-3 py-2 font-normal" />
         </label>
         <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
@@ -211,7 +212,7 @@ export function MedicineQuickEdit({ medicine, onClose, onSaved }: { medicine: Lo
         {error ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p> : null}
 
         <div className="flex gap-3">
-          <button type="submit" disabled={!dirty || busy} className="flex-1 rounded-lg bg-teal-600 py-2 font-bold text-white hover:bg-teal-700 disabled:opacity-50">حفظ</button>
+          <button type="submit" disabled={!dirty || busy} className="nabd-btn-primary flex-1 py-2 font-bold disabled:opacity-50">حفظ</button>
           <button type="button" onClick={onClose} className="flex-1 rounded-lg bg-gray-200 py-2 font-bold text-gray-800">إغلاق</button>
         </div>
       </form>

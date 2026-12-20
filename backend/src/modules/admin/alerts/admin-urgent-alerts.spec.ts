@@ -140,10 +140,54 @@ describe('AdminUrgentAlertsService', () => {
     expect(await col(ALERTS_COLLECTION).findOne({ kind: 'fraud_high' })).toMatchObject({ entity_id: 'fa-hi', params: { confidence: 85 } });
   });
 
+  it('catalogue_stale: source age, licence expiry and stale SFDA prices alert once each; unparseable expiry is skipped, never guessed', async () => {
+    // The default rule exists with the recorded 90-day threshold.
+    expect((await svc.getRules()).rules.find((r) => r.kind === 'catalogue_stale')?.threshold).toBe(90);
+    await setRules([
+      { kind: 'catalogue_stale', threshold: 90, notify_email: false },
+      { kind: 'sla_breach', threshold: 0, enabled: false },
+      { kind: 'order_stuck', threshold: 10, enabled: false },
+      { kind: 'payment_failures', threshold: 1, enabled: false },
+      { kind: 'fraud_high', threshold: 80, enabled: false },
+    ]);
+    const now = new Date('2027-06-01T00:00:00Z');
+    await col('insurance_companies').insertMany([
+      { code: 'acme', name_en: 'Acme Insurance', licence_no: 'L1', licence_expiry: '2027-05-01', health_insurance_licensed: true },
+      { code: 'beta', name_en: 'Beta Insurance', licence_no: 'L2', licence_expiry: '2027-08-01', health_insurance_licensed: true },
+      { code: 'gamma', name_en: 'Gamma Insurance', licence_no: 'L3', licence_expiry: '2029-01-01', health_insurance_licensed: true },
+      { code: 'delta', name_en: 'Delta Insurance', licence_no: 'L4', licence_expiry: '1441-06-03 (Hijri, as printed)', health_insurance_licensed: true },
+      { code: 'eps', name_en: 'Epsilon Insurance', licence_no: 'L5', licence_expiry: '2027-01-01', health_insurance_licensed: false },
+    ] as never);
+    await col('medicines').insertMany([
+      { id: 'm1', sfda_price: 10, sfda_price_updated_at: new Date('2026-01-01T00:00:00Z') },
+      { id: 'm2', sfda_price: 20, sfda_price_updated_at: new Date('2027-05-20T00:00:00Z') },
+      { id: 'm3', sfda_price: null, sfda_price_updated_at: new Date('2020-01-01T00:00:00Z') },
+    ] as never);
+    const res = await svc.evaluate(now);
+    const alerts = await col(ALERTS_COLLECTION).find({ kind: 'catalogue_stale' }).toArray() as Array<any>;
+    // source_age reads the committed official list (retrieved 2026-10-16 — 228 days before `now`).
+    expect(alerts.map((a) => a.params.check).sort()).toEqual(['licence_expiry', 'licence_expiry', 'sfda_freshness', 'source_age']);
+    const expired = alerts.find((a) => a.params.check === 'licence_expiry' && a.entity_id === 'acme');
+    expect(expired.severity).toBe('critical');
+    expect(expired.params.days_left).toBeLessThan(0);
+    const soon = alerts.find((a) => a.params.check === 'licence_expiry' && a.entity_id === 'beta');
+    expect(soon.severity).toBe('high');
+    expect(soon.params.days_left).toBe(61);
+    const sfda = alerts.find((a) => a.params.check === 'sfda_freshness');
+    expect(sfda.params.count).toBe(1);
+    expect(sfda.params.oldest_updated_at).toBe('2026-01-01T00:00:00.000Z');
+    expect(res.created_by_kind).toEqual({ catalogue_stale: 4 });
+    // Re-run: dedupe keys make every finding once-only.
+    expect((await svc.evaluate(now)).created).toBe(0);
+    // Permission: the support agent (command.center.view + order.read, no catalog.read) never sees them.
+    const sup = await svc.list({ id: 'sup-1', role: 'support_agent' } as never, 1, 20);
+    expect(sup.data.map((a: any) => a.kind)).not.toContain('catalogue_stale');
+    expect((await svc.list(ADMIN as never, 1, 20)).total).toBe(4);
+  });
+
   it('inbox: unread first, per-admin read state, unread count, kinds limited by permission', async () => {
     await setRules([{ kind: 'payment_failures', threshold: 1, notify_email: false }, { kind: 'order_stuck', threshold: 10, notify_email: false }]);
-    const now = new Date();
-    await col('transactions').insertOne({ id: 't1', status: 'failed', updatedAt: now } as never);
+    const now = new Date();    await col('transactions').insertOne({ id: 't1', status: 'failed', updatedAt: now } as never);
     await col('labbookings').insertOne({ id: 'lab-1', state: 'CONFIRMED', createdAt: new Date(now.getTime() - 3600000) } as never);
     await svc.evaluate(now);
     expect(await svc.unreadCount(ADMIN as never)).toBe(2);

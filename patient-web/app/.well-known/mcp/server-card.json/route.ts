@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiAgentDocumentClosedForHost } from "@/lib/seo/agent-discovery-gate";
 
 /**
  * AC-2: the public copy of the MCP server card (the backend serves the same card at
@@ -6,7 +7,9 @@ import { NextResponse } from "next/server";
  * requirement and scopes, so an assistant knows which tools are anonymous and which
  * need a patient sign-in (AC-1). URLs here must all resolve (ai-discovery-contract).
  */
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiAgentDocumentClosedForHost(req);
+  if (closed) return closed;
   const mcpUrl = (process.env.MCP_PUBLIC_URL || "https://mcp.nabd.plus").replace(/\/$/, "");
   const site = (process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://nabd.plus").replace(/\/$/, "");
 
@@ -64,6 +67,8 @@ export function GET() {
           cancel_hold: "agent:book",
         },
       },
+      // SEC-6 (DS-09): the full tool list, matching the backend card generated from MCP_TOOLS
+      // (public tools plus the authenticated ones named in authorization.authenticated_tools).
       tools: [
         "search_entities",
         "get_entity_detail",
@@ -74,6 +79,17 @@ export function GET() {
         "search_medicines",
         "search_doctors",
         "search_facilities",
+        "consultation_slots",
+        "my_orders",
+        "my_bookings",
+        "create_pharmacy_request",
+        "list_offers",
+        "choose_offer_link",
+        "hold_consultation",
+        "hold_lab",
+        "hold_radiology",
+        "hold_nursing",
+        "cancel_hold",
       ],
       status: "active",
       governance: {

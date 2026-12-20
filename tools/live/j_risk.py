@@ -55,7 +55,7 @@ def signals_of(owner, uid):
 
 
 def run():
-    _, owner = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass'))
+    _, owner = j_admin.login(os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test'), os.environ['LIVE_OWNER_PASSWORD'])
 
     journey('risk: seed an account farm, fake orders and an honest patient')
     farm = [signup(f'farm{i}', DEVICE) for i in range(3)]

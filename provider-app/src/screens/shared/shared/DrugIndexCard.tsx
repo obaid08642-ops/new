@@ -30,6 +30,7 @@ import { DrugSection } from './MedicalJobsScreen';
 
 
 export function DrugIndexCard({ item, ctx }: any) {
+  const { t: tt } = useLang();
   const { theme, AR, setSelectedDrug } = ctx;
   return (
     <>
@@ -45,7 +46,7 @@ export function DrugIndexCard({ item, ctx }: any) {
      {AR ? item.name_ar : item.name_en}
      </Text>
      <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: AR ? 'right' : 'left' }} numberOfLines={1}>
-      {AR ? `المادة الفعالة: ${item.active_ar || '—'}` : `Active: ${item.active_en || '—'}`}
+      {tt('drugIndex.activeIngredient', { p1: AR ? item.active_ar || '—' : item.active_en || '—' })}
      </Text>
      <Text style={{ fontSize: FS.xs, color: theme.textSub, marginTop: 4, textAlign: AR ? 'right' : 'left' }} numberOfLines={1}>
       {[item.category_ar, item.form].filter(Boolean).join(' · ')}
@@ -53,13 +54,13 @@ export function DrugIndexCard({ item, ctx }: any) {
      </View>
      <View style={{ alignItems: 'flex-end' }}>
      <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.primary }}>
-     {item.price} {AR ? 'ريال' : 'SAR'}
+     {item.price} {tt('rrza.0e39e6ca')}
      </Text>
      {item.requires_prescription && (
-     <NBadge label={AR ? 'بوصفة' : 'Rx'} variant="danger" size="xs" style={{ marginTop: 4 }} />
+     <NBadge label={tt('rrza.f0a9bc22')} variant="danger" size="xs" style={{ marginTop: 4 }} />
      )}
      {item.potentially_unavailable && (
-     <NBadge label={AR ? 'قد يكون غير متوفر' : 'May be unavailable'} variant="warning" size="xs" style={{ marginTop: 4 }} />
+     <NBadge label={tt('rrza.9c7c3dca')} variant="warning" size="xs" style={{ marginTop: 4 }} />
      )}
      </View>
      </View>

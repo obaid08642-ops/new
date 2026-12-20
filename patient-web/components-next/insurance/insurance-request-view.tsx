@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { InsuranceRequest } from "@/lib/api/insurance-request";
 import { isHttpsCheckoutUrl } from "@/lib/api/checkout-url";
 import { formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import { requestTone } from "@/lib/insurance/view";
 import { Button } from "@/components-next/ui-generated/components/Button";
 import { Spinner } from "@/components-next/ui-generated/components/Spinner";
@@ -19,7 +20,7 @@ import styles from "./insurance.module.css";
 
 type Method = "card" | "apple-pay" | "google-pay";
 type Mode = "copay" | "self-pay";
-type Capabilities = { booking_id: string; amount: number; currency: "SAR"; purpose: "insurance_copay" | "insurance_self_pay"; methods: Array<{ id: Method; kind: "online" }> };
+type Capabilities = { booking_id: string; amount: number; currency: string; purpose: "insurance_copay" | "insurance_self_pay"; methods: Array<{ id: Method; kind: "online" }> };
 
 /** The server re-reads the request every 6 seconds while the provider has not decided (as the old approval-wait page did). */
 const POLL_MS = 6000;
@@ -33,13 +34,14 @@ const POLL_MS = 6000;
  */
 export function InsuranceRequestView({ request, price, bookingStatusHref, policy }: { request: InsuranceRequest; price?: number; bookingStatusHref: string | null; policy?: { company?: string; number?: string } }) {
   const t = useTranslations("InsuranceWeb");
+  const currency = useMarketCurrency();
   const locale = useLocale();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
-  const money = (value: number) => formatPrice(locale, value).text;
+  const money = (value: number) => formatPrice(locale, value, currency).text;
 
   useEffect(() => {
     if (request.state !== "PENDING_PROVIDER_REVIEW") return;
@@ -70,6 +72,28 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
       if (!response.ok) { setMessage(t("request.acceptFailed")); return; }
       router.refresh();
     } catch { setMessage(t("request.acceptRetry")); } finally { setLoading(false); }
+  }
+
+  // audit5 F-01: the request's own next steps, mirroring the server's guards exactly — appeal only
+  // from REJECTED with no appeal on file, resubmit from REJECTED/CANCELLED under the cap of 3,
+  // cancel from any state the server accepts (it refuses COPAY_PAID; a cancelled request has
+  // nothing left to cancel).
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealReason, setAppealReason] = useState("");
+  const canAppeal = request.state === "REJECTED" && !request.appealFiled;
+  const canResubmit = (request.state === "REJECTED" || request.state === "CANCELLED") && (request.resubmissionCount ?? 0) < 3;
+  const canCancel = request.state !== "COPAY_PAID" && request.state !== "CANCELLED";
+
+  async function runAction(path: string, body?: Record<string, unknown>) {
+    if (loading) return;
+    setLoading(true); setMessage(null);
+    try {
+      const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: JSON.stringify(body ?? {}) });
+      if (!response.ok) { setMessage(t("request.actionFailed")); return; }
+      setAppealOpen(false);
+      setAppealReason("");
+      router.refresh();
+    } catch { setMessage(t("request.actionFailed")); } finally { setLoading(false); }
   }
 
   async function begin(method: Method) {
@@ -149,7 +173,26 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
         <>
           <Notice warn>{request.rejectionReason ? t("request.reason", { reason: request.rejectionReason }) : t("request.noReason")}</Notice>
           <Button label={t("request.acceptSelfPay")} size="lg" fullWidth loading={loading} onClick={() => void acceptSelfPay()} />
+          {canAppeal && !appealOpen ? <Button label={t("request.appeal")} variant="outline" fullWidth loading={loading} onClick={() => setAppealOpen(true)} /> : null}
+          {canAppeal && appealOpen ? (
+            <form onSubmit={(event) => { event.preventDefault(); if (appealReason.trim()) void runAction(`/api/insurance/requests/${request.id}/appeal`, { reason: appealReason.trim() }); }}>
+              <label className={forms.field}>
+                <span className={forms.label}>{t("request.appealReason")}</span>
+                <textarea className={forms.control} value={appealReason} onChange={(e) => setAppealReason(e.target.value)} rows={3} maxLength={2000} />
+              </label>
+              <Button type="submit" label={t("request.appealSubmit")} size="lg" fullWidth loading={loading} disabled={!appealReason.trim()} />
+            </form>
+          ) : null}
+          {canResubmit ? <Button label={t("request.resubmit")} variant="outline" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/resubmit`)} /> : null}
         </>
+      ) : null}
+
+      {state === "CANCELLED" && canResubmit ? (
+        <Button label={t("request.resubmit")} variant="outline" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/resubmit`)} />
+      ) : null}
+
+      {canCancel ? (
+        <Button label={t("request.cancel")} variant="ghost" fullWidth loading={loading} onClick={() => void runAction(`/api/insurance/requests/${request.id}/cancel`)} />
       ) : null}
 
       {payMode && !capabilities ? (

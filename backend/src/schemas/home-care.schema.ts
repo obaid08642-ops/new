@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { trackingId, TRACK_PREFIX } from '../common/tracking';
 import { InsuranceDetails, InsuranceDetailsSchema } from './insurance.schema';
 import { halalaShadowPlugin } from '../common/halala-shadow';
+import { minorShadowPlugin } from '../common/minor-shadow';
 
 export enum NursingBookingState {
   NEW_REQUEST = 'NEW_REQUEST',
@@ -73,7 +74,10 @@ export class HomeCareService extends Document {
 export const HomeCareServiceSchema = SchemaFactory.createForClass(HomeCareService);
 
 
-@Schema({ timestamps: true })
+// The explicit collection name is load-bearing (M-03b fix, 2026-12-05): the M-01 market plugin resolves
+// scoped collections by this name — a name-derived schema is invisible to it and its rows are born
+// without market_id, which the market-scoped booking lists then hide.
+@Schema({ timestamps: true, collection: 'homecarebookings' })
 export class HomeCareBooking extends Document {
   // Written by the services but previously undeclared: strict mode silently dropped these (tools/audit/schemadrift.js).
   @Prop({ type: [Object], default: [] }) supply_requests?: Array<{ id: string; items: any[]; at: Date; by: string; state: string }>;
@@ -192,17 +196,18 @@ export const HomeCareBookingSchema = SchemaFactory.createForClass(HomeCareBookin
 // R11 P1: the booking's own SAR doubles get an integer `<field>_halalas` next to them (halalaShadowPlugin); the backfill uses the same list.
 export const HOME_CARE_BOOKING_HALALA_FIELDS = ['total', 'service_fee', 'home_visit_fee', 'transportation_fee', 'total_price'];
 halalaShadowPlugin(HomeCareBookingSchema, HOME_CARE_BOOKING_HALALA_FIELDS);
+minorShadowPlugin(HomeCareBookingSchema, HOME_CARE_BOOKING_HALALA_FIELDS, { hideCurrency: true });
 HomeCareBookingSchema.index({ patient_id: 1, createdAt: -1 });
 HomeCareBookingSchema.index({ state: 1, scheduled_at: 1 });
+HomeCareBookingSchema.index({ sla_due_at: 1, state: 1 }, { name: 'alerts_sla_due_v1' });
 
-HomeCareBookingSchema.pre('save', function (next) {
+HomeCareBookingSchema.pre('save', function () {
   const self = this as any;
   // Never overwrite an explicitly computed total: only fall back to the fee
   // fields when the service left them unset. (Previously this hook zeroed every
   // booking's total — patients were charged nothing and providers earned nothing.)
   if (self.total_price == null) self.total_price = self.service_fee || 0;
   if (self.total == null) self.total = self.total_price;
-  next();
 });
 
 @Schema({ timestamps: true, collection: 'nurse_providers' })

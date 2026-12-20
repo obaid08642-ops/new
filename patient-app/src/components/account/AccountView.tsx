@@ -85,7 +85,7 @@ export function AccountView() {
       {isGuest ? (
         <Card theme={theme}>
           <View style={{ alignItems: 'center', gap: 10 }}>
-            <FIcon icon="user-circle" tone="blue" size={56} theme={theme} />
+            <FIcon icon="user-circle" tone={RX_TONE} size={56} theme={theme} />
             <Text accessibilityRole="header" style={{ ...scale(t, 'bodyStrong'), color: c.text.primary, textAlign: 'center' }}>{k('account.guestTitle')}</Text>
             <Text style={{ ...scale(t, 'small', 'regular'), color: c.text.secondary, textAlign: 'center' }}>{k('account.guestBody')}</Text>
             <Button label={k('account.guestAction')} size="lg" fullWidth onPress={signOut} theme={theme} testID="account-sign-in" />
@@ -122,12 +122,12 @@ export function AccountView() {
         <Row icon="map-pin-line" tone={RX_TONE} title={k('account.addresses')} subtitle={counts.addresses === null ? undefined : k('account.addressCount', { n: counts.addresses })} onPress={go('/profile/addresses')} last={!showFamily && !showInsurance} testID="account-addresses" />
         {showFamily ? <Row icon="users-three" tone="peach" title={k('account.family')} subtitle={counts.family === null ? undefined : k('account.familyCount', { n: counts.family })} onPress={guarded('/family', 'family')} last={!showInsurance} testID="account-family" /> : null}
         {showInsurance ? <Row icon="shield-check" tone={CARE_TONE} title={k('account.insurance')} subtitle={counts.insurance ?? undefined} onPress={guarded('/profile/insurance', 'insurance')} testID="account-insurance" /> : null}
-        <Row icon="receipt" tone="blue" title={k('receipt.listTitle')} onPress={go('/receipts')} last testID="account-receipts" />
+        <Row icon="receipt" tone={RX_TONE} title={k('receipt.listTitle')} onPress={go('/receipts')} last testID="account-receipts" />
       </Panel>
       <Panel testID="account-settings-rows">
         <Row icon="gear" tone={CARE_TONE} title={k('account.settings')} subtitle={k('account.settingsHint')} onPress={go('/settings')} testID="account-settings" />
         <Row icon="headset" tone="ink" title={k('account.support')} onPress={go('/settings/help')} testID="account-support" />
-        <Row icon="lock" tone="violet" title={k('account.privacy')} onPress={go('/settings/privacy')} last testID="account-privacy" />
+        <Row icon="lock" tone={RX_TONE} title={k('account.privacy')} onPress={go('/settings/privacy')} last testID="account-privacy" />
       </Panel>
       {isGuest ? null : <Button label={k('set.signOut')} variant="outline" size="lg" fullWidth startIcon="sign-out" onPress={signOut} theme={theme} testID="account-sign-out" />}
     </AccountScreen>

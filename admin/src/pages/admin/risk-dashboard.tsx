@@ -1,7 +1,9 @@
+import Head from 'next/head';
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { dateLocale } from '../../utils/dates';
 import { DataTable } from '@/components/DataTable';
+import { useCan } from '@/components/AdminGuard';
 
 /**
  * 22.11 — the risk dashboard: who needs a look, why, and the rules behind the score. Read-only except "re-score",
@@ -36,6 +38,8 @@ const LEVEL_STYLE: Record<string, string> = {
 const LEVEL_LABEL: Record<string, string> = { high: 'مرتفع', medium: 'متوسط', low: 'منخفض' };
 
 export default function RiskDashboard() {
+  // POST /admin/risk/users/:id/rescore needs security.manage; the page itself only needs analytics.read
+  const canRescore = useCan('security.manage');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [rows, setRows] = useState<RiskRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -92,7 +96,7 @@ export default function RiskDashboard() {
   return (
     <div className="p-8 h-full flex flex-col gap-6" dir="rtl">
       <div className="border-b border-gray-200 pb-4">
-        <h1 className="text-3xl font-bold text-gray-900">لوحة المخاطر</h1>
+        <Head><title>لوحة المخاطر | نبض بلس</title></Head><h1 className="text-3xl font-bold text-gray-900">لوحة المخاطر</h1>
         <p className="text-gray-500 mt-1">من يحتاج إلى مراجعة ولماذا. النتيجة لا تحظر أحدًا؛ تضع الشخص في هذه القائمة فقط.</p>
       </div>
 
@@ -143,15 +147,15 @@ export default function RiskDashboard() {
               </ul>
             ) },
             { key: 'at', header: 'آخر حساب', className: 'text-xs text-gray-500', render: (r) => new Date(r.computed_at).toLocaleString(dateLocale()) },
-            { key: 'act', header: '', actions: true, render: (r) => <button type="button" disabled={busy === r.user_id} onClick={() => void rescore(r.user_id)} className="text-sm underline disabled:opacity-50">إعادة الحساب</button> },
+            { key: 'act', header: '', actions: true, render: (r) => (canRescore ? <button type="button" disabled={busy === r.user_id} onClick={() => void rescore(r.user_id)} className="text-sm underline disabled:opacity-50">إعادة الحساب</button> : null) },
           ]}
         />
       </div>
 
       <div className="flex items-center gap-3 text-sm">
-        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-3 py-1 border rounded disabled:opacity-40">السابق</button>
+        <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">السابق</button>
         <span>{page} / {pages}</span>
-        <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-3 py-1 border rounded disabled:opacity-40">التالي</button>
+        <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="nabd-btn-secondary px-3 py-1 disabled:opacity-40">التالي</button>
       </div>
     </div>
   );

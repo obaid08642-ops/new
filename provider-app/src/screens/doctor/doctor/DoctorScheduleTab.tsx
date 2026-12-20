@@ -47,14 +47,16 @@ import { InboundMedicalReportsScreen } from './InboundMedicalReportsScreen';
 
 import { DoctorSettingsTab } from './DoctorSettingsTab';
 import { PatientFileScreen } from './PatientFileScreen';
+import { doctorAppointmentView, paymentView } from '../../../utils/orderDetail';
 
 // ════
 // ══════════════════════════════════════════════════════════════════════════════
 // SCHEDULE TAB
 // ══════════════════════════════════════════════════════════════════════════════
 export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: any) => void }) {
+ const insets = useSafeAreaInsets();
  const { theme } = useTheme();
- const { lang } = useLang();
+ const { lang, t: tt } = useLang();
  const AR = lang === 'ar';
  const [view, setView] = useState<'day'|'week'|'list'>('list');
  const [filter, setFilter] = useState<'all'|'video'|'clinic'|'home'>('all');
@@ -71,19 +73,16 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  client.get('/provider/jobs/queue?status=active&kind=consultation')
  .then(res => {
  setLoadError(null);
+ // Order-detail deepening (owner 2026-12-11): cash vs insurance, age and complaint survive
+ // into the detail (the old mapping dropped them and the detail showed '—').
  setApts((res.data || []).map((x: any) => ({
- id: x.id,
- patient: x.patient_name || (AR ? 'مريض نبض' : 'Nabdah Patient'),
- time: x.scheduled_at ? new Date(x.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
- type: x.service_type || 'video',
+ ...doctorAppointmentView(x, tt('docsched.0f5f86ee')),
  status: x.domain_state === 'IN_PROGRESS' || x.universal_state === AppointmentStatus.IN_PROGRESS ? AppointmentStatus.IN_PROGRESS : 'confirmed',
- price: x.total ?? x.price ?? 0,
- raw: x
  })));
  })
  .catch(() => {
   setApts([]);
-  setLoadError(AR ? 'تعذر تحميل المواعيد من الخادم. حاول مرة أخرى.' : 'Unable to load appointments from the server. Please try again.');
+  setLoadError(tt('docsched.b234ac85'));
  });
  }, [AR]);
 
@@ -100,16 +99,16 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
 
  return (
  <View style={{ flex: 1, backgroundColor: theme.bg }}>
- <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+ <View style={[styles.topBar, { backgroundColor: theme.surface, borderBottomColor: theme.border, paddingTop: Math.max(insets.top, 16) }]}>
  <Text style={{ fontSize: FS.xl, fontWeight: FW.bold, color: theme.text }}>
- {AR ? ' المواعيد' : ' Schedule'}
+ {tt('docsched.cb42afbf')}
  </Text>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm }}>
- <TouchableOpacity onPress={() => onNavigate('medical_order_visits')} accessibilityRole="button" accessibilityLabel={AR ? 'اكتب أمرًا طبيًا' : 'Write a medical order'}
+ <TouchableOpacity testID="schedule-medical-orders" onPress={() => onNavigate('medical_order_visits')} accessibilityRole="button" accessibilityLabel={tt('docsched.57fe2513')}
  style={[styles.iconBtn, { backgroundColor: theme.surface2 }]}>
  <I name="document" size={20} color={theme.text} />
  </TouchableOpacity>
- <TouchableOpacity onPress={() => onNavigate('virtual_waiting_room')}
+ <TouchableOpacity testID="schedule-waiting-room" onPress={() => onNavigate('virtual_waiting_room')}
  style={[styles.iconBtn, { backgroundColor: theme.surface2 }]}>
  <I name="user-x" size={20} color={theme.text} />
  </TouchableOpacity>
@@ -119,14 +118,14 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  {/* View toggles */}
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.sm, paddingHorizontal: SP.lg, paddingTop: SP.lg, paddingBottom: SP.xs, alignItems: 'center' }}>
  {(['day','week','list'] as const).map(v => (
- <TouchableOpacity key={v} onPress={() => setView(v)}
+ <TouchableOpacity key={v} testID={`schedule-view-${v}`} onPress={() => setView(v)}
  style={[styles.viewChip, {
  backgroundColor: view === v ? theme.primary : theme.surface2,
  borderColor: view === v ? theme.primary : theme.border,
  alignItems: 'center', justifyContent: 'center', height: 36
  }]}>
  <Text style={{ color: view === v ? '#FFF' : theme.text, fontSize: FS.sm }}>
- {v === 'day' ? (AR?'يوم':'Day') : v === 'week' ? (AR?'أسبوع':'Week') : (AR?'قائمة':'List')}
+ {v === 'day' ? (tt('docsched.ba15ea4c')) : v === 'week' ? (tt('docsched.7b5c1a28')) : (tt('docsched.7d6e7b2f'))}
  </Text>
  </TouchableOpacity>
  ))}
@@ -137,7 +136,7 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
   <ScrollView horizontal showsHorizontalScrollIndicator={false}
   contentContainerStyle={{ paddingHorizontal: SP.lg, gap: SP.sm, alignItems: 'center' }}>
   {filters.map(f => (
-  <TouchableOpacity key={f.k} onPress={() => setFilter(f.k as any)}
+  <TouchableOpacity key={f.k} testID={`schedule-filter-${f.k}`} onPress={() => setFilter(f.k as any)}
   style={[styles.filterChip, {
   backgroundColor: filter === f.k ? theme.primary : theme.surface2,
   borderColor: filter === f.k ? theme.primary : theme.border,
@@ -155,9 +154,9 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  data={filtered}
  keyExtractor={i => i.id}
  contentContainerStyle={{ padding: SP.lg, paddingBottom: 100 }}
- ListEmptyComponent={<NEmpty title={loadError ? (AR ? 'تعذر تحميل المواعيد' : 'Unable to load appointments') : (AR ? 'لا توجد مواعيد' : 'No appointments')} sub={loadError || (AR ? 'اختر تاريخاً أو نوعاً آخر.' : 'Try selecting another date or type.')} icon="calendar" />}
+ ListEmptyComponent={<NEmpty title={loadError ? (tt('docsched.367329b0')) : (tt('docsched.878c36a1'))} sub={loadError || (tt('docsched.f432a808'))} icon="calendar" />}
  renderItem={({ item }) => (
- <TouchableOpacity onPress={() => onNavigate('appointment_detail', item)}>
+ <TouchableOpacity testID={`schedule-appt-${item.id}`} onPress={() => onNavigate('appointment_detail', item)}>
  <NCard style={{ marginBottom: SP.md }}>
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.md }}>
  <View style={[styles.timeTag, { backgroundColor: theme.primaryLight }]}>
@@ -168,11 +167,11 @@ export function DoctorScheduleTab({ onNavigate }: { onNavigate: (s: string, p?: 
  <Text style={{ fontSize: FS.md, fontWeight: FW.semi, color: theme.text,
  textAlign: AR ? 'right' : 'left' }}>{item.patient}</Text>
  <Text style={{ fontSize: FS.xs, color: theme.textSub }}>
- {item.type === 'video'?'':item.type==='clinic'?'':''} {item.price} {AR?'ر':'SAR'}
+ {item.price} {tt('docsched.a629499b')} · {paymentView(item).kind === 'insurance' ? `${tt('odetail.insurance')}${item.insurance_provider ? ` · ${item.insurance_provider}` : ''}` : paymentView(item).kind === 'card' ? tt('odetail.card') : tt('odetail.cash')}
  </Text>
  </View>
  <NBadge
- label={item.status === 'confirmed' ? (AR?'مؤكد':'Confirmed') : item.status === AppointmentStatus.IN_PROGRESS ? (AR?'جارٍ':'Active') : (AR?'انتظار':'Pending')}
+ label={item.status === 'confirmed' ? (tt('docsched.1cab1a63')) : item.status === AppointmentStatus.IN_PROGRESS ? (tt('docsched.98492d4f')) : (tt('docsched.94139241'))}
  variant={item.status === 'confirmed' ? 'success' : item.status === AppointmentStatus.IN_PROGRESS ? 'warning' : 'info'}
  size="xs" />
  </View>

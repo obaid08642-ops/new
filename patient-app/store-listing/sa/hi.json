@@ -1,0 +1,11 @@
+{
+  "locale": "hi",
+  "market": "SA",
+  "status": "DRAFT — pending native-speaker certification",
+  "sourceStrings": "Copy built from the app's own strings: src/i18n/locales/<locale>.json keys common.appName, common.tagline, set.about.body, plus feature words from src/i18n/index.ts.",
+  "title": "नब्ज़ प्लस: डॉक्टर, फार्मेसी",
+  "subtitle": "आपकी संपूर्ण स्वास्थ्य देखभाल",
+  "shortDescription": "डॉक्टर परामर्श, फार्मेसी, लैब टेस्ट और होम नर्सिंग एक ही ऐप में",
+  "keywords": "डॉक्टर,फार्मेसी,लैब टेस्ट,नर्सिंग,परामर्श,दवा,बुकिंग,स्वास्थ्य रिकॉर्ड",
+  "fullDescription": "नब्ज़ प्लस डॉक्टर परामर्श, फ़ार्मेसी, लैब टेस्ट, नर्सिंग और आपके स्वास्थ्य रिकॉर्ड को एक ही ऐप में लाता है।"
+}

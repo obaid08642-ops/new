@@ -11,6 +11,24 @@ import { escapeRegex } from '../../common/slug.util';
 import { PublicCache } from '../../common/public-cache.decorator';
 import { PurgeBus } from '../../common/purge-bus';
 import { TrDto, PostMsgDto, AvailDto, ConsultationNoteDto } from './doctors.dto';
+import { marketTime, marketClock, marketDayStart, marketWeekdayKey } from '../../common/market-time';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
+
+/**
+ * Market restriction for the public doctor reads. `doctors` is a
+ * market-stamped collection (market-backfill.ts), so a request resolved to
+ * one market must never list, open or slot-check another market's doctor:
+ * a non-launch market matches its stamp exactly (unstamped is never
+ * Egypt's), launch SA keeps unstamped legacy rows so correct-market rows
+ * the backfill has not reached never vanish. No request context (jobs,
+ * scripts, bare specs) keeps today's global read, as the home/care scope
+ * families do.
+ */
+function scopedDoctorFilter<T extends Record<string, any>>(filter: T): T {
+  const ctx = currentMarketContext();
+  return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+}
 
 export const SEED_DOCTORS = [
   { name_ar: 'د. أحمد السالم', name_en: 'Dr. Ahmed Al-Salem', specialty: 'general_medicine', specialty_ar: 'طب عام', gender: 'male', languages: ['ar', 'en'], consultation_fee: 80, home_visit_fee: 180, video_consultation_fee: 60, home_visit_enabled: true, video_enabled: true, voice_enabled: true, rating: 4.7, reviews_count: 128, insurance_supported: ['بوبا', 'التعاونية'], biography: 'استشاري طب أسرة بخبرة 15 سنة في الأمراض الشائعة والمزمنة.', tags: ['family', 'general'], clinic_location: { city: 'الرياض', name: 'مجمع نبض الطبي', lat: 24.7136, lng: 46.6753 } },
@@ -29,9 +47,6 @@ const DEFAULT_SCHEDULE = {
   thu: [{ start: '09:00', end: '14:00' }],
 };
 
-function dayKey(d: Date) { return ['sun','mon','tue','wed','thu','fri','sat'][d.getDay()]; }
-function toHM(d: Date) { return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
-function fromHM(date: Date, hm: string) { const [h, m] = hm.split(':').map(Number); const r = new Date(date); r.setHours(h, m, 0, 0); return r; }
 
 @Injectable()
 export class DoctorsService implements OnModuleInit {
@@ -87,48 +102,47 @@ export class DoctorsService implements OnModuleInit {
       const s = escapeRegex(String(filter.search));
       q.$or = [{ name_ar: { $regex: s, $options: 'i' } }, { name_en: { $regex: s, $options: 'i' } }, { specialty_ar: { $regex: s, $options: 'i' } }];
     }
-    return this.doctors.find(q, { _id: 0, __v: 0 }).sort({ rating: -1, reviews_count: -1 }).limit(100).lean();
+    return this.doctors.find(scopedDoctorFilter(q), { _id: 0, __v: 0 }).sort({ rating: -1, reviews_count: -1 }).limit(100).lean();
   }
 
   async doctorDetail(id: string) {
-    const d = await this.doctors.findOne({ id: { $eq: id }, is_deleted: { $ne: true }, status: 'published' }, { _id: 0, __v: 0 }).lean();
+    const d = await this.doctors.findOne(scopedDoctorFilter({ id: { $eq: id }, is_deleted: { $ne: true }, status: 'published' }), { _id: 0, __v: 0 }).lean();
     if (!d) throw new NotFoundException();
     return d;
   }
 
   async specialties() {
-    const list = await this.doctors.distinct('specialty');
+    const list = await this.doctors.distinct('specialty', scopedDoctorFilter({}));
     const out: any[] = [];
     for (const sp of list) {
-      const sample: any = await this.doctors.findOne({ specialty: sp }, { specialty_ar: 1 }).lean();
-      const count = await this.doctors.countDocuments({ specialty: sp });
+      const sample: any = await this.doctors.findOne(scopedDoctorFilter({ specialty: sp }), { specialty_ar: 1 }).lean();
+      const count = await this.doctors.countDocuments(scopedDoctorFilter({ specialty: sp }));
       out.push({ key: sp, label_ar: sample?.specialty_ar || sp, count });
     }
     return out;
   }
 
   async availableSlots(doctorId: string, date: string) {
-    const doctor: any = await this.doctors.findOne({ id: { $eq: doctorId } }).lean();
+    const doctor: any = await this.doctors.findOne(scopedDoctorFilter({ id: { $eq: doctorId } })).lean();
     if (!doctor) throw new NotFoundException();
-    const day = new Date(date);
     if (doctor.blocked_dates?.includes(date)) return [];
-    const schedule = (doctor.weekly_schedule || DEFAULT_SCHEDULE)[dayKey(day)] || [];
+    const schedule = (doctor.weekly_schedule || DEFAULT_SCHEDULE)[marketWeekdayKey(date)] || [];
     const dur = doctor.default_slot_minutes || 30;
     const slots: { time: string; available: boolean }[] = [];
     for (const block of schedule) {
-      let cursor = fromHM(day, block.start);
-      const end = fromHM(day, block.end);
+      let cursor = marketTime(date, block.start);
+      const end = marketTime(date, block.end);
       while (cursor < end) {
         const next = new Date(cursor.getTime() + dur * 60_000);
         if (next > end) break;
-        const hm = toHM(cursor);
+        const hm = marketClock(cursor);
         const inBreak = (block.breaks || []).some((br: any) => hm >= br.start && hm < br.end);
         if (!inBreak && cursor.getTime() > Date.now()) slots.push({ time: cursor.toISOString(), available: true });
         cursor = next;
       }
     }
     // Mark booked
-    const existing = await this.appts.find({ doctor_id: doctorId, scheduled_at: { $gte: new Date(day.setHours(0,0,0,0)), $lt: new Date(day.setHours(23,59,59,999)) }, state: { $nin: ['cancelled', 'no_show'] } }).lean();
+    const existing = await this.appts.find({ doctor_id: doctorId, scheduled_at: { $gte: marketDayStart(date), $lt: new Date(marketDayStart(date).getTime() + 86_400_000) }, state: { $nin: ['cancelled', 'no_show'] } }).lean();
     const bookedMap: Record<string, number> = {};
     for (const a of existing) bookedMap[a.scheduled_at.toISOString()] = (bookedMap[a.scheduled_at.toISOString()] || 0) + 1;
     return slots.map(s => ({ ...s, available: (bookedMap[s.time] || 0) < (doctor.max_bookings_per_slot || 1) }));
@@ -146,10 +160,28 @@ export class DoctorsService implements OnModuleInit {
     return this.appts.find(q, { _id: 0, __v: 0 }).sort({ scheduled_at: 1 }).limit(200).lean();
   }
 
+  /**
+   * S4-2: appointment ownership for this legacy surface, mirroring the
+   * governed care/appointments rules. Admin is excepted; a patient may only
+   * touch their own appointment; every other role must own the appointment's
+   * doctor profile (resolved exactly like doctorInbox does). Before this
+   * check existed, any non-patient account could read, message and
+   * transition any doctor's appointment.
+   */
+  private async assertAppointmentAccess(user: any, a: any) {
+    if (user.role === 'admin') return;
+    if (user.role === 'patient') {
+      if (a.patient_id !== user.id) throw new ForbiddenException();
+      return;
+    }
+    const doctorIds = (await this.doctors.find({ account_id: user.id }, { id: 1 }).lean()).map((d: any) => d.id);
+    if (!doctorIds.includes(a.doctor_id)) throw new ForbiddenException();
+  }
+
   async transition(user: any, id: string, to: AppointmentState) {
     const a = await this.appts.findOne({ id });
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     a.state_history.push({ from: a.state, to, by: user.id, at: new Date() });
     a.state = to;
     await a.save();
@@ -162,7 +194,7 @@ export class DoctorsService implements OnModuleInit {
   async appointmentDetail(user: any, id: string) {
     const a: any = await this.appts.findOne({ id: { $eq: id } }, { _id: 0, __v: 0 }).lean();
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     const doctor = await this.doctors.findOne({ id: { $eq: a.doctor_id } }, { _id: 0, __v: 0 }).lean();
     const note = await this.notes.findOne({ appointment_id: { $eq: id } }, { _id: 0, __v: 0 }).lean();
     return { ...a, doctor, consultation_note: note };
@@ -172,7 +204,7 @@ export class DoctorsService implements OnModuleInit {
   async listMessages(user: any, appointment_id: string) {
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } }).lean();
     if (!a) throw new NotFoundException();
-    if (user.role === 'patient' && a.patient_id !== user.id) throw new ForbiddenException();
+    await this.assertAppointmentAccess(user, a);
     return this.msgs.find({ appointment_id }, { _id: 0, __v: 0 }).sort({ createdAt: 1 }).lean();
   }
 
@@ -182,6 +214,7 @@ export class DoctorsService implements OnModuleInit {
     if (/\b\d{8,}\b/.test(text) || /https?:\/\//i.test(text) || /(whatsapp|telegram|واتساب|تيلي)/i.test(text)) throw new BadRequestException('content_blocked');
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } }).lean();
     if (!a) throw new NotFoundException();
+    await this.assertAppointmentAccess(user, a);
     return this.msgs.create({ appointment_id, sender_account_id: user.id, sender_role: user.role, text });
   }
 
@@ -190,6 +223,7 @@ export class DoctorsService implements OnModuleInit {
     if (!['provider', 'doctor', 'admin'].includes(user.role)) throw new ForbiddenException();
     const a: any = await this.appts.findOne({ id: { $eq: appointment_id } });
     if (!a) throw new NotFoundException();
+    await this.assertAppointmentAccess(user, a);
     const exists = await this.notes.findOne({ appointment_id });
     if (exists) {
       Object.assign(exists, body);
@@ -239,33 +273,42 @@ export class DoctorsService implements OnModuleInit {
 export class DoctorsController {
   constructor(private svc: DoctorsService) {}
 
-  // 2026-10-27 (edge cache): the public doctor reads are shared-cacheable (no user is read; the response is the same for everyone).
+  // 2026-10-27 (edge cache): the public doctor reads are shared-cacheable (no user is read).
+  // The body now depends on the resolved market (market-scoped doctor reads), so every
+  // route varies by market — a shared copy must never answer another market's request.
   // Online/accepting flags and the lists are at most a minute old, the specialties five; the slots only 20 s (a booking is checked again on the server).
-  @PublicCache(60, ['doctors'])
+  @PublicCache(60, ['doctors'], { varyMarket: true })
   @Public() @Get('')
   list(@Query() q: any) { return this.svc.listDoctors(q); }
 
-  @PublicCache(300, ['doctors'])
+  @PublicCache(300, ['doctors'], { varyMarket: true })
   @Public() @Get('specialties')
   specs() { return this.svc.specialties(); }
 
-  @PublicCache(120, ['doctors'])
+  @PublicCache(120, ['doctors'], { varyMarket: true })
   @Public() @Get(':id')
   detail(@Param('id') id: string) { return this.svc.doctorDetail(id); }
 
-  @PublicCache(20, ['doctor-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['doctor-slots'], { varyMarket: true, cacheControl: 'public, s-maxage=20' })
   @Public() @Get(':id/slots')
   slots(@Param('id') id: string, @Query('date') date: string) { return this.svc.availableSlots(id, date); }
 
   @Get('appointments/mine') mine(@CurrentUser() user: any) { return this.svc.myAppointments(user); }
   @Get('appointments/inbox') inbox(@Query('status') s: string | undefined, @CurrentUser() user: any) { return this.svc.doctorInbox(user, s); }
   @Get('appointments/:id') ap(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.appointmentDetail(user, id); }
+  // B14: own-appointment writes (assertAppointmentAccess in the service); declared so WriteGuard lets them run.
+  @SelfService()
   @Patch('appointments/:id/state') tr(@Param('id') id: string, @Body() body: TrDto, @CurrentUser() user: any) { return this.svc.transition(user, id, body.state); }
 
   @Get('appointments/:id/messages') msgs(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.listMessages(user, id); }
+  @SelfService()
   @Post('appointments/:id/messages') postMsg(@Param('id') id: string, @Body() body: PostMsgDto, @CurrentUser() user: any) { return this.svc.postMessage(user, id, body.text); }
+  // Consultation note is doctor/admin only (service role check); declare it at the route too.
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('appointments/:id/note') note(@Param('id') id: string, @Body() body: ConsultationNoteDto, @CurrentUser() user: any) { return this.svc.upsertNote(user, id, body); }
 
+  // Availability is the doctor's own switch (service rejects non-doctor roles).
+  @Roles(UserRole.DOCTOR)
   @Patch('availability') avail(@Body() body: AvailDto, @CurrentUser() user: any) { return this.svc.setAvailability(user, body); }
 }
 
@@ -274,8 +317,7 @@ export class DoctorsController {
 @UseGuards(JwtAuthGuard)
 export class NotificationsController {
   constructor(private svc: DoctorsService) {}
-  // #444: GET /notifications is served by NotificationsModule (registered first); the copy here never answered.
-  @Get('unread-count') unread(@CurrentUser() user: any) { return this.svc.unreadCount(user); }
+  // SEC-6 (DS-03) duplicate-route dedupe: GET notifications/unread-count is served by NotificationsModule (registered first); the copy here never answered and is removed.
   @Patch(':id/read') mr(@Param('id') id: string, @CurrentUser() user: any) { return this.svc.markRead(user, id); }
   @Post('mark-all-read') mar(@CurrentUser() user: any) { return this.svc.markAllRead(user); }
 }

@@ -413,22 +413,70 @@ export class HealthService {
     return out;
   }
 
+  /** The wall-clock time of a moment in a timezone, as a 24h 'HH:MM' key comparable with a dose time_key. */
+  private localTimeKey(value: Date, timezone: string): string {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(value);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value;
+    const hour = part('hour') === '24' ? '00' : part('hour');
+    return `${hour}:${part('minute')}`;
+  }
+
+  /**
+   * J13-N1: fires the medication.missed alert for a dose the read path derived as missed, exactly once
+   * per (day, time): the marker is claimed atomically ($addToSet under a $ne guard), so concurrent
+   * list calls cannot double-fire, and a dose the patient later logs explicitly is unaffected.
+   */
+  private async notifyDerivedMissed(reminder: any, patientId: string, dayKey: string, timeKey: string) {
+    if (!this.events) return;
+    const key = `${dayKey}:${timeKey}`;
+    if (Array.isArray(reminder.missed_notified) && reminder.missed_notified.includes(key)) return;
+    try {
+      const won = await this.reminders.findOneAndUpdate(
+        { id: reminder.id, patient_id: patientId, missed_notified: { $ne: key } },
+        { $addToSet: { missed_notified: key } },
+      );
+      if (won) this.events.emit('medication.missed', { patient_id: patientId, reminder_id: reminder.id, time_key: timeKey });
+    } catch { /* the derived status still stands; the next list call retries the alert */ }
+  }
+
   async listReminders(user: any, active = true) {
     const q: any = { patient_id: user.id };
     if (active) q.active = true;
     const rows = await this.reminders.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 });
-    return rows.map((r: any) => {
+    const out: any[] = [];
+    for (const r of rows as any[]) {
       const obj = r.toObject ? r.toObject() : r;
       const time_zone = obj.time_zone || 'UTC';
-      const today = this.localDayKey(new Date(), time_zone);
-      const today_doses = (obj.times || []).map((time_key: string) => {
+      const now = new Date();
+      const today = this.localDayKey(now, time_zone);
+      const nowTime = this.localTimeKey(now, time_zone);
+      // A dose is only derivable as missed inside the reminder's own run window.
+      const inWindow = (!obj.start_date || this.localDayKey(obj.start_date, time_zone) <= today)
+        && (!obj.end_date || this.localDayKey(obj.end_date, time_zone) >= today);
+      const today_doses: any[] = [];
+      for (const time_key of (obj.times || []) as string[]) {
         const entries = (obj.log || []).filter((entry: any) => entry?.time_key === time_key && entry?.at && this.localDayKey(entry.at, time_zone) === today);
         const latest = entries.sort((a: any, b: any) => new Date(b.at).getTime() - new Date(a.at).getTime())[0];
-        return { time_key, status: latest?.status || 'pending', logged_at: latest?.at || null };
-      });
+        // J13-N1: an unlogged dose whose time has passed today is missed, not pending — this derivation
+        // is what the patient/family missed-dose views (and, via notifyDerivedMissed, the alerts) read.
+        // A dose can only be missed if its scheduled time did not already pass before the reminder
+        // existed: a dose predating creation was never actionable, and deriving it 'missed' at
+        // creation fires a false alert (and breaks the populated-lists live journey, which creates
+        // a Riyadh reminder after 08:00 and reads both doses as pending).
+        const createdDay = obj.createdAt ? this.localDayKey(obj.createdAt, time_zone) : null;
+        const createdTime = obj.createdAt ? this.localTimeKey(new Date(obj.createdAt), time_zone) : null;
+        const actionable = !createdDay || createdDay < today || (createdTime !== null && time_key >= createdTime);
+        let status = latest?.status || 'pending';
+        if (!latest && inWindow && time_key <= nowTime && actionable) {
+          status = 'missed';
+          await this.notifyDerivedMissed(obj, user.id, today, time_key);
+        }
+        today_doses.push({ time_key, status, logged_at: latest?.at || null });
+      }
       const taken = today_doses.length > 0 && today_doses.every((dose: any) => dose.status === 'taken');
-      return { ...obj, time_zone, today_doses, taken, adherence: { scheduled: today_doses.length, taken: today_doses.filter((dose: any) => dose.status === 'taken').length } };
-    });
+      out.push({ ...obj, time_zone, today_doses, taken, adherence: { scheduled: today_doses.length, taken: today_doses.filter((dose: any) => dose.status === 'taken').length } });
+    }
+    return out;
   }
 
   /**
@@ -510,101 +558,29 @@ export class HealthService {
   }
 
   /**
-   * Mark a "chronic" reminder for immediate refill broadcast.
-   * Returns the items payload caller can pass to OrdersService.create() to
-   * dispatch a real pharmacy order. We do not couple ordering here to keep
-   * health module pure — the controller orchestrates with OrdersService.
-   */
-  async prepareRefill(user: any, id: string) {
-    const r = await this.reminders.findOne({ id, patient_id: user.id });
-    if (!r) throw new NotFoundException();
-    return {
-      reminder: r.toObject(),
-      items: [
-        {
-          medicine_id: r.medicine_id,
-          name_ar: r.medicine_name_ar,
-          name_en: r.medicine_name_en,
-          qty: 1,
-        },
-      ],
-    };
-  }
-
-  /**
-   * Complete refill flow: validate ownership → resolve default address → create
-   * a real pharmacy order. Creating an order is not proof of dispensing, so
-   * this path never invents a restocked pill count or next-refill date.
+   * Refill-now is a deliberate safety block, not an unfinished stub: refill
+   * previously delegated to legacy OrdersService.create, which can
+   * auto-dispatch, persist PII, and create an orphan order before the
+   * canonical gates. No reservation or database mutation is allowed until a
+   * canonical refill PharmacyOrder command is implemented — that is the R-1
+   * refill design revision (DECISION #31, owner). F-EH-9: the ~60 lines of
+   * commented-out former implementation and the then-unreachable
+   * prepareRefill() helper are removed; the 503 stays until the decision
+   * lands (spec-pinned in health.service.spec.ts).
    */
   async refillNow(_user: any, _id: string): Promise<never> {
-    // Refill previously delegated to legacy OrdersService.create, which can
-    // auto-dispatch, persist PII, and create an orphan before canonical gates.
-    // No reservation or database mutation is allowed until a canonical refill
-    // PharmacyOrder command is implemented.
     throw new ServiceUnavailableException('canonical_pharmacy_flow_required');
-    /*
-    const prep = await this.prepareRefill(user, id);
-    const reminder: any = prep.reminder;
-    if (!reminder.chronic) throw new BadRequestException('chronic reminder required for refill');
-    if (!reminder.medicine_id) throw new BadRequestException('eligible medicine identity required for refill');
-    if (reminder.refill_pending_order_id) {
-      return { ok: true, existing: true, order_id: reminder.refill_pending_order_id, state: 'REFILL_PENDING_FULFILLMENT' };
-    }
-    const reservation = uuid();
-    const reserved = await this.reminders.findOneAndUpdate(
-      { id, patient_id: user.id, chronic: true, refill_pending_order_id: { $exists: false }, refill_creation_lock: { $exists: false } },
-      { $set: { refill_creation_lock: reservation } },
-      { new: true },
-    );
-    if (!reserved) {
-      const current: any = await this.reminders.findOne({ id, patient_id: user.id });
-      if (current?.refill_pending_order_id) {
-        return { ok: true, existing: true, order_id: current.refill_pending_order_id, state: 'REFILL_PENDING_FULFILLMENT' };
-      }
-      throw new ConflictException('refill creation already in progress');
-    }
-    // Resolve the patient's default delivery address from their profile
-    try {
-      const u: any = await (this.reminders as any).db.model('User').findOne({ id: user.id }).lean();
-      const addrs: any[] = u?.addresses || [];
-      const addr = addrs.find((a: any) => a.is_default) || addrs[0];
-      if (!addr?.lat || !addr?.lng) {
-        throw new BadRequestException('no_default_address: add a delivery address before reordering');
-      }
-      const order = await this.orders.create(user, {
-        items: prep.items,
-        delivery_address: { lat: addr.lat, lng: addr.lng, label: addr.label || addr.address || '', details: addr.details || '' },
-        notes: `refill:${id}`,
-      });
-      if (!order?.id) throw new BadRequestException('refill order could not be created');
-      // Tag the order as a refill so pharmacies see it in their refill inbox.
-      await (this.reminders as any).db.collection('orders').updateOne(
-        { id: order.id },
-        { $set: { source: 'refill', refill_reminder_id: id } },
-      );
-      // Persist only the pending order identity. Dispensed quantity and follow-up
-      // dates need a verified fulfilment integration, never a fixed 30-day guess.
-      await this.reminders.findOneAndUpdate(
-        { id, patient_id: user.id, refill_creation_lock: reservation },
-        { $set: { refill_pending_order_id: order.id }, $unset: { refill_creation_lock: 1 } },
-      );
-      return { ok: true, order_id: order.id, state: order.state, fulfillment_pending: true };
-    } catch (error) {
-      await this.reminders.findOneAndUpdate(
-        { id, patient_id: user.id, refill_creation_lock: reservation },
-        { $unset: { refill_creation_lock: 1 } },
-      ).catch(() => undefined);
-      throw error;
-    }
-    */
   }
 
   /** Snooze refill date for a chronic reminder by N days (default 3) */
   async snoozeRefill(user: any, id: string, days = 3) {
     const r = await this.reminders.findOne({ id, patient_id: user.id });
     if (!r) throw new NotFoundException();
+    // F-EH-9: days had a floor (Math.max(1, …)) but no ceiling — a huge value
+    // produced an Invalid Date refill_date. Clamp to 1–90 days.
+    const d = Math.min(90, Math.max(1, Math.floor(Number(days) || 3)));
     const base = r.refill_date ? new Date(r.refill_date) : new Date();
-    r.refill_date = new Date(base.getTime() + Math.max(1, days) * 86400 * 1000);
+    r.refill_date = new Date(base.getTime() + d * 86400 * 1000);
     await r.save();
     return r.toObject();
   }
@@ -640,10 +616,16 @@ export class HealthService {
     if (data.sleep_score === undefined || data.duration_hours === undefined) {
       throw new BadRequestException('sleep_score and duration_hours are required');
     }
+    // F-EH-9: the values were stored with no range validation at all — a
+    // score of 9,999 or a 400-hour night poisoned the patient's sleep stats.
+    const score = Number(data.sleep_score);
+    const hours = Number(data.duration_hours);
+    if (!Number.isFinite(score) || score < 0 || score > 100) throw new BadRequestException('sleep_score_out_of_range');
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) throw new BadRequestException('duration_hours_out_of_range');
     const reading = await this.sleepModel.create({
       patient_id: user.id,
-      sleep_score: data.sleep_score,
-      duration_hours: data.duration_hours,
+      sleep_score: score,
+      duration_hours: hours,
       measured_at: data.measured_at ? new Date(data.measured_at) : new Date(),
       source: data.source || 'device',
     });

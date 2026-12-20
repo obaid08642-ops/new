@@ -4,6 +4,8 @@ import { Model } from 'mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { toHalalas } from '../../common/money';
+import { fromMinor, toMinor } from '../../common/money-minor';
+import { currencyExponent } from '../../common/currency';
 import { Transaction, TransactionSchema } from '../../schemas/transaction.schema';
 import { DiagnosticsIntentDto, IntentMethodDto, RefundPaymentDto } from './payments.dto';
 import { OrderSchema } from '../../schemas/order.schema';
@@ -38,9 +40,14 @@ import {
 } from './payment-gateway';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { paymentCompletedKey } from '../durable-events/payment-events.reconciler';
 import { ScheduledOnce } from '../../common/scheduled-once';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { bookingMarketFields } from '../markets/payment-event-market';
+import { currentPaymentGateway, gatewayByProviderId, paymentsConfigFor } from './payment-gateway-registry';
 /**
  * Fallback for a failed or short-circuited payment-gateway operation.
  *
@@ -81,7 +88,7 @@ export class StripeAdapter implements PaymentGateway {
       if (!r.ok) throw new BadGatewayException(j.error?.message || 'stripe_intent_failed');
       return { intent_id: j.id, client_secret: j.client_secret };
     };
-    const body = new URLSearchParams({ amount: String(Math.round(o.amount * 100)), currency: (o.currency || 'sar').toLowerCase(), description: o.description || 'Nabd booking', 'automatic_payment_methods[enabled]': 'true' });
+    const body = new URLSearchParams({ amount: String(toMinor(o.amount, (o.currency || DEFAULT_CURRENCY).toUpperCase())), currency: (o.currency || 'sar').toLowerCase(), description: o.description || 'Nabd booking', 'automatic_payment_methods[enabled]': 'true' });
     return runExternalCall(this.breakers, `payment:${this.name}:create_intent`, run, [body], gatewayUnavailable());
   }
   async verify(id: string) {
@@ -93,14 +100,14 @@ export class StripeAdapter implements PaymentGateway {
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(chargeId: string, amount?: number) {
-    const run = async (charge: string, amt?: number) => {
-      const body = new URLSearchParams({ charge, ...(amt ? { amount: String(Math.round(amt * 100)) } : {}) });
+  async refund(chargeId: string, amount?: number, currency?: string) {
+    const run = async (charge: string, amt?: number, cur?: string) => {
+      const body = new URLSearchParams({ charge, ...(amt ? { amount: String(toMinor(amt, (cur || DEFAULT_CURRENCY).toUpperCase())) } : {}) });
       const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [chargeId, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [chargeId, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -111,7 +118,7 @@ export class TapAdapter implements PaymentGateway {
   private headers() { return { Authorization: `Bearer ${process.env.TAP_API_KEY}`, 'Content-Type': 'application/json' }; }
   async createIntent(o: CreateIntentRequest) {
     const run = async (req: CreateIntentRequest) => {
-      const body = JSON.stringify({ amount: req.amount, currency: req.currency || 'SAR', description: req.description, source: { id: 'src_all' }, redirect: { url: process.env.PUBLIC_APP_URL || 'https://example.com/payment/return' } });
+      const body = JSON.stringify({ amount: fromMinor(toMinor(req.amount, (req.currency || DEFAULT_CURRENCY).toUpperCase()), (req.currency || DEFAULT_CURRENCY).toUpperCase()), currency: req.currency || DEFAULT_CURRENCY, description: req.description, source: { id: 'src_all' }, redirect: { url: process.env.PUBLIC_APP_URL || 'https://example.com/payment/return' } });
       const r = await externalFetch(`${this.base}/charges`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       if (!r.ok) throw new BadGatewayException(j.errors?.[0]?.description || 'tap_intent_failed');
@@ -128,13 +135,14 @@ export class TapAdapter implements PaymentGateway {
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(id: string, amount?: number) {
-    const run = async (chargeId: string, amt?: number) => {
-      const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ charge_id: chargeId, amount: amt }) });
+  async refund(id: string, amount?: number, currency?: string) {
+    const run = async (chargeId: string, amt?: number, cur?: string) => {
+      const c = (cur || DEFAULT_CURRENCY).toUpperCase();
+      const r = await externalFetch(`${this.base}/refunds`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ charge_id: chargeId, amount: amt === undefined ? amt : fromMinor(toMinor(amt, c), c) }) });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -155,7 +163,7 @@ export class MoyasarAdapter implements PaymentGateway {
       const base = returned.base;
       // #550: the return address names our transaction (`?ref=`); the provider appends its own id and status after it.
       const callback = req.return_ref ? `${base}${base.includes('?') ? '&' : '?'}ref=${encodeURIComponent(req.return_ref)}` : base;
-      const body = JSON.stringify({ amount: toHalalas(req.amount), currency: req.currency || 'SAR', description: req.description, callback_url: callback, success_url: callback, back_url: callback });
+      const body = JSON.stringify({ amount: toMinor(req.amount, (req.currency || DEFAULT_CURRENCY).toUpperCase()), currency: req.currency || DEFAULT_CURRENCY, description: req.description, callback_url: callback, success_url: callback, back_url: callback });
       const r = await externalFetch(`${this.base}/invoices`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       if (!r.ok) throw new BadGatewayException(j.message || 'moyasar_intent_failed');
@@ -179,20 +187,22 @@ export class MoyasarAdapter implements PaymentGateway {
       // decides. The patient is told it failed (and can retry) instead of waiting on a payment that will never settle; a later
       // paid attempt on the same invoice still settles it (verify reads the paid payment first).
       const last = payments[payments.length - 1];
+      // An expired checkout session is a failure with its own stable reason (the patient is told "the session expired, no money was taken", not "payment failed").
+      if (j.status === 'expired' && !paid) return { status: 'failed' as VerifyResult['status'], raw: { ...j, last_payment_error: { message: 'payment_session_expired' } } };
       if (!map[j.status] && last?.status === 'failed') return { status: 'failed' as VerifyResult['status'], raw: { ...j, last_payment_error: { message: String(last?.source?.message || 'card_declined') } } };
       return { status: (map[j.status] || 'pending') as VerifyResult['status'], raw: j };
     };
     return runExternalCall(this.breakers, `payment:${this.name}:verify`, run, [id], gatewayUnavailable());
   }
-  async refund(id: string, amount?: number) {
+  async refund(id: string, amount?: number, currency?: string) {
     // Moyasar's documented route is singular: POST /payments/:id/refund.
-    const run = async (paymentId: string, amt?: number) => {
-      const body = JSON.stringify(amt ? { amount: toHalalas(amt) } : {});
+    const run = async (paymentId: string, amt?: number, cur?: string) => {
+      const body = JSON.stringify(amt ? { amount: toMinor(amt, (cur || DEFAULT_CURRENCY).toUpperCase()) } : {});
       const r = await externalFetch(`${this.base}/payments/${paymentId}/refund`, { method: 'POST', headers: this.headers(), body });
       const j: any = await r.json();
       return { refunded: r.ok, raw: j };
     };
-    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount], gatewayUnavailable());
+    return runExternalCall(this.breakers, `payment:${this.name}:refund`, run, [id, amount, currency], gatewayUnavailable());
   }
 }
 
@@ -239,6 +249,51 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * Step 8 PR 1: the gateway for the request's market (registry in payment-gateway-registry.ts).
+   * Outside a market context — and for SA, whose registry entry is the boot adapter's behaviour
+   * expressed as data — this is the boot-time deployment adapter, so existing paths are unchanged.
+   * A non-SA market with no payments config throws market_payments_config_missing (fail-closed:
+   * never charge another market through the Saudi gateway).
+   */
+  private resolveGateway(): PaymentGateway {
+    return currentPaymentGateway(GATEWAY_FACTORIES) ?? this.adapter;
+  }
+
+  /**
+   * Step 8 PR 2: the gateway a transaction was created through, recorded on the row as
+   * `gateway` by createPaymentIntent. Verify and refund run on THAT gateway, not on
+   * whatever the deployment or the request's market selects today — a payment taken
+   * through one market's gateway must settle and refund through the same one.
+   * Golden SA rule: when the recorded gateway is the boot adapter's own name, the boot
+   * adapter instance itself is returned (identical behaviour, identical breaker), and
+   * legacy rows with no recorded gateway — or a name with no adapter — keep the boot
+   * adapter exactly as before this PR.
+   */
+  private adapterForTxn(t: any): PaymentGateway {
+    const recorded = typeof t?.gateway === 'string' ? t.gateway : '';
+    if (!recorded || recorded === this.adapter.name) return this.adapter;
+    return gatewayByProviderId(recorded, GATEWAY_FACTORIES) ?? this.adapter;
+  }
+
+  /**
+   * The payment methods a capabilities response advertises. With a market context they are the
+   * market's own list from its config (empty while no gateway of that market is configured);
+   * without one, the exact legacy list. The market list for SA is the legacy list (seed-pinned).
+   */
+  private advertisedMethods(): { id: string; kind: string }[] {
+    const ctx = currentMarketContext();
+    if (!ctx) {
+      const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
+      return configured
+        ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
+        : [];
+    }
+    const gateway = this.resolveGateway();
+    if (gateway.name === 'disabled') return [];
+    return paymentsConfigFor(ctx.market_id, ctx.config).methods.map((m) => ({ id: m.id, kind: m.kind }));
+  }
+
   private modelFor(k: string): Model<any> {
     const kind = normalizeKind(k);
     if (!kind) throw new BadRequestException('invalid_booking_kind');
@@ -246,6 +301,32 @@ export class PaymentsService {
     if (kind === 'diagnostics') return this.diagOrders;
     return kind === 'pharmacy' ? this.orders : kind === 'lab' ? this.labs : kind === 'radiology' ? this.rads : kind === 'nursing' ? this.home : this.appts;
   }
+
+  /**
+   * EG-10: the `payment.completed` payload, stamped with the BOOKING's market
+   * (+ currency) read from the booking row — never the request/IP/header or
+   * this transaction's stamp. No booking market stamp = no fields added, the
+   * legacy payload byte-identical. A failed read also adds nothing: billing
+   * re-derives from the booking before issuing, so a missed stamp here can
+   * never produce a Saudi document for a non-SA booking.
+   */
+  private async paymentCompletedPayload(t: any): Promise<Record<string, any>> {
+    let booking: any = null;
+    try {
+      booking = await this.modelFor(t.booking_kind).findOne({ id: { $eq: t.booking_id } }, { market_id: 1, currency: 1 }).lean();
+    } catch { booking = null; }
+    return {
+      kind: t.booking_kind,
+      id: t.booking_id,
+      booking_kind: t.booking_kind,
+      booking_id: t.booking_id,
+      patient_id: t.patient_id,
+      amount: t.amount,
+      transaction_id: t.id,
+      ...bookingMarketFields(booking, t.currency),
+    };
+  }
+
 
   private assertBookingOwnerOrAdmin(user: any, booking: any) {
     // issue 684: a family member who booked on the patient's behalf (booked_by_user_id) pays for it too
@@ -268,17 +349,25 @@ export class PaymentsService {
    * payment — it is recorded as failed so it can never confirm the booking.
    */
   private gatewayAmountMatches(t: any, raw: any): boolean {
-    // R11 P2: the integer shadow when the transaction has one, else the double converted exactly (never `round(x * 100)`)
-    const amountSar = Number(t.amount || 0);
-    const expectedHalalas = Number.isSafeInteger(t.amount_halalas) ? t.amount_halalas : (Number.isFinite(amountSar) ? toHalalas(amountSar) : NaN);
-    const expectedCurrency = String(t.currency || 'SAR').toUpperCase();
-    if (!Number.isFinite(expectedHalalas) || expectedHalalas <= 0) return false;
+    // R11 P2: the integer shadow when the transaction has one, else the double converted exactly (never `round(x * 100)`).
+    // The shadow is a x100 count, so it is the minor-unit count only for a 2-exponent currency (SAR/EGP); for a
+    // 0/3-exponent currency the expected minor units are derived from the amount by that currency's exponent.
+    const expectedCurrency = String(t.currency || DEFAULT_CURRENCY).toUpperCase();
+    let exponent: number;
+    try { exponent = currencyExponent(expectedCurrency); } catch { return false; }   // unknown currency never settles
+    const amountMajor = Number(t.amount || 0);
+    let expectedMinor: number;
+    try {
+      expectedMinor = exponent === 2 && Number.isSafeInteger(t.amount_halalas) ? t.amount_halalas : (Number.isFinite(amountMajor) ? toMinor(amountMajor, expectedCurrency) : NaN);
+    } catch { return false; }
+    if (!Number.isFinite(expectedMinor) || expectedMinor <= 0) return false;
     if (String(raw?.currency || '').toUpperCase() !== expectedCurrency) return false;
     const rawAmount = Number(raw?.amount);
     if (!Number.isFinite(rawAmount)) return false;
-    // Moyasar and Stripe report minor units (halalas/cents); Tap reports major units.
-    const actualHalalas = this.adapter.name === 'tap' ? Math.round(rawAmount * 100) : Math.round(rawAmount);
-    return actualHalalas === expectedHalalas;
+    // Moyasar and Stripe report minor units; Tap reports major units, converted exactly by the exponent.
+    let actualMinor: number;
+    try { actualMinor = this.adapter.name === 'tap' ? toMinor(rawAmount, expectedCurrency) : Math.round(rawAmount); } catch { return false; }
+    return actualMinor === expectedMinor;
   }
 
   /**
@@ -356,17 +445,14 @@ export class PaymentsService {
     // #553: a paid order advertises nothing more to pay.
     if (order.payment_status === 'paid') throw new BadRequestException('booking_already_paid');
     const amount = this.pharmacyDueAmount(order);
-    const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
-    const methods = configured
-      ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
-      : [];
+    const methods = this.advertisedMethods();
     // The pharmacy's own estimate from the offer the patient selected (null when it gave none); never computed here.
     const offer: any = await this.txns.db!.collection('pharmacy_offers').findOne({ id: order.selected_offer_id }, { projection: { _id: 0, 'fulfillment.eta_minutes': 1 } });
     const eta = offer?.fulfillment?.eta_minutes;
     return {
       booking_id: order.id,
       amount,
-      currency: String(order.pricing_snapshot?.totals?.currency || 'SAR'),
+      currency: String(order.pricing_snapshot?.totals?.currency || DEFAULT_CURRENCY),
       methods,
       eta_minutes: typeof eta === 'number' && Number.isFinite(eta) ? eta : null,
     };
@@ -384,14 +470,11 @@ export class PaymentsService {
     if (appt.payment_method && appt.payment_method !== 'card') throw new BadRequestException('card_payment_not_applicable');
     const amount = Math.round(Number(appt.total_price ?? 0) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('invalid_booking_amount');
-    const configured = !!(process.env.MOYASAR_API_KEY || process.env.STRIPE_SECRET_KEY || process.env.TAP_API_KEY);
-    const methods = configured
-      ? [{ id: 'card', kind: 'online' }, { id: 'apple-pay', kind: 'online' }, { id: 'google-pay', kind: 'online' }]
-      : [];
+    const methods = this.advertisedMethods();
     return {
       booking_id: appt.id,
       amount,
-      currency: 'SAR',
+      currency: currentMarketContext()?.currency || DEFAULT_CURRENCY,
       purpose: 'consultation_card_payment',
       methods,
     };
@@ -449,7 +532,7 @@ export class PaymentsService {
       id: String(t.gateway_charge_id || t.gateway_intent_id || t.id),
       event_id: `txn_${t.id}`,
       amount_halalas: Number.isSafeInteger(t.amount_halalas) ? t.amount_halalas : toHalalas(Number(t.amount)),
-      currency: String(order.pricing_snapshot?.totals?.currency || 'SAR'),
+      currency: String(order.pricing_snapshot?.totals?.currency || DEFAULT_CURRENCY),
       metadata: {
         order_id: order.id,
         selected_offer_id: order.selected_offer_id,
@@ -467,7 +550,8 @@ export class PaymentsService {
     const requestKey = String(idempotencyKey || '').trim();
     if (!requestKey || requestKey.length > 128) throw new BadRequestException('idempotency_key_required');
     // Fail fast when no gateway is configured: never create a transaction record.
-    if (this.adapter.name === 'disabled') throw new ServiceUnavailableException('payment_gateway_not_configured');
+    const gateway = this.resolveGateway();
+    if (gateway.name === 'disabled') throw new ServiceUnavailableException('payment_gateway_not_configured');
     const kind = normalizeKind(type);
     // Governed pharmacy orders live in pharmacy_orders — resolve them first.
     let booking: any;
@@ -531,7 +615,7 @@ export class PaymentsService {
     // live gateway intent for the same booking during an in-flight request.
     let txn: any;
     try {
-      txn = await this.txns.create({ booking_kind: kind, booking_id: id, patient_id: booking.patient_id || booking.patient_account_id, ...(user?.id && user.id !== (booking.patient_id || booking.patient_account_id) ? { payer_id: user.id } : {}), amount, gateway: this.adapter.name, method: normalizedMethod, status: 'initiating', idempotency_key: requestKey });
+      txn = await this.txns.create({ booking_kind: kind, booking_id: id, patient_id: booking.patient_id || booking.patient_account_id, ...(user?.id && user.id !== (booking.patient_id || booking.patient_account_id) ? { payer_id: user.id } : {}), amount, gateway: gateway.name, method: normalizedMethod, status: 'initiating', idempotency_key: requestKey });
     } catch (error: any) {
       if (error?.code === 11000) {
         const active: any = await this.txns.findOne({ booking_kind: kind, booking_id: { $eq: id }, status: { $in: ['initiating', 'pending', 'authorized'] } }).lean();
@@ -541,7 +625,7 @@ export class PaymentsService {
     }
     let intent: { intent_id: string; client_secret?: string; checkout_url?: string };
     try {
-      intent = await this.adapter.createIntent({ amount, currency: 'SAR', description: `Nabd ${kind} #${id.slice(0, 8)}`, metadata: { booking_id: id, kind }, return_ref: txn.id });
+      intent = await gateway.createIntent({ amount, currency: currentMarketContext()?.currency || DEFAULT_CURRENCY, description: `Nabd ${kind} #${id.slice(0, 8)}`, metadata: { booking_id: id, kind }, return_ref: txn.id });
     } catch (error: any) {
       // Fail-closed gateway (no keys configured) must surface as 503, not 502:
       // mark the reservation failed and rethrow the original 503.
@@ -551,7 +635,7 @@ export class PaymentsService {
       }
       // Never expose raw PSP responses or credentials to clients. Keep the detail in server logs for operations.
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Payment gateway intent failed adapter=${this.adapter.name} booking=${id} reason=${reason}`);
+      this.logger.error(`Payment gateway intent failed adapter=${gateway.name} booking=${id} reason=${reason}`);
       await this.txns.updateOne({ id: txn.id }, { $set: { status: 'failed', failure_reason: 'payment_gateway_unavailable' } });
       throw new BadGatewayException({ code: 'payment_gateway_unavailable', message: 'الدفع غير متاح حالياً' });
     }
@@ -574,7 +658,7 @@ export class PaymentsService {
     // drives booking confirmation, wallet and ledger listeners.
     // A refund (payment_refunded webhook, admin refund) is a later state of a paid payment: never re-read it as pending.
     if (['paid', 'refunded', 'partially_refunded'].includes(t.status)) return this.publicTxn(t);
-    const result = await this.adapter.verify(t.gateway_intent_id);
+    const result = await this.adapterForTxn(t).verify(t.gateway_intent_id);
     const settled = result.status === 'paid' && this.gatewayAmountMatches(t, result.raw);
     if (result.status === 'paid' && !settled) {
       t.status = 'failed';
@@ -589,25 +673,17 @@ export class PaymentsService {
       await this.modelFor(t.booking_kind).updateOne({ id: { $eq: t.booking_id } }, { $set: { payment_status: 'paid', transaction_id: t.id, paid_at: t.paid_at } });
       }
       // F74: a paid diagnostics parent confirms every child booking too.
-      if (t.booking_kind === 'diagnostics') await this.confirmDiagnosticChildren(t).catch(() => null);
+      if (t.booking_kind === 'diagnostics') await this.confirmDiagnosticChildren(t).catch((e: any) => { this.logger?.warn?.(`diagnostic_children_confirm_failed txn=${t.id} ${e?.message ?? e}`); return null; });
       // Persist the paid state before announcing it: listeners (insurance copay settlement) re-read the
       // transaction as status 'paid' and silently skip it while the save is still in flight.
       t.webhook_payload = result.raw;
       await t.save();
       // For online/home services we emit an event so the workflow engine (provider-jobs / booking-flow)
       // can transition CONFIRMED when payment is required pre-confirmation.
-      await emitDurable(this.durable, this.events, 'payment.completed', {
-        kind: t.booking_kind,
-        id: t.booking_id,
-        booking_kind: t.booking_kind,
-        booking_id: t.booking_id,
-        patient_id: t.patient_id,
-        amount: t.amount,
-        transaction_id: t.id
-      }, paymentCompletedKey(t.id));
+      await emitDurable(this.durable, this.events, 'payment.completed', await this.paymentCompletedPayload(t), paymentCompletedKey(t.id));
       this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: 'paid', booking_id: t.booking_id });
       // E1 S15: a second PAID payment for the same booking is a double charge — alert admins
-      await this.fraud.detectDuplicatePayments(t.booking_id).catch(() => null);
+      await this.fraud.detectDuplicatePayments(t.booking_id).catch((e: any) => { this.logger?.warn?.(`duplicate_payment_detect_failed booking=${t.booking_id} ${e?.message ?? e}`); return null; });
     } else if (t.status === 'failed') {
       t.failure_reason = t.failure_reason || (result.raw as any)?.last_payment_error?.message || 'gateway_failure';
       await emitDurable(this.durable, this.events, 'payment.failed', {
@@ -648,7 +724,8 @@ export class PaymentsService {
     // Any provider/pharmacy/doctor could previously refund ANY transaction id —
     // a sabotage vector (griefing patients' paid bookings). Providers escalate
     // to admin; patients use the approval flow (/refunds/request).
-    if (user.role !== 'admin') throw new BadRequestException('not_authorized');
+    // SEC-4: the controller permission admits super_admin/owner too; the service check must not exclude them.
+    if (user.role !== 'admin' && user.role !== 'super_admin') throw new BadRequestException('not_authorized');
     const { txn } = await this.refundTransactionAsSystem(transactionId, amount, reason);
     return this.publicTxn(txn);
   }
@@ -659,20 +736,62 @@ export class PaymentsService {
    * which before this only wrote a ledger row for card payments kept in `transactions`.
    */
   async refundTransactionAsSystem(transactionId: string, amount?: number, reason?: string, opts: { skipGateway?: boolean } = {}): Promise<{ txn: any; gateway_refund_id?: string }> {
-    const t = await this.txns.findOne({ id: transactionId });
-    if (!t) throw new NotFoundException();
-    if (t.status !== 'paid' && t.status !== 'partially_refunded') throw new BadRequestException('cannot_refund');
-    const refundable = Math.max(0, Number(t.amount || 0) - Number(t.refunded_amount || 0));
-    const value = amount === undefined ? refundable : Math.round(Number(amount) * 100) / 100;
+    const existing = await this.txns.findOne({ id: transactionId });
+    if (!existing) throw new NotFoundException();
+    if (existing.status !== 'paid' && existing.status !== 'partially_refunded') throw new BadRequestException('cannot_refund');
+    const refundable = Math.max(0, Number(existing.amount || 0) - Number(existing.refunded_amount || 0));
+    const value = amount === undefined ? Math.round(refundable * 100) / 100 : Math.round(Number(amount) * 100) / 100;
     if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
-    // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
-    const r: any = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapter.refund(t.gateway_charge_id || t.gateway_intent_id, value);
-    if (!r.refunded) throw new BadRequestException('refund_failed');
-    t.refunded_amount = Math.round((Number(t.refunded_amount || 0) + value) * 100) / 100;
-    t.status = t.refunded_amount >= Number(t.amount || 0) - 0.001 ? 'refunded' : 'partially_refunded';
-    t.refunded_at = new Date();
-    t.refund_reason = reason;
-    await t.save();
+    // SEC-4 atomic reservation: the cumulative cap is claimed in ONE conditional update BEFORE the gateway
+    // call, so two concurrent partial refunds cannot both pass the cap (the old read-then-gateway-then-save
+    // lost updates and relied on the gateway as the only backstop). A gateway failure rolls the claim back.
+    const t: any = await this.txns.findOneAndUpdate(
+      {
+        id: transactionId,
+        status: { $in: ['paid', 'partially_refunded'] },
+        $expr: { $lte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $add: ['$amount', 0.001] }] },
+      },
+      [{
+        $set: {
+          refunded_amount: { $round: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 2] },
+          status: {
+            $cond: [
+              { $gte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $subtract: ['$amount', 0.001] }] },
+              'refunded', 'partially_refunded',
+            ],
+          },
+          refunded_at: new Date(),
+          refund_reason: reason,
+        },
+      }],
+      { returnDocument: 'after', updatePipeline: true },
+    );
+    if (!t) throw new BadRequestException('refund_exceeds_paid');
+    const rollback = async () => {
+      await this.txns.updateOne({ id: transactionId }, [{
+        $set: {
+          refunded_amount: { $round: [{ $max: [0, { $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }] }, 2] },
+          status: {
+            $cond: [
+              { $lte: [{ $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 0.001] },
+              'paid', 'partially_refunded',
+            ],
+          },
+        },
+      }], { updatePipeline: true }).catch(() => undefined);
+    };
+    let r: any;
+    try {
+      // skipGateway: the gateway already made this refund (a crashed finance execution is being completed): only our own records are brought up to date
+      r = opts.skipGateway ? { refunded: true, raw: {} } : await this.adapterForTxn(t).refund(t.gateway_charge_id || t.gateway_intent_id, value, t.currency || DEFAULT_CURRENCY);
+    } catch (e) {
+      await rollback();
+      throw e;
+    }
+    if (!r.refunded) {
+      await rollback();
+      throw new BadRequestException('refund_failed');
+    }
     if (t.status === 'refunded') await this.modelFor(t.booking_kind).updateOne({ id: { $eq: t.booking_id } }, { $set: { payment_status: 'refunded' } });
     this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: t.status });
     const raw: any = (r as any).raw || {};
@@ -687,7 +806,7 @@ export class PaymentsService {
    * Moyasar: POST /payments/:id/capture. Admin/provider initiated.
    */
   async capturePayment(user: any, transactionId: string) {
-    if (user.role !== 'admin') throw new BadRequestException('not_authorized');
+    if (user.role !== 'admin' && user.role !== 'super_admin') throw new BadRequestException('not_authorized');
     const t = await this.txns.findOne({ id: transactionId });
     if (!t) throw new NotFoundException('txn_not_found');
     if (t.status !== 'authorized') throw new BadRequestException(`cannot_capture_status_${t.status}`);
@@ -713,10 +832,7 @@ export class PaymentsService {
     if (!(t.booking_kind === 'pharmacy' && await this.finalizeGovernedPharmacyPaid(t))) {
       await this.modelFor(t.booking_kind).updateOne({ id: t.booking_id }, { $set: { payment_status: 'paid', transaction_id: t.id, paid_at: t.paid_at } });
     }
-    await emitDurable(this.durable, this.events, 'payment.completed', {
-      kind: t.booking_kind, id: t.booking_id, booking_kind: t.booking_kind, booking_id: t.booking_id,
-      patient_id: t.patient_id, amount: t.amount, transaction_id: t.id,
-    }, paymentCompletedKey(t.id));
+    await emitDurable(this.durable, this.events, 'payment.completed', await this.paymentCompletedPayload(t), paymentCompletedKey(t.id));
     this.realtime.emitToUser(t.patient_id, 'payment.updated', { transaction_id: t.id, status: 'paid', booking_id: t.booking_id });
     return this.publicTxn(t);
   }
@@ -755,6 +871,12 @@ export class PaymentsService {
     if (!ids.length) return { ok: false, reason: 'no_intent_id' };
     const t = await this.txns.findOne({ $or: [{ gateway_intent_id: { $in: ids } }, { gateway_charge_id: { $in: ids } }] });
     if (!t) return { ok: false, reason: 'no_match' };
+    // Step 8 PR 2: the receiver is routed by the gateway recorded on the transaction.
+    // A webhook that arrives under another provider's name never settles this payment
+    // (legacy rows with no recorded gateway keep the pre-registry behaviour).
+    if (typeof t.gateway === 'string' && t.gateway && t.gateway !== provider) {
+      return { ok: false, reason: 'gateway_mismatch' };
+    }
     await this.verifyPayment({ id: t.patient_id, role: 'system' }, t.id);
     return { ok: true };
   }
@@ -793,9 +915,11 @@ export class PaymentsController {
   retry(@CurrentUser() u: any, @Param('type') t: string, @Param('id') id: string, @Headers('idempotency-key') key: string) { return this.svc.retryPayment(u, t, id, key); }
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.ORDER_REFUND)
+  @StepUp()
   @Post('refund/:txn') refund(@CurrentUser() u: any, @Param('txn') txn: string, @Body() b: RefundPaymentDto) { return this.svc.refundPayment(u, txn, b.amount, b.reason); }
   @Roles(UserRole.ADMIN)
   @RequirePermissions(Permission.FINANCE_PAYOUT_APPROVE)
+  @StepUp()
   @Post('capture/:txn') capture(@CurrentUser() u: any, @Param('txn') txn: string) { return this.svc.capturePayment(u, txn); }
   @Get('pharmacy/:orderId/capabilities') pharmacyCapabilities(@CurrentUser() u: any, @Param('orderId') orderId: string) { return this.svc.getPharmacyCapabilities(u, orderId); }
   @Get('consultation/:id/capabilities') consultationCapabilities(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.getConsultationCapabilities(u, id); }
@@ -841,7 +965,7 @@ export class PaymentAbandonService {
     @Optional() private readonly durable?: DurableEventsService,
   ) {}
 
-  @Cron('*/5 * * * *')
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
   @ScheduledOnce()
   async sweepScheduled() {
     if (this.running) return;

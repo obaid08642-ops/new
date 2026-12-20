@@ -16,7 +16,11 @@ import { UsersModule } from '../users/users.module';
 import { UsersService } from '../users/users.service';
 import { ProductRankingEventService } from '../product-ranking/product-ranking-event.service';
 import { CatalogueRankingService } from '../catalogue-ranking/catalogue-ranking.service';
-import { AddContractItemDto, UpdateContractItemDto, AddDto, UpdDto, ClrDto, CheckoutDto } from './cart.dto';
+import { AddContractItemDto, UpdateContractItemDto, UpdDto, ClrDto, CheckoutDto } from './cart.dto';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { effectiveRequiresPrescription } from '../markets/catalogue/catalogue-rx';
+import { currentMarketContext } from '../markets/market-context';
+import { MarketsModule } from '../markets/markets.module';
 
 export type CartLineKind = 'lab' | 'radiology' | 'pharmacy' | 'doctor' | 'home_care';
 
@@ -52,6 +56,7 @@ export class CartService {
     private readonly users: UsersService,
     @Optional() private readonly rankingEvents?: ProductRankingEventService,
     @Optional() private readonly catalogueRanking?: CatalogueRankingService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
   private async ensureCart(patient_id: string) {
@@ -132,10 +137,19 @@ export class CartService {
       // Only a public (medically approved) catalogue item can be added; anything else is not found.
       const medicine: any = await this.medicines.findOne({ ...publicMedicineFilter(), id: medicineId }).lean();
       if (!medicine) throw new NotFoundException('medicine_not_found');
+      // FP-A-54: the request market's own Rx classification (registration override) wins over the concept's
+      // global flag, so the checkout refusal below judges the line by the market it is sold in. No context or
+      // no registration service wired keeps the concept flag exactly as before.
+      let requiresPrescription = Boolean(medicine.requires_prescription);
+      const ctx = currentMarketContext();
+      if (ctx && this.catalogueRegs) {
+        const overrides = await this.catalogueRegs.rxOverrides(ctx.market_id, [medicine.id]);
+        requiresPrescription = effectiveRequiresPrescription(medicine.requires_prescription, overrides.get(String(medicine.id)));
+      }
       return this.addLine(user, {
         kind: 'pharmacy', service_id: medicine.id, name_ar: medicine.name_ar,
         name_en: medicine.name_en, price: Number(medicine.price || 0), qty: quantity,
-        meta: { source: 'catalog', requires_prescription: Boolean(medicine.requires_prescription) },
+        meta: { source: 'catalog', requires_prescription: requiresPrescription },
       });
     }
     if (manualName.length > 160) throw new BadRequestException('invalid_manual_name');
@@ -185,7 +199,7 @@ export class CartService {
    * until a server-side payment-method resolver is available: an arbitrary
    * payment_method_id must never be converted to a paid order locally.
    */
-  async checkoutContract(user: any, body: { refund_policy_accepted?: boolean; address_id?: string; payment_method_id?: string; cash?: boolean; coupon_code?: string; prescription_media_ids?: string[] }) {
+  async checkoutContract(user: any, body: { refund_policy_accepted?: boolean; refund_policy_hash?: string; address_id?: string; payment_method_id?: string; cash?: boolean; coupon_code?: string; prescription_media_ids?: string[] }) {
     const addressId = String(body?.address_id || '').trim();
     if (!addressId) throw new BadRequestException('address_id_required');
     const requestedPayment = String(body?.payment_method_id || 'cash');
@@ -218,7 +232,7 @@ export class CartService {
       delivery_address: { lat: Number(address.lat), lng: Number(address.lng), address: address.street || '', district: '', city: address.city || '' },
       payment_method: 'cash',
       coupon_code: body?.coupon_code,
-      refund_policy_accepted: body?.refund_policy_accepted,
+      refund_policy_accepted: body?.refund_policy_accepted, refund_policy_hash: body?.refund_policy_hash,
     });
 
     cart.lines = [];
@@ -243,7 +257,14 @@ export class CartController {
   updateContractItem(@Param('lineId') id: string, @Body() b: UpdateContractItemDto, @CurrentUser() u: any) { return this.svc.updateLine(u, id, { qty: b?.quantity }); }
   @Delete('items/:lineId') @RequireIdempotency()
   removeContractItem(@Param('lineId') id: string, @CurrentUser() u: any) { return this.svc.removeLine(u, id); }
-  @Post('lines') add(@Body() b: AddDto, @CurrentUser() u: any) { return this.svc.addLine(u, b); }
+  // F-6: POST /cart/lines is RETIRED. It fed svc.addLine the raw client body,
+  // so a caller set its own price/name and — worse — meta.requires_prescription
+  // on a pharmacy line, while the contract path (POST /cart/items →
+  // addContractItem) resolves identity, price and the Rx flag server-side.
+  // No in-repo client called the legacy route (patient-web's BFF allowlist
+  // already refuses /cart/lines). addLine stays as the internal sink for the
+  // contract path only; PATCH/DELETE /cart/lines/:lineId stay because
+  // updateLine whitelists qty/payment fields and never touches price.
   @Patch('lines/:lineId') upd(@Param('lineId') id: string, @Body() b: UpdDto, @CurrentUser() u: any) { return this.svc.updateLine(u, id, b); }
   @Delete('lines/:lineId') rm(@Param('lineId') id: string, @CurrentUser() u: any) { return this.svc.removeLine(u, id); }
   @Post('clear') clr(@Body() b: ClrDto, @CurrentUser() u: any) { return this.svc.clear(u, b?.kind); }
@@ -273,7 +294,7 @@ export class CartController {
 }
 
 @Module({
-  imports: [OrdersModule, UsersModule, MongooseModule.forFeature([
+  imports: [OrdersModule, UsersModule, MarketsModule, MongooseModule.forFeature([
     { name: 'UnifiedCart', schema: UnifiedCartSchema },
     { name: Prescription.name, schema: PrescriptionSchema },
     { name: Medicine.name, schema: MedicineSchema },

@@ -15,11 +15,15 @@ function asSupported(code: string): DeviceLanguage | null {
   return (SUPPORTED as readonly string[]).includes(mapped) ? (mapped as DeviceLanguage) : null;
 }
 
-export function pickDeviceLanguage(locales: readonly DeviceLocaleEntry[]): DeviceLanguage {
-  if (locales.length === 0) return 'ar';
+export function pickDeviceLanguage(locales: readonly DeviceLocaleEntry[], enabled?: readonly string[]): DeviceLanguage {
+  const allowed = enabled?.length
+    ? SUPPORTED.filter((l) => enabled.includes(l))
+    : SUPPORTED;
+  const fallback: DeviceLanguage = allowed.includes('en') ? 'en' : (allowed[0] ?? 'ar');
+  if (locales.length === 0) return allowed.includes('ar') ? 'ar' : fallback;
   for (const locale of locales) {
     const language = asSupported(String(locale?.languageCode || '').toLowerCase());
-    if (language) return language;
+    if (language && allowed.includes(language)) return language;
   }
-  return 'en';
+  return fallback;
 }

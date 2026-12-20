@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 import { callPatientApi } from "@/lib/api/upstream";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ itemId: string }> };
 const idSchema = z.string().trim().min(1).max(200);
@@ -18,6 +19,8 @@ async function credentials(request: Request) {
 }
 
 async function mutate(request: Request, context: Context, method: "PATCH" | "DELETE") {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const { itemId } = await context.params;
   if (!idSchema.safeParse(itemId).success) return NextResponse.json({ message: "resource_not_found" }, { status: 404 });
   const auth = await credentials(request);

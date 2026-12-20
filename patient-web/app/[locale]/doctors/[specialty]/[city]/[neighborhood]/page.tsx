@@ -1,11 +1,13 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { medicalWebPage, breadcrumbList } from "@/lib/seo/structured-data";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { readPublicEntity } from "@/lib/api/public-read";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readSegment, type ExploreResult } from "@/lib/api/entity-explore";
 import { CONSULT } from "@/components-next/consult/consult-parts";
 import { DoctorListCard } from "@/components-next/consult/doctor-list-card";
@@ -22,13 +24,13 @@ export function generateStaticParams() {
   return [];
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus";
-
 async function fetchDoctorsByNeighborhood(specialty: string, city: string, neighborhood: string) {
   const district = readSegment(neighborhood);
-  // The explore endpoint filters the facilities by district on the server; no whole-city fallback.
+  // The explore endpoint filters BOTH the facilities and the doctors by district on the server (W-10);
+  // there is no whole-city fallback in either list. Through the shared upstream layer (internal API
+  // base via readPublicEntity/patientApiUrl), like every other SSR read (audit6 W-30).
   const json = await readPublicEntity<ExploreResult>(
-    `${API_BASE}/api/v1/entity-graph/explore?specialty=${encodeURIComponent(specialty)}&city=${encodeURIComponent(city)}&district=${encodeURIComponent(district)}`,
+    patientApiUrl(`/entity-graph/explore?specialty=${encodeURIComponent(specialty)}&city=${encodeURIComponent(city)}&district=${encodeURIComponent(district)}`),
     3600,
   );
   if (!json) return null;
@@ -40,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!isLocale(locale)) return {};
   const data = await fetchDoctorsByNeighborhood(specialty, city, neighborhood);
 
-  if (!data || (data.total_doctors === 0 && data.facilities?.length === 0)) {
+  if (!data || (data.total_doctors === 0 && data.total_facilities === 0)) {
     return { robots: { index: false, follow: false } };
   }
 
@@ -59,21 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(
-          locales.map((l) => [
-            l,
-            localizedUrl(
-              l,
-              `/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}/${encodeURIComponent(neighborhood)}`,
-            ),
-          ]),
-        ),
-        "x-default": localizedUrl(
-          "ar",
-          `/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}/${encodeURIComponent(neighborhood)}`,
-        ),
-      },
+      languages: contentLanguageAlternates(`/doctors/${encodeURIComponent(specialty)}/${encodeURIComponent(city)}/${encodeURIComponent(neighborhood)}`),
     },
     openGraph: { title, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },
@@ -84,9 +72,10 @@ export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: P
   const { locale, specialty, city, neighborhood } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getSharedMarketConfig()).currency.code;
 
   const data = await fetchDoctorsByNeighborhood(specialty, city, neighborhood);
-  if (!data || (data.total_doctors === 0 && data.facilities?.length === 0)) {
+  if (!data || (data.total_doctors === 0 && data.total_facilities === 0)) {
     notFound();
   }
 
@@ -124,10 +113,11 @@ export default async function DoctorsSpecialtyCityNeighborhoodPage({ params }: P
               <li key={doc.id}>
                 <DoctorListCard
                   locale={locale}
+                  currency={currency}
                   href={`/${locale}/doctor/${doc.slug || doc.id}`}
                   name={pickText(locale, doc.name_ar ?? undefined, doc.name_en ?? undefined) ?? ""}
                   specialty={doc.specialty ?? undefined}
-                  place={doc.city ?? undefined}
+                  place={doc.district ?? doc.city ?? undefined}
                   modes={[]}
                   bookLabel={t("doctorsCity.book")}
                 />

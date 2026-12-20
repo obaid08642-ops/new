@@ -63,7 +63,7 @@ export default function ServicesScreen() {
                   const item = row[i];
                   return (
                     <View key={i} style={{ flex: 1 }}>
-                      {item ? <ServiceTile name={item.service} label={tr(item.title)} badge={item.badge ? tr(item.badge) : undefined} theme={theme} onPress={() => router.push(item.route as never)} /> : null}
+                      {item ? <ServiceTile testID={`service-tile-${item.service}`} name={item.service} label={tr(item.title)} badge={item.badge ? tr(item.badge) : undefined} theme={theme} onPress={() => router.push(item.route as never)} /> : null}
                     </View>
                   );
                 })}

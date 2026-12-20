@@ -9,6 +9,7 @@ import { Notification, NotificationDocument } from '../../schemas/notification.s
 import { NotificationTemplate, NotificationTemplateDocument, TEMPLATE_LANGS } from '../../schemas/notification-template.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { NotificationPriority, NotificationType } from '../../common/enums';
+import { maskPii } from '../../common/structured-logger';
 import { EVENTS } from '../../common/events';
 import { resolveNotificationTarget } from './notification-target';
 import { NotificationRepository } from "./repositories/notification.repository";
@@ -19,6 +20,9 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import axios from 'axios';
 import { PushService } from '../push/push.module';
+import { inMarketHours, marketTimezone } from '../../common/market-time';
+import { Cron } from '@nestjs/schedule';
+import { ScheduledOnce } from '../../common/scheduled-once';
 
 /** The patient's notification category of each type (Settings > Notifications; users.service NOTIFICATION_CATEGORIES). */
 const NOTIFICATION_CATEGORY: Record<string, string> = {
@@ -50,16 +54,23 @@ export class NotificationsService {
     const all = { push: true, email: true };
     if (!n.user_id || n.type === NotificationType.EMERGENCY || n.priority === NotificationPriority.CRITICAL) return all;
     let settings: any = null;
+    let privacy: any = null;
     try {
-      const profile: any = await this.model.db.collection('patient_profiles').findOne({ user_id: n.user_id }, { projection: { notification_settings: 1 } });
+      const profile: any = await this.model.db.collection('patient_profiles').findOne({ user_id: n.user_id }, { projection: { notification_settings: 1, privacy_settings: 1 } });
       settings = profile?.notification_settings || null;
+      privacy = profile?.privacy_settings || null;
     } catch { return all; }
+    // Owner decision 2026-12-11 (audit5 F-12): the privacy marketing switch is real
+    // consent, opt-in — PROMO push/email only reach a patient who turned it on,
+    // whatever the notification switches say. The in-app list is unaffected.
+    if (n.type === NotificationType.PROMO && privacy?.marketing !== true) return { push: false, email: false };
     if (!settings) return all;
     const category = String(n.title_key || '').startsWith('notif.chat_') ? 'chat' : NOTIFICATION_CATEGORY[String(n.type)] ?? null;
     if (category && settings.categories?.[category] === false) return { push: false, email: false };
     // Design parity (#1819): the master switch, and the medication / doctor-message switches of the flat settings.
     const prefs = settings.preferences || {};
     if (prefs.general === false) return { push: false, email: false };
+    if (n.type === NotificationType.PROMO && prefs.offers === false) return { push: false, email: false };
     if (n.type === NotificationType.MEDICATION && prefs.medications === false) return { push: false, email: false };
     if (category === 'chat' && prefs.doctorMessages === false) return { push: false, email: false };
     return { push: settings.channels?.push !== false, email: settings.channels?.email !== false };
@@ -165,8 +176,7 @@ export class NotificationsService {
         const qh = settings?.notification_settings?.quiet_hours;
         if (qh) {
           const now = new Date();
-          const hour = now.getHours();
-          if (hour >= qh.start && hour < qh.end) {
+          if (inMarketHours(now, qh.start, qh.end)) {   // the user's quiet hours are market clock time (common/market-time.ts); the container runs in UTC
             // Defer: mark as pending and skip delivery
             await this.model.updateOne({ id }, { $set: { status: 'DEFERRED', delivery } });
             return;
@@ -206,8 +216,12 @@ export class NotificationsService {
               emailSent = true;
             } catch (e: any) { delivery.email = bump('email', false, e.message); }
           }
-          try { await this.sendWhatsApp(n, user.phone); delivery.whatsapp = bump('whatsapp', true); }
-          catch (e: any) { delivery.whatsapp = bump('whatsapp', false, e.message); }
+          // B5-M14: sendWhatsApp reports what actually happened — an unconfigured channel is
+          // SKIPPED, a provider failure is FAILED; only a real send may record SENT.
+          const wa = await this.sendWhatsApp(n, user.phone);
+          delivery.whatsapp = wa === 'sent' ? bump('whatsapp', true)
+            : wa === 'skipped' ? { status: 'SKIPPED', attempts: (prev.whatsapp?.attempts || 0) + 1, last_error: 'whatsapp_not_configured' }
+            : bump('whatsapp', false, 'whatsapp_send_failed');
         }
         if (user?.email && !emailSent) {
           try {
@@ -224,9 +238,38 @@ export class NotificationsService {
     const vals = Object.values(delivery) as any[];
     const anySent = vals.some(v => v.status === 'SENT');
     const anyFailed = vals.some(v => v.status === 'FAILED');
-    const status = vals.length === 0 ? 'SENT' : anySent && anyFailed ? 'PARTIAL' : anySent ? 'SENT' : 'FAILED';
+    // A notification whose only attempted channels were SKIPPED (e.g. WhatsApp unconfigured)
+    // is SKIPPED, not FAILED — nothing was attempted and failed.
+    const status = vals.length === 0 ? 'SENT' : anySent && anyFailed ? 'PARTIAL' : anySent ? 'SENT' : anyFailed ? 'FAILED' : 'SKIPPED';
     await this.model.updateOne({ id }, { $set: { delivery, status, sent_push: delivery.push?.status === 'SENT' } });
     if (status === 'FAILED') throw new BadGatewayException(`notification ${id}: all channels failed`);
+  }
+
+  /**
+   * B5-M13: quiet-hours deferrals were a dead end — deliverById marks the row DEFERRED and
+   * returns, and nothing ever delivered it (the queue job that called deliverById has already
+   * completed by then). This sweeper re-runs delivery for deferred rows on the codebase's
+   * cron idiom; deliverById itself re-checks quiet hours, so a user still inside their
+   * window is simply deferred again and a user whose window has ended is delivered — one
+   * implementation of the rule. Bounded, oldest first.
+   */
+  @Cron('*/15 * * * *', { timeZone: 'UTC' })
+  @ScheduledOnce()
+  async flushDeferredNotifications(): Promise<number> {
+    let rows: any[] = [];
+    try {
+      rows = await this.model.find({ status: 'DEFERRED' }, { _id: 0, id: 1 }).sort({ createdAt: 1 }).limit(100);
+    } catch (e: any) {
+      this.logger.warn(`deferred flush skipped: ${e?.message || e}`);
+      return 0;
+    }
+    let attempted = 0;
+    for (const row of rows || []) {
+      if (!row?.id) continue;
+      attempted++;
+      await this.deliverById(row.id).catch((err: any) => this.logger.error(`Deferred delivery ${row.id} failed: ${err.message}`));
+    }
+    return attempted;
   }
 
   /** M6/ER-8: admin delivery analytics. */
@@ -428,10 +471,16 @@ export class NotificationsService {
     }
   }
 
-  async sendWhatsApp(n: any, phone: string) {
+  /**
+   * Returns what actually happened: 'sent' | 'skipped' | 'failed'.
+   * B5-M14: this used to return void — with INFOBIP_API_KEY unset it logged "queued" (nothing
+   * is queued) and with the provider down it swallowed the error — while the caller recorded
+   * SENT either way. Callers now record the honest per-channel status.
+   */
+  async sendWhatsApp(n: any, phone: string): Promise<'sent' | 'skipped' | 'failed'> {
     if (!process.env.INFOBIP_API_KEY) {
-      this.logger.debug(`WhatsApp queued to ${phone} for event: ${n.title_key}`);
-      return;
+      this.logger.debug(`WhatsApp skipped (not configured) to ${maskPii(phone)} for event: ${n.title_key}`);
+      return 'skipped';
     }
     try {
       await axios.post(`https://${process.env.INFOBIP_URL}/whatsapp/1/message/template`, {
@@ -441,8 +490,10 @@ export class NotificationsService {
           content: { templateName: n.title_key, templateData: { body: { placeholders: [n.body_key] } }, language: 'ar' }
         }]
       }, { headers: { Authorization: `App ${process.env.INFOBIP_API_KEY}` }, timeout: 8000 });
+      return 'sent';
     } catch(e) {
       this.logger.error('Failed to send WhatsApp', e.message);
+      return 'failed';
     }
   }
 
@@ -805,6 +856,54 @@ export class NotificationsService {
       await this.create({ user_id: p.patient_account_id, title_key: 'notif.booking_rescheduled.title', body_key: 'notif.booking_rescheduled.body', params: { date: when.slice(0, 16).replace('T', ' ') }, type: NotificationType.ORDER });
     }
   }
+  /**
+   * F-04: a doctor issued a referral/prescription. The issue route's response
+   * has always claimed the patient was alerted instantly; this handler is what
+   * finally makes that true.
+   */
+  @OnEvent('doctor_referral.issued')
+  async onDoctorReferralIssued(p: any) {
+    if (!p?.patient_account_id) return;
+    await this.create({ user_id: p.patient_account_id, title_key: 'notif.doctor_referral.issued.title', body_key: 'notif.doctor_referral.issued.body', type: NotificationType.APPOINTMENT }).catch(() => null);
+  }
+
+  /** F-04: diagnostic results were linked back to a referral — tell the treating doctor (the callback response claimed this too). */
+  @OnEvent('doctor_referral.results_returned')
+  async onDoctorReferralResultsReturned(p: any) {
+    if (!p?.doctor_account_id) return;
+    await this.create({ user_id: p.doctor_account_id, title_key: 'notif.doctor_referral.results.title', body_key: 'notif.doctor_referral.results.body', type: NotificationType.LABS }).catch(() => null);
+  }
+
+  /**
+   * F-06: a cancellation or reschedule frees a slot — offer it to the patients
+   * waiting on that doctor+date. Waitlist rows live in `waitlist_entries`
+   * (written by AppointmentsService.joinWaitlist, read by the admin waitlist
+   * view). Each waiting patient is notified once; the row is then marked
+   * 'notified' so a second freeing does not re-offer the same slot.
+   */
+  @OnEvent('appointment.cancelled')
+  async onWaitlistSlotFreedOnCancel(p: any) { await this.offerFreedSlotToWaitlist(p).catch(() => null); }
+
+  @OnEvent('appointment.rescheduled')
+  async onWaitlistSlotFreedOnReschedule(p: any) { await this.offerFreedSlotToWaitlist(p).catch(() => null); }
+
+  private async offerFreedSlotToWaitlist(p: any) {
+    if (!p?.id) return;
+    const db = (this.model as any)?.db;
+    if (!db) return;
+    const appt: any = await db.collection('appointments').findOne({ id: p.id }, { projection: { doctor_id: 1, slot_start: 1 } });
+    if (!appt?.doctor_id || !appt?.slot_start) return;
+    // Waitlist dates are the client's booking-day strings (yyyy-mm-dd) in the
+    // market's timezone, so the freed slot's day is computed the same way.
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: marketTimezone() }).format(new Date(appt.slot_start));
+    const col = db.collection('waitlist_entries');
+    const waiting: any[] = await col.find({ doctor_id: appt.doctor_id, date, status: 'waiting' }).limit(20).toArray();
+    for (const entry of waiting) {
+      await this.create({ user_id: entry.patient_id, title_key: 'notif.waitlist.slot_available.title', body_key: 'notif.waitlist.slot_available.body', params: { date }, type: NotificationType.APPOINTMENT }).catch(() => null);
+      await col.updateOne({ _id: entry._id }, { $set: { status: 'notified', notified_at: new Date(), updatedAt: new Date() } });
+    }
+  }
+
   @OnEvent('service.rollback')
   async onServiceRollback(p: any) {
     await this.create({ role: 'admin', title_key: 'notif.service.rollback.title', body_key: 'notif.service.rollback.body', type: NotificationType.ALERT, priority: NotificationPriority.CRITICAL });
@@ -1399,7 +1498,7 @@ export class NotificationsService {
       user_id: p.patient_id,
       title_key: 'notif.payment_received.title',
       body_key: 'notif.payment_received.body',
-      params: p.amount != null ? { amount: p.amount } : {},
+      params: p.amount != null ? { amount: p.amount, ...(p.currency ? { currency: p.currency } : {}) } : {}, // EG-10: currency rides along for the template; legacy events unchanged
       type: NotificationType.INFO,
       // 416: the patient has no wallet; the row opens what was paid for (the apps translate these tracking routes).
       action: paidForRoute(p.booking_kind || p.kind, p.booking_id || p.id),

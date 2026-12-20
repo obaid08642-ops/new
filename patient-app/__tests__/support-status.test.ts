@@ -10,7 +10,7 @@ describe('support request status', () => {
     expect(supportStatus('')).toBeNull();
   });
   it('every key exists in all six locale files', () => {
-    for (const l of ['ar', 'en', 'ur', 'hi', 'bn', 'tl']) {
+    for (const l of ['ar', 'en', 'ur', 'hi', 'bn', 'fil']) {
       const d = require(`../src/i18n/locales/${l}.json`);
       for (const k of ['open', 'inProgress', 'resolved', 'closed']) expect(typeof d[`support.status.${k}`]).toBe('string');
     }

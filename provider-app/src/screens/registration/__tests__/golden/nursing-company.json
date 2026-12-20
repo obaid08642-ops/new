@@ -29,13 +29,25 @@
             "https://cdn.test/cr.pdf",
             "https://cdn.test/moh.jpg"
           ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.pdf"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            }
+          ],
           "cr_number": "1010303030",
           "moh_license_number": "MOH-N-5",
           "gender": "female",
           "languages": [
             "ar",
             "fil"
-          ]
+          ],
+          "vat_registration_status": "registered",
+          "vat_number": "300777888900003"
         }
       ]
     },
@@ -104,7 +116,23 @@
             "https://cdn.test/moh.jpg",
             "https://cdn.test/scfhs.jpg"
           ],
-          "profile_photo": "https://cdn.test/photo.jpg"
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.pdf"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "medical_license",
+              "storage_id": "https://cdn.test/scfhs.jpg"
+            }
+          ],
+          "profile_photo": "https://cdn.test/photo.jpg",
+          "vat_registration_status": "registered",
+          "vat_number": "300777888900003"
         }
       ]
     },
@@ -151,6 +179,8 @@
             "mohLicense": "MOH-N-5",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Huda Salem",
+            "vatStatus": "registered",
+            "vatNumber": "300777888900003",
             "enabledServices": [
               "injection",
               "wound_care"

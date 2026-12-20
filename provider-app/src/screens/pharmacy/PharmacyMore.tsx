@@ -24,6 +24,7 @@ export const PHARMACY_MENU: MenuSection[] = [
     ar: 'المخزون', en: 'Stock',
     rows: [
       { icon: 'pill', route: 'product_catalog', ar: 'المخزون والكتالوج', en: 'Inventory & catalogue' },
+      { icon: 'plus', route: 'add_product', ar: 'إضافة منتج', en: 'Add a product' },
       { icon: 'scan', route: 'scanner', ar: 'ماسح الباركود', en: 'Barcode scanner' },
       { icon: 'clock', route: 'expiry_monitor', ar: 'مراقبة الصلاحية', en: 'Expiry monitor' },
       { icon: 'alert', route: 'shortage', ar: 'الإبلاغ عن نقص دواء', en: 'Report a drug shortage' },
@@ -68,7 +69,7 @@ export const PHARMACY_MENU: MenuSection[] = [
       { icon: 'users', route: 'crm', ar: 'العملاء', en: 'Customers' },
       { icon: 'star', route: 'reputation', ar: 'السمعة', en: 'Reputation' },
       { icon: 'link', route: 'affiliate', ar: 'برنامج الإحالة', en: 'Affiliate' },
-      { icon: 'payments', route: 'subscriptions_ads', ar: 'الاشتراكات والإعلانات', en: 'Subscriptions & ads' },
+      { icon: 'payments', route: 'subscriptions_ads', ar: 'الإعلانات والترويج', en: 'Ads & promotion' },
       { icon: 'globe', route: 'web_config', ar: 'صفحة الصيدلية على الويب', en: 'Web profile' },
       { icon: 'image', route: 'media_config', ar: 'الصور والوسائط', en: 'Media' },
       { icon: 'bookOpen', route: 'drug_index', ar: 'فهرس الأدوية', en: 'Drug index' },
@@ -156,7 +157,7 @@ export function SetupChecklist({ onNavigate, onToggleOnline, compact, onOpenMore
   compact?: boolean;
   onOpenMore?: () => void;
 }) {
-  const { theme } = useTheme(); const { lang } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   const { items, loading, reload } = usePharmacySetup();
   if (loading && !items) return <ActivityIndicator color={theme.primary} style={{ marginVertical: SP.md }} />;
   if (!items) return null;
@@ -171,7 +172,7 @@ export function SetupChecklist({ onNavigate, onToggleOnline, compact, onOpenMore
           <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: SP.md }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: theme.text, fontWeight: FW.bold, textAlign: AR ? 'right' : 'left' }}>
-                {AR ? `أكمل تجهيز الصيدلية (${doneCount}/${items.length})` : `Finish setting up (${doneCount}/${items.length})`}
+                {tt('tpab.556a4b7c', { p1: String(doneCount), p2: String(items.length) })}
               </Text>
               <Text style={{ color: theme.textSub, fontSize: FS.xs, textAlign: AR ? 'right' : 'left' }}>{AR ? remaining[0].ar : remaining[0].en}</Text>
             </View>
@@ -185,7 +186,7 @@ export function SetupChecklist({ onNavigate, onToggleOnline, compact, onOpenMore
   return (
     <NCard style={{ marginBottom: SP.md }}>
       <Text style={{ color: theme.text, fontWeight: FW.bold, fontSize: FS.md, textAlign: AR ? 'right' : 'left' }}>
-        {AR ? `أكمل تجهيز الصيدلية (${doneCount}/${items.length})` : `Finish setting up (${doneCount}/${items.length})`}
+        {tt('tpab.556a4b7c', { p1: String(doneCount), p2: String(items.length) })}
       </Text>
       {items.map(item => (
         <TouchableOpacity
@@ -198,11 +199,11 @@ export function SetupChecklist({ onNavigate, onToggleOnline, compact, onOpenMore
           <Text style={{ flex: 1, color: item.done ? theme.textSub : theme.text, textAlign: AR ? 'right' : 'left', textDecorationLine: item.done ? 'line-through' : 'none' }}>
             {AR ? item.ar : item.en}
           </Text>
-          {item.done === null && <NBadge size="xs" variant="default" label={AR ? 'تعذر التحقق' : 'Could not check'} />}
+          {item.done === null && <NBadge size="xs" variant="default" label={tt('rrcd.cfb11e4e')} />}
         </TouchableOpacity>
       ))}
       <TouchableOpacity onPress={reload} style={{ alignSelf: AR ? 'flex-end' : 'flex-start', paddingVertical: SP.xs }}>
-        <Text style={{ color: theme.primary, fontSize: FS.sm }}>{AR ? 'تحديث' : 'Refresh'}</Text>
+        <Text style={{ color: theme.primary, fontSize: FS.sm }}>{tt('rrcd.d612cb94')}</Text>
       </TouchableOpacity>
     </NCard>
   );
@@ -211,10 +212,10 @@ export function SetupChecklist({ onNavigate, onToggleOnline, compact, onOpenMore
 // ─── More tab ────────────────────────────────────────────────────────────────
 
 export function PharmacyMoreScreen({ onNavigate, onToggleOnline }: { onNavigate: PharmacyNavigate; onToggleOnline: () => void }) {
-  const { theme } = useTheme(); const { lang } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t: tt } = useLang(); const AR = lang === 'ar';
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NHeader title={AR ? 'المزيد' : 'More'} />
+      <NHeader title={tt('rrcd.4ec28739')} />
       <ScrollView contentContainerStyle={{ padding: SP.lg, paddingBottom: 100 }}>
         <SetupChecklist onNavigate={onNavigate} onToggleOnline={onToggleOnline} />
         {PHARMACY_MENU.map(section => (
@@ -223,6 +224,7 @@ export function PharmacyMoreScreen({ onNavigate, onToggleOnline }: { onNavigate:
             <NCard style={{ paddingVertical: 0 }}>
               {section.rows.map(row => (
                 <NSettingsRow
+                  testID={`settings-${row.route.replace(/_/g, '-')}`}
                   key={row.route}
                   icon={row.icon}
                   label={AR ? row.ar : row.en}

@@ -6,7 +6,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 
 import { Button, Card, Chip, Segmented } from '../../../packages/ui-native/src';
 import { RefundPolicyTick } from './legal/RefundPolicyTick';
-import { withRefundPolicy } from '../utils/refundAcceptance';
+import { noteRefundPolicyChangedError, withRefundPolicy } from '../utils/refundAcceptance';
 import { NationalIdForm } from './consult/NationalIdForm';
 import { readNationalIdStatus } from '../utils/nationalId';
 import { readDependants, type DependantRow } from '../utils/dependants';
@@ -64,6 +64,10 @@ export default function BookingConfirmScreen() {
   const { isGuest, requireAuth } = useGuestGuard();
   const [visitType, setVisitType] = useState((params.visitType as string) || 'clinic');
   const [payMethod, setPayMethod] = useState<'card' | 'cash' | 'insurance'>('card');
+  // A4-1: never carry an insurance selection into a video submit (see options below).
+  useEffect(() => {
+    if (visitType === 'video' && payMethod === 'insurance') setPayMethod('card');
+  }, [visitType, payMethod]);
   // PT-08: "I need a medical report" (a recommended rest period): a request the doctor decides on
   // PT-03: the guardian's dependants (people with no account) the visit can be for; the guardian stays the booker and payer
   const [dependants, setDependants] = useState<DependantRow[]>([]);
@@ -177,7 +181,7 @@ export default function BookingConfirmScreen() {
           slot_lock_id: slotLockId,
           ...(bookingFor ? { for_member_id: bookingFor.id } : forDependant ? { family_member_id: forDependant } : {}),
           ...(reportRequested ? { sick_leave_requested: true } : {}),
-        })),
+        }, 'consultation')),
       });
       if (!appointment?.id) throw new Error(k('consult.confirm.createFailed'));
       // the appointment exists: the next booking is for the person signed in again
@@ -205,6 +209,7 @@ export default function BookingConfirmScreen() {
       // Opening checkout never marks an appointment paid or confirmed in the client.
       router.replace({ pathname: '/consultations/booking-status', params: { appointmentId: appointment.id, visitType, payment_pending: payMethod === 'card' ? 'true' : 'false' } } as unknown as Href);
     } catch (error) {
+      if (noteRefundPolicyChangedError('consultation', error)) return; // the policy card shows the new text and asks for the tick again
       if (isTelehealthConsentRefusal(error)) {
         setConsentOpen(true);
         return;
@@ -216,9 +221,16 @@ export default function BookingConfirmScreen() {
     }
   };
 
+  // A4-1: server payment policy (common/payment-policy.ts) allows insurance
+  // for clinic and home visits only — online (video) consultations are
+  // card-only, and the server refuses insurance for them. The old shared
+  // non-clinic branch offered insurance for video too, so the booking
+  // creation failed after the patient had picked it.
   const options = visitType === 'clinic'
     ? [{ value: 'card', label: k('consult.confirm.card') }, { value: 'cash', label: k('consult.confirm.cash') }, { value: 'insurance', label: k('consult.confirm.insurance') }]
-    : [{ value: 'card', label: k('consult.confirm.card') }, { value: 'insurance', label: k('consult.confirm.insurance') }];
+    : visitType === 'video'
+      ? [{ value: 'card', label: k('consult.confirm.card') }]
+      : [{ value: 'card', label: k('consult.confirm.card') }, { value: 'insurance', label: k('consult.confirm.insurance') }];
   const hint = payMethod === 'insurance' ? 'consult.confirm.hintInsurance' : payMethod === 'card' ? 'consult.confirm.hintCard' : 'consult.confirm.hintCash';
   const submit = payMethod === 'insurance' ? 'consult.confirm.submitInsurance' : payMethod === 'card' ? 'consult.confirm.submitCard' : 'consult.confirm.submitCash';
 

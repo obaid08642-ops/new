@@ -13,8 +13,14 @@ import { AppointmentRepository } from "./repositories/appointment.repository";
  *  open/close = 'HH:MM'
  * We chunk each day into 30-minute slots, exclude already-booked slots and slots in the past.
  */
+import { BOOKING_BLOCKING_STATUSES, slotConflictsWithBooking } from './slot-overlap';
+
 const FULL_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const ACTIVE_BOOKING = ['PENDING', 'CONFIRMED', 'RESCHEDULED', 'CHECKED_IN', 'IN_PROGRESS'];
+// Q37: the blocking-status list lives in slot-overlap.ts, shared with the booking check.
+// RESCHEDULED is deliberately absent: rescheduling creates a new confirmed appointment and
+// vacates the old row's slot, so the old row must not block the list (it did before, while
+// the booking check allowed the slot — list and booking disagreed).
+const ACTIVE_BOOKING = BOOKING_BLOCKING_STATUSES;
 
 /**
  * P14.3: what slotsForDate would read for one day, loaded once for a range of days (nextAvailable). Each field, when
@@ -117,16 +123,23 @@ export class SlotService {
     const booked: any[] = pre?.booked ? pre.booked.map((slot_start) => ({ slot_start })) : await this.apptModel.find({
       doctor_id: doctor.id,
       slot_start: { $gte: startOfDay, $lt: endOfDay },
-      status: { $in: ACTIVE_BOOKING },
-    }).select({ slot_start: 1 }).lean();
-    // The same rule the booking applies (AppointmentsService.create): a slot plus the 5-minute buffer must not overlap an active booking, so the
-    // slot right before a booked one is not offered either (Q37). A booking's own length is not preloaded: it is taken as the slot length.
-    const BUFFER_MS = 5 * 60_000;
-    const bookedStarts = booked.map((b: any) => new Date(b.slot_start).getTime());
+      status: { $in: ACTIVE_BOOKING as never },
+    }).select({ slot_start: 1, slot_end: 1 }).lean();
+    // The same rule the booking applies (AppointmentsService.create), via the shared
+    // slotConflictsWithBooking (slot-overlap.ts): a slot plus the 5-minute buffer must not
+    // overlap an active booking, so the slot right before a booked one is not offered
+    // either (Q37). The booking's REAL slot_end is used when the row carries one; the
+    // preloaded path (nextAvailable) passes starts only, so there the booking length is
+    // taken as the slot length.
+    const bookedRanges = booked.map((b: any) => {
+      const bs = new Date(b.slot_start).getTime();
+      const be = b.slot_end ? new Date(b.slot_end).getTime() : bs + duration_minutes * 60_000;
+      return { bs, be };
+    });
     for (const s of slots) {
       const a = new Date(s.start).getTime();
       const e = new Date(s.end).getTime();
-      if (bookedStarts.some((b) => b < e + BUFFER_MS && b + duration_minutes * 60_000 > a)) s.available = false;
+      if (bookedRanges.some(({ bs, be }) => slotConflictsWithBooking(a, e, bs, be))) s.available = false;
     }
     return { date: dateStr, service_type, slots };
   }
@@ -174,6 +187,52 @@ export class SlotService {
     return r.slots.some((s) => s.available);
   }
 
+  /**
+   * A-29 (D-8): hasSlotsToday for a whole page of doctors at once. The approved
+   * weekly slots, the approved leaves and today's active bookings for ALL of
+   * them are read in three queries total, then each doctor is judged by the
+   * same slotsForDate rules through its own preload slice — the pattern
+   * nextAvailable established for one doctor, widened to the page. The result
+   * is parallel to the input (false for a missing doctor or one with no mode).
+   */
+  async hasSlotsTodayMany(doctors: ProviderProfileDocument[]): Promise<boolean[]> {
+    const list = doctors || [];
+    const today = new Date().toISOString().substring(0, 10);
+    const dayStart = new Date(`${today}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 3600_000);
+    const accounts = [...new Set(list.map((d: any) => d?.account_id).filter(Boolean))];
+    const allIds = [...new Set(list.flatMap((d: any) => [d?.account_id, d?.user_id]).filter(Boolean))];
+    const doctorIds = [...new Set(list.map((d: any) => d?.id).filter(Boolean))];
+    const slotsCol = (this.leaves as any).db?.collection('provider_schedule_slots');
+    const [approved, leaves, booked] = await Promise.all([
+      accounts.length && slotsCol
+        ? slotsCol.find({ provider_account_id: { $in: accounts }, active: { $ne: false } }).toArray().catch(() => [])
+        : Promise.resolve([] as any[]),
+      allIds.length
+        ? this.leaves.find({ provider_account_id: { $in: allIds }, status: 'approved', start_date: { $lt: dayEnd }, end_date: { $gte: dayStart } })
+            .select({ _id: 0, provider_account_id: 1, start_date: 1, end_date: 1 }).lean().catch(() => [])
+        : Promise.resolve([] as any[]),
+      doctorIds.length
+        ? this.apptModel.find({ doctor_id: { $in: doctorIds }, slot_start: { $gte: dayStart, $lt: dayEnd }, status: { $in: ACTIVE_BOOKING as never } })
+            .select({ doctor_id: 1, slot_start: 1 }).lean()
+        : Promise.resolve([] as any[]),
+    ]);
+    const out: boolean[] = [];
+    for (const doctor of list) {
+      const mode = (doctor as any)?.consultation_modes?.[0] as any;
+      if (!doctor || !mode) { out.push(false); continue; }
+      const ids = [(doctor as any).account_id, (doctor as any).user_id].filter(Boolean);
+      const pre: SlotPreload = {
+        approved: (approved as any[]).filter((x) => x.provider_account_id === (doctor as any).account_id),
+        leaves: (leaves as any[]).filter((l) => ids.includes(l.provider_account_id)),
+        booked: (booked as any[]).filter((b) => b.doctor_id === (doctor as any).id).map((b) => b.slot_start),
+      };
+      const r = await this.slotsForDate(doctor, today, mode, 30, pre);
+      out.push(r.slots.some((s) => s.available));
+    }
+    return out;
+  }
+
   /** First available slot across next 14 days (for card preview). */
   async nextAvailable(doctor: ProviderProfileDocument): Promise<string | null> {
     const mode = (doctor.consultation_modes && doctor.consultation_modes[0]) as any;
@@ -194,7 +253,7 @@ export class SlotService {
         ? this.leaves.find({ provider_account_id: { $in: ids }, status: 'approved', start_date: { $lt: to }, end_date: { $gte: from } })
           .select({ _id: 0, start_date: 1, end_date: 1 }).lean().catch(() => [])
         : Promise.resolve([]),
-      this.apptModel.find({ doctor_id: doctor.id, slot_start: { $gte: from, $lt: to }, status: { $in: ACTIVE_BOOKING } })
+      this.apptModel.find({ doctor_id: doctor.id, slot_start: { $gte: from, $lt: to }, status: { $in: ACTIVE_BOOKING as never } })
         .select({ slot_start: 1 }).lean(),
     ]);
     const pre: SlotPreload = { approved: approved as any[], leaves: leaves as any[], booked: (booked as any[]).map((b) => b.slot_start) };

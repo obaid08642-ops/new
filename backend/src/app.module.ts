@@ -25,6 +25,7 @@ import { ProviderPayoutsController } from './modules/payouts/provider-payouts.co
 import { PresenceModule } from './modules/presence/presence.module';
 import { OpsModule } from './modules/ops/ops.module';
 import { FeatureFlagsModule } from './modules/feature-flags/feature-flags.module';
+import { MarketsModule } from './modules/markets/markets.module';
 import { MediaModule } from './modules/media/media.module';
 import { ModuleSwitchesModule } from './modules/module-switches/module-switches.module';
 import { KillSwitchesModule } from './modules/kill-switches/kill-switches.module';
@@ -133,6 +134,7 @@ import { PdplComplianceModule } from './common/pdpl-compliance.module';
 import { HealthController } from './health.controller';
 import { HealthDashboardController } from './modules/health/health-dashboard.controller';
 import { JwtAuthGuard } from './common/auth.guard';
+import { AccountMarketGuard } from './modules/markets/account-market.guard';
 import { AuditLogInterceptor } from './common/audit-log.interceptor';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { AdaptiveConcurrencyInterceptor } from './common/adaptive-concurrency.interceptor';
@@ -205,6 +207,7 @@ import { MongoSelfHealService } from './common/database/mongo-selfheal.service';
     PresenceModule,
     OpsModule,
     FeatureFlagsModule,
+    MarketsModule,
     MediaModule,
     ModuleSwitchesModule,
     KillSwitchesModule,
@@ -214,6 +217,9 @@ import { MongoSelfHealService } from './common/database/mongo-selfheal.service';
         ...mongoConnectionOptions(),
         connectionFactory: (connection) => {
           connection.plugin(require('./common/database/audit.plugin').AuditPlugin);
+          // M-01 (finding D-3): runtime market_id stamping on the market-scoped collections. stampOnly = the
+          // plugin's read guard stays OFF here; each family turns it on in its own market-chain slice (M-02..M-05).
+          connection.plugin(require('./modules/markets/market-scope').marketScopePlugin, { stampOnly: true });
           return connection;
         },
       }),
@@ -335,6 +341,7 @@ import { MongoSelfHealService } from './common/database/mongo-selfheal.service';
     ImpersonationSessionService,
     ...backgroundProviders([WorkerHeartbeatService]),
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: AccountMarketGuard }, // EG-4: after JwtAuthGuard - supplies the account market to the resolver (choice > account > IP > default); never authenticates, never throws
     { provide: APP_GUARD, useClass: GuestPolicyGuard },          // 21.3: the guest permission matrix, after the caller is known
     { provide: APP_GUARD, useClass: WriteGuard },
     { provide: APP_GUARD, useClass: ProviderAgreementGuard },    // a provider whose accepted contract has an older major version is refused until they accept the new one

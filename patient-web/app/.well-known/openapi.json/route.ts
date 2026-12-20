@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiCommerceDocumentClosedForHost } from "@/lib/seo/commerce-discovery-gate";
 
 const specification = {
   openapi: "3.1.0",
@@ -39,7 +40,9 @@ const specification = {
   "x-nabd-scope": "public-catalog-subset"
 } as const;
 
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiCommerceDocumentClosedForHost(req);
+  if (closed) return closed;
   return NextResponse.json(specification, {
     headers: {
       "Access-Control-Allow-Origin": "*",

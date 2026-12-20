@@ -207,6 +207,12 @@ export default function NursingLiveTracking() {
             <Timeline steps={steps} />
           </Block>
         ) : null}
+        {!['COMPLETED', 'CANCELLED', 'IN_TRANSIT', 'EN_ROUTE', 'ARRIVED', 'NURSE_ARRIVED', 'IN_PROGRESS', 'CARE_IN_PROGRESS', 'CARE_STARTED'].includes(String(tracking?.status ?? '').toUpperCase()) ? (
+          <Block gap={8}>
+            <Button theme={theme} size="lg" fullWidth variant="secondary" label={k('consult.cancel.reschedule')} onPress={() => router.push({ pathname: '/nursing/cancel-reschedule', params: { bookingId: String(bookingId ?? '') } } as unknown as Href)} />
+            <Button theme={theme} size="md" fullWidth variant="outline" label={k('consult.cancel.cancelAppt')} onPress={() => router.push({ pathname: '/nursing/cancel-reschedule', params: { bookingId: String(bookingId ?? '') } } as unknown as Href)} />
+          </Block>
+        ) : null}
       </Gate>
     </ConsultScreen>
   );

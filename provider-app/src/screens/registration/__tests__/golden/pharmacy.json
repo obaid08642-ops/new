@@ -25,10 +25,26 @@
       "args": [
         {
           "license_number": "1010101010",
+          "vat_registration_status": "registered",
+          "vat_number": "300123456700003",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/sfda.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/sfda.jpg"
+            }
           ]
         }
       ]
@@ -115,10 +131,26 @@
           "sfda_license_number": "SFDA-998877",
           "license_expiry_date": "2099-12-31",
           "tax_number": "300123456700003",
+          "vat_registration_status": "registered",
+          "vat_number": "300123456700003",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.jpg",
             "https://cdn.test/sfda.jpg"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.jpg"
+            },
+            {
+              "doc_type": "other",
+              "storage_id": "https://cdn.test/sfda.jpg"
+            }
           ],
           "logo": "https://cdn.test/logo.jpg",
           "languages": [
@@ -170,6 +202,7 @@
             "licenseExpiry": "2099-12-31",
             "iban": "SA0380000000608010167519",
             "taxNumber": "300123456700003",
+            "vatStatus": "registered",
             "region": "riyadh",
             "city": "riyadh_city",
             "district": "olaya",

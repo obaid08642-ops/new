@@ -72,7 +72,7 @@ export class MigrationRunner {
    * If it fails, the transaction is rolled back automatically by TransactionManager.
    */
   private async applyMigration(version: number, description: string, sqlStatements: string[]): Promise<void> {
-    console.log(`[MigrationRunner] Applying migration v${version}: ${description}`);
+    if (__DEV__) console.log(`[MigrationRunner] Applying migration v${version}: ${description}`);
     
     await this.transactionManager.runInTransaction(async (tx) => {
       for (const sql of sqlStatements) {
@@ -83,14 +83,14 @@ export class MigrationRunner {
       await tx.executeSql(recordSql, [version, description, Date.now()]);
     });
     
-    console.log(`[MigrationRunner] Migration v${version} applied successfully.`);
+    if (__DEV__) console.log(`[MigrationRunner] Migration v${version} applied successfully.`);
   }
 
   /**
    * Attempt database recovery if a migration critically corrupts the connection.
    */
   private async attemptRecovery(): Promise<void> {
-    console.warn('[MigrationRunner] Entering recovery mode...');
+    if (__DEV__) console.warn('[MigrationRunner] Entering recovery mode...');
     // In a real recovery scenario, this might involve deleting the DB file 
     // or restoring from a remote backup if the SQLite file is totally corrupted.
     // Since Expo SQLite doesn't natively expose vacuum/repair easily without opening,

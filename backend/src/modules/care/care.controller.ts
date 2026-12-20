@@ -10,14 +10,16 @@ import { PublicCache } from '../../common/public-cache.decorator';
 export class CareController {
   constructor(private svc: CareService) {}
 
-  @PublicCache(300, ['catalog', 'care'])
+  // Specialty counts are market-scoped now: the shared cache must key by market too.
+  @PublicCache(300, ['catalog', 'care'], { varyMarket: true })
   @Public()
   @Get('specialties')
   specialties() {
     return this.svc.specialties();
   }
 
-  @PublicCache(300, ['catalog', 'care'])
+  // The slug list is market-scoped now: the shared cache must key by market too.
+  @PublicCache(300, ['catalog', 'care'], { varyMarket: true })
   @Public()
   @Get('insurance')
   insuranceCompanies() {

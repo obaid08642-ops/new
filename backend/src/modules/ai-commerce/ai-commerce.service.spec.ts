@@ -63,12 +63,13 @@ describe('AiCommerceService', () => {
       if (name === 'medicines') {
         return {
           countDocuments: jest.fn().mockResolvedValue(mockMedicines.length),
-          find: jest.fn().mockReturnValue({
-            skip: jest.fn().mockReturnValue({
-              limit: jest.fn().mockReturnValue({
-                toArray: jest.fn().mockResolvedValue(mockMedicines),
-              }),
-            }),
+          // A-29: one cursor shape serves both readers — the feed chains
+          // skip/limit, checkout validation (A-29) reads toArray() directly.
+          find: jest.fn().mockImplementation(() => {
+            const cursor: any = { toArray: jest.fn().mockResolvedValue(mockMedicines) };
+            cursor.skip = jest.fn().mockReturnValue(cursor);
+            cursor.limit = jest.fn().mockReturnValue(cursor);
+            return cursor;
           }),
           findOne: jest.fn().mockImplementation(({ $or }) => {
             // Unwrap scalar equality the same way Mongo matches { $eq: v }.
@@ -83,11 +84,13 @@ describe('AiCommerceService', () => {
       }
       if (name === 'provider_profiles') {
         return {
-          find: jest.fn().mockImplementation((f: any) => (feedFilters.doctor = f, {
-            limit: jest.fn().mockReturnValue({
-              toArray: jest.fn().mockResolvedValue(mockDoctors),
-            }),
-          })),
+          find: jest.fn().mockImplementation((f: any) => {
+            feedFilters.doctor = f;
+            const cursor: any = { toArray: jest.fn().mockResolvedValue(mockDoctors) };
+            cursor.skip = jest.fn().mockReturnValue(cursor);
+            cursor.limit = jest.fn().mockReturnValue(cursor);
+            return cursor;
+          }),
           findOne: jest.fn().mockImplementation(({ $or }) => {
             const scalar = (v: any) => (v && typeof v === 'object' && '$eq' in v ? v.$eq : v);
             const val = scalar($or[0]?.id) || scalar($or[1]?.slug);
@@ -172,8 +175,8 @@ describe('AiCommerceService', () => {
       expect(session.pricing.vat_amount).toBe(0);
       expect(session.pricing.total_sar).toBe(37.0); // the total is the price: VAT is never added on top
       expect(session.pricing.tax_registered).toBe(false);
-      expect(session.checkout_url).toContain('https://nabd.plus/ar/checkout/session/');
-      expect(session.deep_link).toContain('nabdplus://checkout/session/');
+      expect(session.checkout_url).toBeNull(); // SEC-6 DS-02: no dead handoff URL
+      expect(session.deep_link).toBeNull();
       expect(session.governance.human_approval_required).toBe(true);
     });
 

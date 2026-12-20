@@ -4,13 +4,13 @@ import { useTheme, useLang } from '../../context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NCard, NBtn, NInput } from '../../components/ui';
 import { I } from '../../components/icons';
-import { SP, FS, FW } from '../../constants';
+import { SP, FS, FW, C } from '../../constants';
 import client from '../../api/client';
 import { useAuth, useToast } from '../../context';
 import { reasonFromProgress, type BlockedAccountState } from '../../utils/accountStatus';
 import { localeTag } from '../../i18n';
 
-interface ReviewedDoc { doc_type?: string; review_status?: string; reviewer_note?: string }
+interface ReviewedDoc { doc_type?: string; review_status?: string; reviewer_note?: string; status?: string; reason?: string | null }
 function errorText(err: unknown, fallback: string): string {
   const e = err as { message?: unknown; response?: { data?: { message?: unknown } } } | null;
   const m = e?.response?.data?.message ?? e?.message;
@@ -108,9 +108,13 @@ export function PendingDashboard({ onExplore, onLogout, providerType, status = '
       setReason(reasonFromProgress(res?.data?.data || res?.data));
     } catch { /* the screen still explains the state */ }
     try {
-      const res = await client.get('/provider/kyc/documents');
+      // A2-2: the flagged-documents list reads the purpose-built replacements endpoint — the general
+      // documents route is closed by the auth gate to rejected / needs_changes accounts, so this list
+      // never loaded for exactly the accounts that need it. The endpoint answers only the flagged
+      // documents (needs_replacement + rejected), each with the reviewer's reason.
+      const res = await client.get('/provider/kyc/replacements');
       const docs: ReviewedDoc[] = Array.isArray(res?.data?.documents) ? res.data.documents : [];
-      setFlaggedDocs(docs.filter(d => String(d.review_status || '').toLowerCase() === 'needs_replacement'));
+      setFlaggedDocs(docs.map(d => ({ doc_type: d.doc_type, review_status: d.status || d.review_status, reviewer_note: d.reason ?? d.reviewer_note })));
     } catch { /* optional */ }
   }, []);
 
@@ -169,7 +173,7 @@ export function PendingDashboard({ onExplore, onLogout, providerType, status = '
             alignItems: 'center', justifyContent: 'center',
             marginBottom: SP.lg,
           }}>
-            <I name={copy.icon} size={36} color="#FFF" />
+            <I name={copy.icon} size={36} color={C.white} />
           </View>
           <Text style={{ fontSize: FS['3xl'], fontWeight: FW.bold, color: theme.text, textAlign: 'center', marginBottom: SP.sm }}>
             {copy.title}
