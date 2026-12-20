@@ -31,7 +31,7 @@ import { CareModule } from '../care/care.module';
 import { AppointmentsService } from '../care/appointments.service';
 import { CommissionResolver, LedgerService } from '../finance-engine/finance-engine.module';
 import { settlementDelayDefault, DEFAULT_VAT_PERCENT } from '../../common/commission-defaults';
-import { roundSar } from '../../common/money';
+import { roundSar, toHalalas, fromHalalas, sumHalalas, percentOf } from '../../common/money';
 import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 /** Provider withdrawal requests (consumed by admin-web-core finance controller). */
@@ -65,6 +65,32 @@ export function providerOwnAmount(kind: string, booking: any): number {
     return round2(n(booking?.service_fee) || Math.max(0, gross - n(booking?.home_visit_fee)));
   }
   return round2(n(booking?.total) || n(booking?.total_price));
+}
+
+/** FP-B-07 provider-revenue half: ledger amounts are summed as integer halalas, never as binary doubles
+ *  (0.1 + 0.2 style drift made revenue/wallet totals disagree with the halala shadows on the same rows).
+ *  A non-finite legacy amount counts as 0, as the old `|| 0` reduces did. */
+export function sumAmountHalalas(rows: ReadonlyArray<object>): number {
+  return sumHalalas(rows.map((r) => { const n = Number((r as { amount?: unknown })?.amount || 0); return Number.isFinite(n) ? toHalalas(n) : 0; }));
+}
+export function sumAmountSar(rows: ReadonlyArray<object>): number {
+  return fromHalalas(sumAmountHalalas(rows));
+}
+
+/** Gross -> commission -> VAT-on-commission -> net, each step integer halalas (percentOf rounds half
+ *  away from zero on exact integer math), so gross === commission + vat + net to the halala. The old
+ *  Math.round(gross * pct) / 100 chain rounded on binary doubles (1.005-style cents landed wrong). */
+export function earningSplitSar(gross: number, commissionPercent: number, vatPercent: number) {
+  const grossHalalas = toHalalas(gross);
+  const commissionHalalas = percentOf(grossHalalas, commissionPercent);
+  const vatHalalas = percentOf(commissionHalalas, vatPercent);
+  const netHalalas = grossHalalas - commissionHalalas - vatHalalas;
+  return {
+    gross: fromHalalas(grossHalalas), commission: fromHalalas(commissionHalalas),
+    vat: fromHalalas(vatHalalas), net: fromHalalas(netHalalas),
+    gross_halalas: grossHalalas, commission_halalas: commissionHalalas,
+    vat_halalas: vatHalalas, net_halalas: netHalalas,
+  };
 }
 
 @Injectable()
@@ -105,7 +131,7 @@ export class ProviderOpsService {
         { booking_kind: domain.kind, booking_id: bookingId, status: 'paid' },
         { projection: { amount: 1, _id: 0 } },
       ).toArray();
-      const transactionTotal = paidTransactions.reduce((sum: number, transaction: any) => sum + Number(transaction.amount || 0), 0);
+      const transactionTotal = sumAmountSar(paidTransactions);
       const paymentState = String(booking.payment_status || '').toLowerCase();
       const collected = Number(booking.collection_proof?.amount_collected || 0)
         || (['paid', 'covered_by_insurance'].includes(paymentState)
@@ -528,8 +554,8 @@ export class ProviderOpsService {
         pendingCount += await this.conn.collection(coll).countDocuments({ $or: pendOr });
       } catch { /* collection may not exist */ }
     }
-    const revenue = (await this.earningRowsSince(providerId, dayStart)).reduce((s: number, t: any) => s + (t.amount || 0), 0);
-    return { todayCount, revenue, pendingCount };
+    const revenueHalalas = sumAmountHalalas(await this.earningRowsSince(providerId, dayStart));
+    return { todayCount, revenue: fromHalalas(revenueHalalas), revenue_halalas: revenueHalalas, pendingCount };
   }
 
   /** Period statistics for the provider Statistics screen — all computed from real bookings + wallet ledger + ratings. */
@@ -576,12 +602,14 @@ export class ProviderOpsService {
       if (first && new Date(first.createdAt) >= rangeStart) newPatients++;
     }
     const inRange = await this.earningRowsSince(providerId, rangeStart);
-    const revenue = inRange.reduce((sum: number, t: any) => sum + (t.amount || 0), 0);
-    const series = new Array(bucketCount).fill(0);
+    const revenueHalalas = sumAmountHalalas(inRange);
+    const seriesHalalas = new Array(bucketCount).fill(0);
     for (const t of inRange) {
       const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((new Date(t.createdAt).getTime() - rangeStart.getTime()) / bucketMs)));
-      series[idx] += Math.round((t.amount || 0) * 100) / 100;
+      const n = Number(t.amount || 0);
+      seriesHalalas[idx] += Number.isFinite(n) ? toHalalas(n) : 0;
     }
+    const series = seriesHalalas.map((h: number) => fromHalalas(h));
     // Ratings are stored by the ratings module as `score` (1 to 5) and count once published, the same rule as the public average.
     const ratingRows: any[] = await this.conn.collection('ratings')
       .find({ $or: [{ provider_id: providerId }, { entity_id: providerId }], status: 'published', createdAt: { $gte: rangeStart } } as any)
@@ -596,7 +624,8 @@ export class ProviderOpsService {
     return {
       period,
       service_breakdown,
-      revenue: Math.round(revenue * 100) / 100,
+      revenue: fromHalalas(revenueHalalas),
+      revenue_halalas: revenueHalalas,
       appointments,
       rating,
       ratings_count: ratingValues.length,
@@ -779,15 +808,13 @@ export class ProviderOpsService {
     }
     const vatPct = cfg?.tax?.vat_percent ?? DEFAULT_VAT_PERCENT;
     const delayDays = cfg?.settlement?.delay_days?.[serviceType] ?? cfg?.settlement?.delay_days?.default ?? settlementDelayDefault();
-    const commission = Math.round(gross * pct) / 100;
-    const vat = Math.round(commission * vatPct) / 100;
-    const net = Math.round((gross - commission - vat) * 100) / 100;
+    const { gross: grossSar, commission, vat, net } = earningSplitSar(gross, pct, vatPct);
     const row = {
       id: `earn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       provider_account_id: providerId,
       type: 'provider_earning', state: 'pending',
       available_at: new Date(Date.now() + delayDays * 24 * 3600 * 1000),
-      amount: net, gross, commission_percent: pct, commission_source: commissionSource, ...(promoId ? { promo_id: promoId } : {}), commission, vat,
+      amount: net, gross: grossSar, commission_percent: pct, commission_source: commissionSource, ...(promoId ? { promo_id: promoId } : {}), commission, vat,
       ref_type: refType, ref_id: refId, createdAt: new Date(),
     };
     // R11 P1: a raw insert adds its own integer shadows (LedgerService.append does the same for the rows it writes)
@@ -861,12 +888,16 @@ export class ProviderOpsService {
       { provider_account_id: providerId },
       { projection: { _id: 0 } },
     ).sort({ createdAt: -1 }).limit(Math.min(limit, 200)).toArray();
-    const earned = rows.filter((r: any) => r.type === 'provider_earning').reduce((s: number, r: any) => s + (r.amount || 0), 0);
-    const paid = rows.filter((r: any) => r.type === 'payout').reduce((s: number, r: any) => s + (r.amount || 0), 0);
-    const pending = rows.filter((r: any) => r.state === 'pending').reduce((s: number, r: any) => s + (r.amount || 0), 0);
+    const earnedHalalas = sumAmountHalalas(rows.filter((r: any) => r.type === 'provider_earning'));
+    const paidHalalas = sumAmountHalalas(rows.filter((r: any) => r.type === 'payout'));
+    const pendingHalalas = sumAmountHalalas(rows.filter((r: any) => r.state === 'pending'));
     return {
       transactions: rows,
-      summary: { earned, paid, pending, balance: Math.max(0, earned - paid) },
+      summary: {
+        earned: fromHalalas(earnedHalalas), paid: fromHalalas(paidHalalas), pending: fromHalalas(pendingHalalas),
+        balance: fromHalalas(Math.max(0, earnedHalalas - paidHalalas)),
+        earned_halalas: earnedHalalas, paid_halalas: paidHalalas, pending_halalas: pendingHalalas,
+      },
     };
   }
 }
