@@ -2,7 +2,10 @@
  * The home fees of a visit: the provider's own fee when they set one (registration), else the platform default. One rule for the
  * consultation home visit and transport and the lab home collection, so the figure the patient is shown is the one charged.
  */
-const positive = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);
+import { fromHalalas, toHalalas } from './money';
+
+// FP-B-07: round via integer minor units, not Math.round(v * 100) / 100 on a binary double (1.005 * 100 is 100.49999...).
+const positive = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? fromHalalas(toHalalas(v)) : null);
 
 /** The home-visit fee of a doctor: their own `home_visit_fee`, else the platform's. */
 export const homeVisitFee = (profile: any, platformDefault: number): number => positive(profile?.home_visit_fee) ?? platformDefault;
