@@ -1,5 +1,6 @@
 // No zod: the result screen is a client component. Everything here only READS what the server sent; it never decides
 // that a payment happened. "Paid" is the server's word (`payment_status: "paid"` on the order, or a verified transaction).
+import { isMarketCurrency } from "../api/market-currencies";
 import { governedStep } from "./governed-step";
 import { orderPharmacyNames, type PharmacyNames } from "./order-view";
 
@@ -130,7 +131,10 @@ export function capabilitiesFrom(status: number, body: unknown, orderId: string)
     const amount = num(source?.amount);
     const currency = text(source?.currency);
     const booking = text(source?.booking_id) ?? text(source?.bookingId);
-    if (!source || amount === undefined || amount <= 0 || !currency || booking !== orderId) return { status: "error" };
+    // FP-B-11: the currency must be a market currency (the same table the BFF
+    // schemas validate against) — an unknown code is not displayable money,
+    // never rendered under a guessed label.
+    if (!source || amount === undefined || amount <= 0 || !isMarketCurrency(currency) || booking !== orderId) return { status: "error" };
     const methods: PaymentMethodId[] = [];
     for (const method of Array.isArray(source.methods) ? source.methods : []) {
       const id = record(method)?.id;
