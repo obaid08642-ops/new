@@ -31,11 +31,19 @@ def run(base, api):
     R.append(item(2, "Bing Webmaster Tools", "MANUAL", "account-bound; no API key in repo",
         "Bing Webmaster > add site (import from GSC) > submit sitemap > record IndexNow + crawl stats."))
     s, h, b = fetch(base + "/robots.txt")
-    blocked = [bot for bot in BOTS if re.search(rf"User-agent:\s*{re.escape(bot)}[^#]*?Disallow:\s*/\s*$", b, re.M|re.S)]
+    blocked = []
+    for group in re.split(r"\n\s*\n", b):
+        agents = [a.strip() for a in re.findall(r"(?im)^User-agent:\s*(\S+)", group)]
+        if re.search(r"(?im)^Disallow:\s*/\s*$", group):
+            blocked += [bot for bot in BOTS if bot in agents]
     R.append(item(3, "robots.txt + AI-bot policy", "PASS" if s == 200 and not blocked else "FAIL",
         f"robots.txt HTTP {s}; fully-blocked named bots: {blocked or 'none'}"))
     # 4 bot-fetch sample from sitemap children
-    sample = kids[:3] or [base + "/"]
+    pages = []
+    for child in kids[:5]:
+        st, hh, bb = fetch(child)
+        pages += [u for u in re.findall(r"<loc>([^<]+)</loc>", bb) if not u.endswith(".xml")]
+    sample = pages[:3] or [base + "/"]
     fails = []
     for url in sample:
         for bot in BOTS:
@@ -46,19 +54,19 @@ def run(base, api):
         "PASS" if not fails else "FAIL", f"{len(sample)} URLs x {len(BOTS)} bots; failures: {fails[:10] or 'none'}"))
     # 5 structured data on homepage + one sitemap URL
     sd = []
-    for url in [base + "/"] + sample[:1]:
+    for url in dict.fromkeys([base + "/"] + sample[:1]):
         st, hh, bb = fetch(url)
         types = re.findall(r'"@type"\s*:\s*"([^"]+)"', bb)
         sd.append(f"{url} HTTP {st} JSON-LD types={sorted(set(types))}")
-    R.append(item(5, "Structured data on live pages", "PASS" if any("types=[" in x and "types=[]" not in x for x in sd) else "FAIL", "; ".join(sd),
+    R.append(item(5, "Structured data on live pages", "PASS" if sd and all("types=[]" not in x and "HTTP 200" in x for x in sd) else "FAIL", "; ".join(sd),
         "Also paste 3 entity URLs into Google Rich Results Test; record warnings verbatim."))
     # 6 llms / discovery surfaces
     surf = {}
-    for p in ["/llms.txt", "/llms-full.txt", "/.well-known/ai-catalog.json", "/.well-known/api-catalog",
+    for p in ["/llms.txt", "/llms-full.txt", "/ai.txt", "/.well-known/ai-catalog.json", "/.well-known/api-catalog",
               "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"]:
         st, hh, bb = fetch(base + p); surf[p] = st
     R.append(item(6, "verify-discovery surfaces (llms/well-known/AASA/assetlinks)",
-        "PASS" if surf["/llms.txt"] == 200 else "FAIL",
+        "PASS" if all(surf[p] == 200 for p in ("/llms.txt", "/llms-full.txt", "/.well-known/ai-catalog.json")) else "FAIL",
         json.dumps(surf) + " (AASA/assetlinks 503 = env values unset, fail-closed by design)"))
     # 7 IndexNow key file
     st, hh, bb = fetch(base + "/.well-known/indexnow-key.txt")
@@ -88,8 +96,10 @@ def run(base, api):
         "7 days nginx/Cloudflare logs: hits per named bot + status mix; decide analytics tool + attribution model in writing before installing anything."))
     # 13 merchant feeds
     st, hh, bb = fetch(base + "/.well-known/ai-catalog.json")
-    R.append(item(13, "Merchant/product feeds delivery", "PASS" if st == 200 else "MANUAL",
-        f"ai-catalog HTTP {st}",
+    try: entries = len(json.loads(bb)) if st == 200 else 0
+    except Exception: entries = 0
+    R.append(item(13, "Merchant/product feeds delivery", "MANUAL",
+        f"ai-catalog HTTP {st}, top-level entries {entries}; feed submission itself is account-bound, never auto-PASS",
         "Submit feed URLs in Google Merchant Center + Bing; record disapprovals verbatim; medicines policy check before any product listing."))
     return R
 def self_test():
@@ -98,10 +108,12 @@ def self_test():
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_GET(self):
-            body = {"/sitemap.xml": "<urlset><loc>http://127.0.0.1:PORT/</loc></urlset>",
+            body = {"/sitemap.xml": "<sitemapindex><sitemap><loc>http://127.0.0.1:PORT/child.xml</loc></sitemap></sitemapindex>",
+                    "/child.xml": "<urlset><url><loc>http://127.0.0.1:PORT/</loc></url></urlset>",
+                    "/llms-full.txt": "# Nabd full\n", "/ai.txt": "# ai\n",
                     "/robots.txt": "User-agent: *\nAllow: /\n",
                     "/llms.txt": "# Nabd\n", "/.well-known/indexnow-key.txt": "fixture-value-not-a-key",
-                    "/.well-known/ai-catalog.json": "{}"}.get(self.path,
+                    "/.well-known/ai-catalog.json": "{\"entries\":[1]}"}.get(self.path,
                     '<script type="application/ld+json">{"@type":"Organization"}</script>')
             self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
             self.wfile.write(body.replace("PORT", str(self.server.server_port)).encode())
@@ -109,7 +121,7 @@ def self_test():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     R = run(f"http://127.0.0.1:{port}", "")
     srv.shutdown()
-    auto = [r for r in R if r["n"] in (3, 4, 5, 6, 7, 13)]
+    auto = [r for r in R if r["n"] in (3, 4, 5, 6, 7)]
     ok = all(r["status"] == "PASS" for r in auto) and len(R) == 13
     print(json.dumps(R, ensure_ascii=False, indent=1))
     print("SELF-TEST", "PASS" if ok else "FAIL", f"13 items, auto PASS {sum(r['status']=='PASS' for r in auto)}/{len(auto)}")
