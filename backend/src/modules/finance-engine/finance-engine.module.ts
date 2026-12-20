@@ -1493,7 +1493,12 @@ export class ApprovalService {
     if (op.requested_by === adminId) throw new ForbiddenException('maker_checker: requester cannot approve their own operation');
 
     if (!approve) {
-      await this.ops.updateOne({ id } as any, { $set: { status: 'rejected', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } });
+      const claimedReject: any = await this.ops.findOneAndUpdate(
+        { id, status: 'pending_approval' } as any,
+        { $set: { status: 'rejected', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } },
+        { returnDocument: 'after' },
+      );
+      if (!claimedReject) throw new BadRequestException('already_decided');
       // S3: a rejected financial operation (e.g. refund) must notify the affected user
       this.events.emit('finance.operation.rejected', { id, type: op.type, by: adminId, payload: op.payload, note });
       return { ok: true, status: 'rejected' };
@@ -1501,10 +1506,25 @@ export class ApprovalService {
 
     const executor = executors[op.type];
     if (!executor) throw new BadRequestException(`no executor wired for ${op.type}`);
-    const result = await executor(op.payload);
-
-    await this.ops.updateOne({ id } as any, {
-      $set: { status: 'executed', decided_by: adminId, decided_at: new Date(), decision_note: note, execution_result: result ? JSON.parse(JSON.stringify(result)) : null, updatedAt: new Date() },
+    // F-EH-1: atomically claim BEFORE executing; two approvers racing the
+    // same operation can no longer both run the executor (double payout).
+    const claimed: any = await this.ops.findOneAndUpdate(
+      { id, status: 'pending_approval' } as any,
+      { $set: { status: 'executing', decided_by: adminId, decided_at: new Date(), decision_note: note, updatedAt: new Date() } },
+      { returnDocument: 'after' },
+    );
+    if (!claimed) throw new BadRequestException('already_decided');
+    let result: any;
+    try {
+      result = await executor(op.payload);
+    } catch (e) {
+      await this.ops.updateOne({ id, status: 'executing' } as any, {
+        $set: { status: 'execution_failed', execution_error: String((e as any)?.message ?? e).slice(0, 500), updatedAt: new Date() },
+      });
+      throw e;
+    }
+    await this.ops.updateOne({ id, status: 'executing' } as any, {
+      $set: { status: 'executed', execution_result: result ? JSON.parse(JSON.stringify(result)) : null, updatedAt: new Date() },
     });
     this.events.emit('finance.operation.executed', { id, type: op.type, by: adminId, payload: op.payload });
     return { ok: true, status: 'executed', result };
