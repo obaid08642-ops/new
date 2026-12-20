@@ -41,7 +41,9 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
   const [message, setMessage] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
-  const money = (value: number) => formatPrice(locale, value, currency).text;
+  // FP-B-11: amounts the server priced carry the server's currency (the
+  // capabilities answer); only request figures without one use the market's.
+  const money = (value: number, code: string = currency) => formatPrice(locale, value, code).text;
 
   useEffect(() => {
     if (request.state !== "PENDING_PROVIDER_REVIEW") return;
@@ -204,7 +206,7 @@ export function InsuranceRequestView({ request, price, bookingStatusHref, policy
 
       {capabilities ? (
         <section className={rx.card} aria-label={t("request.methods")}>
-          <p className={styles.amountLabel}>{t("request.due", { amount: money(capabilities.amount) })}</p>
+          <p className={styles.amountLabel}>{t("request.due", { amount: money(capabilities.amount, capabilities.currency) })}</p>
           {capabilities.methods.length === 0 ? <Notice>{t("request.noMethods")}</Notice> : (
             <div className={styles.methods}>
               {capabilities.methods.map((item) => (
