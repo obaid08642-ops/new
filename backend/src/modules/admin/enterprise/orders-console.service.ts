@@ -8,6 +8,8 @@ import { AdminAuditService } from './audit.service';
 import { RefundExecutor } from '../../finance-engine/finance-engine.module';
 import { STUCK_STATES, stuckMinutes } from '../../ops/stuck-orders';
 import { orderRefundFigures } from './order-refund-figures';
+import { fromHalalas, isCleanSar, toHalalas } from '../../../common/money';
+import { minorFields } from '../../../common/minor-shadow';
 
 /**
  * Unified order-kind registry. Every lifecycle surface (list/detail/actions)
@@ -307,13 +309,12 @@ export class OrdersConsoleService {
     // A2: refunds live in the ledger (RefundExecutor), never in a patient wallet.
     const refunds = await this.conn.collection('platformledgerentries')
       .find({ type: 'refund', order_id: id })
-      .project({ _id: 0, amount: 1, description: 1, createdAt: 1, meta: 1 })
+      .project({ _id: 0, amount: 1, amount_halalas: 1, amount_minor: 1, currency: 1, description: 1, createdAt: 1, meta: 1 })
       .toArray();
 
-    const refundsTotal = refunds.reduce((a: number, r: any) => a + Number(r.amount || 0), 0);
-    // refunded (in part or in full) payments were paid: the refund total is shown next to the gross, so the gross must not disappear with the refund
-    const paid = payments.filter((p: any) => ['paid', 'confirmed', 'succeeded', 'partially_refunded', 'refunded'].includes(String(p.status || '').toLowerCase()))
-      .reduce((a: number, p: any) => a + Number(p.amount || 0), 0);
+    // FP-B-05: integer halalas from the shadows (legacy double only where a shadow is missing), never a double sum.
+    const paidRows = payments.filter((p: any) => ['paid', 'confirmed', 'succeeded', 'partially_refunded', 'refunded'].includes(String(p.status || '').toLowerCase()));
+    const figures = orderRefundFigures(paidRows as any[], refunds as any[], null, false);
 
     const { _id, __v, ...clean } = doc;
     return {
@@ -324,7 +325,7 @@ export class OrdersConsoleService {
         ? { at: e.ts, from: e.meta?.from, to: e.meta?.to ?? e.event, note: e.meta?.note ?? e.meta?.reason ?? e.event, by_user_id: e.by }
         : e)),
       payments,
-      financials: { gross_paid: Math.round(paid * 100) / 100, refunded_total: Math.round(refundsTotal * 100) / 100, refundable_max: Math.max(0, Math.round((paid - refundsTotal) * 100) / 100) },
+      financials: { gross_paid: figures.paid, refunded_total: figures.refunded, refundable_max: Math.max(0, figures.maxRefundable) },
       refunds,
     };
   }
@@ -384,8 +385,8 @@ export class OrdersConsoleService {
     let amount: number;
     if ((body?.mode || 'full') === 'full') amount = ceiling;
     else {
-      amount = Math.round(Number(body?.amount) * 100) / 100;
-      if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('amount_required_positive');
+      if (!isCleanSar(body?.amount) || Number(body?.amount) <= 0) throw new BadRequestException('amount_required_positive');
+      amount = fromHalalas(toHalalas(Number(body?.amount)));
       if (amount > maxRefundable) throw new BadRequestException(`amount_exceeds_refundable_${maxRefundable}`);
       if (amount > ceiling) throw new BadRequestException(`amount_exceeds_cancellation_refund_${ceiling}`);
     }
@@ -402,26 +403,30 @@ export class OrdersConsoleService {
     });
     // Mirror the refund onto the gateway payment records so revenue and the
     // daily reconciliation don't keep counting refunded money as gross.
-    const fullyRefunded = Math.round((refunded + amount) * 100) / 100 >= paid;
+    const refundedTotal = fromHalalas(figures.paidHalalas - figures.maxRefundableHalalas + toHalalas(amount));
+    const fullyRefunded = refundedTotal >= paid;
     for (const p of payments) {
+      const rowRefunded = Math.min(paid, fromHalalas(toHalalas(Number((p as any).refunded_amount || 0)) + toHalalas(amount)));
       await this.conn.collection((p as any)._source).updateOne(
         { _id: (p as any)._id },
         { $set: {
+          ...minorFields({ refunded_amount: rowRefunded, currency: (p as any).currency }, ['refunded_amount']),
+          refunded_amount_halalas: toHalalas(rowRefunded),
           // The refund executor already set the gateway row's status. This mirror kept the status it had READ BEFORE the refund, so a partial
           // refund put a card transaction back to 'paid' (with refunded_amount set): the patient's payment looked unrefunded.
           status: fullyRefunded ? 'refunded' : ((p as any)._source === 'transactions' ? 'partially_refunded' : (p as any).status),
-          refunded_amount: Math.min(paid, Number((p as any).refunded_amount || 0) + amount),
+          refunded_amount: rowRefunded,
           refunded_at: new Date(),
         } },
       );
     }
-    await this.conn.collection(spec.collection).updateOne({ id }, { $set: { refund_status: 'refunded', refunded_amount: Math.round((refunded + amount) * 100) / 100, last_refund_at: new Date() } });
+    await this.conn.collection(spec.collection).updateOne({ id }, { $set: { refund_status: 'refunded', refunded_amount: refundedTotal, ...minorFields({ refunded_amount: refundedTotal, currency: doc.currency }, ['refunded_amount']), refunded_amount_halalas: toHalalas(refundedTotal), last_refund_at: new Date() } });
     await this.audit.write({
       action: 'order_refund', actor: admin, target_type: spec.collection, target_id: id,
       reason, before: { refunded }, after: { refunded: refunded + amount, paid },
       meta: { patient_id: doc[spec.patientField], mode: body?.mode || 'full', ...(policyPct !== null ? { cancellation_refund_percentage: policyPct, ...(override ? { override_reason: override } : {}) } : {}) },
     });
-    return { ok: true, id, credited_amount: amount, refunded_total: Math.round((refunded + amount) * 100) / 100 };
+    return { ok: true, id, credited_amount: amount, refunded_total: refundedTotal };
   }
 
   /** Goodwill compensation — separate permission from refund, never exceeds cap.
@@ -430,9 +435,9 @@ export class OrdersConsoleService {
     const reason = this.financialReason(body?.reason);
     const cap = Number(process.env.COMPENSATION_MAX_SAR || 500);
     const { spec, doc } = await this.findOrder(kind, id);
-    const amount = Math.round(Number(body?.amount) * 100) / 100;
-    if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('amount_required_positive');
-    if (amount > cap) throw new BadRequestException(`amount_exceeds_compensation_cap_${cap}`);
+    if (!isCleanSar(body?.amount) || Number(body?.amount) <= 0) throw new BadRequestException('amount_required_positive');
+    const amount = fromHalalas(toHalalas(Number(body?.amount)));
+    if (!Number.isFinite(cap) || toHalalas(amount) > toHalalas(cap)) throw new BadRequestException(`amount_exceeds_compensation_cap_${cap}`);
 
     const { v4: uuidv4 } = require('uuid');
     await this.refundExec.execute({
