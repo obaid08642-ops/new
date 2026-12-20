@@ -3,7 +3,14 @@ import { SeoSearchService } from './seo-search.module';
 describe('publicMerchantFeedPage (Merchant Center feed rows)', () => {
   function build(rows: any[]) {
     const find = jest.fn(() => ({ sort: () => ({ skip: () => ({ limit: () => ({ batchSize: () => ({ toArray: async () => rows }) }) }) }) }));
-    const conn: any = { collection: jest.fn(() => ({ find, countDocuments: jest.fn(async () => rows.length) })) };
+    // S4: the feed is scoped to the SEO surface market's offered ids; the
+    // fixture rows are registered in SA.
+    const regsFind = jest.fn(() => ({ toArray: async () => rows.map((r) => ({ concept_id: r.id })) }));
+    const conn: any = {
+      collection: jest.fn((name: string) => (name === 'catalogue_registrations'
+        ? { find: regsFind }
+        : { find, countDocuments: jest.fn(async () => rows.length) })),
+    };
     return { svc: new SeoSearchService(conn), find };
   }
   const row = (o: Record<string, unknown>) => ({
@@ -19,6 +26,8 @@ describe('publicMerchantFeedPage (Merchant Center feed rows)', () => {
     expect(filter.requires_prescription).toEqual({ $ne: true });
     expect(filter.controlled).toEqual({ $ne: true });
     expect(filter.price).toEqual({ $gt: 0 });
+    // Market isolation: only SA-offered concepts can enter the feed.
+    expect(filter.id).toEqual({ $in: ['m1'] });
   });
 
   it('drops a prescription row even if one reaches the mapper, and sends gtin only when it is a valid GTIN length', async () => {

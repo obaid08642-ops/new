@@ -62,7 +62,7 @@ export class CacheControlInterceptor implements NestInterceptor {
         }
         res.setHeader?.(
           'Vary',
-          meta.varyLanguage ? 'Accept-Encoding, Accept-Language' : 'Accept-Encoding',
+          ['Accept-Encoding', ...(meta.varyLanguage ? ['Accept-Language'] : []), ...(meta.varyMarket ? ['X-Market'] : [])].join(', '),
         );
         res.setHeader?.('X-Cache-Hint', 'public');
       }),

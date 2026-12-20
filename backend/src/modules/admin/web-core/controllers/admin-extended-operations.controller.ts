@@ -14,6 +14,7 @@ export class AdminExtendedOperationsController {
     @InjectModel(ProcurementRequest.name) private procurementModel: Model<ProcurementRequest>
   ) {}
 
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('procurement/pending')
   async getPendingProcurement() {
     const data = await this.procurementModel.find({ status: 'PENDING_ADMIN_REVIEW' }).exec();

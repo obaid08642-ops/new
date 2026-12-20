@@ -3,7 +3,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Location, LocationDocument, LocationType } from './schemas/location.schema';
 import { SAUDI_LOCATIONS_SEED, SeedLocation } from './seeds/saudi-locations.data';
+import { BAHRAIN_LOCATIONS_SEED, BAHRAIN_LOCATIONS_SOURCE } from './seeds/bahrain-locations.data';
+import { EGYPT_LOCATIONS_SEED, EGYPT_LOCATIONS_SOURCE } from './seeds/egypt-locations.data';
+import { EGYPT_VILLAGES_SEED, EGYPT_VILLAGES_SOURCE } from './seeds/egypt-villages.data';
 import { normalizeSearchText } from '../seo-search/seo-search.module';
+import { applyStampedMarketScope, feedMarketGate } from '../seo-search/seo-feed-market';
 
 export interface ResolvedLocation {
   city?: Location;
@@ -49,13 +53,14 @@ export class LocationService implements OnModuleInit {
       // One bulk write per 500 rows, not one round trip per row: every start used to send thousands of single upserts right when traffic returns.
       for (let i = 0; i < SAUDI_LOCATIONS_SEED.length; i += 500) {
         await this.locationModel.bulkWrite(
-          SAUDI_LOCATIONS_SEED.slice(i, i + 500).map((loc) => ({ updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc } }, upsert: true } })),
+          SAUDI_LOCATIONS_SEED.slice(i, i + 500).map((loc) => ({ updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc, market_id: 'SA' } }, upsert: true } })),
           { ordered: false },
         );
       }
       // Deactivate anything Saudi not in the central seed (old duplicate IDs with
       // spaces/-x/-new suffixes + 3 legacy admin regions) so the API exposes
-      // exactly the 5 macro regions / 150 cities / 2000 districts.
+      // exactly the seed's 5 macro regions / 125 cities / 797 districts (the legacy
+      // saudi-geo.json 150/2000 figures are not the seed; locations audit 2026-12-10).
       const seedCodes = new Set(SAUDI_LOCATIONS_SEED.map((l) => l.code));
       const seedCityCodes = new Set(
         SAUDI_LOCATIONS_SEED.filter((l) => l.type === 'city').map((l) => l.code),
@@ -72,13 +77,80 @@ export class LocationService implements OnModuleInit {
         { $set: { is_active: false } },
       ).catch(() => null);
       this.logger.log('Saudi locations upserted successfully.');
+      // BH internal-test geography (M-09 seed pack): seeded only where the internal
+      // test market itself is enabled, insert-only exactly like the central seed.
+      // Every row is stamped with its source, so the legacy cleanup above — which
+      // retires source-less districts whose parents are not central-seed cities —
+      // can never switch a BH district off on a later boot.
+      if (process.env.MARKETS_INTERNAL_TEST === 'yes') {
+        for (let i = 0; i < BAHRAIN_LOCATIONS_SEED.length; i += 500) {
+          await this.locationModel.bulkWrite(
+            BAHRAIN_LOCATIONS_SEED.slice(i, i + 500).map((loc) => ({ updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc, source: BAHRAIN_LOCATIONS_SOURCE, market_id: 'BH' } }, upsert: true } })),
+            { ordered: false },
+          );
+        }
+        this.logger.log(`Upserted ${BAHRAIN_LOCATIONS_SEED.length} Bahrain locations (internal test market).`);
+      }
+      // EG-6 Egypt layers: NOT seeded by default. Egypt is not an active
+      // market and service reads are not country-scoped yet, so seeding is
+      // an explicit operator activation, never a boot side effect:
+      //   LOCATIONS_SEED_EGYPT=yes          -> the QA-fixed Egypt tree
+      //   + LOCATIONS_SEED_EGYPT_VILLAGES=yes -> GeoNames-derived villages
+      //     (CC BY 4.0) with EG-11 official COD-AB/CAPMAS parentage
+      //     (CC BY-IGO; attribution at GET /locations/attribution), minus
+      //     parent_review != 'ok' rows (no official join + far, or a
+      //     same-name duplicate revealed by the official join).
+      // District candidates and Gulf skeletons are review/gap layers and
+      // are never seeded by this service. Every row is source-stamped, so
+      // the Saudi legacy cleanup above can never retire an Egypt district.
+      if (process.env.LOCATIONS_SEED_EGYPT === 'yes') {
+        await this.seedPackInsertOnly(EGYPT_LOCATIONS_SEED, EGYPT_LOCATIONS_SOURCE, 'EG');
+        this.logger.log(`Upserted ${EGYPT_LOCATIONS_SEED.length} Egypt locations (LOCATIONS_SEED_EGYPT=yes).`);
+        if (process.env.LOCATIONS_SEED_EGYPT_VILLAGES === 'yes') {
+          const villages = EGYPT_VILLAGES_SEED.filter((v) => v.parent_review === 'ok').map(
+            ({ code, name_ar, name_en, type, parent_code, aliases, coordinates }) => ({
+              code, name_ar, name_en, type, parent_code, aliases, coordinates, is_active: true,
+            }),
+          );
+          await this.seedPackInsertOnly(villages, EGYPT_VILLAGES_SOURCE, 'EG');
+          this.logger.log(
+            `Upserted ${villages.length} Egypt villages (GeoNames-derived; ` +
+              `${EGYPT_VILLAGES_SEED.length - villages.length} rows held by parent_review).`,
+          );
+        }
+      }
     } catch (err: any) {
       this.logger.warn(`Failed to seed locations: ${err?.message}`);
     }
   }
 
-  async getRegions(): Promise<Location[]> {
-    return this.locationModel.find({ type: 'region', is_active: true }).sort({ name_ar: 1 }).lean();
+  /** Insert-only pack seeding shared by the flag-gated layers: existing rows (admin edits) are never overwritten. Rows carry their pack's market stamp explicitly — boot seeding is context-less, so the connection plugin cannot stamp them, and an unstamped Egypt row would read as legacy Saudi in every scoped reader. */
+  private async seedPackInsertOnly(rows: SeedLocation[], source: string, marketId: string): Promise<void> {
+    for (let i = 0; i < rows.length; i += 500) {
+      await this.locationModel.bulkWrite(
+        rows.slice(i, i + 500).map((loc) => ({
+          updateOne: { filter: { code: loc.code }, update: { $setOnInsert: { ...loc, source, market_id: marketId } }, upsert: true },
+        })),
+        { ordered: false },
+      );
+    }
+  }
+
+  /**
+   * EG-9: regions/cities of one feed market. Locations are market-stamped:
+   * Egypt's city list is Egypt's rows only (empty while Egypt is draft —
+   * the gate), and the Saudi list keeps its stamped + legacy rows exactly.
+   * The sitemap pharmacy-by-city hubs and lab city pages read this.
+   */
+  private async locationFeedMarket(marketId?: string) {
+    const db = (this.locationModel as any).db;
+    return feedMarketGate({ collection: (name: string) => db.collection(name) }, marketId);
+  }
+
+  async getRegions(marketId?: string): Promise<Location[]> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return [];
+    return this.locationModel.find(applyStampedMarketScope({ type: 'region', is_active: true }, feed.marketId)).sort({ name_ar: 1 }).lean();
   }
 
   /**
@@ -177,12 +249,19 @@ export class LocationService implements OnModuleInit {
   /**
    * Resolve location entities from natural text (Arabic or English).
    */
-  async resolveFromText(text: string): Promise<ResolvedLocation | null> {
+  async resolveFromText(text: string, marketId?: string): Promise<ResolvedLocation | null> {
     if (!text || text.trim().length < 2) return null;
     const normalized = normalizeSearchText(text);
 
-    // Fetch active locations
-    const allLocations = await this.locationModel.find({ is_active: true }).lean();
+    // Same feed gate as regions/cities: resolve inside one market only, so
+    // an Egypt city name never resolves on the Saudi surface (or the
+    // reverse); a draft market resolves nothing. No selector = request
+    // market context, else the launch market, as the scoped readers do.
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return null;
+    const allLocations = await this.locationModel
+      .find(applyStampedMarketScope({ is_active: true }, feed.marketId))
+      .lean();
 
     let matchedDistrict: Location | undefined;
     let matchedCity: Location | undefined;
@@ -269,17 +348,23 @@ export class LocationService implements OnModuleInit {
     };
   }
 
-  async getCities(): Promise<Location[]> {
-    return this.locationModel.find({ type: 'city', is_active: true }).sort({ name_ar: 1 }).lean();
+  async getCities(marketId?: string): Promise<Location[]> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return [];
+    return this.locationModel.find(applyStampedMarketScope({ type: 'city', is_active: true }, feed.marketId)).sort({ name_ar: 1 }).lean();
   }
 
-  async getDistricts(cityCode?: string): Promise<Location[]> {
-    const filter: any = { type: 'district', is_active: true };
+  async getDistricts(cityCode?: string, marketId?: string): Promise<Location[]> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return [];
+    const filter: Record<string, unknown> = { type: 'district', is_active: true };
     if (cityCode) filter.parent_code = cityCode;
-    return this.locationModel.find(filter).sort({ name_ar: 1 }).lean();
+    return this.locationModel.find(applyStampedMarketScope(filter, feed.marketId)).sort({ name_ar: 1 }).lean();
   }
 
-  async findByCode(code: string): Promise<Location | null> {
-    return this.locationModel.findOne({ code, is_active: true }).lean();
+  async findByCode(code: string, marketId?: string): Promise<Location | null> {
+    const feed = await this.locationFeedMarket(marketId);
+    if (!feed) return null;
+    return this.locationModel.findOne(applyStampedMarketScope({ code, is_active: true }, feed.marketId)).lean();
   }
 }

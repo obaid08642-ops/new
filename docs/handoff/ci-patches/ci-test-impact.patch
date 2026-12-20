@@ -1,0 +1,229 @@
+diff --git a/.github/workflows/patient-production-ci.yml b/.github/workflows/patient-production-ci.yml
+--- a/.github/workflows/patient-production-ci.yml
++++ b/.github/workflows/patient-production-ci.yml
+@@ -6,7 +6,17 @@
+       - '**'
+   push:
+     branches:
++      - main
+       - release/patient-production
++  # CI-B(v) condition 3 (reviewer, 2026-12-05): the FULL suite runs after every
++  # merge on main (the push trigger above) and nightly (this schedule). On those
++  # events the suite selector below never engages - selection is pull-request
++  # only - so post-merge and nightly runs are always the full suite. A red
++  # post-merge or nightly run is reverted, not ignored (process: see
++  # docs/handoff/ci-patches/ci-test-impact.DESIGN.md).
++  schedule:
++    - cron: '23 1 * * *'
++  workflow_dispatch:
+ 
+ permissions:
+   contents: read
+@@ -105,7 +115,10 @@
+       JEST_SHARD_COUNT: 4
+       JEST_SHARD_INDEX: ${{ matrix.shard }}
+     steps:
++      # fetch-depth 0: the suite selector diffs the PR base against the head.
+       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++        with:
++          fetch-depth: 0
+       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+         with:
+           node-version: 22
+@@ -121,7 +134,27 @@
+       # P14.13: the Socket.IO cross-process test starts its own throw-away redis-server
+       - name: Install redis-server (stopped; tests start their own)
+         run: sudo apt-get update -qq && sudo apt-get install -y -qq redis-server && sudo systemctl stop redis-server || true
++      # CI-B(v) test impact analysis (reviewer conditions, 2026-12-05).
++      # Pull requests only: scripts/select-suites.mjs writes the impacted-suite
++      # list for this PR, or writes NOTHING - and nothing is the safe answer.
++      # The selector can only ever skip tests (condition 2): if it fails, if a
++      # shared file changed, or if its selection comes back empty, no list file
++      # exists and the chunked runner runs the FULL suite, exactly as before
++      # this change. On push/schedule/manual events this step is skipped, the
++      # list never exists, and the run is always full (condition 3).
++      - name: Select impacted suites (pull requests only; any doubt = full suite)
++        if: github.event_name == 'pull_request'
++        env:
++          BASE_SHA: ${{ github.event.pull_request.base.sha }}
++          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
++        run: |
++          git diff --name-only "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
++          node scripts/select-suites.mjs "$RUNNER_TEMP/changed-files.txt" "$RUNNER_TEMP/suite-list.txt" || echo "::warning::suite selector failed - running the full suite"
+       - name: Run unit and contract tests (shard ${{ matrix.shard }} of 4)
++        env:
++          # Set unconditionally: the file exists only when the selector above
++          # produced a selection for this pull request. Missing/empty = full.
++          JEST_SUITE_LIST: ${{ runner.temp }}/suite-list.txt
+         run: npm test -- --runInBand
+ 
+   # The required check. It carries the SAME name the single Backend job has
+diff --git a/backend/scripts/run-tests-chunked.mjs b/backend/scripts/run-tests-chunked.mjs
+--- a/backend/scripts/run-tests-chunked.mjs
++++ b/backend/scripts/run-tests-chunked.mjs
+@@ -5,7 +5,7 @@
+ // spec still runs and every real failure still fails the run (a chunk that fails any other way is reported as it is, never retried). 2026-11-17: adding real-MongoDB explain specs moved the chunk
+ // boundaries and chunk 5 (the contract suites plus the mongo specs) exceeded the 2 GB heap of one process although each file passes alone.
+ import { spawnSync } from 'node:child_process';
+-import { readdirSync, statSync } from 'node:fs';
++import { readFileSync, readdirSync, statSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ 
+@@ -66,8 +66,31 @@
+     console.error('[chunked-jest] invalid shard env: JEST_SHARD_COUNT=' + process.env.JEST_SHARD_COUNT + ' JEST_SHARD_INDEX=' + process.env.JEST_SHARD_INDEX);
+     process.exit(2);
+   }
+-  const files = SHARD_COUNT > 1 ? allFiles.filter((_, i) => i % SHARD_COUNT === SHARD_INDEX) : allFiles;
+-  if (SHARD_COUNT > 1) console.log('[chunked-jest] shard ' + (SHARD_INDEX + 1) + '/' + SHARD_COUNT + ': ' + files.length + ' of ' + allFiles.length + ' suites');
++  // CI-B(v) (2026-12-05): test impact selection. When JEST_SUITE_LIST points
++  // at a readable file (written by scripts/select-suites.mjs in the workflow),
++  // the run is limited to the listed suites - intersected with the discovered
++  // set, so a stale or foreign path can never invent a suite that does not
++  // exist. A missing, unreadable or empty-after-intersection list means NO
++  // selection: the full suite runs, exactly as before this change. Selection
++  // composes with sharding: select first, then partition.
++  let suiteList = allFiles;
++  const suiteListPath = process.env.JEST_SUITE_LIST;
++  if (suiteListPath) {
++    try {
++      const listed = new Set(readFileSync(suiteListPath, 'utf8').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => resolve(x)));
++      const selected = allFiles.filter((f) => listed.has(resolve(f)));
++      if (selected.length) {
++        suiteList = selected;
++        console.log('[chunked-jest] test-impact selection: ' + selected.length + ' of ' + allFiles.length + ' suites');
++      } else {
++        console.log('[chunked-jest] suite list selected nothing: running the full suite');
++      }
++    } catch {
++      console.log('[chunked-jest] suite list unreadable (' + suiteListPath + '): running the full suite');
++    }
++  }
++  const files = SHARD_COUNT > 1 ? suiteList.filter((_, i) => i % SHARD_COUNT === SHARD_INDEX) : suiteList;
++  if (SHARD_COUNT > 1) console.log('[chunked-jest] shard ' + (SHARD_INDEX + 1) + '/' + SHARD_COUNT + ': ' + files.length + ' of ' + suiteList.length + ' suites');
+   const extraArgs = process.argv.slice(2).filter((a) => a !== '--runInBand');
+   const chunks = [];
+   for (let i = 0; i < files.length; i += CHUNK_SIZE) chunks.push(files.slice(i, i + CHUNK_SIZE));
+diff --git a/.github/workflows/live-gate.yml b/.github/workflows/live-gate.yml
+--- a/.github/workflows/live-gate.yml
++++ b/.github/workflows/live-gate.yml
+@@ -44,6 +44,16 @@
+           files=$(git diff --name-only "$BASE" "$HEAD")
+           echo "$files"
+           if [ -z "$files" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "no file list: full gate"; exit 0; fi
++          # CI-B(v) condition 1 (reviewer, 2026-12-05): the full live gate stays merge-blocking for any PR
++          # touching backend, packages, ops or .github - which includes all the money code
++          # (backend/src/modules/payments, billing, payouts, moyasar, finance-engine, finance-integrity,
++          # refund-policy), the permissions machinery (backend/src/common guards/decorators, modules/auth)
++          # and the markets code (backend/src/modules/markets). Every one of those paths is already
++          # outside the skip list below, so this check changes nothing today; it pins the guarantee
++          # explicitly so a future skip-list edit cannot silently weaken it.
++          if echo "$files" | grep -qE '^(backend/|packages/|ops/|\.github/)'; then
++            echo "run=true" >> "$GITHUB_OUTPUT"; echo "platform/money/permissions/markets paths touched: full gate"; exit 0
++          fi
+           # Paths that cannot affect the live stack: docs, the two native apps (not built or served here), design-gate baselines/tools, gitleaks ignore.
+           if echo "$files" | grep -qvE '^(docs/|provider-app/|patient-app/|tools/design/|\.gitleaksignore$)'; then
+             echo "run=true" >> "$GITHUB_OUTPUT"; echo "files outside the skip list: full gate"
+diff --git a/backend/scripts/select-suites.mjs b/backend/scripts/select-suites.mjs
+--- /dev/null
++++ b/backend/scripts/select-suites.mjs
+@@ -0,0 +1,99 @@
++// CI-B(v) — test impact selector for the Backend CI job (reviewer conditions,
++// 2026-12-05; design: docs/handoff/ci-patches/ci-test-impact.DESIGN.md).
++//
++// Usage: node scripts/select-suites.mjs <changed-files.txt> <suite-list-out.txt>
++//   <changed-files.txt>  one repo-root-relative path per line (git diff --name-only)
++//   <suite-list-out.txt> written ONLY when a selection is made. No file = the
++//                        chunked runner runs the full suite.
++//
++// The selector can only ever SKIP tests, and every doubt resolves to the full
++// suite (condition 2):
++//   * the changed list is empty or unreadable;
++//   * any changed file is outside backend/ (another area's change is this
++//     job's "unknown" — other jobs cover their own areas);
++//   * any changed file is SHARED (SHARED_PATTERNS below): dependencies, TS or
++//     Jest config, test setup/fixtures, the shared src/common layer (DI tokens,
++//     guards, interceptors — the import graph's recorded blind spot), app
++//     wiring, the shared contracts package, the workflow files, or this
++//     runner/selector tooling itself;
++//   * jest --findRelatedTests fails, or selects nothing.
++// Post-merge and nightly runs never call this script (the workflow step is
++// pull_request-only), so they are always full (condition 3).
++
++import { spawnSync } from 'node:child_process';
++import { readFileSync, writeFileSync } from 'node:fs';
++import { dirname, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const SHARED_PATTERNS = [
++  /^backend\/package(-lock)?\.json$/, // dependencies + the jest config key
++  /^backend\/tsconfig[^/]*\.json$/,
++  /^backend\/jest[^/]*\.config\.js$/,
++  /^backend\/test\//, // global setup + e2e fixtures
++  /^backend\/src\/common\//, // shared decorators/guards/interceptors, DI tokens
++  /^backend\/src\/config\//,
++  /^backend\/src\/constants\//,
++  /^backend\/src\/(app\.module|main|instrument)\.ts$/, // app wiring
++  /^backend\/scripts\//, // the chunked runner + this selector
++  /^packages\//, // governed shared contracts are built into the backend job
++  /^\.github\//, // workflow changes themselves
++];
++
++/**
++ * Decide full-vs-select for a changed-file list (repo-root-relative paths).
++ * Returns { mode: 'full', reason } or { mode: 'select', sources } where
++ * sources are backend-relative .ts paths for jest --findRelatedTests.
++ */
++export function decideMode(changedFiles) {
++  const files = (changedFiles || []).map((f) => String(f).trim()).filter(Boolean);
++  if (!files.length) return { mode: 'full', reason: 'no changed files' };
++  for (const f of files) {
++    if (!f.startsWith('backend/')) return { mode: 'full', reason: 'change outside backend/: ' + f };
++    if (SHARED_PATTERNS.some((re) => re.test(f))) return { mode: 'full', reason: 'shared file changed: ' + f };
++  }
++  const sources = files
++    .filter((f) => f.startsWith('backend/src/') && f.endsWith('.ts'))
++    .map((f) => f.slice('backend/'.length));
++  if (!sources.length) return { mode: 'full', reason: 'no selectable backend source files' };
++  return { mode: 'select', sources };
++}
++
++function main(argv) {
++  const [changedPath, outPath] = argv;
++  if (!changedPath || !outPath) {
++    console.error('[select-suites] usage: select-suites.mjs <changed-files.txt> <suite-list-out.txt>');
++    return 2;
++  }
++  let changed;
++  try {
++    changed = readFileSync(changedPath, 'utf8').split('\n');
++  } catch (e) {
++    // Unreadable input is a doubt, and every doubt is a full run — but a full
++    // run is signalled by writing NOTHING and exiting 0, never by failing CI.
++    console.log('[select-suites] cannot read the changed-file list (' + e.message + '): full suite');
++    return 0;
++  }
++  const decision = decideMode(changed);
++  if (decision.mode === 'full') {
++    console.log('[select-suites] full suite: ' + decision.reason);
++    return 0;
++  }
++  const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
++  const r = spawnSync('npx', ['jest', '--listTests', '--findRelatedTests', ...decision.sources], {
++    cwd: backendDir,
++    encoding: 'utf8',
++    maxBuffer: 256 * 1024 * 1024,
++  });
++  const suites = String(r.stdout || '').split('\n').map((x) => x.trim()).filter(Boolean);
++  if (r.status !== 0 || !suites.length) {
++    console.log('[select-suites] jest selection failed or selected nothing: full suite');
++    return 0;
++  }
++  writeFileSync(outPath, suites.join('\n') + '\n');
++  console.log('[select-suites] selected ' + suites.length + ' suites from ' + decision.sources.length + ' changed source files');
++  return 0;
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
++  process.exit(main(process.argv.slice(2)));
++}

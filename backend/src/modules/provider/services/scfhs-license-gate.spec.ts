@@ -13,7 +13,9 @@ function adminSetup(profile: any, scfhs: any, status = ProviderAccountStatus.PEN
   const db = { collection: jest.fn((n: string) => (n === 'users' ? usersCol : profileCol)) };
   const account = { id: 'acc-1', status, status_history: [], provider_type: profile.type, email: 'p@example.com', save: jest.fn(async function (this: any) { return this; }), toObject() { return { ...this }; } };
   const accounts = { findOne: jest.fn(async () => account), model: { db } };
-  const generic = { updateOne: jest.fn(), updateMany: jest.fn(), findOne: jest.fn(async () => null), create: jest.fn() };
+  const allDocs = ['national_id', 'medical_license', 'professional_cv', 'iban_letter', 'commercial_registration', 'facility_license']
+    .map((doc_type) => ({ doc_type, review_status: 'pending' }));
+  const generic = { updateOne: jest.fn(), updateMany: jest.fn(), findOne: jest.fn(async () => null), find: jest.fn(async () => allDocs), create: jest.fn() };
   const svc = new ProviderAdminService(accounts as any, generic as any, generic as any, generic as any, { create: jest.fn() } as any,
     { processEntity: jest.fn(async () => ({})) } as any, { emit: jest.fn() } as any, scfhs, { refresh: jest.fn(async () => ({})) } as any);
   return { svc, account, profileCol };
@@ -28,7 +30,7 @@ const BAD = { verified: false, license_status: 'pending_verification', reason: '
 describe('ProviderAdminService: SCFHS licence gate', () => {
   it('refuses to approve a doctor whose licence is not verified, and changes nothing', async () => {
     const scfhs = scfhsStub(BAD);
-    const { svc, account, profileCol } = adminSetup({ id: 'p1', type: 'doctor', license_number: '1' }, scfhs);
+    const { svc, account, profileCol } = adminSetup({ id: 'p1', type: 'doctor', vat_registration_status: 'not_registered', license_number: '1' }, scfhs);
     await expect(svc.approve(ADMIN, 'acc-1', {})).rejects.toThrow(new ConflictException('scfhs_unavailable_manual_check_required'));
     expect(account.status).toBe(ProviderAccountStatus.PENDING_ADMIN_APPROVAL);
     expect(account.save).not.toHaveBeenCalled();
@@ -37,7 +39,7 @@ describe('ProviderAdminService: SCFHS licence gate', () => {
 
   it('approves on a verified licence, passes the admin\'s manual check on, and stores the decision', async () => {
     const scfhs = scfhsStub(GOOD);
-    const { svc, account } = adminSetup({ id: 'p1', type: 'doctor', license_number: '1' }, scfhs);
+    const { svc, account } = adminSetup({ id: 'p1', type: 'doctor', vat_registration_status: 'not_registered', license_number: '1' }, scfhs);
     const manual = { reference: 'R-77', expiry_date: future() };
     await svc.approve(ADMIN, 'acc-1', { manual_license_check: manual });
     expect(scfhs.decideFor).toHaveBeenCalledWith(expect.objectContaining({ type: 'doctor' }), manual);
@@ -47,7 +49,7 @@ describe('ProviderAdminService: SCFHS licence gate', () => {
 
   it('does not ask SCFHS about a lab, radiology centre or nursing company', async () => {
     const scfhs = scfhsStub(BAD);
-    const { svc, account } = adminSetup({ id: 'p2', type: 'lab', license_number: 'L1' }, scfhs);
+    const { svc, account } = adminSetup({ id: 'p2', type: 'lab', vat_registration_status: 'not_registered', license_number: 'L1' }, scfhs);
     await svc.approve(ADMIN, 'acc-1', {});
     expect(scfhs.decideFor).not.toHaveBeenCalled();
     expect(account.status).toBe(ProviderAccountStatus.APPROVED);
@@ -55,7 +57,7 @@ describe('ProviderAdminService: SCFHS licence gate', () => {
 
   it('reactivating a provider suspended for its licence needs a verified licence again', async () => {
     const scfhs = scfhsStub(BAD);
-    const { svc, account, profileCol } = adminSetup({ id: 'p1', type: 'doctor', license_number: '1' }, scfhs, ProviderAccountStatus.SUSPENDED);
+    const { svc, account, profileCol } = adminSetup({ id: 'p1', type: 'doctor', vat_registration_status: 'not_registered', license_number: '1' }, scfhs, ProviderAccountStatus.SUSPENDED);
     await expect(svc.reactivate(ADMIN, 'acc-1', { reason: 'appeal' })).rejects.toBeInstanceOf(ConflictException);
     expect(account.status).toBe(ProviderAccountStatus.SUSPENDED);
     expect(profileCol.updateMany).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 export type ChatMsg = { id: string; from: "user" | "agent"; text: string; time: string };
 
 /** HH:MM in the reader's time zone, like the stamp of a message sent in this session; an unreadable value gives "". */
-function clock(value: unknown): string {
+export function chatClock(value: unknown): string {
   if (typeof value !== "string" || !value) return "";
   if (/^\d{1,2}:\d{2}$/.test(value)) return value;
   const date = new Date(value);
@@ -25,6 +25,6 @@ export function parseHistory(payload: unknown): ChatMsg[] {
     const o = m as Record<string, unknown>;
     if (typeof o.text !== "string" || !o.text) return [];
     const from = o.isBot === true || o.from === "agent" || o.role === "agent" ? "agent" : "user";
-    return [{ id: String(o.id ?? `h-${i}`), from, text: o.text, time: clock(o.time ?? o.created_at) }];
+    return [{ id: String(o.id ?? `h-${i}`), from, text: o.text, time: chatClock(o.time ?? o.created_at) }];
   });
 }

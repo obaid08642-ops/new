@@ -12,12 +12,24 @@ import { step as scale, useScreenUi } from '../../../src/components/screen/Scree
 import { apiFetch, downloadProtected } from '../../../src/utils/api';
 import { isOffline } from '../../../src/utils/isOffline';
 import { logError } from '../../../src/utils/logger';
+import { scanStateOfError } from '../../../src/utils/scanStatus';
 import { shareFile } from '../../../src/utils/shareFile';
 import { recordOf } from '../../../src/utils/labMappers';
 
 type Rec = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
 const rec = (v: unknown): Rec | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : null);
+
+// J9-N1: a published radiology report arrives as report_files[] — the report PDF, the DICOM study and the scan
+// images, each by storage id (backend radiology.service reportFilesView; patient-web renders the same list).
+// The bytes are opened through GET /storage/:id/signed-url, the app's established stored-file route.
+type ReportFile = { id: string; kind: string; mime: string; name: string };
+const reportFilesOf = (order: Rec | null): ReportFile[] =>
+  (Array.isArray(order?.report_files) ? (order.report_files as unknown[]) : [])
+    .map(rec)
+    .filter((r): r is Rec => r !== null)
+    .map((r) => ({ id: str(r.id), kind: str(r.kind), mime: str(r.mime), name: str(r.name) }))
+    .filter((f) => f.id);
 
 // The stages of a booking, in the server's own state words (the old words map onto the first set for a lab).
 const LAB_STAGES = [
@@ -106,9 +118,34 @@ export default function OrderDetails() {
     ]);
   };
 
+  const openReportFile = async (file: ReportFile) => {
+    try {
+      const res = await apiFetch<Rec>(`/storage/${encodeURIComponent(file.id)}/signed-url`);
+      const url = str(res?.url);
+      if (!url.startsWith('https://')) throw new Error('no_url');
+      await Linking.openURL(url);
+    } catch (err) {
+      // a file still being scanned answers 423 file_pending_scan: "being checked", not a failure
+      if (scanStateOfError(err) === 'pending') {
+        showLocalizedAlert(k('scanStatus.checking'), k('scanStatus.openLater'));
+        return;
+      }
+      logError('diagnostics:open-report-file', err);
+      showLocalizedAlert(k('diag.order.viewerFailed'));
+    }
+  };
+
   const handleDownload = async () => {
     // Never open a raw report/CDN URL supplied in a booking payload. A report is viewed only by its
     // server-owned identifier through the protected report API.
+    // J9-N1: a radiology booking's published report is its report_files[] — open the report file itself
+    // (the section below lists every file); the legacy report_id fields below are never sent for radiology.
+    const files = kind === 'radiology' ? reportFilesOf(order) : [];
+    const primary = files.find((f) => f.kind === 'report') ?? files[0];
+    if (primary) {
+      await openReportFile(primary);
+      return;
+    }
     const reports = Array.isArray(order?.reports) ? (order?.reports as unknown[]) : [];
     // journeys#54: a lab booking keeps its report file itself (GET /labs/bookings/:id/reports/:reportId);
     // it is saved with the session and handed to the system viewer.
@@ -147,6 +184,7 @@ export default function OrderDetails() {
   const hasResult = orderState === 'REPORTED' || orderState === 'RESULT_UPLOADED' || orderState === 'REPORT_READY';
   const results = Array.isArray(o.results) ? (o.results as unknown[]).map(rec).filter((r): r is Rec => r !== null) : [];
   const viewer = str(o.images_url) || str(o.dicom_url) || str(rec(o.report)?.images_url);
+  const reportFiles = reportFilesOf(o);
   const when = fmt.date(o.scheduled_at ?? o.createdAt);
   const total = Number(o.total ?? o.total_price);
 
@@ -179,7 +217,20 @@ export default function OrderDetails() {
 
             {hasResult ? (
               <Section title={isRadiology ? k('diag.order.reports') : k('diag.order.results')} actionLabel={k('diag.order.pdf')} onAction={handleDownload}>
-                {isRadiology && viewer ? (
+                {isRadiology && reportFiles.length
+                  ? reportFiles.map((f) => (
+                      <Button
+                        key={f.id}
+                        theme={theme}
+                        size="md"
+                        variant="outline"
+                        startIcon={f.kind === 'report' ? 'file-text' : 'image'}
+                        label={f.name || (f.kind === 'report' ? k('diag.order.pdf') : k('diag.order.viewer'))}
+                        onPress={() => void openReportFile(f)}
+                      />
+                    ))
+                  : null}
+                {isRadiology && !reportFiles.length && viewer ? (
                   <Button theme={theme} size="md" variant="outline" startIcon="image" label={k('diag.order.viewer')} onPress={() => Linking.openURL(viewer).catch(() => showLocalizedAlert(k('diag.order.viewerFailed')))} />
                 ) : null}
                 {!isRadiology

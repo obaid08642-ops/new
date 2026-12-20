@@ -6,14 +6,10 @@ import { formatPrice } from "@/lib/format-price";
 
 const CURRENCY = /^[A-Z]{3}$/;
 
-/** Money exactly as the API sent it. SAR (the only currency the pharmacy API sends) goes through the shared helper. */
+/** Money exactly as the API sent it. The server-sent currency goes through the shared helper (EGP in Egypt, SAR in the launch market). */
 export function formatMoney(locale: string, amount: number, currency?: string): string {
-  if (!currency || currency === "SAR" || !CURRENCY.test(currency)) return formatPrice(locale, amount).text;
-  try {
-    return new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
-  } catch {
-    return formatPrice(locale, amount).text;
-  }
+  if (!currency || !CURRENCY.test(currency)) return formatPrice(locale, amount).text;
+  return formatPrice(locale, amount, currency).text;
 }
 
 export function formatKilometres(locale: string, km: number): string {

@@ -25,6 +25,7 @@ import { Appointment, AppointmentSchema } from '../../schemas/appointment.schema
 import { ProviderProfile, ProviderProfileSchema } from '../../schemas/provider-profile.schema';
 import { ServiceDomain } from '../../common/enums';
 import { MarkDto, AddAttDto } from './booking-ops.dto';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 @Schema({ collection: 'booking_attachments', timestamps: true })
 export class BookingAttachment extends Document {
@@ -106,7 +107,7 @@ export class BookingOpsService {
       insurance_provider: e.insurance_provider,
       breakdown: { subtotal, tax, insurance_discount: insuranceDiscount, delivery_fee: e.delivery_fee || 0, total },
       issued_at: e.createdAt,
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
     };
   }
 
@@ -141,8 +142,28 @@ export class BookingOpsService {
       : this.appts;
     const set: any = {};
     if (body.status) {
+      if (body.status === 'paid') {
+        // B5-H5: never trust a caller-supplied transaction_id. A non-cash
+        // booking is paid only when a gateway transaction for THIS booking
+        // exists in a paid state; cash is confirmed as cash (A5-C4) with
+        // who/when, and carries no fabricated transaction id.
+        if (entity.payment_method === 'cash') {
+          set.cash_confirmed_by = user.id;
+          set.cash_confirmed_at = new Date();
+          set.transaction_id = null;
+        } else {
+          if (!body.transaction_id) throw new BadRequestException('transaction_id_required');
+          const txn: any = await (this.appts as any).db.collection('transactions').findOne({
+            id: body.transaction_id, booking_id: id,
+            status: { $in: ['paid', 'partially_refunded', 'refunded'] },
+          });
+          if (!txn) throw new BadRequestException('transaction_not_verified');
+          set.transaction_id = txn.id;
+        }
+      } else {
+        set.transaction_id = body.transaction_id || null;
+      }
       set.payment_status = body.status;
-      set.transaction_id = body.transaction_id || null;
       set.paid_at = body.status === 'paid' ? new Date() : null;
     }
     if (body.insurance_status) {

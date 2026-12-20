@@ -16,6 +16,7 @@ import { DIAG_TONES } from "@/components-next/diagnostics/tones";
 import { DiagnosticBookingCancel } from "@/components-next/diagnostics/booking-cancel";
 import { CANCELLABLE_STATES, RADIOLOGY_STAGES, radiologyStageIndex } from "@/components-next/diagnostics/stages";
 import { formatPrice } from "@/lib/format-price";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { Icon } from "@/components-next/ui-generated/src/Icon";
 import styles from "@/components-next/diagnostics/diag.module.css";
 
@@ -27,6 +28,7 @@ export default async function DiagnosticDetailPage({ params }: Props) {
   const domain = parseDiagnosticDomain(rawDomain);
   if (!isLocale(locale) || !domain || !parseDiagnosticBookingId(bookingId).success) notFound();
   setRequestLocale(locale);
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations("Diagnostics");
   const w = await getTranslations("DiagWeb");
   const token = await requirePatientAccess(locale);
@@ -54,7 +56,7 @@ export default async function DiagnosticDetailPage({ params }: Props) {
     { label: t("status"), value: statusText, icon: "check-circle", tone: status.tone },
     ...(when ? [{ label: t("scheduled"), value: <bdi>{when}</bdi>, icon: "calendar-dots", tone: DIAG_TONES.health } as FactRow] : []),
     ...(booking.locationType ? [{ label: t("location"), value: home ? w("locationHome") : w("locationFacility"), icon: home ? "moped" : "hospital", tone: DIAG_TONES.facility } as FactRow] : []),
-    ...(booking.total ? [{ label: w("bookingTotal"), value: <bdi>{formatPrice(locale, booking.total).text}</bdi>, icon: "tag", tone: DIAG_TONES.info } as FactRow] : []),
+    ...(booking.total ? [{ label: w("bookingTotal"), value: <bdi>{formatPrice(locale, booking.total, currency).text}</bdi>, icon: "tag", tone: DIAG_TONES.info } as FactRow] : []),
     ...(booking.medicalReferralRequired !== undefined ? [{ label: t("referral"), value: booking.medicalReferralRequired ? t("yes") : t("no"), icon: "file-text", tone: DIAG_TONES.info } as FactRow] : []),
   ];
   const steps = tracking?.steps ?? [];
@@ -64,6 +66,15 @@ export default async function DiagnosticDetailPage({ params }: Props) {
   const canCancel = !cancelled && CANCELLABLE_STATES.has((booking.state ?? "").toUpperCase());
   const collectorVisible = domain === "labs" && home && !cancelled && !booking.hasReport && Boolean(tracking?.techName || tracking?.techPhone);
   const FINAL = new Set(["REPORTED", "CANCELLED", "SAMPLE_REJECTED"]);
+  const files = domain === "radiology" ? booking.reportFiles ?? [] : [];
+  const count = (kind: "report" | "dicom" | "image") => files.filter((f) => f.kind === kind).length;
+  const seen = { report: 0, image: 0 };
+  const radiologyFiles = files.map((f) => {
+    if (f.kind === "dicom") return { id: f.id, label: w("openDicom") };
+    seen[f.kind] += 1;
+    if (f.kind === "report") return { id: f.id, label: count("report") > 1 ? w("openReportN", { n: seen.report }) : w("openReport") };
+    return { id: f.id, label: w("openScanImageN", { n: seen.image }) };
+  });
   const actions: LinkAction[] = domain === "labs"
     ? [
         // journeys#54: the report itself, as a file the browser opens (patient BFF -> GET labs/bookings/:id/reports/:reportId).
@@ -71,7 +82,10 @@ export default async function DiagnosticDetailPage({ params }: Props) {
         { href: `/${locale}/diagnostics/sample-tracking?bookingId=${encodeURIComponent(booking.id)}`, label: w("trackSample"), ...((booking.reportIds ?? []).length ? { variant: "outline" as const } : {}) },
         { href: `/${locale}/diagnostics/insurance-approval?orderId=${encodeURIComponent(booking.id)}`, label: w("uploadInsurance"), variant: "outline" },
       ]
-    : [];
+    : [
+        // a published radiology report: its files by storage id, through the signed-link file route (the backend lets the booking's patient open exactly these)
+        ...radiologyFiles.map((file) => ({ href: `/api/nursing/files/${encodeURIComponent(file.id)}`, label: file.label })),
+      ];
 
   return (
     <ConsultPage locale={locale} title={label} backHref={backHref}>
@@ -99,6 +113,11 @@ export default async function DiagnosticDetailPage({ params }: Props) {
             </div>
             {tracking.techPhone ? <a className={styles.callLink} href={`tel:${tracking.techPhone}`}>{w("collectorCall")}</a> : null}
           </div>
+        </SectionCard>
+      ) : null}
+      {domain === "radiology" && booking.technicianName ? (
+        <SectionCard id="diag-technician" title={w("technicianLabel")}>
+          <span className={styles.etaValue}>{booking.technicianName}</span>
         </SectionCard>
       ) : null}
       {domain === "radiology" && !cancelled && stageIndex >= 0 ? (

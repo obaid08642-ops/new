@@ -1,16 +1,17 @@
 import { JsonLd } from "@/components-next/json-ld";
-import { medicalWebPage, breadcrumbList, labTest } from "@/lib/seo/structured-data";
+import { medicalWebPage, breadcrumbList, labTest, service as serviceLd } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { readPublicEntity } from "@/lib/api/public-read";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readSegment, type ExploreResult } from "@/lib/api/entity-explore";
 import { findCatalogItem } from "@/lib/api/catalog-lookup";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
-import { CardGrid, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
+import { CardGrid, FaqList, LandingEmpty, LandingPage, LandingSection, ServiceCard } from "@/components-next/landing/landing-kit";
 import { LAB, pickText } from "@/components-next/diagnostics/diag-parts";
 
 type Props = { params: Promise<{ locale: string; testSlug: string; citySlug: string }> };
@@ -29,6 +30,8 @@ async function fetchLabTestData(testSlug: string, citySlug: string, locale: stri
     facilities: json.facilities ?? [],
     city: readSegment(citySlug),
     test: pickText(locale as Locale, test.name_ar, test.name_en) ?? readSegment(testSlug),
+    // the catalogue row's own base price, when it carries one (never a default)
+    price: typeof test.price === "number" && test.price > 0 ? test.price : null,
   };
 }
 
@@ -47,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
       title: t("meta.labsEmpty.title", vars),
       description: t("meta.labsEmpty.description", vars),
-      alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`)])), "x-default": localizedUrl("ar", `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`) } },
+      alternates: { canonical, languages: contentLanguageAlternates(`/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`) },
       robots: { index: false, follow: true },
     };
   }
@@ -64,15 +67,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(
-          locales.map((l) => [
-            l,
-            localizedUrl(l, `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
-          ]),
-        ),
-        "x-default": localizedUrl("ar", `/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
-      },
+      languages: contentLanguageAlternates(`/labs/${encodeURIComponent(testSlug)}/${encodeURIComponent(citySlug)}`),
     },
     openGraph: { title, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },
@@ -95,6 +90,14 @@ export default async function LabTestCityPage({ params }: Props) {
   const vars = { test: decTest, city: decCity };
   const facilities = data.facilities;
   const pageTitle = t("labs.title", vars);
+  // AEO (Phase 8.3): the indexable state of this page is exactly "facilities exist in this city" —
+  // the FAQ exists only in that state and names only the facilities the page itself lists.
+  const faqT = await getTranslations("SeoFaq");
+  const facilityNames = facilities.map((fac) => pickText(locale, fac.name_ar ?? undefined, fac.name_en ?? undefined) ?? "").filter(Boolean);
+  const faqs: Array<{ q: string; a: string }> =
+    hasFacilities && facilityNames.length
+      ? [{ q: faqT("labWhereQ", vars), a: faqT("labWhereA", { ...vars, list: new Intl.ListFormat(locale, { type: "conjunction" }).format(facilityNames) }) }]
+      : [];
 
   return (
     <LandingPage locale={locale} title={pageTitle} intro={t("labs.intro", vars)} backHref={`/${locale}/diagnostics/labs`}>
@@ -120,6 +123,14 @@ export default async function LabTestCityPage({ params }: Props) {
             // i18n-ok: structured data is kept exactly as published (SEO)
             description: t("ld.labTest", { test: decTest, city: decCity }),
           }),
+          // the priced node (offers is a Service property, not a MedicalTest one): the
+          // catalogue base price of this test, only when the row carries one
+          serviceLd({
+            name: decTest, path: `/labs/${testSlug}/${citySlug}`, locale: locale as Locale,
+            provider: "Nabd Plus", serviceType: "Laboratory test", city: decCity,
+            offers: data.price ? { low: data.price, high: data.price, currency: "SAR", count: 1 } : null,
+          }),
+          ...(faqs.length ? [faqJsonLd(faqs)] : []),
         ]}
       />
 
@@ -144,6 +155,11 @@ export default async function LabTestCityPage({ params }: Props) {
           </CardGrid>
         </LandingSection>
       )}
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
+        </LandingSection>
+      ) : null}
     </LandingPage>
   );
 }

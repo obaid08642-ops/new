@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
         const product = await getPublicProduct(locale, slug);
         if (product) {
           const name = product.name || product.official_name || "Product";
-          const price = product.price != null ? `${product.price} SAR` : "N/A";
+          const price = product.price != null ? `${product.price} ${product.currency || "SAR"}` : "N/A";
           const availability = product.available ? "Available in Stock" : "Limited Availability / Broadcast Required";
           const activeIng = product.active_ingredient || "Not specified";
           const manufacturer = product.manufacturer || "Not specified";

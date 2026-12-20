@@ -74,7 +74,7 @@ describe('matchIds', () => {
     const hit = (id: string, type: string) => ({ ...(docs.find((d: any) => d.id === id) as object), type });
     (svc as any).meili = { search: jest.fn().mockResolvedValue({ lab_test: [hit('lab-cbc', 'lab_test'), hit('lab-hba1c', 'lab_test')], lab_package: [] }) };
     expect(await svc.matchIds('blod count', LAB_TYPES)).toEqual(['lab-cbc', 'lab-hba1c']);
-    expect((svc as any).meili.search).toHaveBeenCalledWith('blod count', LAB_TYPES, 60, []);
+    expect((svc as any).meili.search).toHaveBeenCalledWith('blod count', LAB_TYPES, 60, [], undefined);
     (svc as any).meili = { search: jest.fn().mockRejectedValue(new Error('down')) };
     expect(await svc.matchIds('cbc', LAB_TYPES)).toEqual(['lab-cbc']);
     (svc as any).meili = null;

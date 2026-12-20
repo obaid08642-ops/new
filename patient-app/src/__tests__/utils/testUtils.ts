@@ -47,9 +47,13 @@ export const mockConfig: AppConfig = {
   defaultLocale:    'ar',
   rtlLocales:       ['ar', 'ur'],
   supportedCountries: ['SA'],
+  marketChoice: null,
+  availableMarkets: ['SA'],
+  marketLocales: ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
   defaultCountry:   'SA',
   defaultCurrency:  'SAR',
   defaultPhoneCode: '+966',
+  defaultTimezone:  'Asia/Riyadh',
   roles: { PATIENT: 'patient', GUEST: 'guest' },
 };
 

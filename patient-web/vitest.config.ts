@@ -18,6 +18,9 @@ export default defineConfig({
       "@nabd/ui/icons/line": path.resolve(templateRoot, "../packages/ui/icons/line.ts"),
       "@nabd/ui/icons/illustrated-names": path.resolve(templateRoot, "../packages/ui/icons/illustrated-names.ts"),
       "@nabd/ui/icons/names": path.resolve(templateRoot, "../packages/ui/icons/names.ts"),
+      "@nabd/ui/icons/category-art": path.resolve(templateRoot, "../packages/ui/icons/category-art.ts"),
+      "@nabd/ui/icons/diag-art": path.resolve(templateRoot, "../packages/ui/icons/diag-art.ts"),
+      "@nabd/ui/icons/nav-art": path.resolve(templateRoot, "../packages/ui/icons/nav-art.ts"),
       "@nabd/ui/components/contract": path.resolve(templateRoot, "../packages/ui/components/contract.ts"),
       "@nabd/ui/components/fixtures": path.resolve(templateRoot, "../packages/ui/components/fixtures.ts"),
       "@nabd/ui/components/conformance": path.resolve(templateRoot, "../packages/ui/components/conformance.ts"),
@@ -35,6 +38,15 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   test: {
+    server: {
+      deps: {
+        // @phosphor-icons/react@2.1.10 declares "type": "module" but its "main"
+        // entry is a CJS file (dist/index.cjs.js). Vitest 5 externalizes it to
+        // native Node, which loads it as ESM and throws "exports is not defined
+        // in ES module scope". Inline it so Vite processes the module instead.
+        inline: [/@phosphor-icons\/react/],
+      },
+    },
     environment: "node",
     include: ["app/**/*.test.ts", "app/**/*.test.tsx", "app/**/*.spec.ts", "app/**/*.spec.tsx", "lib/**/*.test.ts", "lib/**/*.test.tsx", "lib/**/*.spec.ts", "lib/**/*.spec.tsx", "tests/**/*.test.ts", "tests/**/*.test.tsx", "tests/**/*.spec.ts", "tests/**/*.spec.tsx"],
     fileParallelism: process.env.RUN_SANDBOX_TESTS !== "true",

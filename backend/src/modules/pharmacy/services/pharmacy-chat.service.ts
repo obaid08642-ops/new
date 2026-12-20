@@ -14,6 +14,8 @@ import { PharmacyOrderRepository } from "./repositories/pharmacyorder.repository
 import { PharmacyAllocationRepository } from "./repositories/pharmacyallocation.repository";
 import { PharmacyAllocationService, buildQuoteHash, recalcAllocationTotals } from './pharmacy-allocation.service';
 import { assertSubstituteInsidePrescription } from './rx-rules';
+import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 
 const BLOCK_PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: 'phone_e164', re: /(\+?\d{1,3}[-.\s]?)?(\(?\d{2,4}\)?[-.\s]?){2,4}\d{2,4}/g },
@@ -82,6 +84,7 @@ export class PharmacyChatService {
     else if (isPharmacy(user)) q.pharmacy_account_id = user.id;
     else throw new ForbiddenException();
     if (order_id) q.order_id = order_id;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const threads: any[] = await this.threads.find(q).sort({ updatedAt: -1 }).lean();
     return this.withSummaries(threads);
   }
@@ -262,7 +265,7 @@ export class PharmacyChatService {
   private async syncOrderTotals(orderId: string, alloc: any, now: Date, event: string) {
     // Only bound allocations own a pricing snapshot (the fulfilment gate reads it).
     if (!alloc?.offer_id) return;
-    const totals = { subtotal: alloc.totals.subtotal, delivery_fee: alloc.totals.delivery_fee || 0, total: alloc.totals.total, currency: alloc.totals.currency || 'SAR' };
+    const totals = { subtotal: alloc.totals.subtotal, delivery_fee: alloc.totals.delivery_fee || 0, total: alloc.totals.total, currency: alloc.totals.currency || DEFAULT_CURRENCY };
     await this.orders.updateOne({ id: orderId }, {
       $set: {
         totals,

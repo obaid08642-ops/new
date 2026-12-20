@@ -1,4 +1,4 @@
-export type InsuranceCopayState = 'PENDING_PROVIDER_REVIEW' | 'APPROVED_FULL' | 'COPAY_PENDING' | 'COPAY_PAID' | 'REJECTED' | 'SELF_PAY_PENDING' | 'SELF_PAY_PAID' | 'EXPIRED' | 'CANCELLED';
+export type InsuranceCopayState = 'PENDING_PROVIDER_REVIEW' | 'APPROVED_FULL' | 'COPAY_PENDING' | 'COPAY_PAID' | 'REJECTED' | 'SELF_PAY_PENDING' | 'SELF_PAY_PAID' | 'EXPIRED' | 'CANCELLED' | 'APPEAL_PENDING';
 
 export type InsuranceCopayRequest = {
   id: string;
@@ -13,6 +13,9 @@ export type InsuranceCopayRequest = {
   approval_code?: string;
   copay_percent?: number;
   rejection_reason?: string;
+  /** audit5 F-01: the resubmission counter and the filed appeal, as the server sent them — they gate the appeal/resubmit actions. */
+  resubmission_count?: number;
+  appeal_filed?: boolean;
 };
 
 /** The optional decision fields of a request row (the approval number is `approval_code` from the provider app, `insurer_approval_code` from the insurance engine): a missing, null or wrongly typed value is simply left out. */
@@ -32,14 +35,16 @@ export function parseInsuranceCopayRequest(value: unknown): InsuranceCopayReques
   const price = Number(request.price);
   const copay = Number(request.copay_amount ?? 0);
   const selfPay = Number(request.self_pay_amount ?? 0);
-  const allowed = new Set<InsuranceCopayState>(['PENDING_PROVIDER_REVIEW', 'APPROVED_FULL', 'COPAY_PENDING', 'COPAY_PAID', 'REJECTED', 'SELF_PAY_PENDING', 'SELF_PAY_PAID', 'EXPIRED', 'CANCELLED']);
+  const allowed = new Set<InsuranceCopayState>(['PENDING_PROVIDER_REVIEW', 'APPROVED_FULL', 'COPAY_PENDING', 'COPAY_PAID', 'REJECTED', 'SELF_PAY_PENDING', 'SELF_PAY_PAID', 'EXPIRED', 'CANCELLED', 'APPEAL_PENDING']);
   if (!id || !bookingId || !allowed.has(state as InsuranceCopayState) || !Number.isFinite(price) || price <= 0 || !Number.isFinite(copay) || copay < 0 || !Number.isFinite(selfPay) || selfPay < 0) {
     throw new Error('invalid insurance request contract');
   }
-  return { id, booking_id: bookingId, booking_kind: typeof request.booking_kind === 'string' ? request.booking_kind : '', state: state as InsuranceCopayState, price, copay_amount: copay, self_pay_amount: selfPay, policy: request.policy as InsuranceCopayRequest['policy'], ...insuranceDecisionOf(request) };
+  const resubmissions = Number(request.resubmission_count);
+  return { id, booking_id: bookingId, booking_kind: typeof request.booking_kind === 'string' ? request.booking_kind : '', state: state as InsuranceCopayState, price, copay_amount: copay, self_pay_amount: selfPay, policy: request.policy as InsuranceCopayRequest['policy'], ...insuranceDecisionOf(request), ...(Number.isFinite(resubmissions) && resubmissions >= 0 ? { resubmission_count: Math.floor(resubmissions) } : {}), ...(request.appeal && typeof request.appeal === 'object' ? { appeal_filed: true } : {}) };
 }
 
-export function insurancePaymentAction(request: InsuranceCopayRequest): 'provider_review' | 'covered' | 'checkout_copay' | 'accept_self_pay' | 'checkout_self_pay' | 'paid' | 'unavailable' {
+export function insurancePaymentAction(request: InsuranceCopayRequest): 'provider_review' | 'covered' | 'checkout_copay' | 'accept_self_pay' | 'checkout_self_pay' | 'paid' | 'unavailable' | 'appeal_pending' {
+  if (request.state === 'APPEAL_PENDING') return 'appeal_pending';
   if (request.state === 'PENDING_PROVIDER_REVIEW') return 'provider_review';
   if (request.state === 'APPROVED_FULL' && request.copay_amount === 0) return 'covered';
   if (request.state === 'COPAY_PENDING' && request.copay_amount > 0) return 'checkout_copay';

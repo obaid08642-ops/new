@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { LiveKitService } from './livekit.service';
 
 describe('LiveKit follow-up ownership fixes', () => {
@@ -160,7 +160,24 @@ describe('LiveKit follow-up ownership fixes', () => {
     const service = new LiveKitService({ findOne: jest.fn() } as any, conn2, events as any);
     await expect(service.handleWebhook(JSON.parse(raw), auth, raw)).resolves.toMatchObject({ verified: true, event: 'room_finished' });
     expect(updateMany).toHaveBeenCalled();
-    await expect(service.handleWebhook(JSON.parse(raw), auth, raw + ' ')).resolves.toMatchObject({ received: false });
+    // A-07 (H-11): a tampered body is an authentication failure (401), not a 200.
+    await expect(service.handleWebhook(JSON.parse(raw), auth, raw + ' ')).rejects.toThrow(UnauthorizedException);
+    await expect(service.handleWebhook(JSON.parse(raw), auth, raw + ' ')).rejects.toThrow('livekit_webhook_verification_failed');
+  });
+
+  it('answers 503, not a silent 200, when the webhook is not configured (A-07)', async () => {
+    const key = process.env.LIVEKIT_API_KEY;
+    const secret = process.env.LIVEKIT_API_SECRET;
+    delete process.env.LIVEKIT_API_KEY;
+    delete process.env.LIVEKIT_API_SECRET;
+    try {
+      const service = new LiveKitService({ findOne: jest.fn() } as any, conn, events as any);
+      await expect(service.handleWebhook({}, '', '{}')).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.handleWebhook({}, '', '{}')).rejects.toThrow('livekit_webhook_not_configured');
+    } finally {
+      if (key !== undefined) process.env.LIVEKIT_API_KEY = key;
+      if (secret !== undefined) process.env.LIVEKIT_API_SECRET = secret;
+    }
   });
 
   it('creates a booking-room token with a ten-minute expiry', async () => {

@@ -1,0 +1,131 @@
+diff --git a/.github/workflows/patient-production-ci.yml b/.github/workflows/patient-production-ci.yml
+--- a/.github/workflows/patient-production-ci.yml
++++ b/.github/workflows/patient-production-ci.yml
+@@ -58,16 +58,52 @@
+           fi
+ 
+   backend:
+-    name: Backend build and tests
++    # CI-B shard revision (reviewer, 2026-12-05): this job keeps contracts build +
++    # typecheck + build only; the required check name "Backend build and tests"
++    # moves to the gate job below, which is green only when this job AND every
++    # test shard are green - the same guarantee the single job gives today, so
++    # branch protection needs no change.
++    name: Backend build
+     runs-on: ubuntu-24.04
+     defaults:
+       run:
+         working-directory: backend
++    steps:
++      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
++        with:
++          node-version: 22
++          cache: npm
++          cache-dependency-path: backend/package-lock.json
++      - name: Install frozen dependencies
++        run: npm ci
++      - name: Build governed shared contracts
++        run: npx tsc --project ../packages/shared-contracts/tsconfig.json
++      - name: Type check
++        run: npx tsc --noEmit
++      - name: Build
++        run: npm run build
++
++  # CI-B (2026-12-05): the unit/contract suites run as a 4-way matrix. The
++  # chunked runner partitions its sorted suite list by JEST_SHARD_INDEX /
++  # JEST_SHARD_COUNT (interleaved, every suite exactly once); inside a shard the
++  # per-process heap discipline is unchanged (chunks of 22, fresh process per
++  # chunk, split on heap exhaustion). The mongod binary cache from the cache PR
++  # moves with the tests — it is only ever consumed here.
++  backend-tests:
++    name: Backend tests (shard ${{ matrix.shard }})
++    runs-on: ubuntu-24.04
++    strategy:
++      fail-fast: false
++      matrix:
++        shard: [0, 1, 2, 3]
++    defaults:
++      run:
++        working-directory: backend
+     env:
+-      # CI-B (2026-12-05): mongodb-memory-server must download its mongod into a
+-      # directory that survives the job, or every job re-downloads ~82 MB before
+-      # the first suite can start. The cache step below owns this directory.
+       MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
++      JEST_SHARD_COUNT: 4
++      JEST_SHARD_INDEX: ${{ matrix.shard }}
+     steps:
+       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+@@ -77,26 +113,31 @@
+           cache-dependency-path: backend/package-lock.json
+       - name: Install frozen dependencies
+         run: npm ci
+-      # Keyed on the lockfile: a mongodb-memory-server bump (or a mongod version
+-      # change inside it) misses and re-downloads once; restore-keys never
+-      # resurrect a stale binary because the server version is part of the key's
+-      # hash input via the lockfile.
+       - name: Cache the MongoMemoryServer mongod binary
+         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+         with:
+           path: .cache/mongodb-binaries
+           key: mongod-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+-      - name: Build governed shared contracts
+-        run: npx tsc --project ../packages/shared-contracts/tsconfig.json
+-      - name: Type check
+-        run: npx tsc --noEmit
+       # P14.13: the Socket.IO cross-process test starts its own throw-away redis-server
+       - name: Install redis-server (stopped; tests start their own)
+         run: sudo apt-get update -qq && sudo apt-get install -y -qq redis-server && sudo systemctl stop redis-server || true
+-      - name: Run unit and contract tests
++      - name: Run unit and contract tests (shard ${{ matrix.shard }} of 4)
+         run: npm test -- --runInBand
+-      - name: Build
+-        run: npm run build
++
++  # The required check. It carries the SAME name the single Backend job has
++  # today - "Backend build and tests" - so the branch-protection required-check
++  # list is untouched by this change (reviewer instruction, 2026-12-05). Green
++  # only when the build job and every shard are green.
++  backend-tests-gate:
++    name: Backend build and tests
++    runs-on: ubuntu-24.04
++    needs: [backend, backend-tests]
++    if: always()
++    steps:
++      - name: Build and every shard passed
++        run: |
++          test "${{ needs.backend.result }}" = "success"
++          test "${{ needs.backend-tests.result }}" = "success"
+ 
+   design-system:
+     name: Design tokens, brand assets and contrast
+diff --git a/backend/scripts/run-tests-chunked.mjs b/backend/scripts/run-tests-chunked.mjs
+--- a/backend/scripts/run-tests-chunked.mjs
++++ b/backend/scripts/run-tests-chunked.mjs
+@@ -51,7 +51,23 @@
+ }
+ 
+ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+-  const files = collect('src').sort();
++  const allFiles = collect('src').sort();
++  // CI-B (2026-12-05): optional sharding for the CI matrix. JEST_SHARD_COUNT /
++  // JEST_SHARD_INDEX partition the SAME sorted suite list by interleaving
++  // (file i belongs to shard i % COUNT), so every suite runs exactly once
++  // across the matrix and directory clusters spread over all shards. Inside a
++  // shard nothing changes: chunks of CHUNK_SIZE, a fresh process per chunk,
++  // split-on-heap-exhaustion — the heap discipline that motivated this runner
++  // is per-process and therefore untouched by sharding. Unset env = today's
++  // single-run behaviour, byte for byte.
++  const SHARD_COUNT = Number(process.env.JEST_SHARD_COUNT || 1);
++  const SHARD_INDEX = Number(process.env.JEST_SHARD_INDEX || 0);
++  if (!Number.isInteger(SHARD_COUNT) || SHARD_COUNT < 1 || !Number.isInteger(SHARD_INDEX) || SHARD_INDEX < 0 || SHARD_INDEX >= SHARD_COUNT) {
++    console.error('[chunked-jest] invalid shard env: JEST_SHARD_COUNT=' + process.env.JEST_SHARD_COUNT + ' JEST_SHARD_INDEX=' + process.env.JEST_SHARD_INDEX);
++    process.exit(2);
++  }
++  const files = SHARD_COUNT > 1 ? allFiles.filter((_, i) => i % SHARD_COUNT === SHARD_INDEX) : allFiles;
++  if (SHARD_COUNT > 1) console.log('[chunked-jest] shard ' + (SHARD_INDEX + 1) + '/' + SHARD_COUNT + ': ' + files.length + ' of ' + allFiles.length + ' suites');
+   const extraArgs = process.argv.slice(2).filter((a) => a !== '--runInBand');
+   const chunks = [];
+   for (let i = 0; i < files.length; i += CHUNK_SIZE) chunks.push(files.slice(i, i + CHUNK_SIZE));

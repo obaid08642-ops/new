@@ -25,7 +25,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { RedisService } from '../redis/redis.service';
 
 import { dayKey, monthKey, nextDayReset, nextMonthReset, retryAfterSeconds } from './ai-windows';
-import { AiProviderName, DEFAULT_PROVIDERS, NON_CHAT_PROVIDERS, PROVIDER_ENV_KEY, ProviderConfig, providerHttpErrorCode } from './ai-provider-catalog';
+import { AiProviderName, DEFAULT_PROVIDERS, NON_CHAT_PROVIDERS, PROVIDER_ENV_KEY, ProviderConfig, providerHttpErrorCode, validatedProviderBaseUrl } from './ai-provider-catalog';
 export type { AiProviderName };
 
 export type { ProviderConfig };
@@ -544,7 +544,8 @@ export class AiGatewayService {
   }
 
   private async generateOpenAiCompat(p: ProviderConfig, opts: AiGenerateOptions): Promise<{ text: string; tokens: number }> {
-    const base = p.base_url || 'https://api.openai.com/v1';
+    const base = validatedProviderBaseUrl(p.key, p.base_url);
+    if (!base) throw new BadGatewayException(`${p.key}_base_url_rejected`); // SEC-5 F5: never send the key to a non-catalogue host
     const content: any[] = [{ type: 'text', text: Array.isArray(opts.prompt) ? opts.prompt.join('\n') : opts.prompt }];
     if (opts.imageBase64) {
       content.push({ type: 'image_url', image_url: { url: `data:${opts.mimeType || 'image/jpeg'};base64,${opts.imageBase64}` } });
@@ -725,7 +726,8 @@ export class AiGatewayService {
         const model = genAI.getGenerativeModel({ model: rec.model || 'gemini-2.5-flash' });
         await withTimeout(model.generateContent('ping'), 15_000, 'gemini_timeout');
       } else {
-        const base = rec.base_url || 'https://api.openai.com/v1';
+        const base = validatedProviderBaseUrl(key, rec.base_url);
+        if (!base) throw new BadGatewayException(`${key}_base_url_rejected`); // SEC-5 F5
         const resp = await fetch(`${base}/models`, {
           method: 'GET',
           headers: { Authorization: `Bearer ${candidate}` },

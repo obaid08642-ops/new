@@ -1,4 +1,5 @@
 import { deliveryTerms } from '../pharmacy-delivery';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';
@@ -12,12 +13,19 @@ import { PharmacyNotificationService } from './pharmacy-notification.service';
 import { CATALOGUE_PROJECTION, cataloguePrice, catalogueSku } from './catalogue-lines';
 import { assertSubstituteInsidePrescription } from './rx-rules';
 import { syncLineReviews } from '../price-review';
+import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
+import { assertProviderLicenceCurrent } from '../../../common/provider-licence';
+import { currentMarketContext } from '../../markets/market-context';
 
 const OFFER_TTL_MS = 10 * 60_000;
 const ACTIVE_PHARMACY_STATUSES = ['approved', 'active'];
 
 type ProviderOfferItemInput = {
   order_item_id: string;
+  /** Order-detail deepening (owner 2026-12-11): a line the pharmacist entered after reading the
+   *  patient's prescription/photo (the order line list does not name it). Only on orders backed by
+   *  a prescription attachment/id or a manual photo; priced from own inventory/catalogue like any line. */
+  entered?: boolean;
   availability: 'available' | 'unavailable' | 'substitute';
   qty_offered?: number;
   inventory_item_id?: string;
@@ -71,7 +79,9 @@ export class PharmacyOfferService {
    */
   async listForPharmacy(user: any, status?: string) {
     await this.assertActivePharmacy(user);
-    const rows: any[] = await this.offers.find({ pharmacy_account_id: { $eq: user.id } }, { _id: 0, __v: 0, expiry_claim: 0 })
+    const offerFilter: any = { pharmacy_account_id: { $eq: user.id } };
+    applyPharmacyMarketScope(offerFilter, resolvePharmacyMarketScope());
+    const rows: any[] = await this.offers.find(offerFilter, { _id: 0, __v: 0, expiry_claim: 0 })
       .sort({ updatedAt: -1 }).limit(200).lean();
     const orderIds = [...new Set(rows.map((o) => o.order_id))];
     const orders: any[] = orderIds.length
@@ -171,7 +181,7 @@ export class PharmacyOfferService {
       name_ar: inventoryItem.name_ar,
       name_en: inventoryItem.name_en,
       unit_price: Number(inventoryItem.price),
-      currency: inventoryItem.currency || 'SAR',
+      currency: inventoryItem.currency || DEFAULT_CURRENCY,
       inventory_price_updated_at: inventoryItem.updatedAt || null,
     };
     // Master spec: provider may override the item price; the catalog price is preserved for admin audit.
@@ -248,7 +258,7 @@ export class PharmacyOfferService {
       pack_size: medicine.package_size,
       stock: qty,
       price,
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
       available: true,
       notes: 'added from the catalogue when pricing an order line',
     });
@@ -322,13 +332,39 @@ export class PharmacyOfferService {
 
   private async serverQuote(userId: string, order: any, inputs: ProviderOfferItemInput[], preparationMinutes?: number, etaMinutes?: number) {
     if (!Array.isArray(inputs) || inputs.length === 0) throw new BadRequestException('offer_items_required');
-    const byOrderItem = new Map(inputs.map((item) => [item.order_item_id, item]));
-    if (byOrderItem.size !== order.items.length || order.items.some((item: any) => !byOrderItem.has(item.id))) {
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const entered = inputs.filter((item) => item?.entered === true);
+    const regular = inputs.filter((item) => item?.entered !== true);
+    const byOrderItem = new Map(regular.map((item) => [item.order_item_id, item]));
+    if (byOrderItem.size !== orderItems.length || orderItems.some((item: any) => !byOrderItem.has(item.id))) {
       throw new BadRequestException('offer_must_cover_every_order_item');
     }
+    if (entered.length) {
+      // Entered lines exist for what the pharmacist read on the Rx/photo; without that evidence
+      // a pharmacy may not invent lines the patient never asked for (money-adjacent, fail closed).
+      const hasRxEvidence = !!order.prescription_id
+        || (Array.isArray(order.prescription_attachments) && order.prescription_attachments.some((a: any) => a && a.uri))
+        || !!order.manual_request?.photo_uri
+        || orderItems.some((item: any) => item?.photo_uri);
+      if (!hasRxEvidence) throw new BadRequestException('entered_lines_require_prescription_or_photo');
+      if (entered.length > 20) throw new BadRequestException('entered_lines_too_many');
+      for (const line of entered) {
+        if (line.availability !== 'available') throw new BadRequestException('entered_line_must_be_available');
+        const qty = Number(line.qty_offered);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 99) throw new BadRequestException('entered_line_qty_out_of_range');
+        if (!line.inventory_item_id && !line.medicine_id) throw new BadRequestException('entered_line_item_required');
+      }
+    }
     const items: any[] = [];
-    for (const orderItem of order.items) {
+    for (const orderItem of orderItems) {
       items.push(await this.inventoryForOffer(userId, orderItem, byOrderItem.get(orderItem.id)!));
+    }
+    for (const [index, line] of entered.entries()) {
+      // Synthetic order line: qty is what the pharmacist entered; requires_prescription blocks a
+      // below-inventory discount on a line read off a prescription (D-10, same as Rx lines).
+      const synthetic = { id: `entered:${index + 1}`, qty: Number(line.qty_offered), requires_prescription: true };
+      const priced = await this.inventoryForOffer(userId, synthetic, line);
+      items.push({ ...priced, entered: true });
     }
     const subtotal = items.reduce((sum, item) => sum + (item.action === 'unavailable' ? 0 : item.unit_price * item.qty_offered), 0);
     // R6-4: the platform delivery fee comes from the saved platform pricing (admin config-portal). A pharmacy with its own couriers
@@ -353,7 +389,7 @@ export class PharmacyOfferService {
     if (etaMinutes != null && etaValue === null) throw new BadRequestException('eta_minutes_out_of_range');
     return {
       items,
-      totals: { subtotal: Math.round(subtotal * 100) / 100, delivery_fee: deliveryFee, total: Math.round((subtotal + deliveryFee) * 100) / 100, currency: 'SAR' },
+      totals: { subtotal: Math.round(subtotal * 100) / 100, delivery_fee: deliveryFee, total: Math.round((subtotal + deliveryFee) * 100) / 100, currency: DEFAULT_CURRENCY },
       estimated_preparation_minutes: estimatedPreparationMinutes,
       fulfillment: {
         policy_status: 'unavailable_read_only',
@@ -384,6 +420,8 @@ export class PharmacyOfferService {
     const prior: any = await this.offers.findOne({ order_id: orderId, pharmacy_account_id: user.id, status: { $in: ['draft', 'submitted'] } }).lean();
     if (prior?.status === 'submitted') throw new BadRequestException('submitted_offer_cannot_be_edited_create_new_version');
     const values = {
+      // SEC-3: a child row carries its PARENT order's market, never the request header's.
+      ...(order.market_id ? { market_id: order.market_id, ...(order.operator_id ? { operator_id: order.operator_id } : {}) } : {}),
       order_id: orderId,
       broadcast_id: broadcast.id,
       patient_account_id: order.patient_account_id,
@@ -411,6 +449,8 @@ export class PharmacyOfferService {
 
   async submitDraft(user: any, orderId: string, offerId: string) {
     await this.assertActivePharmacy(user);
+    await assertProviderLicenceCurrent(this.connection.db, user.id);   // A2: nor submit one
+    await assertProviderLicenceCurrent(this.connection.db, user.id);   // A2: a lapsed licence cannot start a new offer
     const now = new Date();
     const offer: any = await this.offers.findOneAndUpdate(
       { id: offerId, order_id: orderId, pharmacy_account_id: user.id, status: 'draft', quote_expires_at: { $gt: now } },
@@ -433,7 +473,7 @@ export class PharmacyOfferService {
         name_en: item.name_en || null,
         catalog_price: item.catalog_price ?? null,
         override_price: item.unit_price,
-        currency: item.currency || 'SAR',
+        currency: item.currency || DEFAULT_CURRENCY,
         reason: item.price_override_reason || '',
         changed_by: user.id,
         changed_at: now,
@@ -516,6 +556,8 @@ export class PharmacyOfferService {
       expected_copay: expectedCopay,
       lines: (offer.items || []).map((item: any) => ({
         order_item_id: item.order_item_id,
+        // entered: priced by the pharmacist from the Rx/photo, not a line the patient typed (order-detail 2026-12-11)
+        entered: item.entered === true,
         sku: item.sku,
         name: item.name_ar || item.name_en || item.sku || null,
         available: item.action !== 'unavailable',
@@ -591,6 +633,13 @@ export class PharmacyOfferService {
         }
         const offer: any = await this.offers.findOne({ id: offerId, order_id: orderId, patient_account_id: user.id, status: 'submitted', quote_expires_at: { $gt: now } }).session(session);
         if (!offer) throw new BadRequestException('offer_not_selectable');
+        // SEC-3: selection cannot move an order across markets — the offer, the order and the resolved
+        // request market must agree wherever a market is recorded.
+        const ctxMarket = currentMarketContext()?.market_id;
+        if ((order.market_id && offer.market_id && order.market_id !== offer.market_id)
+          || (ctxMarket && order.market_id && ctxMarket !== order.market_id)) {
+          throw new BadRequestException('market_mismatch');
+        }
 
         const tracking = await this.tracksInventory(offer.pharmacy_account_id);
         for (const item of offer.items.filter((item: any) => item.action !== 'unavailable')) {
@@ -618,10 +667,11 @@ export class PharmacyOfferService {
             ? PharmacyOrderState.COD_DUE_ON_DELIVERY
             : PharmacyOrderState.CASH_CARD_PAYMENT_PENDING;
         const allocation = await this.allocations.create([{
+          ...(order.market_id ? { market_id: order.market_id, ...(order.operator_id ? { operator_id: order.operator_id } : {}) } : {}),
           id: uuidv4(), order_id: orderId, pharmacy_account_id: offer.pharmacy_account_id,
           offer_id: offer.id, offer_version: offer.version,
           status: PharmacyAllocationState.PENDING_REVIEW, stock_reserved: tracking,
-          items: offer.items.map((item: any) => ({ id: uuidv4(), order_item_id: item.order_item_id, action: item.action, inventory_id: item.inventory_item_id, sku: item.sku, name: item.name_ar || item.name_en, qty_requested: item.qty_requested, qty_offered: item.qty_offered, unit_price: item.unit_price, updated_at: now })),
+          items: offer.items.map((item: any) => ({ id: uuidv4(), order_item_id: item.order_item_id, entered: item.entered === true, action: item.action, inventory_id: item.inventory_item_id, sku: item.sku, name: item.name_ar || item.name_en, qty_requested: item.qty_requested, qty_offered: item.qty_offered, unit_price: item.unit_price, updated_at: now })),
           totals: offer.totals, estimated_preparation_minutes: offer.estimated_preparation_minutes, fulfillment: offer.fulfillment,
           timeline: [{ ts: now, event: 'created_after_patient_offer_selection', by: user.id, meta: { offer_id: offer.id, offer_version: offer.version } }],
         }], { session });
@@ -680,7 +730,7 @@ export class PharmacyOfferService {
     return {
       id: offer.id, pharmacy_account_id: offer.pharmacy_account_id, version: offer.version,
       // journeys 75: each line names the medicine it prices (the website lists the lines by name and drops a nameless one)
-      items: offer.items.map((item: any) => ({ order_item_id: item.order_item_id, name_ar: item.name_ar ?? null, name_en: item.name_en ?? null, action: item.action, qty_requested: item.qty_requested, qty_offered: item.qty_offered, unit_price: item.unit_price, currency: item.currency, substitute: item.action === 'substitute' ? { sku: item.sku, name_ar: item.name_ar, name_en: item.name_en } : undefined, price_status: item.above_catalogue_price === true ? 'above_catalogue' : item.price_check === 'not_verified' ? 'not_verified' : 'verified' })),
+      items: offer.items.map((item: any) => ({ order_item_id: item.order_item_id, entered: item.entered === true, name_ar: item.name_ar ?? null, name_en: item.name_en ?? null, action: item.action, qty_requested: item.qty_requested, qty_offered: item.qty_offered, unit_price: item.unit_price, currency: item.currency, substitute: item.action === 'substitute' ? { sku: item.sku, name_ar: item.name_ar, name_en: item.name_en } : undefined, price_status: item.above_catalogue_price === true ? 'above_catalogue' : item.price_check === 'not_verified' ? 'not_verified' : 'verified' })),
       totals: offer.totals, quote_expires_at: offer.quote_expires_at,
       estimated_preparation_minutes: offer.estimated_preparation_minutes,
       fulfillment: offer.fulfillment || { policy_status: 'unavailable_read_only' },

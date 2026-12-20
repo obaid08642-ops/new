@@ -23,5 +23,5 @@ export async function POST(request: NextRequest) {
     body: JSON.stringify({ vertical, service_id: serviceId, event, session_id: sessionId }),
     signal: request.signal,
   });
-  return forwardApiResponse(upstream);
+  return forwardApiResponse(upstream, { boundErrors: true, fallback: "event_failed" });
 }

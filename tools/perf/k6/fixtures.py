@@ -31,7 +31,7 @@ class AdminApi(Client):
 
 def admin_login():
     journey('fixtures: admin signs in to the API (email 2FA)')
-    email, password = 'admin@nabd.test', os.environ.get('LIVE_ADMIN_PASSWORD', 'Adm1n!Live-Pass')
+    email, password = 'admin@nabd.test', os.environ['LIVE_ADMIN_PASSWORD']
     t0 = time.time()
     r = Client().post('/auth/login', {'identifier': email, 'password': password})
     step('credentials -> 2FA', r.ok and r.get('requires_2fa'), r)

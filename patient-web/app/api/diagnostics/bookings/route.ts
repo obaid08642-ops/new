@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   items: z.array(z.object({ service_id: z.string().min(1).max(128) })).min(1).max(20),
@@ -20,6 +21,8 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "invalid_booking_payload" }, { status: 400 });

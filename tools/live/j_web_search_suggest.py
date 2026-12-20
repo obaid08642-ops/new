@@ -19,7 +19,7 @@ from lib import Client, journey, step
 
 WEB = os.environ.get('NABD_WEB_JOURNEYS_URL', 'http://127.0.0.1:3100')
 OWNER_EMAIL = os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test')
-OWNER_PASSWORD = os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass')
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 FLAG = 'search_suggestions_enabled'
 
 

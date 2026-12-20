@@ -47,3 +47,23 @@ export function parseMaternityContent(payload: unknown, lang: string): Maternity
   }).slice(0, 10);
   return { week, entry, articles };
 }
+
+/** Fullscreen week-image viewer zoom bounds (owner order 2026-12-13: images only, pinch zoom + fullscreen, no 3D/HTML). */
+export const WEEK_IMAGE_MIN_ZOOM = 1;
+export const WEEK_IMAGE_MAX_ZOOM = 4;
+
+export function clampWeekImageZoom(scale: number): number {
+  if (!Number.isFinite(scale)) return WEEK_IMAGE_MIN_ZOOM;
+  return Math.min(WEEK_IMAGE_MAX_ZOOM, Math.max(WEEK_IMAGE_MIN_ZOOM, scale));
+}
+
+/** The scale a pinch ends at: the gesture's start scale times the finger-distance ratio, clamped. */
+export function pinchWeekImageZoom(startScale: number, startDistance: number, distance: number): number {
+  if (!(startDistance > 0) || !(distance > 0)) return clampWeekImageZoom(startScale);
+  return clampWeekImageZoom(startScale * (distance / startDistance));
+}
+
+/** Double-tap toggles between the fitted image and a readable close-up. */
+export function doubleTapWeekImageZoom(scale: number): number {
+  return scale > WEEK_IMAGE_MIN_ZOOM ? WEEK_IMAGE_MIN_ZOOM : 2.5;
+}

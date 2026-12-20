@@ -57,7 +57,7 @@ export class DIContainer {
    */
   public register<T>(token: string, instance: T): void {
     if (this.services.has(token)) {
-      console.warn(`[DI] Overwriting existing service for token: ${token}`);
+      if (__DEV__) console.warn(`[DI] Overwriting existing service for token: ${token}`);
     }
     this.services.set(token, instance);
   }

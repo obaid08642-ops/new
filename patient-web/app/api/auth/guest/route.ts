@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authCookieNames, setSessionCookies } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 function tokenPair(data: unknown) {
   const parsed = z.object({ token: z.object({ accessToken: z.string().min(1), refreshToken: z.string().min(1) }) }).passthrough().safeParse(data);
@@ -15,6 +16,8 @@ function tokenPair(data: unknown) {
  * sensitive areas (insurance, family) exactly like the mobile app.
  */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   // 21.1: the device id is the identity of the guest. The browser sends it in a header (localStorage), and the BFF also keeps it
   // in an HttpOnly cookie, so a call without the header (a second tab, a cleared storage) still reaches the SAME guest instead of
   // opening a new one every time.

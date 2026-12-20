@@ -40,15 +40,13 @@ export function stripInternalReviewFields<T>(value: T, depth = 0): T {
 
 const ADMIN_ROLES = new Set(['admin', 'super_admin']);
 
-/** The admin console edits the review state, so an admin caller and an `/admin/` route (the catalogue editors live on the labs / radiology / nursing controllers) see the whole row. */
+/** The admin console edits the review state, so an admin CALLER sees the whole row (the catalogue editors live on the labs / radiology / nursing controllers, but the console's user is an admin account). The URL alone never suffices: a path containing an `admin` segment says nothing about who is calling, and any non-admin who reaches such a path (a route added later, a rewrite/proxy) would otherwise stop being stripped. */
 export function seesReviewState(req: { user?: { role?: string }; originalUrl?: string; url?: string; path?: string } | undefined): boolean {
   if (!req) return false;
-  if (req.user?.role && ADMIN_ROLES.has(String(req.user.role))) return true;
-  const path = String(req.originalUrl ?? req.url ?? req.path ?? '').split('?')[0];
-  return /(^|\/)admin(\/|$)/.test(path);
+  return !!(req.user?.role && ADMIN_ROLES.has(String(req.user.role)));
 }
 
-/** `@UseInterceptors(StripInternalReviewFieldsInterceptor)` on a controller whose responses reach patients or providers. Admin controllers do not need it; an admin caller or an `/admin/` route passes through. */
+/** `@UseInterceptors(StripInternalReviewFieldsInterceptor)` on a controller whose responses reach patients or providers. Admin controllers do not need it; an admin caller passes through. */
 @Injectable()
 export class StripInternalReviewFieldsInterceptor implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {

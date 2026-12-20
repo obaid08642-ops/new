@@ -20,6 +20,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 export class SystemConfigController {
   constructor(@InjectModel(SystemConfig.name) private readonly configModel: Model<SystemConfigDocument>) {}
 
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   async getConfig() {
     // We use a fixed key for the singleton config document.

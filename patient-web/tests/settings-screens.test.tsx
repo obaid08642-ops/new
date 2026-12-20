@@ -128,13 +128,16 @@ describe("about and legal", () => {
 });
 
 describe("privacy and my data", () => {
-  it("is three tabs in the URL; the default is the five privacy switches", async () => {
-    server.privacy.mockResolvedValue(json({ shareData: true }));
+  it("is three tabs in the URL; the default is the marketing-only privacy switch", async () => {
+    server.privacy.mockResolvedValue(json({ marketing: true }));
     const html = render(await SettingsPrivacyPage({ params, searchParams: search() }));
     expect(html).toContain('href="/en/settings/privacy?tab=data"');
     expect(html).toContain('href="/en/settings/privacy?tab=delete"');
-    expect((html.match(/role="switch"/g) || []).length).toBe(5);
-    expect(html).toMatch(/aria-checked="true" aria-label="Health data sharing"/);
+    // Owner decision 2026-12-11: marketing consent is the only privacy switch; the
+    // former location/analytics/shareData/thirdParty switches enforced nothing.
+    expect((html.match(/role="switch"/g) || []).length).toBe(1);
+    expect(html).toMatch(/aria-checked="true" aria-label="Marketing contact"/);
+    expect(html).not.toContain("Health data sharing");
     expect(server.storage).not.toHaveBeenCalled();
   });
 

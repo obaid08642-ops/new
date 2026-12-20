@@ -13,6 +13,8 @@ import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { LabsService } from '../labs/labs.service';
 import { MedicalOrdersService } from '../medical-orders/medical-orders.service';
 import { CreateOrderingBookingDto, QuoteDto, WindowsQueryDto } from './ordering.dto';
+import { stampMarketFields } from '../markets/market-scope';
+import { ensureFamilyMemberIndexes } from './family-indexes';
 import {
   reliabilityRates, areaKey, Candidate, haversineKm, homeWindows, isOfferedWindow, Mode, mergeWeights, rank, round1, round2, sortCompare, suggestSplit, totalOf,
 } from './ordering-engine';
@@ -90,6 +92,8 @@ export class OrderingService implements OnModuleInit {
     await lc.createIndex({ booking_id: 1 }, { unique: true, name: 'lifecycle_booking_unique' });
     await lc.createIndex({ confirm_deadline_at: 1 }, { name: 'lifecycle_due' });
     await this.conn.collection(GAPS).createIndex({ service_kind: 1, mode: 1, area_key: 1 }, { unique: true, name: 'coverage_gap_cell_unique' });
+    // D-6: family_members (read by ownMember on the booking path) had no index defined anywhere in code.
+    await ensureFamilyMemberIndexes(this.conn, (m) => this.logger.warn(m));
   }
 
   // ---------- quote ----------
@@ -161,11 +165,13 @@ export class OrderingService implements OnModuleInit {
     }
 
     const quote_id = `oq_${randomUUID()}`;
-    await this.conn.collection(QUOTES).insertOne({
+    const quoteDoc = {
       id: quote_id, patient_id: user.id, service_kind: kind, payer: context.payer, family_member_id: context.family_member_id ?? null,
       context: { mode: context.mode, lat: context.lat, lng: context.lng }, groups: stored,
       created_at: now, expires_at: new Date(now.getTime() + QUOTE_TTL_MS), purge_at: new Date(now.getTime() + QUOTE_TTL_MS + PURGE_AFTER_MS),
-    } as never);
+    };
+    // M-03: a raw-driver writer — Mongoose hooks never see it, so the market stamp is explicit (M-01's stampMarketFields).
+    await this.conn.collection(QUOTES).insertOne({ ...quoteDoc, ...stampMarketFields(quoteDoc) } as never);
 
     const first = sections[0];
     const priced = sections.every((s) => s.from_price);
@@ -227,9 +233,12 @@ export class OrderingService implements OnModuleInit {
 
   /** The booking's lifecycle record: the confirm deadline (none for an insured booking, which waits for the approval), the arrival code, the lock. */
   async registerLifecycle(bookingId: string, patientId: string, providerAccountId: string, quoteId: string, deadline: Date | null, confirmed = false) {
+    // M-03: the lifecycle row is born with the booking's market (raw driver — explicit stamp in $setOnInsert,
+    // so an existing row never changes market).
+    const onInsert = { booking_id: bookingId, patient_id: patientId, provider_account_id: providerAccountId, quote_id: quoteId, confirm_deadline_at: deadline, confirmed_at: confirmed ? new Date() : null, created_at: new Date() };
     await this.conn.collection(LIFECYCLE).updateOne(
       { booking_id: bookingId },
-      { $setOnInsert: { booking_id: bookingId, patient_id: patientId, provider_account_id: providerAccountId, quote_id: quoteId, confirm_deadline_at: deadline, confirmed_at: confirmed ? new Date() : null, created_at: new Date() } },
+      { $setOnInsert: { ...onInsert, ...stampMarketFields(onInsert) } },
       { upsert: true },
     );
   }
@@ -376,7 +385,7 @@ export class OrderingService implements OnModuleInit {
 
   async book(user: any, dto: CreateOrderingBookingDto) {
     // owner decision 2026-11-09: the refund policy is agreed before any booking is made from the quote
-    const policyAcceptance = await stampAcceptance(this.conn, refundPolicyAcceptance(user, dto.refund_policy_accepted), 'lab');
+    const policyAcceptance = await stampAcceptance(this.conn, refundPolicyAcceptance(user, dto.refund_policy_accepted), 'lab', dto.refund_policy_hash);
     const quote: any = await this.conn.collection(QUOTES).findOne({ id: dto.quote_id, patient_id: user.id });
     if (!quote) throw new NotFoundException('quote_not_found');
     const now = new Date();
@@ -434,8 +443,10 @@ export class OrderingService implements OnModuleInit {
 
     // the quote is used once: the unique index on quote_id is the claim, taken before the bookings are written
     const groupId = `og_${randomUUID()}`;
+    const groupDoc = { id: groupId, patient_id: user.id, quote_id: quote.id, service_kind: 'lab', status: 'creating', created_at: now };
     try {
-      await this.conn.collection(GROUPS).insertOne({ id: groupId, patient_id: user.id, quote_id: quote.id, service_kind: 'lab', status: 'creating', created_at: now } as never);
+      // M-03: raw-driver writer — explicit market stamp (M-01's stampMarketFields), as in quote().
+      await this.conn.collection(GROUPS).insertOne({ ...groupDoc, ...stampMarketFields(groupDoc) } as never);
     } catch (e) {
       if ((e as { code?: number }).code === 11000) throw new ConflictException('quote_already_booked');
       throw e;
@@ -459,24 +470,54 @@ export class OrderingService implements OnModuleInit {
         });
       }
     } catch (e) {
-      // nothing half-made stays claimed: the patient can retry the same quote
-      await this.conn.collection(GROUPS).deleteOne({ id: groupId, patient_id: user.id, status: 'creating' });
+      // D-5: full compensation — a booking created for an earlier group must
+      // not stay live when a later group fails (see compensateFailedBook).
+      await this.compensateFailedBook(groupId, user.id, created);
       throw e;
     }
-    const deadline = await this.confirmDeadlineSeconds();
-    for (let i = 0; i < created.length; i++) {
-      await this.registerLifecycle(created[i].id, user.id, plan[i].snap.account_id, quote.id, insured ? null : new Date(now.getTime() + deadline * 1000));
-      await this.bump(plan[i].snap.account_id, 'offered');
+    let amount = 0;
+    const payment = { amount: 0, status: 'pending' as const, method: dto.payment_method };
+    try {
+      const deadline = await this.confirmDeadlineSeconds();
+      for (let i = 0; i < created.length; i++) {
+        await this.registerLifecycle(created[i].id, user.id, plan[i].snap.account_id, quote.id, insured ? null : new Date(now.getTime() + deadline * 1000));
+        await this.bump(plan[i].snap.account_id, 'offered');
+      }
+      amount = round2(created.reduce((s, c) => s + c.total, 0));
+      payment.amount = amount;
+      await this.conn.collection(GROUPS).updateOne(
+        { id: groupId, patient_id: user.id },
+        { $set: { status: 'open', payment, bookings: created.map((c) => ({ booking_id: c.id, mode: c.mode, provider_id: c.provider_id, total: c.total })) } },
+      );
+      if (order) for (let i = 0; i < plan.length; i++) await this.linkOrder(user, order, created[i].id, plan[i].g.items.map((it) => it.catalog_id));
+    } catch (e) {
+      // D-5: the post-loop writes get the same compensation — a failure here
+      // used to leave the group in 'creating' with its bookings live.
+      await this.compensateFailedBook(groupId, user.id, created);
+      throw e;
     }
-    const amount = round2(created.reduce((s, c) => s + c.total, 0));
-    const payment = { amount, status: 'pending' as const, method: dto.payment_method };
-    await this.conn.collection(GROUPS).updateOne(
-      { id: groupId, patient_id: user.id },
-      { $set: { status: 'open', payment, bookings: created.map((c) => ({ booking_id: c.id, mode: c.mode, provider_id: c.provider_id, total: c.total })) } },
-    );
-    if (order) for (let i = 0; i < plan.length; i++) await this.linkOrder(user, order, created[i].id, plan[i].g.items.map((it) => it.catalog_id));
     await recordAudit(this.conn, { action: 'ordering.group_created', user_id: user.id, role: 'patient', resource_kind: 'order_group', resource_id: groupId, details: { bookings: created.length, amount, payer: quote.payer } });
     return { order_group_id: groupId, bookings: created, payment: { amount, status: payment.status } };
+  }
+
+  /**
+   * D-5 compensation for a failed book(). A Mongo transaction cannot be the
+   * mechanism here: labs.createPriced emits events and announces the booking
+   * through the ordering engine inside the call — side effects no session can
+   * recall — and takes no session. So a failure anywhere after the quote
+   * claim unwinds explicitly instead: every booking already created for the
+   * group is cancelled through the labs service's own system-cancel path
+   * (createPriced creates exactly the NEW_REQUEST / PENDING_INSURANCE states
+   * cancelUnconfirmed acts on, and its `lab.booking_cancelled` event is what
+   * returns everything), then the group claim is deleted so the patient can
+   * retry the same quote. Best-effort per booking: one failed cancellation
+   * never masks the original error and never skips the remaining bookings.
+   */
+  private async compensateFailedBook(groupId: string, patientId: string, created: Array<{ id: string }>): Promise<void> {
+    for (const c of created) {
+      await this.labs.cancelUnconfirmed(c.id).catch(() => null);
+    }
+    await this.conn.collection(GROUPS).deleteOne({ id: groupId, patient_id: patientId });
   }
 
   /** Insured labs and radiology need the doctor's order (or an uploaded request / pre-authorisation). */

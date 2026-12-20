@@ -14,6 +14,7 @@ import { Permission, RequirePermissions } from '../../common/permissions';
 export class ManualBoostsController {
   constructor(@InjectModel(ManualBoost.name) private boosts: Model<ManualBoostDocument>) {}
 
+  @RequirePermissions(Permission.COUPONS_MANAGE)
   @Get()
   async list() {
     return this.boosts.find({}, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200).lean();

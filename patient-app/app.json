@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "نبض بلس",
+    "description": "Book doctors, order pharmacy, book lab tests and home nursing in one app.",
     "slug": "nabdah-plus",
     "version": "1.0.0",
     "orientation": "portrait",

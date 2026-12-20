@@ -20,11 +20,14 @@ export default function OtpScreen() {
     const params = useLocalSearchParams();
 
   const identifier = ((params.identifier as string) || '').trim();
+  // sent=0: registration succeeded but the backend had no channel to send a code on (otp_no_channel) — the screen
+  // states that instead of pretending a code is on its way, and resend is available immediately (timer starts at 0).
+  const codeNotSent = params.sent === '0';
   const [otp, setOtp] = useState(['', '', '', '', '', '']); // 6 digits for our backend
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [timer, setTimer] = useState(60);
+  const [timer, setTimer] = useState(codeNotSent ? 0 : 60);
   const inputs = useRef<(TextInputInstance | null)[]>([]);
 
   useEffect(() => { 
@@ -143,6 +146,11 @@ export default function OtpScreen() {
       </AuthTitle>
 
       <View style={{ marginTop: 26, gap: 18 }}>
+        {codeNotSent ? (
+          <LocalizedText style={{ fontFamily: FONT.regular, fontSize: 14, lineHeight: 21, color: c.text.secondary, textAlign: 'auto' }}>
+            {'auth.otp.noChannel'}
+          </LocalizedText>
+        ) : null}
         <View accessibilityRole="none" accessibilityLabel={tr('auth.code')} style={{ flexDirection: 'row', direction: 'ltr', gap: 8 }}>
           {[0, 1, 2, 3, 4, 5].map((i) => {
             const active = focusedIndex === i;

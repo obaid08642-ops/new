@@ -3,7 +3,7 @@
  * MEILI_URL (+ MEILI_MASTER_KEY); when it is unset or unreachable the search answers from MongoDB.
  */
 import { MULTILINGUAL_SYNONYM_MAP, normalizeSearchText } from '../seo-search/seo-search.module';
-import { SearchDocument, SearchType } from './search-documents';
+import { SearchDocument, SearchType, searchMarketMeiliFilter } from './search-documents';
 import { CATALOGUE_SYNONYM_MAP } from './catalogue-synonyms';
 
 export const MEILI_INDEX = 'nabd_search';
@@ -34,9 +34,9 @@ export function meiliSynonyms(): Record<string, string[]> {
 export function meiliSettings() {
   return {
     searchableAttributes: ['names.ar', 'names.en', 'names.ur', 'names.hi', 'names.bn', 'names.fil', 'text'],
-    filterableAttributes: ['type', 'section'],
+    filterableAttributes: ['type', 'section', 'market_id'],
     // `boost` is returned (never used as a rule): suggestions break ties on it, as the MongoDB fallback does.
-    displayedAttributes: ['key', 'id', 'type', 'section', 'names', 'boost', 'slug', 'price', 'specialty', 'code', 'requires_prescription', 'online_exclusive'],
+    displayedAttributes: ['key', 'id', 'type', 'section', 'names', 'boost', 'slug', 'price', 'specialty', 'code', 'requires_prescription', 'online_exclusive', 'market_id'],
     rankingRules: ['words', 'typo', 'proximity', 'attribute', 'exactness'],
     typoTolerance: { enabled: true, minWordSizeForTypos: { oneTypo: 4, twoTypos: 8 } },
     synonyms: meiliSynonyms(),
@@ -122,17 +122,23 @@ export class MeiliClient {
    * word as it is typed, and its typo tolerance (typoTolerance in meiliSettings) finds a misspelt name. The tiers and the
    * highlights are computed by the caller (suggest-rank.ts), not by Meilisearch's own ranking.
    */
-  async suggest(q: string, limit: number, types?: SearchType[] | null): Promise<MeiliHit[]> {
-    // A service screen asks for its own types only (`type` is a filterable attribute).
-    const filter = types && types.length ? `type IN [${types.map((t) => `"${t}"`).join(', ')}]` : undefined;
+  async suggest(q: string, limit: number, types?: SearchType[] | null, marketId?: string | null): Promise<MeiliHit[]> {
+    // A service screen asks for its own types only (`type` is a filterable attribute). Doctor
+    // documents are additionally market-scoped (searchMarketMeiliFilter); other types never are.
+    const parts = [
+      types && types.length ? `type IN [${types.map((t) => `"${t}"`).join(', ')}]` : undefined,
+      searchMarketMeiliFilter(marketId),
+    ].filter(Boolean);
+    const filter = parts.length ? parts.join(' AND ') : undefined;
     const r = await this.req('POST', `/indexes/${MEILI_INDEX}/search`, { q, limit, ...(filter ? { filter } : {}) });
     return Array.isArray(r?.hits) ? r.hits : [];
   }
 
   /** One query per type (home groups, or the types of one section), in one round trip. */
-  async search(q: string, types: SearchType[], limit: number, highlight: string[]): Promise<Record<string, MeiliHit[]>> {
+  async search(q: string, types: SearchType[], limit: number, highlight: string[], marketId?: string | null): Promise<Record<string, MeiliHit[]>> {
+    const market = searchMarketMeiliFilter(marketId);
     const queries = types.map((t) => ({
-      indexUid: MEILI_INDEX, q, limit, filter: `type = "${t}"`,
+      indexUid: MEILI_INDEX, q, limit, filter: market ? `type = "${t}" AND ${market}` : `type = "${t}"`,
       attributesToHighlight: highlight, highlightPreTag: '<mark>', highlightPostTag: '</mark>',
     }));
     const r = await this.req('POST', '/multi-search', { queries });

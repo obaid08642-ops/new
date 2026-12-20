@@ -170,7 +170,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -181,7 +181,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -192,7 +192,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -203,7 +203,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -214,7 +214,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -225,7 +225,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -318,7 +318,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/appointments-oversight.tsx",
-    "line": 27
+    "line": 36
    },
    {
     "kind": "button",
@@ -328,17 +328,46 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/appointments-oversight.tsx",
-    "line": 28
+    "line": 37
    },
    {
     "kind": "button",
     "label": "إلغاء",
-    "src": "POST /api/admin/admin/appointments/:param/cancel; GET /api/admin/admin/appointments; prompt()",
+    "src": "local state",
     "status": "ok",
-    "mutation": true,
-    "confirm": true,
+    "mutation": false,
+    "confirm": false,
     "file": "admin/src/pages/admin/appointments-oversight.tsx",
-    "line": 33
+    "line": 42
+   },
+   {
+    "kind": "action",
+    "label": "يصل السبب إلى المريض.",
+    "src": "confirmCancel; POST /api/admin/admin/appointments/:param/cancel; GET /api/admin/admin/appointments",
+    "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/appointments/:param/cancel) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/appointments-oversight.tsx",
+    "line": 47
+   },
+   {
+    "kind": "action",
+    "label": "يصل السبب إلى المريض.",
+    "src": "closeCancel; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/appointments-oversight.tsx",
+    "line": 47
+   },
+   {
+    "kind": "input",
+    "label": "سبب إلغاء الموعد",
+    "src": "state reasonText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/appointments-oversight.tsx",
+    "line": 49
    },
    {
     "kind": "link",
@@ -347,7 +376,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -358,7 +387,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -369,7 +398,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -380,7 +409,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -391,7 +420,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -402,8 +431,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -425,7 +495,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/approvals.tsx",
-    "line": 84
+    "line": 86
    },
    {
     "kind": "button",
@@ -435,7 +505,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/approvals.tsx",
-    "line": 98
+    "line": 100
    },
    {
     "kind": "link",
@@ -444,7 +514,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -455,7 +525,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -466,7 +536,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -477,7 +547,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -488,7 +558,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -499,7 +569,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -1034,7 +1104,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 477
+    "line": 479
    },
    {
     "kind": "button",
@@ -1044,7 +1114,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 478
+    "line": 480
    },
    {
     "kind": "link",
@@ -1053,7 +1123,7 @@
     "status": "ok",
     "link": "/admin/insurance-companies",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 479
+    "line": 481
    },
    {
     "kind": "button",
@@ -1063,7 +1133,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 489
+    "line": 491
    },
    {
     "kind": "button",
@@ -1073,7 +1143,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 490
+    "line": 492
    },
    {
     "kind": "button",
@@ -1083,7 +1153,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 491
+    "line": 493
    },
    {
     "kind": "button",
@@ -1093,7 +1163,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 496
+    "line": 498
    },
    {
     "kind": "action",
@@ -1103,7 +1173,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 504
+    "line": 506
    },
    {
     "kind": "action",
@@ -1113,7 +1183,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 505
+    "line": 507
    },
    {
     "kind": "input",
@@ -1121,7 +1191,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 507
+    "line": 509
    },
    {
     "kind": "input",
@@ -1129,7 +1199,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 508
+    "line": 510
    },
    {
     "kind": "input",
@@ -1137,7 +1207,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 509
+    "line": 511
    },
    {
     "kind": "button",
@@ -1147,7 +1217,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 511
+    "line": 513
    },
    {
     "kind": "button",
@@ -1157,7 +1227,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 512
+    "line": 514
    },
    {
     "kind": "action",
@@ -1167,7 +1237,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 518
+    "line": 520
    },
    {
     "kind": "action",
@@ -1177,7 +1247,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 519
+    "line": 521
    },
    {
     "kind": "input",
@@ -1185,7 +1255,7 @@
     "src": "state netForm used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 521
+    "line": 523
    },
    {
     "kind": "input",
@@ -1193,7 +1263,7 @@
     "src": "state netForm used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 525
+    "line": 527
    },
    {
     "kind": "input",
@@ -1201,7 +1271,7 @@
     "src": "state netForm used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 526
+    "line": 528
    },
    {
     "kind": "button",
@@ -1211,7 +1281,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 528
+    "line": 530
    },
    {
     "kind": "button",
@@ -1221,7 +1291,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/catalog-manager.tsx",
-    "line": 529
+    "line": 531
    },
    {
     "kind": "link",
@@ -1230,7 +1300,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -1241,7 +1311,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -1252,7 +1322,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -1263,7 +1333,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -1274,7 +1344,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -1285,7 +1355,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -1382,7 +1452,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -1393,7 +1463,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -1404,7 +1474,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -1415,7 +1485,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -1426,7 +1496,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -1437,7 +1507,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -1538,7 +1608,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -1549,7 +1619,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -1560,7 +1630,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -1571,7 +1641,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -1582,7 +1652,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -1593,7 +1663,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -1742,7 +1812,7 @@
     "status": "ok",
     "link": "/admin/kill-switches",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 244
+    "line": 255
    },
    {
     "kind": "button",
@@ -1752,7 +1822,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 250
+    "line": 261
    },
    {
     "kind": "button",
@@ -1762,7 +1832,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 256
+    "line": 267
    },
    {
     "kind": "button",
@@ -1772,7 +1842,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 262
+    "line": 273
    },
    {
     "kind": "button",
@@ -1782,7 +1852,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 268
+    "line": 279
    },
    {
     "kind": "button",
@@ -1792,7 +1862,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 274
+    "line": 285
    },
    {
     "kind": "button",
@@ -1802,7 +1872,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 280
+    "line": 291
    },
    {
     "kind": "input",
@@ -1810,7 +1880,7 @@
     "src": "state consultationDuration used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 299
+    "line": 310
    },
    {
     "kind": "input",
@@ -1818,7 +1888,7 @@
     "src": "state callRingingDuration used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 307
+    "line": 318
    },
    {
     "kind": "input",
@@ -1826,7 +1896,7 @@
     "src": "state jwtExpiry used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 315
+    "line": 326
    },
    {
     "kind": "button",
@@ -1836,7 +1906,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 325
+    "line": 336
    },
    {
     "kind": "input",
@@ -1844,7 +1914,7 @@
     "src": "state stuckMinutes used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 335
+    "line": 346
    },
    {
     "kind": "input",
@@ -1852,7 +1922,7 @@
     "src": "state compensationMax used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 338
+    "line": 349
    },
    {
     "kind": "button",
@@ -1862,17 +1932,18 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 342
+    "line": 353
    },
    {
     "kind": "button",
     "label": "حفظ التعديلات (Override Globally)",
-    "src": "handleUpdateSLA; PUT /api/admin/admin/config/sla; prompt()",
+    "src": "handleUpdateSLA; PUT /api/admin/admin/config/sla",
     "status": "ok",
+    "warn": "Sensitive action (PUT /api/admin/admin/config/sla) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 348
+    "line": 359
    },
    {
     "kind": "input",
@@ -1880,7 +1951,7 @@
     "src": "state surgeStart used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 362
+    "line": 373
    },
    {
     "kind": "input",
@@ -1888,7 +1959,7 @@
     "src": "state surgeEnd used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 365
+    "line": 376
    },
    {
     "kind": "input",
@@ -1896,7 +1967,7 @@
     "src": "state surgeMult used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 368
+    "line": 379
    },
    {
     "kind": "input",
@@ -1904,7 +1975,7 @@
     "src": "state deliveryFee used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 371
+    "line": 382
    },
    {
     "kind": "input",
@@ -1912,17 +1983,17 @@
     "src": "state serviceFee used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 374
+    "line": 385
    },
    {
     "kind": "button",
     "label": "حفظ التسعير",
-    "src": "POST /api/admin/business-rules/config/surge; POST /api/admin/business-rules/config/fees; prompt()",
+    "src": "POST /api/admin/business-rules/config/surge; POST /api/admin/business-rules/config/fees",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 377
+    "line": 388
    },
    {
     "kind": "input",
@@ -1930,7 +2001,7 @@
     "src": "state appVersions used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 392
+    "line": 403
    },
    {
     "kind": "input",
@@ -1938,7 +2009,7 @@
     "src": "state appVersions used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 395
+    "line": 406
    },
    {
     "kind": "input",
@@ -1947,7 +2018,7 @@
     "status": "ok",
     "untraced": true,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 398
+    "line": 409
    },
    {
     "kind": "input",
@@ -1955,7 +2026,7 @@
     "src": "state appVersions used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 402
+    "line": 413
    },
    {
     "kind": "input",
@@ -1963,7 +2034,7 @@
     "src": "state appVersions used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 403
+    "line": 414
    },
    {
     "kind": "button",
@@ -1973,7 +2044,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 407
+    "line": 418
    },
    {
     "kind": "input",
@@ -1981,7 +2052,7 @@
     "src": "state urgentPhone used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 418
+    "line": 429
    },
    {
     "kind": "button",
@@ -1991,7 +2062,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 420
+    "line": 431
    },
    {
     "kind": "input",
@@ -1999,7 +2070,7 @@
     "src": "state stopAfter used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 447
+    "line": 458
    },
    {
     "kind": "button",
@@ -2009,7 +2080,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 449
+    "line": 460
    },
    {
     "kind": "input",
@@ -2017,7 +2088,7 @@
     "src": "state rxConsult used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 465
+    "line": 476
    },
    {
     "kind": "input",
@@ -2025,7 +2096,7 @@
     "src": "state rxConsult used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 479
+    "line": 490
    },
    {
     "kind": "button",
@@ -2035,7 +2106,35 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/config-portal.tsx",
-    "line": 486
+    "line": 497
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onConfirm",
+    "src": "confirmReason; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/config-portal.tsx",
+    "line": 505
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onCancel",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/config-portal.tsx",
+    "line": 505
+   },
+   {
+    "kind": "input",
+    "label": "textarea",
+    "src": "state reasonText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/config-portal.tsx",
+    "line": 507
    },
    {
     "kind": "action",
@@ -2055,7 +2154,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -2066,7 +2165,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -2077,7 +2176,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -2088,7 +2187,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -2099,7 +2198,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -2110,8 +2209,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -2133,27 +2273,29 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
     "label": "اعتماد ونشر",
     "src": "POST /api/admin/admin/cms/:param/publish; PATCH /api/admin/admin/cms/:param/unpublish; GET /api/admin/admin/cms/articles; GET /api/admin/adm",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/cms/:param/publish) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
     "label": "سحب",
     "src": "POST /api/admin/admin/cms/:param/publish; PATCH /api/admin/admin/cms/:param/unpublish; GET /api/admin/admin/cms/articles; GET /api/admin/adm",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/cms/:param/publish) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "form",
@@ -2164,7 +2306,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2172,7 +2314,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2180,7 +2322,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2188,7 +2330,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2196,7 +2338,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2204,7 +2346,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2212,7 +2354,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2220,7 +2362,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2228,7 +2370,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2236,7 +2378,7 @@
     "src": "state article used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
@@ -2244,7 +2386,7 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53,
+    "line": 62,
     "submit": true
    },
    {
@@ -2253,9 +2395,9 @@
     "src": "PATCH /api/admin/admin/coupons/:param; GET /api/admin/admin/cms/articles; GET /api/admin/admin/coupons; GET /api/admin/admin/notification-ce",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "form",
@@ -2265,7 +2407,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2273,7 +2415,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2281,7 +2423,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2289,7 +2431,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2297,7 +2439,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2305,7 +2447,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2313,7 +2455,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2321,7 +2463,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2329,7 +2471,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2337,7 +2479,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2345,7 +2487,7 @@
     "src": "state coupon used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
@@ -2353,7 +2495,7 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53,
+    "line": 62,
     "submit": true
    },
    {
@@ -2364,7 +2506,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
@@ -2374,7 +2516,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "form",
@@ -2384,7 +2526,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2392,7 +2534,7 @@
     "src": "state faq used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2400,7 +2542,7 @@
     "src": "state faq used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2408,7 +2550,7 @@
     "src": "state faq used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2416,7 +2558,7 @@
     "src": "state faq used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
@@ -2424,7 +2566,7 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53,
+    "line": 62,
     "submit": true
    },
    {
@@ -2435,7 +2577,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "form",
@@ -2445,7 +2587,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2453,7 +2595,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2461,7 +2603,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2469,7 +2611,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2477,7 +2619,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2485,7 +2627,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2493,7 +2635,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2501,7 +2643,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2509,7 +2651,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "input",
@@ -2517,7 +2659,7 @@
     "src": "state campaign used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53
+    "line": 62
    },
    {
     "kind": "button",
@@ -2525,8 +2667,36 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/content-growth.tsx",
-    "line": 53,
+    "line": 62,
     "submit": true
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onConfirm",
+    "src": "confirmReason; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/content-growth.tsx",
+    "line": 62
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onCancel",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/content-growth.tsx",
+    "line": 62
+   },
+   {
+    "kind": "input",
+    "label": "textarea",
+    "src": "state reasonText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/content-growth.tsx",
+    "line": 62
    },
    {
     "kind": "link",
@@ -2535,7 +2705,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -2546,7 +2716,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -2557,7 +2727,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -2568,7 +2738,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -2579,7 +2749,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -2590,8 +2760,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -2670,7 +2881,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -2681,7 +2892,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -2692,7 +2903,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -2703,7 +2914,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -2714,7 +2925,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -2725,7 +2936,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -2958,7 +3169,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -2969,7 +3180,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -2980,7 +3191,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -2991,7 +3202,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -3002,7 +3213,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -3013,7 +3224,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -3283,7 +3494,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -3294,7 +3505,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -3305,7 +3516,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -3316,7 +3527,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -3327,7 +3538,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -3338,7 +3549,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -3419,7 +3630,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -3430,7 +3641,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -3441,7 +3652,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -3452,7 +3663,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -3463,7 +3674,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -3474,7 +3685,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -3774,7 +3985,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -3785,7 +3996,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -3796,7 +4007,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -3807,7 +4018,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -3818,7 +4029,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -3829,7 +4040,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -4062,23 +4273,23 @@
    {
     "kind": "button",
     "label": "قبول",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 552,
+    "line": 563,
     "via": "ProviderFullDetail"
    },
    {
     "kind": "button",
     "label": "رفض",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 554,
+    "line": 565,
     "via": "ProviderFullDetail"
    },
    {
@@ -4089,7 +4300,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 591,
+    "line": 602,
     "via": "ProviderFullDetail"
    },
    {
@@ -4100,7 +4311,38 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 593,
+    "line": 604,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "confirmReject; POST /api/admin/admin/providers/:param/documents/:param/:param",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "input",
+    "label": "سبب رفض المستند",
+    "src": "state rejectText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 653,
     "via": "ProviderFullDetail"
    },
    {
@@ -4110,7 +4352,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -4121,7 +4363,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -4132,7 +4374,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -4143,7 +4385,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -4154,7 +4396,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -4165,7 +4407,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -4177,6 +4419,47 @@
     "confirm": false,
     "file": "admin/src/components/DataTable.tsx",
     "line": 66,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
     "via": "ProviderFullDetail"
    },
    {
@@ -4266,7 +4549,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
    },
    {
     "kind": "input",
@@ -4274,7 +4557,7 @@
     "src": "state query used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
    },
    {
     "kind": "button",
@@ -4284,7 +4567,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
    },
    {
     "kind": "input",
@@ -4292,7 +4575,7 @@
     "src": "state reason used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
    },
    {
     "kind": "button",
@@ -4302,17 +4585,87 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
    },
    {
     "kind": "button",
     "label": "إبطال",
-    "src": "POST /api/admin/impersonation/revoke; GET /api/admin/admin/impersonation; prompt()",
+    "src": "local state",
     "status": "ok",
-    "mutation": true,
-    "confirm": true,
+    "mutation": false,
+    "confirm": false,
     "file": "admin/src/pages/admin/impersonation.tsx",
-    "line": 18
+    "line": 22
+   },
+   {
+    "kind": "action",
+    "label": "سبب إبطال جلسة الدعم",
+    "src": "POST /api/admin/impersonation/revoke; GET /api/admin/admin/impersonation",
+    "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/impersonation/revoke) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/impersonation.tsx",
+    "line": 22
+   },
+   {
+    "kind": "action",
+    "label": "سبب إبطال جلسة الدعم",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/impersonation.tsx",
+    "line": 22
+   },
+   {
+    "kind": "input",
+    "label": "سبب إبطال جلسة الدعم",
+    "src": "state revokeReason used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/impersonation.tsx",
+    "line": 22
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    }
   ],
   "/admin/insurance-companies": [
@@ -4874,7 +5227,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 65
+    "line": 69
    },
    {
     "kind": "input",
@@ -4882,7 +5235,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 66
+    "line": 70
    },
    {
     "kind": "input",
@@ -4890,7 +5243,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 67
+    "line": 71
    },
    {
     "kind": "input",
@@ -4898,7 +5251,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 68
+    "line": 72
    },
    {
     "kind": "input",
@@ -4906,7 +5259,7 @@
     "src": "state form used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 69
+    "line": 73
    },
    {
     "kind": "button",
@@ -4916,7 +5269,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 71
+    "line": 75
    },
    {
     "kind": "input",
@@ -4924,7 +5277,7 @@
     "src": "state type used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 74
+    "line": 79
    },
    {
     "kind": "input",
@@ -4932,7 +5285,7 @@
     "src": "state q used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 75
+    "line": 80
    },
    {
     "kind": "button",
@@ -4942,7 +5295,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/locations.tsx",
-    "line": 88
+    "line": 93
    },
    {
     "kind": "action",
@@ -4954,6 +5307,81 @@
     "file": "admin/src/components/DataTable.tsx",
     "line": 66,
     "via": "DataTable"
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
    }
   ],
   "/admin/logs": [
@@ -5845,7 +6273,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -5856,7 +6284,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -5867,7 +6295,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -5878,7 +6306,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -5889,7 +6317,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -5900,7 +6328,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -6370,7 +6798,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -6381,7 +6809,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -6392,7 +6820,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -6403,7 +6831,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -6414,7 +6842,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -6425,7 +6853,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -6446,7 +6874,7 @@
     "src": "state selected used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/nursing-portal.tsx",
-    "line": 91
+    "line": 94
    },
    {
     "kind": "button",
@@ -6456,7 +6884,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/nursing-portal.tsx",
-    "line": 103
+    "line": 106
    },
    {
     "kind": "button",
@@ -6466,7 +6894,82 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/nursing-portal.tsx",
-    "line": 110
+    "line": 113
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
    }
   ],
   "/admin/order-detail": [],
@@ -6586,7 +7089,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -6597,7 +7100,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -6608,7 +7111,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -6619,7 +7122,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -6630,7 +7133,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -6641,7 +7144,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -6843,7 +7346,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -6854,7 +7357,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -6865,7 +7368,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -6876,7 +7379,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -6887,7 +7390,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -6898,7 +7401,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -6960,7 +7463,7 @@
     "src": "state status used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 89
+    "line": 92
    },
    {
     "kind": "input",
@@ -6968,7 +7471,7 @@
     "src": "state reason used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 93
+    "line": 96
    },
    {
     "kind": "button",
@@ -6978,7 +7481,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 98
+    "line": 101
    },
    {
     "kind": "input",
@@ -6986,7 +7489,7 @@
     "src": "state prices used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 119
+    "line": 122
    },
    {
     "kind": "button",
@@ -6996,7 +7499,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 120
+    "line": 123
    },
    {
     "kind": "button",
@@ -7007,7 +7510,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 130
+    "line": 133
    },
    {
     "kind": "button",
@@ -7018,7 +7521,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 131
+    "line": 134
    },
    {
     "kind": "button",
@@ -7028,7 +7531,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 138
+    "line": 141
    },
    {
     "kind": "button",
@@ -7038,7 +7541,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-    "line": 139
+    "line": 142
    },
    {
     "kind": "action",
@@ -7058,7 +7561,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -7069,7 +7572,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -7080,7 +7583,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -7091,7 +7594,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -7102,7 +7605,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -7113,7 +7616,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -7136,7 +7639,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 102
+    "line": 105
    },
    {
     "kind": "button",
@@ -7146,7 +7649,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 133
+    "line": 136
    },
    {
     "kind": "input",
@@ -7154,7 +7657,7 @@
     "src": "state itemQties used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 152
+    "line": 155
    },
    {
     "kind": "input",
@@ -7162,7 +7665,7 @@
     "src": "state itemPrices used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 161
+    "line": 164
    },
    {
     "kind": "input",
@@ -7170,7 +7673,7 @@
     "src": "state itemDiscounts used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 170
+    "line": 173
    },
    {
     "kind": "button",
@@ -7180,7 +7683,72 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "line": 191
+    "line": 194
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
    },
    {
     "kind": "action",
@@ -7192,6 +7760,16 @@
     "file": "admin/src/components/DataTable.tsx",
     "line": 66,
     "via": "DataTable"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
    }
   ],
   "/admin/pregnancy-weeks": [
@@ -7529,7 +8107,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -7540,7 +8118,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -7551,7 +8129,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -7562,7 +8140,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -7573,7 +8151,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -7584,7 +8162,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -7607,17 +8185,87 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/provider-audits.tsx",
-    "line": 116
+    "line": 125
    },
    {
     "kind": "button",
     "label": "رفض التعديل",
-    "src": "POST /api/admin/admin/providers/provider-deltas/:param/reject; prompt()",
+    "src": "local state",
     "status": "ok",
-    "mutation": true,
-    "confirm": true,
+    "mutation": false,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-audits.tsx",
-    "line": 123
+    "line": 132
+   },
+   {
+    "kind": "action",
+    "label": "يصل السبب إلى مقدم الخدمة.",
+    "src": "confirmReject; POST /api/admin/admin/providers/provider-deltas/:param/reject",
+    "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/providers/provider-deltas/:param/reject) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/provider-audits.tsx",
+    "line": 145
+   },
+   {
+    "kind": "action",
+    "label": "يصل السبب إلى مقدم الخدمة.",
+    "src": "closeReject; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/provider-audits.tsx",
+    "line": 145
+   },
+   {
+    "kind": "input",
+    "label": "سبب رفض التعديل",
+    "src": "state rejectText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/provider-audits.tsx",
+    "line": 147
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    }
   ],
   "/admin/provider-moderation": [
@@ -7629,7 +8277,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 328
+    "line": 332
    },
    {
     "kind": "button",
@@ -7639,7 +8287,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 331
+    "line": 335
    },
    {
     "kind": "button",
@@ -7649,7 +8297,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 352
+    "line": 356
    },
    {
     "kind": "action",
@@ -7659,7 +8307,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 356
+    "line": 360
    },
    {
     "kind": "action",
@@ -7669,7 +8317,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 362
+    "line": 366
    },
    {
     "kind": "button",
@@ -7679,37 +8327,39 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 395
+    "line": 399
    },
    {
     "kind": "button",
     "label": "Request changes (طلب تعديلات)",
-    "src": "POST /api/admin/admin/providers/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 398
+    "line": 402
    },
    {
     "kind": "button",
     "label": "Reject (رفض)",
-    "src": "POST /api/admin/admin/providers/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/:param",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/providers/:param/:param) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 401
+    "line": 405
    },
    {
     "kind": "button",
     "label": "Reactivate (إعادة تفعيل)",
-    "src": "POST /api/admin/admin/providers/:param/reactivate; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/reactivate",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/providers/:param/reactivate) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 404
+    "line": 408
    },
    {
     "kind": "button",
@@ -7720,7 +8370,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 408
+    "line": 412
    },
    {
     "kind": "button",
@@ -7730,7 +8380,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 413
+    "line": 417
    },
    {
     "kind": "input",
@@ -7738,7 +8388,7 @@
     "src": "state bankReason used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 419
+    "line": 423
    },
    {
     "kind": "button",
@@ -7749,27 +8399,29 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 420
+    "line": 424
    },
    {
     "kind": "button",
     "label": "تأكيد واعتماد التعديلات",
-    "src": "POST /api/admin/admin/providers/provider-deltas/:param/approve; prompt()",
+    "src": "POST /api/admin/admin/providers/provider-deltas/:param/approve",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/providers/provider-deltas/:param/approve) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 472
+    "line": 476
    },
    {
     "kind": "button",
     "label": "رفض التعديلات",
-    "src": "POST /api/admin/admin/providers/provider-deltas/:param/reject; prompt()",
+    "src": "POST /api/admin/admin/providers/provider-deltas/:param/reject",
     "status": "ok",
+    "warn": "Sensitive action (POST /api/admin/admin/providers/provider-deltas/:param/reject) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 475
+    "line": 479
    },
    {
     "kind": "action",
@@ -7780,7 +8432,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 489
+    "line": 493
    },
    {
     "kind": "action",
@@ -7790,7 +8442,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 489
+    "line": 493
    },
    {
     "kind": "input",
@@ -7798,7 +8450,7 @@
     "src": "state approveReason used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 506
+    "line": 510
    },
    {
     "kind": "input",
@@ -7806,7 +8458,7 @@
     "src": "state approveCash used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 510
+    "line": 514
    },
    {
     "kind": "input",
@@ -7814,7 +8466,7 @@
     "src": "state approveIns used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 513
+    "line": 517
    },
    {
     "kind": "input",
@@ -7822,7 +8474,7 @@
     "src": "state licenseRef used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 519
+    "line": 523
    },
    {
     "kind": "input",
@@ -7830,28 +8482,56 @@
     "src": "state licenseExpiry used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/provider-moderation.tsx",
-    "line": 522
+    "line": 526
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onConfirm",
+    "src": "confirmReason; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/provider-moderation.tsx",
+    "line": 535
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onCancel",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/provider-moderation.tsx",
+    "line": 535
+   },
+   {
+    "kind": "input",
+    "label": "textarea",
+    "src": "state reasonText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/provider-moderation.tsx",
+    "line": 537
    },
    {
     "kind": "button",
     "label": "قبول",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 552,
+    "line": 563,
     "via": "ProviderFullDetail"
    },
    {
     "kind": "button",
     "label": "رفض",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 554,
+    "line": 565,
     "via": "ProviderFullDetail"
    },
    {
@@ -7862,7 +8542,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 591,
+    "line": 602,
     "via": "ProviderFullDetail"
    },
    {
@@ -7873,7 +8553,38 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 593,
+    "line": 604,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "confirmReject; POST /api/admin/admin/providers/:param/documents/:param/:param",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "input",
+    "label": "سبب رفض المستند",
+    "src": "state rejectText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 653,
     "via": "ProviderFullDetail"
    },
    {
@@ -7962,7 +8673,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "ProviderFullDetail"
    },
    {
@@ -7973,7 +8684,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "ProviderFullDetail"
    },
    {
@@ -7984,7 +8695,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "ProviderFullDetail"
    },
    {
@@ -7995,7 +8706,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "ProviderFullDetail"
    },
    {
@@ -8006,7 +8717,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "ProviderFullDetail"
    },
    {
@@ -8017,7 +8728,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "ProviderFullDetail"
    },
    {
@@ -8241,7 +8952,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -8252,7 +8963,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -8263,7 +8974,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -8274,7 +8985,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -8285,7 +8996,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -8296,7 +9007,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -8392,27 +9103,55 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/returns.tsx",
-    "line": 81
+    "line": 92
    },
    {
     "kind": "button",
     "label": "اعتماد الاسترداد",
-    "src": "POST /api/admin/admin/returns/:param/decide; GET /api/admin/admin/returns; prompt()",
+    "src": "local state",
     "status": "ok",
-    "mutation": true,
-    "confirm": true,
+    "mutation": false,
+    "confirm": false,
     "file": "admin/src/pages/admin/returns.tsx",
-    "line": 115
+    "line": 126
    },
    {
     "kind": "button",
     "label": "رفض الطلب",
-    "src": "POST /api/admin/admin/returns/:param/decide; GET /api/admin/admin/returns; prompt()",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/returns.tsx",
+    "line": 128
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onConfirm",
+    "src": "POST /api/admin/admin/returns/:param/decide; GET /api/admin/admin/returns",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/returns.tsx",
-    "line": 117
+    "line": 134
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onCancel",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/returns.tsx",
+    "line": 134
+   },
+   {
+    "kind": "input",
+    "label": "textarea",
+    "src": "state note used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/returns.tsx",
+    "line": 142
    },
    {
     "kind": "link",
@@ -8421,7 +9160,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -8432,7 +9171,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -8443,7 +9182,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -8454,7 +9193,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -8465,7 +9204,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -8476,8 +9215,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -8499,7 +9279,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 99
+    "line": 102
    },
    {
     "kind": "input",
@@ -8507,7 +9287,7 @@
     "src": "state level used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 110
+    "line": 113
    },
    {
     "kind": "input",
@@ -8515,7 +9295,7 @@
     "src": "state signal used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 114
+    "line": 117
    },
    {
     "kind": "button",
@@ -8525,7 +9305,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 146
+    "line": 149
    },
    {
     "kind": "button",
@@ -8535,7 +9315,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 152
+    "line": 155
    },
    {
     "kind": "button",
@@ -8545,119 +9325,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-    "line": 154
-   },
-   {
-    "kind": "action",
-    "label": "<tr> onClick",
-    "src": "",
-    "status": "ok",
-    "mutation": false,
-    "confirm": false,
-    "file": "admin/src/components/DataTable.tsx",
-    "line": 66,
-    "via": "DataTable"
-   }
-  ],
-  "/admin/scheduled-reports": [
-   {
-    "kind": "form",
-    "label": "التقرير التواتر يومي أسبوعي شهري الساعة UTC الصيغة CSV JSON",
-    "src": "create; POST /api/admin/admin/scheduled-reports; GET /api/admin/admin/scheduled-reports",
-    "status": "ok",
-    "mutation": true,
-    "confirm": false,
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "input",
-    "label": "select",
-    "src": "state form used by logic/request",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "input",
-    "label": "يومي أسبوعي شهري",
-    "src": "state form used by logic/request",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "input",
-    "label": "number",
-    "src": "state form used by logic/request",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "input",
-    "label": "CSV JSON",
-    "src": "state form used by logic/request",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "input",
-    "label": "ops@example.com, finance@example.com",
-    "src": "state form used by logic/request",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "button",
-    "label": "إضافة الجدولة",
-    "src": "submits the enclosing form",
-    "status": "ok",
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22,
-    "submit": true
-   },
-   {
-    "kind": "button",
-    "label": "تشغيل الآن",
-    "src": "POST /api/admin/admin/scheduled-reports/:param/run; GET /api/admin/admin/scheduled-reports/:param/runs; GET /api/admin/admin/scheduled-repor",
-    "status": "ok",
-    "mutation": true,
-    "confirm": true,
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "button",
-    "label": "إيقاف تفعيل",
-    "src": "PATCH /api/admin/admin/scheduled-reports/:param; GET /api/admin/admin/scheduled-reports",
-    "status": "ok",
-    "mutation": true,
-    "confirm": false,
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "button",
-    "label": "سجل التسليم",
-    "src": "GET /api/admin/admin/scheduled-reports/:param/runs",
-    "status": "ok",
-    "mutation": false,
-    "confirm": false,
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
-   },
-   {
-    "kind": "button",
-    "label": "حذف",
-    "src": "DELETE /api/admin/admin/scheduled-reports/:param; GET /api/admin/admin/scheduled-reports; confirm(); prompt()",
-    "status": "ok",
-    "mutation": true,
-    "confirm": true,
-    "file": "admin/src/pages/admin/scheduled-reports.tsx",
-    "line": 22
+    "line": 157
    },
    {
     "kind": "action",
@@ -8677,7 +9345,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -8688,7 +9356,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -8699,7 +9367,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -8710,7 +9378,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -8721,7 +9389,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -8732,8 +9400,265 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
+   }
+  ],
+  "/admin/scheduled-reports": [
+   {
+    "kind": "form",
+    "label": "التقرير التواتر يومي أسبوعي شهري الساعة UTC الصيغة CSV JSON",
+    "src": "create; POST /api/admin/admin/scheduled-reports; GET /api/admin/admin/scheduled-reports",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "input",
+    "label": "select",
+    "src": "state form used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "input",
+    "label": "يومي أسبوعي شهري",
+    "src": "state form used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "input",
+    "label": "number",
+    "src": "state form used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "input",
+    "label": "CSV JSON",
+    "src": "state form used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "input",
+    "label": "ops@example.com, finance@example.com",
+    "src": "state form used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "button",
+    "label": "إضافة الجدولة",
+    "src": "submits the enclosing form",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26,
+    "submit": true
+   },
+   {
+    "kind": "button",
+    "label": "تشغيل الآن",
+    "src": "POST /api/admin/admin/scheduled-reports/:param/run; GET /api/admin/admin/scheduled-reports/:param/runs; GET /api/admin/admin/scheduled-repor",
+    "status": "ok",
+    "mutation": true,
+    "confirm": true,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "button",
+    "label": "إيقاف تفعيل",
+    "src": "PATCH /api/admin/admin/scheduled-reports/:param; GET /api/admin/admin/scheduled-reports",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "button",
+    "label": "سجل التسليم",
+    "src": "GET /api/admin/admin/scheduled-reports/:param/runs",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "button",
+    "label": "حذف",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 26
+   },
+   {
+    "kind": "action",
+    "label": "سيحذف التقرير من الجدولة ويُسجَّل السبب. اكتب السبب (5 أحرف",
+    "src": "DELETE /api/admin/admin/scheduled-reports/:param; GET /api/admin/admin/scheduled-reports",
+    "status": "ok",
+    "warn": "Sensitive action (DELETE /api/admin/admin/scheduled-reports/:param) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 36
+   },
+   {
+    "kind": "action",
+    "label": "سيحذف التقرير من الجدولة ويُسجَّل السبب. اكتب السبب (5 أحرف",
+    "src": "closeRemove; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 36
+   },
+   {
+    "kind": "input",
+    "label": "سبب حذف التقرير المجدول",
+    "src": "state removeText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/scheduled-reports.tsx",
+    "line": 36
+   },
+   {
+    "kind": "action",
+    "label": "<tr> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/DataTable.tsx",
+    "line": 66,
+    "via": "DataTable"
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -8868,12 +9793,12 @@
    {
     "kind": "button",
     "label": "حذف",
-    "src": "DELETE /api/admin/admin/segments/:param; GET /api/admin/admin/segments; GET /api/admin/admin/segments/fields; confirm(); prompt()",
+    "src": "local state",
     "status": "ok",
-    "mutation": true,
-    "confirm": true,
+    "mutation": false,
+    "confirm": false,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "form",
@@ -8883,7 +9808,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8891,7 +9816,7 @@
     "src": "state name used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8899,7 +9824,7 @@
     "src": "state description used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8907,7 +9832,7 @@
     "src": "state match used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8916,7 +9841,7 @@
     "status": "ok",
     "untraced": true,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8925,7 +9850,7 @@
     "status": "ok",
     "untraced": true,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "button",
@@ -8935,7 +9860,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "button",
@@ -8945,7 +9870,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "input",
@@ -8953,7 +9878,7 @@
     "src": "state reason used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "button",
@@ -8963,7 +9888,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25
+    "line": 29
    },
    {
     "kind": "button",
@@ -8971,8 +9896,37 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/segments.tsx",
-    "line": 25,
+    "line": 29,
     "submit": true
+   },
+   {
+    "kind": "action",
+    "label": "سيتم حذف الشريحة وتسجيل ذلك في التدقيق. اكتب السبب (5 أحرف ع",
+    "src": "DELETE /api/admin/admin/segments/:param; GET /api/admin/admin/segments; GET /api/admin/admin/segments/fields",
+    "status": "ok",
+    "warn": "Sensitive action (DELETE /api/admin/admin/segments/:param) runs on one tap with no confirm/prompt in the handler (a confirmation may live in the caller or a modal; verify).",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/pages/admin/segments.tsx",
+    "line": 29
+   },
+   {
+    "kind": "action",
+    "label": "سيتم حذف الشريحة وتسجيل ذلك في التدقيق. اكتب السبب (5 أحرف ع",
+    "src": "closeRemove; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/segments.tsx",
+    "line": 29
+   },
+   {
+    "kind": "input",
+    "label": "سبب حذف الشريحة",
+    "src": "state removeText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/segments.tsx",
+    "line": 29
    },
    {
     "kind": "link",
@@ -8981,7 +9935,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -8992,7 +9946,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -9003,7 +9957,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -9014,7 +9968,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -9025,7 +9979,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -9036,8 +9990,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -9145,7 +10140,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/service-proposals.tsx",
-    "line": 106
+    "line": 109
    },
    {
     "kind": "input",
@@ -9153,7 +10148,7 @@
     "src": "state category used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/service-proposals.tsx",
-    "line": 128
+    "line": 131
    },
    {
     "kind": "input",
@@ -9161,7 +10156,7 @@
     "src": "state notes used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/service-proposals.tsx",
-    "line": 132
+    "line": 136
    },
    {
     "kind": "button",
@@ -9171,7 +10166,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/service-proposals.tsx",
-    "line": 134
+    "line": 138
    },
    {
     "kind": "button",
@@ -9181,7 +10176,82 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/service-proposals.tsx",
-    "line": 135
+    "line": 139
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
    }
   ],
   "/admin/shortage-reports": [
@@ -9263,7 +10333,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -9274,7 +10344,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -9285,7 +10355,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -9296,7 +10366,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -9307,7 +10377,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -9318,7 +10388,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
    },
    {
@@ -9341,7 +10411,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 64
+    "line": 77
    },
    {
     "kind": "button",
@@ -9351,7 +10421,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 73
+    "line": 86
    },
    {
     "kind": "button",
@@ -9361,7 +10431,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 106
+    "line": 119
    },
    {
     "kind": "button",
@@ -9371,7 +10441,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 109
+    "line": 122
    },
    {
     "kind": "button",
@@ -9381,7 +10451,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 112
+    "line": 125
    },
    {
     "kind": "button",
@@ -9391,7 +10461,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 114
+    "line": 127
    },
    {
     "kind": "input",
@@ -9399,7 +10469,7 @@
     "src": "state replyText used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 131
+    "line": 144
    },
    {
     "kind": "button",
@@ -9409,7 +10479,82 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/support-tickets.tsx",
-    "line": 138
+    "line": 151
+   },
+   {
+    "kind": "link",
+    "label": "العودة لمركز القيادة",
+    "src": "link /admin/command-center",
+    "status": "ok",
+    "link": "/admin/command-center",
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 314,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "فتح القائمة",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 323,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 336,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "إغلاق القائمة",
+    "src": "closeNav; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 356,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "ميلادي هجري",
+    "src": "navigation; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 382,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "button",
+    "label": "تسجيل الخروج",
+    "src": "logout; POST /auth/logout; navigation",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/AdminGuard.tsx",
+    "line": 393,
+    "via": "AdminGuard"
+   },
+   {
+    "kind": "link",
+    "label": "ar-SA-u-ca-gregory",
+    "src": "link /admin/alerts",
+    "status": "ok",
+    "link": "/admin/alerts",
+    "file": "admin/src/components/AlertsBell.tsx",
+    "line": 40,
+    "via": "AdminGuard"
    }
   ],
   "/admin/system-ops": [
@@ -9421,7 +10566,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 27
+    "line": 40
    },
    {
     "kind": "button",
@@ -9431,7 +10576,7 @@
     "mutation": true,
     "confirm": true,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 27
+    "line": 40
    },
    {
     "kind": "button",
@@ -9439,9 +10584,9 @@
     "src": "POST /api/admin/admin/ops/queues/:param/jobs/:param/retry; GET /api/admin/admin/ops/queues; GET /api/admin/admin/ops/translations; GET /api/",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 38
+    "line": 51
    },
    {
     "kind": "input",
@@ -9449,7 +10594,7 @@
     "src": "state lang used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 40
+    "line": 53
    },
    {
     "kind": "form",
@@ -9459,7 +10604,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 50
+    "line": 63
    },
    {
     "kind": "input",
@@ -9467,7 +10612,7 @@
     "src": "state translationKey used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 50
+    "line": 63
    },
    {
     "kind": "input",
@@ -9475,7 +10620,7 @@
     "src": "state translationValue used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 50
+    "line": 63
    },
    {
     "kind": "button",
@@ -9483,7 +10628,7 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 50,
+    "line": 63,
     "submit": true
    },
    {
@@ -9492,9 +10637,9 @@
     "src": "POST /api/admin/admin/ops/seo/controls; GET /api/admin/admin/ops/queues; GET /api/admin/admin/ops/translations; GET /api/admin/admin/ops/seo",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 59
+    "line": 72
    },
    {
     "kind": "link",
@@ -9503,7 +10648,7 @@
     "status": "ok",
     "link": "/admin/module-switches",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
    },
    {
     "kind": "link",
@@ -9512,7 +10657,7 @@
     "status": "ok",
     "link": "/admin/kill-switches",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
    },
    {
     "kind": "button",
@@ -9522,7 +10667,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
    },
    {
     "kind": "form",
@@ -9533,7 +10678,7 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
    },
    {
     "kind": "input",
@@ -9541,7 +10686,7 @@
     "src": "state flag used by logic/request",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
    },
    {
     "kind": "button",
@@ -9549,7 +10694,7 @@
     "src": "submits the enclosing form",
     "status": "ok",
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61,
+    "line": 74,
     "submit": true
    },
    {
@@ -9560,7 +10705,35 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/pages/admin/system-ops.tsx",
-    "line": 61
+    "line": 74
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onConfirm",
+    "src": "confirmReason; local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/system-ops.tsx",
+    "line": 74
+   },
+   {
+    "kind": "action",
+    "label": "<ConfirmDialog> onCancel",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/pages/admin/system-ops.tsx",
+    "line": 74
+   },
+   {
+    "kind": "input",
+    "label": "textarea",
+    "src": "state reasonText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/pages/admin/system-ops.tsx",
+    "line": 74
    },
    {
     "kind": "action",
@@ -9580,7 +10753,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -9591,7 +10764,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -9602,7 +10775,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -9613,7 +10786,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -9624,7 +10797,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -9635,8 +10808,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ConfirmDialog"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ConfirmDialog"
    },
    {
     "kind": "link",
@@ -9863,23 +11077,23 @@
    {
     "kind": "button",
     "label": "قبول",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 552,
+    "line": 563,
     "via": "ProviderFullDetail"
    },
    {
     "kind": "button",
     "label": "رفض",
-    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param; prompt()",
+    "src": "POST /api/admin/admin/providers/:param/documents/:param/:param",
     "status": "ok",
     "mutation": true,
-    "confirm": true,
+    "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 554,
+    "line": 565,
     "via": "ProviderFullDetail"
    },
    {
@@ -9890,7 +11104,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 591,
+    "line": 602,
     "via": "ProviderFullDetail"
    },
    {
@@ -9901,7 +11115,38 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/ProviderFullDetail.tsx",
-    "line": 593,
+    "line": 604,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "confirmReject; POST /api/admin/admin/providers/:param/documents/:param/:param",
+    "status": "ok",
+    "mutation": true,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "يظهر السبب للمزود.",
+    "src": "local state",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 651,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "input",
+    "label": "سبب رفض المستند",
+    "src": "state rejectText used by logic/request",
+    "status": "ok",
+    "file": "admin/src/components/ProviderFullDetail.tsx",
+    "line": 653,
     "via": "ProviderFullDetail"
    },
    {
@@ -9949,7 +11194,7 @@
     "status": "ok",
     "link": "/admin/command-center",
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 312,
+    "line": 314,
     "via": "AdminGuard"
    },
    {
@@ -9960,7 +11205,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 321,
+    "line": 323,
     "via": "AdminGuard"
    },
    {
@@ -9971,7 +11216,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 334,
+    "line": 336,
     "via": "AdminGuard"
    },
    {
@@ -9982,7 +11227,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 354,
+    "line": 356,
     "via": "AdminGuard"
    },
    {
@@ -9993,7 +11238,7 @@
     "mutation": false,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 380,
+    "line": 382,
     "via": "AdminGuard"
    },
    {
@@ -10004,8 +11249,49 @@
     "mutation": true,
     "confirm": false,
     "file": "admin/src/components/AdminGuard.tsx",
-    "line": 391,
+    "line": 393,
     "via": "AdminGuard"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 41,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "action",
+    "label": "<div> onClick",
+    "src": "",
+    "status": "ok",
+    "mutation": false,
+    "confirm": false,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 42,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onConfirm",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 46,
+    "via": "ProviderFullDetail"
+   },
+   {
+    "kind": "button",
+    "label": "<button> onClick",
+    "src": "onClick -> parent/prop callback onCancel",
+    "status": "ok",
+    "untraced": true,
+    "file": "admin/src/components/ConfirmDialog.tsx",
+    "line": 47,
+    "via": "ProviderFullDetail"
    },
    {
     "kind": "input",

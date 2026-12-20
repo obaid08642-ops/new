@@ -372,6 +372,7 @@
   "/admin/module-switches": "modules.manage",
   "/admin/kill-switches": "modules.manage",
   "/admin/config-portal": "settings.edit",
+  "/admin/locations": "settings.edit",
   "/admin/ai-control": "settings.edit",
   "/admin/audit-logs": "data.export",
   "/admin/logs": "system.logs.view",
@@ -700,7 +701,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -721,7 +722,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -744,7 +745,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -783,7 +784,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     }
    ],
@@ -1034,6 +1035,7 @@
    "unit": [
     "admin/src/pages/admin/appointments-oversight.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
     "admin/src/components/useLegacyTableCards.ts",
@@ -1053,7 +1055,7 @@
      "backend": "backend/src/modules/care/appointments.controller.ts:154",
      "backendPath": "/admin/appointments",
      "file": "admin/src/pages/admin/appointments-oversight.tsx",
-     "line": 14,
+     "line": 15,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -1076,7 +1078,7 @@
      "backend": "backend/src/modules/care/appointments.controller.ts:160",
      "backendPath": "/admin/appointments/:param/cancel",
      "file": "admin/src/pages/admin/appointments-oversight.tsx",
-     "line": 23,
+     "line": 30,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -1101,7 +1103,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -1122,7 +1124,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -1145,7 +1147,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -1184,7 +1186,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -1225,7 +1227,7 @@
      "path": "/api/admin/admin/providers",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:166",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:167",
      "backendPath": "/admin/providers",
      "file": "admin/src/pages/admin/approvals.tsx",
      "line": 22,
@@ -1242,7 +1244,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 166,
+     "routeLine": 167,
      "raw": false
     },
     {
@@ -1250,7 +1252,7 @@
      "path": "/api/admin/admin/providers/provider-deltas",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:171",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:172",
      "backendPath": "/admin/providers/provider-deltas",
      "file": "admin/src/pages/admin/approvals.tsx",
      "line": 24,
@@ -1267,7 +1269,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 171,
+     "routeLine": 172,
      "raw": false
     },
     {
@@ -1489,7 +1491,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -1510,7 +1512,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -1533,7 +1535,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -1566,23 +1568,13 @@
    ],
    "guardFindings": [
     {
-     "code": "G-PAGE-NOPERM",
-     "note": "Page has no client permission (any admin sees it) but GET /admin/finance/payouts requires finance.read; roles without it get a 403 inside the page.",
-     "severity": "low",
-     "method": "GET",
-     "path": "/api/admin/admin/finance/payouts",
-     "file": "admin/src/pages/admin/approvals.tsx",
-     "line": 26,
-     "backend": "backend/src/modules/admin/enterprise/admin-finance.controller.ts:47"
-    },
-    {
      "code": "G-OPEN",
      "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
      "severity": "low",
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -2371,7 +2363,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:509",
      "backendPath": "/insurance/companies/all",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 419,
+     "line": 421,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2395,7 +2387,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:526",
      "backendPath": "/insurance/companies/:param",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 430,
+     "line": 432,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2420,7 +2412,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:517",
      "backendPath": "/insurance/companies",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 431,
+     "line": 433,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2445,7 +2437,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:526",
      "backendPath": "/insurance/companies/:param",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 441,
+     "line": 443,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2470,7 +2462,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:567",
      "backendPath": "/insurance/companies/:param/networks",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 452,
+     "line": 454,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2495,7 +2487,7 @@
      "backend": "backend/src/modules/insurance/insurance.module.ts:553",
      "backendPath": "/insurance/companies/:param/networks/:param",
      "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 466,
+     "line": 468,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -2520,7 +2512,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -2541,7 +2533,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -2564,7 +2556,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -2597,53 +2589,13 @@
    ],
    "guardFindings": [
     {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but PATCH /insurance/companies/:param requires insurance.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "PATCH",
-     "path": "/insurance/companies/:param",
-     "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 430,
-     "backend": "backend/src/modules/insurance/insurance.module.ts:526"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but POST /insurance/companies requires insurance.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/insurance/companies",
-     "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 431,
-     "backend": "backend/src/modules/insurance/insurance.module.ts:517"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but POST /insurance/companies/:param/networks requires insurance.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/insurance/companies/:param/networks",
-     "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 452,
-     "backend": "backend/src/modules/insurance/insurance.module.ts:567"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but DELETE /insurance/companies/:param/networks/:param requires insurance.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "DELETE",
-     "path": "/insurance/companies/:param/networks/:param",
-     "file": "admin/src/pages/admin/catalog-manager.tsx",
-     "line": 466,
-     "backend": "backend/src/modules/insurance/insurance.module.ts:553"
-    },
-    {
      "code": "G-OPEN",
      "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
      "severity": "low",
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -2834,7 +2786,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -2855,7 +2807,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -2878,7 +2830,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -2917,7 +2869,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     }
    ],
@@ -3051,7 +3003,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -3072,7 +3024,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -3095,7 +3047,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -3145,7 +3097,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -3171,6 +3123,7 @@
     "admin/src/pages/admin/config-portal.tsx",
     "admin/src/components/DataTable.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
     "admin/src/components/useLegacyTableCards.ts",
@@ -3190,7 +3143,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:135",
      "backendPath": "/admin/config/app-versions",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 25,
+     "line": 26,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3213,7 +3166,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:402",
      "backendPath": "/admin/pharmacy/broadcasts/config",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 44,
+     "line": 47,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3238,7 +3191,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:409",
      "backendPath": "/admin/pharmacy/broadcasts/config",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 56,
+     "line": 59,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3263,7 +3216,7 @@
      "backend": "backend/src/modules/mental-health/mental-health-urgent-help.controller.ts:27",
      "backendPath": "/mental-health/urgent-help",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 68,
+     "line": 71,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3284,7 +3237,7 @@
      "backend": "backend/src/modules/mental-health/mental-health-urgent-help.controller.ts:35",
      "backendPath": "/admin/mental-health/urgent-help",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 77,
+     "line": 80,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3309,7 +3262,7 @@
      "backend": "backend/src/modules/medicines/rx-consult.controller.ts:83",
      "backendPath": "/admin/pharmacy/rx-consult-specialties",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 88,
+     "line": 91,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3332,7 +3285,7 @@
      "backend": "backend/src/modules/medicines/rx-consult.controller.ts:105",
      "backendPath": "/admin/pharmacy/rx-consult-specialties",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 96,
+     "line": 99,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3357,7 +3310,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:144",
      "backendPath": "/admin/config/app-versions",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 104,
+     "line": 107,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3379,10 +3332,10 @@
      "path": "/api/admin/business-rules/config/pricing",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/business-rules/business-rules.module.ts:317",
+     "backend": "backend/src/modules/business-rules/business-rules.module.ts:318",
      "backendPath": "/business-rules/config/pricing",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 118,
+     "line": 121,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3394,7 +3347,7 @@
       "useGuards": "JwtAuthGuard"
      },
      "routeFile": "backend/src/modules/business-rules/business-rules.module.ts",
-     "routeLine": 317,
+     "routeLine": 318,
      "raw": false
     },
     {
@@ -3402,10 +3355,10 @@
      "path": "/api/admin/business-rules/config/surge",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/business-rules/business-rules.module.ts:309",
+     "backend": "backend/src/modules/business-rules/business-rules.module.ts:310",
      "backendPath": "/business-rules/config/surge",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 140,
+     "line": 154,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3419,7 +3372,7 @@
       "useGuards": "JwtAuthGuard"
      },
      "routeFile": "backend/src/modules/business-rules/business-rules.module.ts",
-     "routeLine": 309,
+     "routeLine": 310,
      "raw": false
     },
     {
@@ -3427,10 +3380,10 @@
      "path": "/api/admin/business-rules/config/fees",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/business-rules/business-rules.module.ts:322",
+     "backend": "backend/src/modules/business-rules/business-rules.module.ts:323",
      "backendPath": "/business-rules/config/fees",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 143,
+     "line": 157,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3444,7 +3397,7 @@
       "useGuards": "JwtAuthGuard"
      },
      "routeFile": "backend/src/modules/business-rules/business-rules.module.ts",
-     "routeLine": 322,
+     "routeLine": 323,
      "raw": false
     },
     {
@@ -3455,7 +3408,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:379",
      "backendPath": "/admin/pharmacy/fulfillment-policies",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 154,
+     "line": 169,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3480,7 +3433,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:381",
      "backendPath": "/admin/pharmacy/fulfillment-policies/cod",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 163,
+     "line": 178,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3505,7 +3458,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:26",
      "backendPath": "/admin/config/sla",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 171,
+     "line": 186,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3528,7 +3481,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:96",
      "backendPath": "/admin/config/orders-console-config",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 190,
+     "line": 205,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3551,7 +3504,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:104",
      "backendPath": "/admin/config/orders-console-config",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 196,
+     "line": 211,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3576,7 +3529,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-config.controller.ts:35",
      "backendPath": "/admin/config/sla",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 221,
+     "line": 231,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -3601,7 +3554,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -3622,7 +3575,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -3645,7 +3598,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -3679,23 +3632,13 @@
    "guardFindings": [
     {
      "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"settings.edit\" but PUT /admin/mental-health/urgent-help requires cms.edit; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "PUT",
-     "path": "/api/admin/admin/mental-health/urgent-help",
-     "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 77,
-     "backend": "backend/src/modules/mental-health/mental-health-urgent-help.controller.ts:35"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
      "note": "Page requires \"settings.edit\" but POST /business-rules/config/surge requires finance.config.edit; an admin role with the page permission only gets a 403 on this call.",
      "severity": "medium",
      "method": "POST",
      "path": "/api/admin/business-rules/config/surge",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 140,
-     "backend": "backend/src/modules/business-rules/business-rules.module.ts:309"
+     "line": 154,
+     "backend": "backend/src/modules/business-rules/business-rules.module.ts:310"
     },
     {
      "code": "G-PERM-MISMATCH",
@@ -3704,8 +3647,8 @@
      "method": "POST",
      "path": "/api/admin/business-rules/config/fees",
      "file": "admin/src/pages/admin/config-portal.tsx",
-     "line": 143,
-     "backend": "backend/src/modules/business-rules/business-rules.module.ts:322"
+     "line": 157,
+     "backend": "backend/src/modules/business-rules/business-rules.module.ts:323"
     },
     {
      "code": "G-OPEN",
@@ -3714,7 +3657,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -3739,6 +3682,7 @@
    "unit": [
     "admin/src/pages/admin/content-growth.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
     "admin/src/components/useLegacyTableCards.ts",
@@ -3758,7 +3702,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:40",
      "backendPath": "/support/admin/faqs",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 18,
+     "line": 21,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -3783,7 +3727,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:42",
      "backendPath": "/support/admin/faqs",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 24,
+     "line": 27,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -3808,7 +3752,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:44",
      "backendPath": "/support/admin/faqs/:param",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 32,
+     "line": 35,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -3833,7 +3777,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:33",
      "backendPath": "/admin/cms/articles",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 35,
+     "line": 38,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -3858,7 +3802,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-coupons.controller.ts:86",
      "backendPath": "/admin/coupons",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 35,
+     "line": 38,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -3883,7 +3827,7 @@
      "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:502",
      "backendPath": "/admin/notification-center/campaigns",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 35,
+     "line": 38,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -3906,7 +3850,7 @@
      "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:484",
      "backendPath": "/admin/notification-center/segments",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 35,
+     "line": 38,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -3929,7 +3873,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:54",
      "backendPath": "/admin/cms/articles",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 37,
+     "line": 40,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -3954,7 +3898,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:115",
      "backendPath": "/admin/cms/:param/schedule",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 37,
+     "line": 40,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -3979,7 +3923,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:94",
      "backendPath": "/admin/cms/:param/publish",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 37,
+     "line": 40,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4004,7 +3948,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-coupons.controller.ts:96",
      "backendPath": "/admin/coupons",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 38,
+     "line": 41,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4029,7 +3973,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-coupons.controller.ts:134",
      "backendPath": "/admin/coupons/:param",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 39,
+     "line": 48,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4054,7 +3998,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:94",
      "backendPath": "/admin/cms/:param/publish",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 46,
+     "line": 54,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4079,7 +4023,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-cms.controller.ts:132",
      "backendPath": "/admin/cms/:param/unpublish",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 47,
+     "line": 55,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4104,7 +4048,7 @@
      "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:498",
      "backendPath": "/admin/notification-center/campaigns",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 51,
+     "line": 60,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4129,7 +4073,7 @@
      "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:513",
      "backendPath": "/admin/notification-center/campaigns/:param/send",
      "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 52,
+     "line": 61,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -4154,7 +4098,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4175,7 +4119,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4198,7 +4142,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -4231,33 +4175,13 @@
    ],
    "guardFindings": [
     {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"cms.edit\" but POST /admin/notification-center/campaigns requires notifications.send; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/api/admin/admin/notification-center/campaigns",
-     "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 51,
-     "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:498"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"cms.edit\" but POST /admin/notification-center/campaigns/:param/send requires notifications.send; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/api/admin/admin/notification-center/campaigns/:param/send",
-     "file": "admin/src/pages/admin/content-growth.tsx",
-     "line": 52,
-     "backend": "backend/src/modules/admin/notification-center/admin-notification-center.module.ts:513"
-    },
-    {
      "code": "G-OPEN",
      "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
      "severity": "low",
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -4374,7 +4298,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4395,7 +4319,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4418,7 +4342,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -4457,7 +4381,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -4662,7 +4586,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4683,7 +4607,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -4706,7 +4630,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -4745,7 +4669,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -5016,7 +4940,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5037,7 +4961,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5060,7 +4984,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -5099,7 +5023,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -5265,7 +5189,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5286,7 +5210,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5309,7 +5233,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -5348,7 +5272,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -5604,7 +5528,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5625,7 +5549,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -5648,7 +5572,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -5687,7 +5611,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -5826,6 +5750,7 @@
     "admin/src/components/ProviderFullDetail.tsx",
     "admin/src/components/AdminGuard.tsx",
     "admin/src/components/DataTable.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/PharmacyOwnDeliveryAdmin.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
@@ -5894,7 +5819,7 @@
      "backend": "backend/src/modules/storage/storage.module.ts:572",
      "backendPath": "/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -5915,7 +5840,7 @@
      "backend": "backend/src/modules/storage/storage.module.ts:562",
      "backendPath": "/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -5933,10 +5858,10 @@
      "path": "/api/admin/admin/providers/:param/documents/:param/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:188",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:189",
      "backendPath": "/admin/providers/:param/documents/:param/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 184,
+     "line": 195,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -5950,7 +5875,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 188,
+     "routeLine": 189,
      "raw": false
     },
     {
@@ -5961,7 +5886,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:648",
      "backendPath": "/provider-onboarding/admin/contracts/:param/meta",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 206,
+     "line": 217,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -5984,7 +5909,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:635",
      "backendPath": "/provider-onboarding/admin/contracts/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 223,
+     "line": 234,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -6007,7 +5932,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -6028,7 +5953,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -6051,7 +5976,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -6135,7 +6060,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "backend": "backend/src/modules/storage/storage.module.ts:572"
     },
     {
@@ -6145,7 +6070,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "backend": "backend/src/modules/storage/storage.module.ts:562"
     },
     {
@@ -6155,7 +6080,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -6178,7 +6103,8 @@
    "line": 1,
    "area": "customers-growth",
    "unit": [
-    "admin/src/pages/admin/impersonation.tsx"
+    "admin/src/pages/admin/impersonation.tsx",
+    "admin/src/components/ConfirmDialog.tsx"
    ],
    "clientPermission": "user.impersonate",
    "navPermission": "user.impersonate",
@@ -6194,7 +6120,7 @@
      "backend": "backend/src/modules/admin/admin.controller.ts:253",
      "backendPath": "/admin/users",
      "file": "admin/src/pages/admin/impersonation.tsx",
-     "line": 12,
+     "line": 15,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -6217,7 +6143,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-impersonation.controller.ts:56",
      "backendPath": "/admin/impersonation",
      "file": "admin/src/pages/admin/impersonation.tsx",
-     "line": 13,
+     "line": 16,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -6242,7 +6168,7 @@
      "backend": "admin/src/pages/api/admin/impersonation/start.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/pages/admin/impersonation.tsx",
-     "line": 16,
+     "line": 19,
      "fn": "adminMutation",
      "via": null,
      "raw": false
@@ -6255,7 +6181,7 @@
      "backend": "admin/src/pages/api/admin/impersonation/context.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/pages/admin/impersonation.tsx",
-     "line": 16,
+     "line": 19,
      "fn": "adminFetch",
      "via": null,
      "raw": false
@@ -6268,7 +6194,7 @@
      "backend": "admin/src/pages/api/admin/impersonation/revoke.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/pages/admin/impersonation.tsx",
-     "line": 17,
+     "line": 21,
      "fn": "adminMutation",
      "via": null,
      "raw": false
@@ -6860,7 +6786,7 @@
      "path": "/api/admin/admin/providers/license-expiry",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:170",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:171",
      "backendPath": "/admin/providers/license-expiry",
      "file": "admin/src/pages/admin/license-expiry.tsx",
      "line": 15,
@@ -6877,7 +6803,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 170,
+     "routeLine": 171,
      "raw": false
     }
    ],
@@ -6934,9 +6860,14 @@
    "area": "customers-growth",
    "unit": [
     "admin/src/pages/admin/locations.tsx",
-    "admin/src/components/DataTable.tsx"
+    "admin/src/components/DataTable.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
-   "clientPermission": null,
+   "clientPermission": "settings.edit",
    "navPermission": null,
    "inNav": true,
    "navLine": 93,
@@ -6950,7 +6881,7 @@
      "backend": "backend/src/modules/location/admin-location.controller.ts:24",
      "backendPath": "/admin/locations",
      "file": "admin/src/pages/admin/locations.tsx",
-     "line": 32,
+     "line": 35,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -6973,7 +6904,7 @@
      "backend": "backend/src/modules/location/admin-location.controller.ts:35",
      "backendPath": "/admin/locations",
      "file": "admin/src/pages/admin/locations.tsx",
-     "line": 43,
+     "line": 46,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -6998,7 +6929,7 @@
      "backend": "backend/src/modules/location/admin-location.controller.ts:67",
      "backendPath": "/admin/locations/:param",
      "file": "admin/src/pages/admin/locations.tsx",
-     "line": 53,
+     "line": 56,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -7014,28 +6945,110 @@
      "routeFile": "backend/src/modules/location/admin-location.controller.ts",
      "routeLine": 67,
      "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
     }
    ],
    "guardFindings": [
     {
-     "code": "G-PAGE-NOPERM",
-     "note": "Page has no client permission (any admin sees it) but POST /admin/locations requires settings.edit; roles without it get a 403 inside the page.",
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
      "severity": "low",
      "method": "POST",
-     "path": "/api/admin/admin/locations",
-     "file": "admin/src/pages/admin/locations.tsx",
-     "line": 43,
-     "backend": "backend/src/modules/location/admin-location.controller.ts:35"
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
-     "code": "G-PAGE-NOPERM",
-     "note": "Page has no client permission (any admin sees it) but DELETE /admin/locations/:param requires settings.edit; roles without it get a 403 inside the page.",
-     "severity": "low",
-     "method": "DELETE",
-     "path": "/api/admin/admin/locations/:param",
-     "file": "admin/src/pages/admin/locations.tsx",
-     "line": 53,
-     "backend": "backend/src/modules/location/admin-location.controller.ts:67"
+     "code": "G-PERM-MISMATCH",
+     "note": "Page requires \"settings.edit\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
+     "severity": "medium",
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
     }
    ],
    "orphan": false
@@ -7746,7 +7759,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -7767,7 +7780,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -7790,7 +7803,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -7959,7 +7972,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -8388,7 +8401,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8409,7 +8422,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8432,7 +8445,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -8471,7 +8484,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -8494,7 +8507,12 @@
    "line": 1,
    "area": "providers",
    "unit": [
-    "admin/src/pages/admin/nursing-portal.tsx"
+    "admin/src/pages/admin/nursing-portal.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
    "clientPermission": "appointment.read",
    "navPermission": null,
@@ -8510,7 +8528,7 @@
      "backend": "backend/src/modules/compat/admin-spa.module.ts:1325",
      "backendPath": "/admin/nursing/requests",
      "file": "admin/src/pages/admin/nursing-portal.tsx",
-     "line": 24,
+     "line": 27,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -8533,7 +8551,7 @@
      "backend": "backend/src/modules/compat/admin-spa.module.ts:1359",
      "backendPath": "/admin/nursing/requests/:param/eligible-providers",
      "file": "admin/src/pages/admin/nursing-portal.tsx",
-     "line": 38,
+     "line": 41,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -8556,7 +8574,7 @@
      "backend": "backend/src/modules/compat/admin-spa.module.ts:1373",
      "backendPath": "/admin/nursing/requests/:param/:param",
      "file": "admin/src/pages/admin/nursing-portal.tsx",
-     "line": 54,
+     "line": 57,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -8572,18 +8590,110 @@
      "routeFile": "backend/src/modules/compat/admin-spa.module.ts",
      "routeLine": 1373,
      "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
     }
    ],
    "guardFindings": [
     {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"appointment.read\" but POST /admin/nursing/requests/:param/:param requires order.reassign; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
+     "severity": "low",
      "method": "POST",
-     "path": "/api/admin/admin/nursing/requests/:param/:param",
-     "file": "admin/src/pages/admin/nursing-portal.tsx",
-     "line": 54,
-     "backend": "backend/src/modules/compat/admin-spa.module.ts:1373"
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
+    },
+    {
+     "code": "G-PERM-MISMATCH",
+     "note": "Page requires \"appointment.read\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
+     "severity": "medium",
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
     }
    ],
    "orphan": false
@@ -8685,7 +8795,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8706,7 +8816,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8729,7 +8839,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -8768,7 +8878,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -8910,7 +9020,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8931,7 +9041,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -8954,7 +9064,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -8993,7 +9103,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -9038,7 +9148,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:256",
      "backendPath": "/admin/pharmacy/price-review",
      "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-     "line": 39,
+     "line": 42,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9061,7 +9171,7 @@
      "backend": "backend/src/modules/medicines/medicines.controller.ts:287",
      "backendPath": "/medicines/admin/catalog/:param",
      "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-     "line": 56,
+     "line": 59,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9087,7 +9197,7 @@
      "backend": "backend/src/modules/pharmacy/pharmacy.controllers.ts:312",
      "backendPath": "/admin/pharmacy/price-review/:param/resolve",
      "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-     "line": 69,
+     "line": 72,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9112,7 +9222,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -9133,7 +9243,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -9156,7 +9266,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -9189,23 +9299,13 @@
    ],
    "guardFindings": [
     {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but PATCH /medicines/admin/catalog/:param requires catalog.update + catalog.price.write; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "PATCH",
-     "path": "/medicines/admin/catalog/:param",
-     "file": "admin/src/pages/admin/pharmacy-price-review.tsx",
-     "line": 56,
-     "backend": "backend/src/modules/medicines/medicines.controller.ts:287"
-    },
-    {
      "code": "G-OPEN",
      "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
      "severity": "low",
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -9229,7 +9329,12 @@
    "area": "providers",
    "unit": [
     "admin/src/pages/admin/pharmacy-procurement.tsx",
-    "admin/src/components/DataTable.tsx"
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/DataTable.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
    "clientPermission": "pharmacy.inventory.read",
    "navPermission": null,
@@ -9245,7 +9350,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-extended-operations.controller.ts:17",
      "backendPath": "/admin/extended-operations/procurement/pending",
      "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-     "line": 48,
+     "line": 51,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9268,7 +9373,7 @@
      "backend": "backend/src/modules/admin/web-core/controllers/admin-extended-operations.controller.ts:28",
      "backendPath": "/admin/extended-operations/issue-quote/:param",
      "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-     "line": 78,
+     "line": 81,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9284,18 +9389,110 @@
      "routeFile": "backend/src/modules/admin/web-core/controllers/admin-extended-operations.controller.ts",
      "routeLine": 28,
      "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
     }
    ],
    "guardFindings": [
     {
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
+     "severity": "low",
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
+    },
+    {
      "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"pharmacy.inventory.read\" but PATCH /admin/extended-operations/issue-quote/:param requires pharmacy.inventory.edit; an admin role with the page permission only gets a 403 on this call.",
+     "note": "Page requires \"pharmacy.inventory.read\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
      "severity": "medium",
-     "method": "PATCH",
-     "path": "/api/admin/admin/extended-operations/issue-quote/:param",
-     "file": "admin/src/pages/admin/pharmacy-procurement.tsx",
-     "line": 78,
-     "backend": "backend/src/modules/admin/web-core/controllers/admin-extended-operations.controller.ts:28"
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
     }
    ],
    "orphan": false
@@ -9541,7 +9738,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -9562,7 +9759,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -9585,7 +9782,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -9624,7 +9821,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -9647,7 +9844,8 @@
    "line": 1,
    "area": "providers",
    "unit": [
-    "admin/src/pages/admin/provider-audits.tsx"
+    "admin/src/pages/admin/provider-audits.tsx",
+    "admin/src/components/ConfirmDialog.tsx"
    ],
    "clientPermission": "facility.edit",
    "navPermission": null,
@@ -9660,10 +9858,10 @@
      "path": "/api/admin/admin/providers/provider-deltas",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:171",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:172",
      "backendPath": "/admin/providers/provider-deltas",
      "file": "admin/src/pages/admin/provider-audits.tsx",
-     "line": 18,
+     "line": 19,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9677,7 +9875,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 171,
+     "routeLine": 172,
      "raw": false
     },
     {
@@ -9685,10 +9883,10 @@
      "path": "/api/admin/admin/providers/provider-deltas/:param/approve",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:173",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:174",
      "backendPath": "/admin/providers/provider-deltas/:param/approve",
      "file": "admin/src/pages/admin/provider-audits.tsx",
-     "line": 31,
+     "line": 32,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9702,7 +9900,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 173,
+     "routeLine": 174,
      "raw": false
     },
     {
@@ -9710,10 +9908,10 @@
      "path": "/api/admin/admin/providers/provider-deltas/:param/reject",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:175",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:176",
      "backendPath": "/admin/providers/provider-deltas/:param/reject",
      "file": "admin/src/pages/admin/provider-audits.tsx",
-     "line": 46,
+     "line": 54,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -9727,7 +9925,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 175,
+     "routeLine": 176,
      "raw": false
     }
    ],
@@ -9760,10 +9958,235 @@
      "path": "/api/admin/admin/providers/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:176",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:177",
      "backendPath": "/admin/providers/:param",
      "file": "admin/src/pages/admin/provider-moderation.tsx",
      "line": 48,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 177,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/providers",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:167",
+     "backendPath": "/admin/providers",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 100,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 167,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/providers/provider-deltas",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:172",
+     "backendPath": "/admin/providers/provider-deltas",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 118,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 172,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/:param/approve",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:179",
+     "backendPath": "/admin/providers/:param/approve",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 174,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 179,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/:param/reject-bank",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:185",
+     "backendPath": "/admin/providers/:param/reject-bank",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 213,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 185,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/:param/approve-bank",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:183",
+     "backendPath": "/admin/providers/:param/approve-bank",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 233,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 183,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/:param/reactivate",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:220",
+     "backendPath": "/admin/providers/:param/reactivate",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 251,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 220,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/:param/:param",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:179",
+     "backendPath": "/admin/providers/:param/:param",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 270,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 179,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/provider-deltas/:param/approve",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:174",
+     "backendPath": "/admin/providers/provider-deltas/:param/approve",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 292,
+     "fn": "fetchWithAdminGuard",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "facility.edit"
+      ],
+      "useGuards": ""
+     },
+     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
+     "routeLine": 174,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/providers/provider-deltas/:param/reject",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:176",
+     "backendPath": "/admin/providers/provider-deltas/:param/reject",
+     "file": "admin/src/pages/admin/provider-moderation.tsx",
+     "line": 309,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -9782,238 +10205,13 @@
     },
     {
      "method": "GET",
-     "path": "/api/admin/admin/providers",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:166",
-     "backendPath": "/admin/providers",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 86,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 166,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/providers/provider-deltas",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:171",
-     "backendPath": "/admin/providers/provider-deltas",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 104,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 171,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/:param/approve",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:178",
-     "backendPath": "/admin/providers/:param/approve",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 160,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 178,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/:param/reject-bank",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:184",
-     "backendPath": "/admin/providers/:param/reject-bank",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 199,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 184,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/:param/approve-bank",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:182",
-     "backendPath": "/admin/providers/:param/approve-bank",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 219,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 182,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/:param/reactivate",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:219",
-     "backendPath": "/admin/providers/:param/reactivate",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 239,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 219,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/:param/:param",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:178",
-     "backendPath": "/admin/providers/:param/:param",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 262,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 178,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/provider-deltas/:param/approve",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:173",
-     "backendPath": "/admin/providers/provider-deltas/:param/approve",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 285,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 173,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/providers/provider-deltas/:param/reject",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:175",
-     "backendPath": "/admin/providers/provider-deltas/:param/reject",
-     "file": "admin/src/pages/admin/provider-moderation.tsx",
-     "line": 305,
-     "fn": "fetchWithAdminGuard",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "facility.edit"
-      ],
-      "useGuards": ""
-     },
-     "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 175,
-     "raw": false
-    },
-    {
-     "method": "GET",
      "path": "/api/admin/storage/:param/signed-url",
      "target": "backend",
      "status": "OK",
      "backend": "backend/src/modules/storage/storage.module.ts:572",
      "backendPath": "/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10034,7 +10232,7 @@
      "backend": "backend/src/modules/storage/storage.module.ts:562",
      "backendPath": "/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10052,10 +10250,10 @@
      "path": "/api/admin/admin/providers/:param/documents/:param/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:188",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:189",
      "backendPath": "/admin/providers/:param/documents/:param/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 184,
+     "line": 195,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10069,7 +10267,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 188,
+     "routeLine": 189,
      "raw": false
     },
     {
@@ -10080,7 +10278,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:648",
      "backendPath": "/provider-onboarding/admin/contracts/:param/meta",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 206,
+     "line": 217,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10103,7 +10301,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:635",
      "backendPath": "/provider-onboarding/admin/contracts/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 223,
+     "line": 234,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10189,7 +10387,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10210,7 +10408,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "ProviderFullDetail",
      "guards": {
@@ -10233,7 +10431,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "ProviderFullDetail",
      "raw": false
@@ -10292,7 +10490,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "backend": "backend/src/modules/storage/storage.module.ts:572"
     },
     {
@@ -10302,7 +10500,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "backend": "backend/src/modules/storage/storage.module.ts:562"
     },
     {
@@ -10312,7 +10510,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     }
    ],
@@ -10515,7 +10713,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -10536,7 +10734,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -10559,7 +10757,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -10598,7 +10796,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -10706,6 +10904,7 @@
    "unit": [
     "admin/src/pages/admin/returns.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
     "admin/src/components/useLegacyTableCards.ts",
@@ -10725,7 +10924,7 @@
      "backend": "backend/src/modules/returns/returns.controller.ts:85",
      "backendPath": "/admin/returns",
      "file": "admin/src/pages/admin/returns.tsx",
-     "line": 40,
+     "line": 44,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -10748,7 +10947,7 @@
      "backend": "backend/src/modules/returns/returns.controller.ts:90",
      "backendPath": "/admin/returns/:param/decide",
      "file": "admin/src/pages/admin/returns.tsx",
-     "line": 58,
+     "line": 68,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -10773,7 +10972,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -10794,7 +10993,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -10817,7 +11016,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -10856,7 +11055,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -10880,7 +11079,12 @@
    "area": "system",
    "unit": [
     "admin/src/pages/admin/risk-dashboard.tsx",
-    "admin/src/components/DataTable.tsx"
+    "admin/src/components/DataTable.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
    "clientPermission": "analytics.read",
    "navPermission": "analytics.read",
@@ -10896,7 +11100,7 @@
      "backend": "backend/src/modules/risk/risk.controller.ts:15",
      "backendPath": "/admin/risk/summary",
      "file": "admin/src/pages/admin/risk-dashboard.tsx",
-     "line": 57,
+     "line": 60,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -10921,7 +11125,7 @@
      "backend": "backend/src/modules/risk/risk.controller.ts:19",
      "backendPath": "/admin/risk/users",
      "file": "admin/src/pages/admin/risk-dashboard.tsx",
-     "line": 58,
+     "line": 61,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -10946,7 +11150,7 @@
      "backend": "backend/src/modules/risk/risk.controller.ts:30",
      "backendPath": "/admin/risk/users/:param/rescore",
      "file": "admin/src/pages/admin/risk-dashboard.tsx",
-     "line": 77,
+     "line": 80,
      "fn": "fetchWithAdminGuard",
      "via": null,
      "guards": {
@@ -10962,192 +11166,6 @@
      "routeFile": "backend/src/modules/risk/risk.controller.ts",
      "routeLine": 30,
      "raw": false
-    }
-   ],
-   "guardFindings": [
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"analytics.read\" but POST /admin/risk/users/:param/rescore requires security.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/api/admin/admin/risk/users/:param/rescore",
-     "file": "admin/src/pages/admin/risk-dashboard.tsx",
-     "line": 77,
-     "backend": "backend/src/modules/risk/risk.controller.ts:30"
-    }
-   ],
-   "orphan": false
-  },
-  {
-   "app": "admin",
-   "route": "/admin/scheduled-reports",
-   "file": "admin/src/pages/admin/scheduled-reports.tsx",
-   "line": 1,
-   "area": "system",
-   "unit": [
-    "admin/src/pages/admin/scheduled-reports.tsx",
-    "admin/src/components/DataTable.tsx",
-    "admin/src/components/AdminGuard.tsx",
-    "admin/src/components/useDrawer.ts",
-    "admin/src/components/useMediaQuery.ts",
-    "admin/src/components/useLegacyTableCards.ts",
-    "admin/src/components/AlertsBell.tsx"
-   ],
-   "clientPermission": "reports.schedule.manage",
-   "navPermission": "reports.schedule.manage",
-   "inNav": true,
-   "navLine": 109,
-   "publicDirectory": false,
-   "calls": [
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/scheduled-reports",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:138",
-     "backendPath": "/admin/scheduled-reports",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 15,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "reports.schedule.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 138,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/scheduled-reports",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:145",
-     "backendPath": "/admin/scheduled-reports",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 17,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "reports.schedule.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 145,
-     "raw": false
-    },
-    {
-     "method": "PATCH",
-     "path": "/api/admin/admin/scheduled-reports/:param",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:173",
-     "backendPath": "/admin/scheduled-reports/:param",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 18,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "reports.schedule.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 173,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/scheduled-reports/:param/run",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:189",
-     "backendPath": "/admin/scheduled-reports/:param/run",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 19,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.crons.run"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 189,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/scheduled-reports/:param/runs",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:201",
-     "backendPath": "/admin/scheduled-reports/:param/runs",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "reports.schedule.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 201,
-     "raw": false
-    },
-    {
-     "method": "DELETE",
-     "path": "/api/admin/admin/scheduled-reports/:param",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:209",
-     "backendPath": "/admin/scheduled-reports/:param",
-     "file": "admin/src/pages/admin/scheduled-reports.tsx",
-     "line": 21,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "reports.schedule.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
-     "routeLine": 209,
-     "raw": false
     },
     {
      "method": "POST",
@@ -11157,7 +11175,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -11178,7 +11196,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -11201,7 +11219,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -11240,7 +11258,286 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
+    },
+    {
+     "code": "G-PERM-MISMATCH",
+     "note": "Page requires \"analytics.read\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
+     "severity": "medium",
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
+    }
+   ],
+   "orphan": false
+  },
+  {
+   "app": "admin",
+   "route": "/admin/scheduled-reports",
+   "file": "admin/src/pages/admin/scheduled-reports.tsx",
+   "line": 1,
+   "area": "system",
+   "unit": [
+    "admin/src/pages/admin/scheduled-reports.tsx",
+    "admin/src/components/DataTable.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
+   ],
+   "clientPermission": "reports.schedule.manage",
+   "navPermission": "reports.schedule.manage",
+   "inNav": true,
+   "navLine": 109,
+   "publicDirectory": false,
+   "calls": [
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/scheduled-reports",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:138",
+     "backendPath": "/admin/scheduled-reports",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 16,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "reports.schedule.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 138,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/scheduled-reports",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:145",
+     "backendPath": "/admin/scheduled-reports",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 18,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "reports.schedule.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 145,
+     "raw": false
+    },
+    {
+     "method": "PATCH",
+     "path": "/api/admin/admin/scheduled-reports/:param",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:173",
+     "backendPath": "/admin/scheduled-reports/:param",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 19,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "reports.schedule.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 173,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/scheduled-reports/:param/run",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:189",
+     "backendPath": "/admin/scheduled-reports/:param/run",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 20,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.crons.run"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 189,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/scheduled-reports/:param/runs",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:201",
+     "backendPath": "/admin/scheduled-reports/:param/runs",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 21,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "reports.schedule.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 201,
+     "raw": false
+    },
+    {
+     "method": "DELETE",
+     "path": "/api/admin/admin/scheduled-reports/:param",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts:209",
+     "backendPath": "/admin/scheduled-reports/:param",
+     "file": "admin/src/pages/admin/scheduled-reports.tsx",
+     "line": 25,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "reports.schedule.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-analytics.controller.ts",
+     "routeLine": 209,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
+    }
+   ],
+   "guardFindings": [
+    {
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
+     "severity": "low",
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -11636,6 +11933,7 @@
    "unit": [
     "admin/src/pages/admin/segments.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
     "admin/src/components/useLegacyTableCards.ts",
@@ -11655,7 +11953,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-segments.controller.ts:32",
      "backendPath": "/admin/segments",
      "file": "admin/src/pages/admin/segments.tsx",
-     "line": 18,
+     "line": 19,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -11680,7 +11978,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-segments.controller.ts:26",
      "backendPath": "/admin/segments/fields",
      "file": "admin/src/pages/admin/segments.tsx",
-     "line": 18,
+     "line": 19,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -11705,7 +12003,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-segments.controller.ts:49",
      "backendPath": "/admin/segments/preview",
      "file": "admin/src/pages/admin/segments.tsx",
-     "line": 22,
+     "line": 23,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -11730,7 +12028,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-segments.controller.ts:68",
      "backendPath": "/admin/segments",
      "file": "admin/src/pages/admin/segments.tsx",
-     "line": 23,
+     "line": 24,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -11755,7 +12053,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-segments.controller.ts:97",
      "backendPath": "/admin/segments/:param",
      "file": "admin/src/pages/admin/segments.tsx",
-     "line": 24,
+     "line": 28,
      "fn": "adminMutation",
      "via": null,
      "guards": {
@@ -11780,7 +12078,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -11801,7 +12099,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -11824,7 +12122,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -11863,7 +12161,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -11943,7 +12241,7 @@
      "path": "/api/admin/admin/service-offers/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:539",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:540",
      "backendPath": "/admin/service-offers/:param",
      "file": "admin/src/pages/admin/service-offers.tsx",
      "line": 25,
@@ -11967,7 +12265,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 539,
+     "routeLine": 540,
      "raw": false
     }
    ],
@@ -11981,7 +12279,12 @@
    "line": 1,
    "area": "system",
    "unit": [
-    "admin/src/pages/admin/service-proposals.tsx"
+    "admin/src/pages/admin/service-proposals.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
    "clientPermission": "catalog.read",
    "navPermission": "catalog.read",
@@ -11997,7 +12300,7 @@
      "backend": "backend/src/modules/approval-workflow/approval-workflow.module.ts:368",
      "backendPath": "/approval-workflow/requests/pending",
      "file": "admin/src/pages/admin/service-proposals.tsx",
-     "line": 66,
+     "line": 69,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -12020,7 +12323,7 @@
      "backend": "backend/src/modules/labs/labs.controller.ts:57",
      "backendPath": "/labs/categories",
      "file": "admin/src/pages/admin/service-proposals.tsx",
-     "line": 75,
+     "line": 78,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -12041,7 +12344,7 @@
      "backend": "backend/src/modules/approval-workflow/approval-workflow.module.ts:380",
      "backendPath": "/approval-workflow/requests/:param/decide",
      "file": "admin/src/pages/admin/service-proposals.tsx",
-     "line": 88,
+     "line": 91,
      "fn": "adminFetch",
      "via": null,
      "guards": {
@@ -12057,18 +12360,110 @@
      "routeFile": "backend/src/modules/approval-workflow/approval-workflow.module.ts",
      "routeLine": 380,
      "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
     }
    ],
    "guardFindings": [
     {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"catalog.read\" but POST /approval-workflow/requests/:param/decide requires catalog.approve; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
+     "severity": "low",
      "method": "POST",
-     "path": "/approval-workflow/requests/:param/decide",
-     "file": "admin/src/pages/admin/service-proposals.tsx",
-     "line": 88,
-     "backend": "backend/src/modules/approval-workflow/approval-workflow.module.ts:380"
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
+    },
+    {
+     "code": "G-PERM-MISMATCH",
+     "note": "Page requires \"catalog.read\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
+     "severity": "medium",
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
     }
    ],
    "orphan": false
@@ -12177,7 +12572,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -12198,7 +12593,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -12221,7 +12616,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -12260,7 +12655,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -12284,7 +12679,12 @@
    "area": "customers-growth",
    "unit": [
     "admin/src/pages/admin/support-tickets.tsx",
-    "admin/src/components/EmptyIcon.tsx"
+    "admin/src/components/EmptyIcon.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
    ],
    "clientPermission": "crm.read",
    "navPermission": null,
@@ -12300,7 +12700,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:23",
      "backendPath": "/support/admin/requests",
      "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 31,
+     "line": 35,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -12325,7 +12725,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:25",
      "backendPath": "/support/admin/requests/:param",
      "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 44,
+     "line": 48,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -12350,7 +12750,7 @@
      "backend": "backend/src/modules/support/support.controller.ts:20",
      "backendPath": "/support/requests/:param/reply",
      "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 52,
+     "line": 56,
      "fn": "apiFetch",
      "via": null,
      "guards": {
@@ -12366,310 +12766,6 @@
      "routeFile": "backend/src/modules/support/support.controller.ts",
      "routeLine": 20,
      "raw": false
-    }
-   ],
-   "guardFindings": [
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"crm.read\" but GET /support/admin/requests requires support.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "GET",
-     "path": "/support/admin/requests",
-     "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 31,
-     "backend": "backend/src/modules/support/support.controller.ts:23"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"crm.read\" but PATCH /support/admin/requests/:param requires support.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "PATCH",
-     "path": "/support/admin/requests/:param",
-     "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 44,
-     "backend": "backend/src/modules/support/support.controller.ts:25"
-    },
-    {
-     "code": "G-PERM-MISMATCH",
-     "note": "Page requires \"crm.read\" but POST /support/requests/:param/reply requires support.manage; an admin role with the page permission only gets a 403 on this call.",
-     "severity": "medium",
-     "method": "POST",
-     "path": "/support/requests/:param/reply",
-     "file": "admin/src/pages/admin/support-tickets.tsx",
-     "line": 52,
-     "backend": "backend/src/modules/support/support.controller.ts:20"
-    }
-   ],
-   "orphan": false
-  },
-  {
-   "app": "admin",
-   "route": "/admin/system-ops",
-   "file": "admin/src/pages/admin/system-ops.tsx",
-   "line": 1,
-   "area": "system",
-   "unit": [
-    "admin/src/pages/admin/system-ops.tsx",
-    "admin/src/components/DataTable.tsx",
-    "admin/src/components/AdminGuard.tsx",
-    "admin/src/components/useDrawer.ts",
-    "admin/src/components/useMediaQuery.ts",
-    "admin/src/components/useLegacyTableCards.ts",
-    "admin/src/components/AlertsBell.tsx"
-   ],
-   "clientPermission": "ops.queues.manage",
-   "navPermission": "ops.queues.manage",
-   "inNav": true,
-   "navLine": 101,
-   "publicDirectory": false,
-   "calls": [
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/ops/queues",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:33",
-     "backendPath": "/admin/ops/queues",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.queues.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 33,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/ops/translations",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:104",
-     "backendPath": "/admin/ops/translations",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "translations.edit"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 104,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/ops/seo/controls",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:149",
-     "backendPath": "/admin/ops/seo/controls",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "seo.control"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 149,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/governance-controls/feature-flags",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts:76",
-     "backendPath": "/admin/governance-controls/feature-flags",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.queues.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts",
-     "routeLine": 76,
-     "raw": false
-    },
-    {
-     "method": "GET",
-     "path": "/api/admin/admin/ops/queues/:param/jobs",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:48",
-     "backendPath": "/admin/ops/queues/:param/jobs",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 20,
-     "fn": "adminFetch",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 48,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/ops/queues/:param/retry-failed",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:83",
-     "backendPath": "/admin/ops/queues/:param/retry-failed",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 22,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.queues.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 83,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/ops/queues/:param/jobs/:param/retry",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:68",
-     "backendPath": "/admin/ops/queues/:param/jobs/:param/retry",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 23,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.queues.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 68,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/ops/translations",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:123",
-     "backendPath": "/admin/ops/translations",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 24,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "translations.edit"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 123,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/ops/seo/controls",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:157",
-     "backendPath": "/admin/ops/seo/controls",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 25,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "seo.control"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
-     "routeLine": 157,
-     "raw": false
-    },
-    {
-     "method": "POST",
-     "path": "/api/admin/admin/governance-controls/feature-flags",
-     "target": "backend",
-     "status": "OK",
-     "backend": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts:100",
-     "backendPath": "/admin/governance-controls/feature-flags",
-     "file": "admin/src/pages/admin/system-ops.tsx",
-     "line": 26,
-     "fn": "adminMutation",
-     "via": null,
-     "guards": {
-      "public": false,
-      "roles": [
-       "ADMIN"
-      ],
-      "perms": [
-       "ops.queues.manage"
-      ],
-      "useGuards": "JwtAuthGuard"
-     },
-     "routeFile": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts",
-     "routeLine": 100,
-     "raw": false
     },
     {
      "method": "POST",
@@ -12679,7 +12775,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -12700,7 +12796,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -12723,7 +12819,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -12762,7 +12858,384 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
+     "backend": "backend/src/modules/auth/auth.controller.ts:269"
+    },
+    {
+     "code": "G-PERM-MISMATCH",
+     "note": "Page requires \"crm.read\" but GET /admin/urgent-alerts/unread-count requires command.center.view; an admin role with the page permission only gets a 403 on this call.",
+     "severity": "medium",
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25"
+    }
+   ],
+   "orphan": false
+  },
+  {
+   "app": "admin",
+   "route": "/admin/system-ops",
+   "file": "admin/src/pages/admin/system-ops.tsx",
+   "line": 1,
+   "area": "system",
+   "unit": [
+    "admin/src/pages/admin/system-ops.tsx",
+    "admin/src/components/DataTable.tsx",
+    "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
+    "admin/src/components/useDrawer.ts",
+    "admin/src/components/useMediaQuery.ts",
+    "admin/src/components/useLegacyTableCards.ts",
+    "admin/src/components/AlertsBell.tsx"
+   ],
+   "clientPermission": "ops.queues.manage",
+   "navPermission": "ops.queues.manage",
+   "inNav": true,
+   "navLine": 101,
+   "publicDirectory": false,
+   "calls": [
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/ops/queues",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:33",
+     "backendPath": "/admin/ops/queues",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 33,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.queues.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 33,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/ops/translations",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:104",
+     "backendPath": "/admin/ops/translations",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 33,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "translations.edit"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 104,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/ops/seo/controls",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:149",
+     "backendPath": "/admin/ops/seo/controls",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 33,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "seo.control"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 149,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/governance-controls/feature-flags",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts:76",
+     "backendPath": "/admin/governance-controls/feature-flags",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 33,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.queues.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts",
+     "routeLine": 76,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/ops/queues/:param/jobs",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:48",
+     "backendPath": "/admin/ops/queues/:param/jobs",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 33,
+     "fn": "adminFetch",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 48,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/ops/queues/:param/retry-failed",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:83",
+     "backendPath": "/admin/ops/queues/:param/retry-failed",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 35,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.queues.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 83,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/ops/queues/:param/jobs/:param/retry",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:68",
+     "backendPath": "/admin/ops/queues/:param/jobs/:param/retry",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 36,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.queues.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 68,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/ops/translations",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:123",
+     "backendPath": "/admin/ops/translations",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 37,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "translations.edit"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 123,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/ops/seo/controls",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-ops.controller.ts:157",
+     "backendPath": "/admin/ops/seo/controls",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 38,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "seo.control"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-ops.controller.ts",
+     "routeLine": 157,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/api/admin/admin/governance-controls/feature-flags",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts:100",
+     "backendPath": "/admin/governance-controls/feature-flags",
+     "file": "admin/src/pages/admin/system-ops.tsx",
+     "line": 39,
+     "fn": "adminMutation",
+     "via": null,
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "ops.queues.manage"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-governance-controls.controller.ts",
+     "routeLine": 100,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/auth/auth.controller.ts:269",
+     "backendPath": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/auth/auth.controller.ts",
+     "routeLine": 269,
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/session",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
+     "backendPath": "/admin/session",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 267,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/enterprise/admin-security.controller.ts",
+     "routeLine": 80,
+     "raw": false
+    },
+    {
+     "method": "POST",
+     "path": "/auth/logout",
+     "target": "backend",
+     "status": "BFF",
+     "backend": "admin/src/pages/api/admin/auth/logout.ts",
+     "note": "handled by a specific Next BFF handler",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 295,
+     "fn": "adminMutation",
+     "via": "AdminGuard",
+     "raw": false
+    },
+    {
+     "method": "GET",
+     "path": "/api/admin/admin/urgent-alerts/unread-count",
+     "target": "backend",
+     "status": "OK",
+     "backend": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts:25",
+     "backendPath": "/admin/urgent-alerts/unread-count",
+     "file": "admin/src/components/AlertsBell.tsx",
+     "line": 19,
+     "fn": "adminFetch",
+     "via": "AdminGuard",
+     "guards": {
+      "public": false,
+      "roles": [
+       "ADMIN"
+      ],
+      "perms": [
+       "command.center.view"
+      ],
+      "useGuards": "JwtAuthGuard"
+     },
+     "routeFile": "backend/src/modules/admin/alerts/admin-urgent-alerts.controller.ts",
+     "routeLine": 25,
+     "raw": false
+    }
+   ],
+   "guardFindings": [
+    {
+     "code": "G-OPEN",
+     "note": "POST /auth/heartbeat has no @Roles, @RequirePermissions or @Public: JwtAuthGuard lets ANY signed-in user (patient/provider) through; and the path is outside /admin, so there is no network gate either.",
+     "severity": "low",
+     "method": "POST",
+     "path": "/auth/heartbeat",
+     "file": "admin/src/components/AdminGuard.tsx",
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {
@@ -12906,6 +13379,7 @@
     "admin/src/components/GeoPicker.tsx",
     "admin/src/components/DataTable.tsx",
     "admin/src/components/AdminGuard.tsx",
+    "admin/src/components/ConfirmDialog.tsx",
     "admin/src/components/PharmacyOwnDeliveryAdmin.tsx",
     "admin/src/components/useDrawer.ts",
     "admin/src/components/useMediaQuery.ts",
@@ -12946,7 +13420,7 @@
      "path": "/api/admin/admin/providers/by-user/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:169",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:170",
      "backendPath": "/admin/providers/by-user/:param",
      "file": "admin/src/pages/admin/users-management.tsx",
      "line": 74,
@@ -12963,7 +13437,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 169,
+     "routeLine": 170,
      "raw": false
     },
     {
@@ -13067,7 +13541,7 @@
      "path": "/api/admin/admin/providers/by-user/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:169",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:170",
      "backendPath": "/admin/providers/by-user/:param",
      "file": "admin/src/pages/admin/users-management.tsx",
      "line": 144,
@@ -13084,7 +13558,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 169,
+     "routeLine": 170,
      "raw": false
     },
     {
@@ -13092,7 +13566,7 @@
      "path": "/api/admin/admin/providers/:param/reactivate",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:219",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:220",
      "backendPath": "/admin/providers/:param/reactivate",
      "file": "admin/src/pages/admin/users-management.tsx",
      "line": 146,
@@ -13109,7 +13583,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 219,
+     "routeLine": 220,
      "raw": false
     },
     {
@@ -13117,7 +13591,7 @@
      "path": "/api/admin/admin/providers/:param/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:178",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:179",
      "backendPath": "/admin/providers/:param/:param",
      "file": "admin/src/pages/admin/users-management.tsx",
      "line": 175,
@@ -13134,7 +13608,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 178,
+     "routeLine": 179,
      "raw": false
     },
     {
@@ -13223,7 +13697,7 @@
      "backend": "backend/src/modules/storage/storage.module.ts:572",
      "backendPath": "/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -13244,7 +13718,7 @@
      "backend": "backend/src/modules/storage/storage.module.ts:562",
      "backendPath": "/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -13262,10 +13736,10 @@
      "path": "/api/admin/admin/providers/:param/documents/:param/:param",
      "target": "backend",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:188",
+     "backend": "backend/src/modules/provider/provider.controllers.ts:189",
      "backendPath": "/admin/providers/:param/documents/:param/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 184,
+     "line": 195,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -13279,7 +13753,7 @@
       "useGuards": ""
      },
      "routeFile": "backend/src/modules/provider/provider.controllers.ts",
-     "routeLine": 188,
+     "routeLine": 189,
      "raw": false
     },
     {
@@ -13290,7 +13764,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:648",
      "backendPath": "/provider-onboarding/admin/contracts/:param/meta",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 206,
+     "line": 217,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -13313,7 +13787,7 @@
      "backend": "backend/src/modules/provider-onboarding/provider-onboarding.module.ts:635",
      "backendPath": "/provider-onboarding/admin/contracts/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 223,
+     "line": 234,
      "fn": "fetchWithAdminGuard",
      "via": "ProviderFullDetail",
      "guards": {
@@ -13399,7 +13873,7 @@
      "backend": "backend/src/modules/auth/auth.controller.ts:269",
      "backendPath": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -13420,7 +13894,7 @@
      "backend": "backend/src/modules/admin/enterprise/admin-security.controller.ts:80",
      "backendPath": "/admin/session",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 265,
+     "line": 267,
      "fn": "adminFetch",
      "via": "AdminGuard",
      "guards": {
@@ -13443,7 +13917,7 @@
      "backend": "admin/src/pages/api/admin/auth/logout.ts",
      "note": "handled by a specific Next BFF handler",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 293,
+     "line": 295,
      "fn": "adminMutation",
      "via": "AdminGuard",
      "raw": false
@@ -13527,7 +14001,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param/signed-url",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 21,
+     "line": 22,
      "backend": "backend/src/modules/storage/storage.module.ts:572"
     },
     {
@@ -13537,7 +14011,7 @@
      "method": "GET",
      "path": "/api/admin/storage/:param",
      "file": "admin/src/components/ProviderFullDetail.tsx",
-     "line": 26,
+     "line": 27,
      "backend": "backend/src/modules/storage/storage.module.ts:562"
     },
     {
@@ -13547,7 +14021,7 @@
      "method": "POST",
      "path": "/auth/heartbeat",
      "file": "admin/src/components/AdminGuard.tsx",
-     "line": 254,
+     "line": 256,
      "backend": "backend/src/modules/auth/auth.controller.ts:269"
     },
     {

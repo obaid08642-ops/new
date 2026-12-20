@@ -25,9 +25,20 @@
       "args": [
         {
           "license_number": "1010404040",
+          "vat_registration_status": "not_registered",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.pdf"
+            }
           ]
         }
       ]
@@ -124,10 +135,21 @@
           "cr_number": "1010404040",
           "moh_license_number": "MOH-C-9",
           "license_expiry_date": "2099-12-31",
-          "tax_number": "300999888700003",
+          "tax_number": "",
+          "vat_registration_status": "not_registered",
           "license_documents": [
             "https://cdn.test/cr.jpg",
             "https://cdn.test/moh.pdf"
+          ],
+          "license_documents_typed": [
+            {
+              "doc_type": "commercial_registration",
+              "storage_id": "https://cdn.test/cr.jpg"
+            },
+            {
+              "doc_type": "facility_license",
+              "storage_id": "https://cdn.test/moh.pdf"
+            }
           ],
           "logo": "https://cdn.test/logo.jpg",
           "languages": [
@@ -175,7 +197,8 @@
             "licenseExpiry": "2099-12-31",
             "iban": "SA0380000000608010167519",
             "accountHolderName": "Nabd Center Co",
-            "taxNumber": "300999888700003",
+            "vatStatus": "not_registered",
+            "taxNumber": "",
             "languages": [
               "ar",
               "en"

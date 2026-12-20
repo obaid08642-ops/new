@@ -5,6 +5,7 @@ import { NBtn } from '../../components/ui';
 import { SP, R, FS, FW } from '../../constants';
 import type { ServiceKind } from '../../api/ordering';
 import { kindOfRoles, orderingErrorMessage } from './logic';
+import { currencyLabel } from '../../api/market';
 
 export interface OrderingScreenProps {
   kind?: ServiceKind;
@@ -19,7 +20,7 @@ export function useKind(kind?: ServiceKind): ServiceKind | null {
 }
 
 export function useAR(): boolean {
-  const { lang } = useLang();
+  const { lang, t: tt } = useLang();
   return lang === 'ar';
 }
 
@@ -42,7 +43,7 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on: bool
   const { theme } = useTheme();
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled }}
-      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: SP.lg, borderRadius: R.full, alignItems: 'center', justifyContent: 'center',
+      style={{ minHeight: 44, minWidth: 44, paddingHorizontal: SP.lg, borderRadius: R.md, alignItems: 'center', justifyContent: 'center',
         backgroundColor: on ? theme.primary : theme.surface2, borderWidth: 1, borderColor: on ? theme.primary : theme.border, opacity: disabled ? 0.5 : 1 }}>
       <Text style={{ fontSize: FS.sm, fontWeight: FW.semi, color: on ? theme.textInv : theme.text }}>{label}</Text>
     </TouchableOpacity>
@@ -63,17 +64,18 @@ export function Label({ children, sub, bold }: { children: React.ReactNode; sub?
 export function LoadState({ loading, error, onRetry, children }: { loading: boolean; error: string | null; onRetry: () => void; children: React.ReactNode }) {
   const { theme } = useTheme();
   const AR = useAR();
+  const { t: tt } = useLang();
   if (loading) return <View style={{ padding: SP.xxxl, alignItems: 'center' }}><ActivityIndicator color={theme.primary} /></View>;
   if (error) {
     return (
       <View style={{ padding: SP.xl, alignItems: 'center', gap: SP.md }}>
-        <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text }}>{AR ? 'تعذّر التحميل' : 'Could not load'}</Text>
+        <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text }}>{tt('rrbz.0c3d1829')}</Text>
         <Text style={{ fontSize: FS.md, color: theme.textSub, textAlign: 'center' }}>{error}</Text>
-        <NBtn label={AR ? 'إعادة المحاولة' : 'Try again'} onPress={onRetry} full={false} />
+        <NBtn label={tt('rrbz.96cbdad3')} onPress={onRetry} full={false} />
       </View>
     );
   }
   return <>{children}</>;
 }
 
-export const fmtMoney = (n: number, ar: boolean) => `${n.toLocaleString(ar ? 'ar-SA' : 'en-US', { maximumFractionDigits: 2 })} ${ar ? 'ر.س' : 'SAR'}`;
+export const fmtMoney = (n: number, ar: boolean) => `${n.toLocaleString(ar ? 'ar-SA' : 'en-US', { maximumFractionDigits: 2 })} ${currencyLabel(ar)}`;

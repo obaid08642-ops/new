@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, StatusBar, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 
 import { Button, EmptyState, ErrorState } from '../../../packages/ui-native/src';
@@ -24,6 +25,7 @@ interface Appt {
 }
 
 export default function VirtualWaitingRoomScreen() {
+  const insets = useSafeAreaInsets();
   const { appointmentId } = useLocalSearchParams();
   const { tk, c, k, num } = useCallUi();
 
@@ -100,7 +102,7 @@ export default function VirtualWaitingRoomScreen() {
     <View style={shell} testID="virtual-waiting-room-screen">
       <StatusBar barStyle="light-content" />
 
-      <View style={{ position: 'absolute', top: 50, end: 20 }}>
+      <View style={{ position: 'absolute', top: insets.top + 8, end: 20 }}>
         <Button label={k('consult.close')} variant="secondary" size="md" onPress={() => router.back()} theme="dark" />
       </View>
 

@@ -344,7 +344,7 @@ export class AuditService {
   @OnEvent('auth.logout') async onLogout(p: any) { await this.write({ action: 'patient_logout', user_id: p.user_id, role: p.role || 'patient', ip: p.ip, user_agent: p.user_agent }); }
   @OnEvent('booking.created') async onBookingCreated(p: any) { await this.write({ action: 'consultation_booking', user_id: p.patient_id, role: 'patient', resource_kind: 'booking', resource_id: p.id, details: { booking_id: p.id } }); }
   @OnEvent('booking.cancelled') async onBookingCancelled(p: any) { await this.write({ action: 'consultation_cancellation', user_id: p.actor_id, role: p.role, resource_kind: 'booking', resource_id: p.id }); }
-  @OnEvent('payment.completed') async onPaymentCompleted(p: any) { await this.write({ action: 'payment_completed', user_id: p.patient_id, role: 'patient', resource_kind: 'transaction', resource_id: p.transaction_id, details: { amount: p.amount, booking_id: p.booking_id, booking_kind: p.booking_kind } }); }
+  @OnEvent('payment.completed') async onPaymentCompleted(p: any) { await this.write({ action: 'payment_completed', user_id: p.patient_id, role: 'patient', resource_kind: 'transaction', resource_id: p.transaction_id, details: { amount: p.amount, booking_id: p.booking_id, booking_kind: p.booking_kind, ...(p.market_id ? { market_id: p.market_id } : {}), ...(p.currency ? { currency: p.currency } : {}) } }); } // EG-10: audit carries the booking market when the event does; legacy events unchanged
   @OnEvent('payment.failed') async onPaymentFailed(p: any) { await this.write({ action: 'payment_failed', user_id: p.patient_id, role: 'patient', resource_kind: 'transaction', resource_id: p.transaction_id, details: { amount: p.amount, booking_id: p.booking_id, booking_kind: p.booking_kind, reason: p.reason }, severity: 'warn' }); }
   @OnEvent('upload.completed') async onUploadCompleted(p: any) { await this.write({ action: 'file_upload', user_id: p.user_id, role: p.role, resource_kind: 'media', resource_id: p.id, details: { mime: p.mime, size: p.size } }); }
   @OnEvent('upload.rejected') async onUploadRejected(p: any) { await this.write({ action: 'upload_rejected', user_id: p.user_id, ip: p.ip, details: { reason: p.reason, mime: p.mime, size: p.size }, severity: 'warn' }); }
@@ -442,6 +442,7 @@ export class SecurityHeadersMiddleware implements NestMiddleware {
 export class AuditController {
   constructor(private svc: AuditService, private readonly retention: AuditRetentionService, private readonly history: UserHistoryService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('admin')
   @Roles(UserRole.ADMIN)
   async admin(
@@ -465,6 +466,7 @@ export class AuditController {
     return this.history.activity(u.id, +page, +limit);
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('recent')
   @Roles(UserRole.ADMIN)
   recent() { return this.svc.query({}, 200); }
@@ -475,6 +477,7 @@ export class AuditController {
    * Reading the trail is itself logged (23.4): an auditor's own access to the
    * audit log is exactly what a later reviewer will ask about.
    */
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('timeline')
   @Roles(UserRole.ADMIN)
   async timeline(
@@ -496,6 +499,7 @@ export class AuditController {
   }
 
   /** 23.4 — CSV export for a legal request; the rows are the stored events. */
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('export.csv')
   @Roles(UserRole.ADMIN)
   async exportCsv(
@@ -517,6 +521,7 @@ export class AuditController {
   }
 
   /** 23.3 — the tamper-evidence check, so an operator can run it on demand. */
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('verify')
   @Roles(UserRole.ADMIN)
   async verify() {
@@ -531,11 +536,13 @@ export class AuditController {
     return result;
   }
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('critical')
   @Roles(UserRole.ADMIN)
   critical() { return this.svc.query({ severity: 'critical' }, 100); }
 
   // 23.5 — legal holds and the retention schedule. Every action is itself in the trail.
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('retention/holds')
   @Roles(UserRole.SUPER_ADMIN)
   holds() { return this.retention.listHolds(); }
@@ -580,8 +587,8 @@ export class AuditController {
 export class AuditRetentionJob {
   private readonly logger = new Logger(AuditRetentionJob.name);
   constructor(private readonly retention: AuditRetentionService, private readonly audit: AuditService) {}
-  @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  @ScheduledOnce()
+  @Cron(CronExpression.EVERY_DAY_AT_3AM, { timeZone: 'UTC' })
+  @ScheduledOnce({ serial: 'nightly-heavy' })
   async run() {
     if (process.env.AUDIT_RETENTION_ENABLED !== 'true') return; // off until the owner/lawyer confirm the periods
     try {

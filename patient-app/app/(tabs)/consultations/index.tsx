@@ -4,7 +4,7 @@ import { SUGGEST_SCOPES } from '../../../src/utils/searchSuggest';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 
-import { AppHeader, Chip, DoctorCard, EmptyState, ErrorState, FIcon, Icon, OfferCard, Screen, Search, Skeleton, useTabBarHeight } from '../../../../packages/ui-native/src';
+import { AppHeader, Chip, DoctorCard, EmptyState, ErrorState, FIcon, Icon, OfferCard, SERVICE_ICONS, Screen, Search, Skeleton, useTabBarHeight } from '../../../../packages/ui-native/src';
 import { COLUMN, step as scale, useScreenUi } from '../../../src/components/screen/ScreenKit';
 import { CONSULT_TONE, MODE_LOOK, Section, Sheet, goBack, visitMode, specialtyLook, type VisitMode } from '../../../src/components/consult/ConsultKit';
 import { CountBadge, GlyphRound, WishlistButton } from '../../../src/components/pharmacy/PharmacyKit';
@@ -20,8 +20,10 @@ import { pickLocalized } from '../../../src/utils/localize';
 import { dateLocaleFor } from '../../../src/utils/dates';
 import { sortFromParam } from '../../../src/utils/doctorSearch';
 import { SpecialtyRow } from '../../../src/components/consult/SpecialtyTiles';
-import { specialtyNameKey, specialtyTileModels } from '../../../src/utils/consultSpecialties';
+import { doctorHasSpecialty, specialtyNameKey, specialtyTileModels } from '../../../src/utils/consultSpecialties';
 import { GuaranteeLine, useLateGuarantee } from '../../../src/components/consult/Differentiators';
+import { Notice } from '../../../src/components/pharmacy/OfferKit';
+import { setBookingFor, useBookingFor } from '../../../src/utils/bookingFor';
 
 /**
  * Consultations hub — board Consult (canvas/Consult.dc.html): the header with the appointments button, the search with
@@ -127,6 +129,8 @@ const priceOf = (d: Doc): number => d.consultation_fee || Number(String(d.p ?? '
 
 export default function Consultations() {
   const { theme, t, c, flow, dir, lang, k, num, money } = useScreenUi();
+  // issue 684: a booking started from a family member's page says whom it is for here too (not only at the confirm step); "for me" drops it
+  const bookingFor = useBookingFor();
   const newOutcomes = useNewOutcomesCount();
   const barHeight = useTabBarHeight();
   const [activePay, setActivePay] = useState<PayF>('all');
@@ -230,13 +234,13 @@ export default function Consultations() {
     };
   }, [doctorsPath, reload]);
 
-  const arabicNames = useMemo(() => Object.fromEntries(specialties.flatMap((row) => (row.slug ? [[row.slug, row.name_ar]] : []))) as Record<string, string | undefined>, [specialties]);
   const specialtyTiles = useMemo(
     () => specialtyTileModels(specialties, (slug, nameAr, nameEn) => { const key = specialtyNameKey(slug); return key ? k(key) : pickLocalized(nameAr, nameEn) || ''; }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [specialties, lang],
   );
-  const activeSlug = activeSpec ? specialtyTiles.find((tile) => arabicNames[tile.slug] === activeSpec)?.slug ?? '' : '';
+  // the chosen specialty is kept by its slug (not by its Arabic name: a profile may store the slug, the Arabic or the English name)
+  const activeSlug = activeSpec;
 
   useEffect(() => {
     // Real specialties (names + live doctor counts) and real active offers
@@ -327,7 +331,7 @@ export default function Consultations() {
         }
 
         // Filter by specialty
-        const matchesSpec = !activeSpec || d.specialty_ar === activeSpec || (d.sp && d.sp.includes(activeSpec));
+        const matchesSpec = !activeSpec || doctorHasSpecialty(d.specialty, specialties.find((row) => row.slug === activeSpec));
 
         // Modal filters — real fields only (no name-based gender guessing)
         const matchesGender = filterGender === 'all' || !d.gender || (filterGender === 'male' ? d.gender === 'male' : d.gender === 'female');
@@ -342,7 +346,7 @@ export default function Consultations() {
         if (filterSort === 'wait') { const wa = waitOf(a); const wb = waitOf(b); return wa === wb ? 0 : wa - wb; }
         return (b.rating || Number(b.r || 0)) - (a.rating || Number(a.r || 0));
       });
-  }, [doctors, searchQuery, activeVt, activePay, activeSpec, insCompany, insClass, filterGender, filterTitle, filterSort, doctorsPath]);
+  }, [doctors, specialties, searchQuery, activeVt, activePay, activeSpec, insCompany, insClass, filterGender, filterTitle, filterSort, doctorsPath]);
 
   const openDoctor = (d: Doc) => router.push((d.id ? `/consultations/doctor/${d.id}` : '/consultations/doctor-search') as Href);
   const nameOf = (n: Named) => pickLocalized(n.name_ar, n.name_en || n.name) || n.code || '';
@@ -420,6 +424,10 @@ export default function Consultations() {
         </View>
         <ScopedSuggest query={searchQuery} scope={SUGGEST_SCOPES.consultations} />
         <ActiveFilters items={activeItems} onClearAll={clearAll} tone={CONSULT_TONE} testIdPrefix="consult" />
+        {/* Display-only insurance (owner 2026-12-11): filtering by an insurer lists doctors who display it; coverage is never guaranteed. */}
+        {activePay === 'insurance' ? (
+          <Text testID="consult-insurance-disclaimer" style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('consult.doc.insuranceDisplayOnly')}</Text>
+        ) : null}
       </View>
     </View>
   );
@@ -427,6 +435,7 @@ export default function Consultations() {
   return (
     <Screen theme={theme} direction={dir} header={header} scroll edges={['start', 'end']} testID="consultations-hub">
       <View style={{ ...COLUMN, paddingHorizontal: 16, paddingTop: 8, paddingBottom: barHeight + 40, gap: 16 }}>
+        {bookingFor ? <Notice tone="info" text={k('consult.confirm.bookingFor', { name: bookingFor.name })} actionLabel={k('consult.confirm.bookingForMe')} onAction={() => setBookingFor(null)} /> : null}
         <View accessibilityRole="radiogroup" accessibilityLabel={k('consult.hub.visitType')} style={{ flexDirection: 'row', gap: 8 }}>
           {VISIT_CARDS.map(({ mode, tone, sub }) => {
             const on = activeVt === mode;
@@ -466,7 +475,7 @@ export default function Consultations() {
               moreLabel={k('consult.hub.specMore')}
               activeSlug={activeSlug}
               onAll={() => setActiveSpec('')}
-              onSelect={(tile) => setActiveSpec(activeSlug === tile.slug ? '' : arabicNames[tile.slug] || '')}
+              onSelect={(tile) => setActiveSpec(activeSlug === tile.slug ? '' : tile.slug)}
               onMore={() => router.push('/consultations/specialty-select' as Href)}
             />
           </Section>
@@ -478,7 +487,7 @@ export default function Consultations() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
               {offers.map((p, i) => (
                 <View key={p.id || i} style={{ width: 280 }}>
-                  <OfferCard title={String(p.t ?? '')} price={String(p.price ?? '')} currency={k('consult.currency')} was={p.old != null ? String(p.old) : undefined} tag={p.disc != null ? k('consult.hub.discount', { n: String(p.disc) }) : undefined} icon="gift" tone="coral" onPress={() => p.id && router.push(`/offers/${p.id}` as Href)} theme={theme} />
+                  <OfferCard title={String(p.t ?? '')} price={String(p.price ?? '')} currency={k('consult.currency')} was={p.old != null ? String(p.old) : undefined} tag={p.disc != null ? k('consult.hub.discount', { n: String(p.disc) }) : undefined} icon="gift" tone={SERVICE_ICONS.health.tone} onPress={() => p.id && router.push(`/offers/${p.id}` as Href)} theme={theme} />
                 </View>
               ))}
             </ScrollView>

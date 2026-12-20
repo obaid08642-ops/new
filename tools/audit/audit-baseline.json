@@ -1,17 +1,10 @@
 {
   "apps": {
-    "backend": {
-      "fastify": "high",
-      "nodemailer": "high"
-    },
+    "backend": {},
     "admin": {},
     "patient-web": {},
     "patient-app": {
       "@expo/cli": "high",
-      "axios": "high",
-      "brace-expansion": "high",
-      "node-forge": "high",
-      "shell-quote": "critical",
       "zod": "high"
     },
     "provider-app": {
@@ -21,15 +14,12 @@
       "@grpc/grpc-js": "high",
       "@react-native-firebase/app": "high",
       "@react-native-firebase/messaging": "high",
-      "axios": "high",
       "firebase": "high",
-      "node-forge": "high",
-      "shell-quote": "critical",
       "zod": "high"
     }
   },
   "reasons": {
-    "backend": "fastify and nodemailer need a MAJOR upgrade (owner decision); same list the gate carried inline before",
+    "backend": "Cleared 2026-12-16 by the held-majors upgrade: mongoose 9.13.6 (mongodb driver 7.9.1, past the 7.8.0 SRV-validation fix GHSA-qmhq-mh7j-xr7c / CVE-2026-126837) and nodemailer 10.6.7. OSV querybatch 2026-12-16: mongodb 6.22.0 = 2 vulns, 7.9.1 = 0; nodemailer 9.1.1 = 12, 10.6.7 = 0; mongoose 9.13.6 = 0. Baseline only shrinks; any new high/critical fails the gate.",
     "patient-app": "Expo SDK 58 / React Native / Metro build tooling and its transitive packages; fixes need an Expo SDK major upgrade (mobile team); nothing here runs on the server",
     "provider-app": "Expo SDK 58 / React Native / Firebase / Metro; fixes need an Expo SDK and Firebase major upgrade (mobile team); @maplibre/maplibre-react-native is flagged only through its expo peer (@expo/cli, already listed), no advisory of its own"
   }

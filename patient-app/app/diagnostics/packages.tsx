@@ -85,10 +85,11 @@ export default function DiagnosticsPackages() {
       onRefresh={() => void load()}
       keyExtractor={(p) => p.id}
       empty={{ icon: 'package', title: k('diag.packages.empty') }}
-      renderItem={(p) => {
+      renderItem={(p, index) => {
         const look = diagLook(p.category);
         return (
           <PackageCard
+            testID={`diagnostics-package-${index}`}
             name={p.name}
             nameMark={p.nameMark}
             desc={p.desc}

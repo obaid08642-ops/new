@@ -1,4 +1,4 @@
-import { Module, Controller, Get, Post, Body, Param, Query, UseGuards, Injectable, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Module, Controller, Get, Post, Body, Param, Query, UseGuards, Injectable, BadRequestException, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles, CurrentUser, SelfService } from '../../common/auth.guard';
@@ -18,6 +18,9 @@ import { ServiceOwnership, ServiceOwnershipSchema } from '../service-catalog/ser
 import { CreateDto, DecideDto } from './approval-workflow.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { licenceReviewProblems, normalizeLicenceType } from '../../common/licence-review';
+import { saudiVatGateProblems } from '../../common/saudi-vat-gate';
+import { REQUIRED_DOCS_BY_PROVIDER_TYPE, normalizeProviderType, ProviderType } from '../provider/provider.enums';
 export type ApprovalEntityType = 'medicine' | 'provider' | 'facility' | 'service';
 
 /**
@@ -230,9 +233,16 @@ export class ApprovalWorkflowService {
     return this.reqModel.find({ submitted_by: userId }).sort({ createdAt: -1 }).lean();
   }
 
-  async getRequestDetails(id: string) {
+  async getRequestDetails(id: string, user?: { id?: string; role?: string }) {
     const req = await this.reqModel.findOne({ id: { $eq: id } }).lean();
     if (!req) throw new NotFoundException('Request not found');
+    // The detail carries the full request incl. edit_data: only its submitter or an
+    // admin may read it. Everyone else gets the same 404 as a missing request, so
+    // the endpoint is not an existence oracle either (audit5 ADMIN F-5 / S4-7).
+    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    if (!isAdmin && (!user?.id || (req as any).submitted_by !== user.id)) {
+      throw new NotFoundException('Request not found');
+    }
     return req;
   }
 
@@ -284,6 +294,42 @@ export class ApprovalWorkflowService {
       last_reviewed: reviewedAt,
       provenance: `approval_workflow:${requestId}`,
     };
+    // Owner model 2026-12-11 (platform-only): approving a provider/facility
+    // request PUBLISHES it (public_eligibility + medical_review_status
+    // below), so a not-yet-public provider may be published only with a
+    // complete, legal licence file — licence number, no lapsed expiry,
+    // required documents present and not rejected. Edits to an already
+    // public, approved provider are not re-gated here (their licence state
+    // is the moderation/licence-monitor's, and freezing every edit would
+    // punish legacy rows); medicines and services are not providers.
+    if (req.entity_type === 'provider' || req.entity_type === 'facility') {
+      const model = req.entity_type === 'provider' ? this.providerModel : this.facilityModel;
+      const existing: any = req.entity_id ? await model.findOne({ id: { $eq: req.entity_id } }).lean() : null;
+      const alreadyPublic = existing?.public_eligibility === true && existing?.medical_review_status === 'approved';
+      if (!alreadyPublic) {
+        const merged = { ...(existing || {}), ...clean };
+        const type = normalizeProviderType(merged.type || merged.provider_type);
+        const accountId = merged.account_id || merged.user_id || req.submitted_by;
+        const docs = accountId
+          ? await this.reqModel.db.collection('provider_documents').find({ account_id: accountId }).toArray().catch(() => [])
+          : [];
+        const problems = [
+          ...licenceReviewProblems({
+            type: normalizeLicenceType(merged.type || merged.provider_type),
+            profile: merged,
+            documents: docs,
+            requiredDocuments: type ? REQUIRED_DOCS_BY_PROVIDER_TYPE[type as ProviderType] : [],
+            expiryRequired: process.env.PROVIDER_LICENSE_EXPIRY_REQUIRED === 'yes',
+          }),
+          // C5: same Saudi VAT-registration declaration gate as moderation approve.
+          ...saudiVatGateProblems(merged, merged.market_id),
+        ];
+        if (problems.length) {
+          throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: problems });
+        }
+      }
+    }
+
     let publicationType: CatalogEntityType;
 
     // Apply logic to target collection
@@ -365,6 +411,7 @@ export class ApprovalWorkflowController {
     return this.svc.listMyRequests(u.id);
   }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('requests/pending')
   @Roles(UserRole.ADMIN)
   pending() {
@@ -372,8 +419,8 @@ export class ApprovalWorkflowController {
   }
 
   @Get('requests/:id')
-  details(@Param('id') id: string) {
-    return this.svc.getRequestDetails(id);
+  details(@CurrentUser() u: any, @Param('id') id: string) {
+    return this.svc.getRequestDetails(id, u);
   }
 
   @RequirePermissions(Permission.CATALOG_APPROVE)

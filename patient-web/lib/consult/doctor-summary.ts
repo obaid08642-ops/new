@@ -20,7 +20,7 @@ export function summaryItems(input: SummaryInput): string[] {
   if (input.rating !== undefined && input.rating > 0) {
     const rating = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(input.rating);
     const count = input.reviews !== undefined && input.reviews > 0 ? ` (${new Intl.NumberFormat(locale).format(input.reviews)})` : "";
-    items.push(`★ ${rating}${count}`);
+    items.push(`${rating}${count}`);
   }
   if (input.feeText) items.push(input.feeText);
   if (input.waitMinutes !== undefined && input.waitMinutes > 0) {

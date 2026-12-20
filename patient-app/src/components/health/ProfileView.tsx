@@ -16,6 +16,7 @@ import { ScanStatusBadge } from '../ScanStatusBadge';
 import { scanStateOfError, scanStateOfUpload, type ScanState } from '../../utils/scanStatus';
 import { probeStoredFile, storedFilePath } from '../../utils/scanProbe';
 import { useScanGate } from '../../hooks/useScanGate';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * Medical profile (board HealthHub "ملفي الطبي", merge map row "Medical profile"): the tabs Basics, Conditions and Emergency.
@@ -261,6 +262,7 @@ interface FamilyContact { user_id: string; display_name: string | null; phone: s
 
 function EmergencyTab() {
   const { k, theme, t, c, flow } = useScreenUi();
+  const { isHidden } = useModules();
   const [sheet, setSheet] = useState(false);
   const [name, setName] = useState('');
   const [relation, setRelation] = useState('');
@@ -337,6 +339,7 @@ function EmergencyTab() {
         </Gate>
       </Section>
 
+      {!isHidden('/family') ? (
       <Section title={k('health.emergency.family')} actionLabel={k('health.emergency.invite')} onAction={() => router.push('/family/add?tab=invite' as Href)}>
         <Notice tone="info" text={k('health.emergency.familyNote')} />
         <Gate status={family.status} onRetry={() => void family.reload()}>
@@ -359,6 +362,7 @@ function EmergencyTab() {
           )}
         </Gate>
       </Section>
+      ) : null}
 
       <SheetForm open={sheet} title={k('health.emergency.addTitle')} onClose={() => setSheet(false)} onSave={() => void add()} saving={saving} error={error} saveLabel={k('health.emergency.save')} testID="contact-sheet">
         <Input label={k('health.emergency.name')} value={name} onChange={setName} theme={theme} />

@@ -42,6 +42,8 @@ export class MedicationReminder extends Document {
   @Prop({ default: 'manual' }) source: string; // manual | dispense | doctor
   @Prop({ default: true }) active: boolean;
   @Prop({ default: [] }) log: any[]; // [{at, status: taken|skipped|missed, time_key}]
+  /** Day:time keys (`YYYY-MM-DD:HH:MM`, reminder-local) whose derived-missed alert already fired (J13-N1). */
+  @Prop({ default: [] }) missed_notified: string[];
   @Prop({ default: false }) chronic: boolean; // monthly-refill chronic medication
   @Prop({ default: 0 }) pills_remaining: number;
   @Prop() refill_date?: Date;

@@ -2,13 +2,15 @@ import { Body, Controller, Logger, Post, UseGuards, BadRequestException } from '
 import { Throttle } from '@nestjs/throttler';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import { JwtAuthGuard, CurrentUser } from '../../common/auth.guard';
+import { JwtAuthGuard, CurrentUser, SelfService } from '../../common/auth.guard';
 import { ShedOnOverload } from '../../common/load-shedding.guard';
 import { connectionFlagSource, shouldDegrade } from '../../common/killswitches/killswitches.helper';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../../common/enums';
+import { inMarketHours } from '../../common/market-time';
+import { currentMarketContext } from '../markets/market-context';
 
 /**
  * N10: Behaviour-triggered nudges.
@@ -47,6 +49,8 @@ export class EngagementController {
     private readonly notifications: NotificationsService,
   ) {}
 
+  // B14: own-account interest event; declared so WriteGuard does not 403 every track call.
+  @SelfService()
   @Post('events')
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @ShedOnOverload() // 14.17: nudges/analytics events shed first
@@ -57,8 +61,13 @@ export class EngagementController {
     }
     if (!body.locale) throw new BadRequestException('locale_required');
 
+    // Market stamp (analytics/nudge class): an Egypt interest event must
+    // never count toward the launch market's cooldown or demand reads.
+    // No request context stores exactly today's document.
+    const marketId = currentMarketContext()?.market_id;
     const event = {
       id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      ...(marketId ? { market_id: marketId } : {}),
       user_id: user.id,
       kind: body.kind,
       ref_id: body.ref_id || null,
@@ -122,16 +131,18 @@ export async function processNudge(
 
   // 3. Quiet hours → skip (unless transactional)
   const now = new Date();
-  const hour = now.getHours();
   if (settings?.notification_settings?.quiet_hours) {
     const { start, end } = settings.notification_settings.quiet_hours;
-    if (hour >= start && hour < end) return;
+    if (inMarketHours(now, start, end)) return;   // quiet hours are market clock time (common/market-time.ts)
   }
 
   // 4. Cooldown: already had a nudge for this kind within 24h → skip
   const recentNudge = await conn.collection('user_interest_events').findOne({
     user_id: userId,
     kind,
+    // Cooldown is per market: a launch-market event never suppresses an
+    // Egypt nudge (unstamped legacy events keep today's behaviour).
+    ...(event.market_id ? { market_id: event.market_id } : {}),
     created_at: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     _id: { $ne: event._id },
   });

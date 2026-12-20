@@ -1,4 +1,4 @@
-import { patientApiUrl } from "./upstream";
+import { patientApiUrl } from "./patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
 export type MedicalReportSummary = {

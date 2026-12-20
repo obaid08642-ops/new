@@ -1,15 +1,16 @@
 import { JsonLd } from "@/components-next/json-ld";
 import { hospital, medicalClinic, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { readPublicEntity } from "@/lib/api/public-read";
 import { CONSULT, ActionLinks, Facts, RowCard, SectionCard, type FactRow } from "@/components-next/consult/consult-parts";
-import { ChipSet, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
+import { ChipSet, FaqList, LandingPage, LandingSection } from "@/components-next/landing/landing-kit";
 import { FacilityMap } from "@/components-next/facility/facility-map";
 import { directionsHref, facilityHoursRows, facilityPoint, type FacilityHoursRow } from "@/lib/facility/hours";
 import { pickText } from "@/components-next/diagnostics/diag-parts";
@@ -50,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = (locale === "ar" ? fac.name_ar || fac.name_en : fac.name_en || fac.name_ar) ?? "";
   const canonical = localizedUrl(locale as Locale, `/facility/${encodeURIComponent(slug)}`);
   const desc = t("meta.facility.description", { name, city: fac.city || t("meta.facility.country") });
-  return { title: t("meta.facility.title", { name }), description: desc, alternates: { canonical, languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/facility/${encodeURIComponent(slug)}`)])), "x-default": localizedUrl("ar", `/facility/${encodeURIComponent(slug)}`) } }, openGraph: { title: name, description: desc, url: canonical, type: "website" }, robots: { index: true, follow: true } };
+  return { title: t("meta.facility.title", { name }), description: desc, alternates: { canonical, languages: contentLanguageAlternates(`/facility/${encodeURIComponent(slug)}`) }, openGraph: { title: name, description: desc, url: canonical, type: "website" }, robots: { index: true, follow: true } };
 }
 
 export default async function FacilityCanonicalPage({ params }: Props) {
@@ -61,6 +62,7 @@ export default async function FacilityCanonicalPage({ params }: Props) {
   if (!data?.entity) notFound();
   const t = await getTranslations("PublicLanding");
   const seo = await getTranslations("SeoAnswer");
+  const consultT = await getTranslations("ConsultWeb");
   const fac = data.entity;
   const departments = data.relationships?.departments ?? [];
   const insurance = fac.accepted_insurance ?? [];
@@ -91,14 +93,29 @@ export default async function FacilityCanonicalPage({ params }: Props) {
   const actions = [
     ...(fac.phone ? [{ href: `tel:${fac.phone}`, label: t("facility.call"), external: true }] : []),
     ...(point ? [{ href: directionsHref(point), label: t("facility.directions"), external: true }] : []),
-    { href: `/${locale}/consultations`, label: t("facility.book") },
+    { href: `/${locale}/consultations/doctors`, label: t("facility.book") },
+  ];
+  // AEO (Phase 8.3): FAQPage + visible FAQ from this page's own facts only — location, the working
+  // hours the record carries, its departments and the insurance it lists. A fact the record lacks
+  // produces no question (the sections above follow the same rule).
+  const faqT = await getTranslations("SeoFaq");
+  const listFmt = new Intl.ListFormat(locale, { type: "conjunction" });
+  const faqs: Array<{ q: string; a: string }> = [
+    ...(fac.address && place
+      ? [{ q: faqT("facilityWhereQ", { name }), a: faqT("facilityWhereA", { name, address: fac.address, place }) }]
+      : place || fac.address
+        ? [{ q: faqT("facilityWhereQ", { name }), a: faqT("facilityWherePlaceA", { name, place: place || (fac.address as string) }) }]
+        : []),
+    ...(hours.length ? [{ q: faqT("facilityHoursQ", { name }), a: hours.map((h) => `${h.label}: ${h.value}`).join(" · ") }] : []),
+    ...(departments.length ? [{ q: faqT("facilityDepartmentsQ", { name }), a: faqT("facilityDepartmentsA", { name, list: listFmt.format(departments) }) }] : []),
+    ...(insurance.length ? [{ q: faqT("facilityInsuranceQ", { name }), a: faqT("facilityInsuranceA", { name, list: listFmt.format(insurance) }) }] : []),
   ];
 
   return (
-    <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations`}>
-      {/* // i18n-ok: structured data is kept exactly as published (SEO); the breadcrumb points at /consultations, /consultations/clinics has no list page (needs-review issue 793) */}
+    <LandingPage locale={locale} title={name} backHref={`/${locale}/consultations/doctors`}>
+      {/* // i18n-ok: structured data is kept exactly as published (SEO); links point straight at /consultations/doctors — /consultations itself is only a redirect and /consultations/clinics has no list page (needs-review issue 793, audit6 W-44) */}
       <DirectAnswer sentences={directAnswer} />
-      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations" }, { name, locale: locale as Locale, path: `/facility/${slug}` }])]} />
+      <JsonLd data={[medicalWebPage({ title: name, locale: locale as Locale, path: `/facility/${slug}`, speakable: true }), schemaBuilder({ name, path: `/facility/${slug}`, locale: locale as Locale, city: fac.city, district: fac.district, streetAddress: fac.address, telephone: fac.phone, geo: point, openingHours: fac.working_hours }), breadcrumbList([{ name: "Nabd Plus", locale: locale as Locale, path: "/" }, { name: t("ld.crumbFacilities"), locale: locale as Locale, path: "/consultations/doctors" }, { name, locale: locale as Locale, path: `/facility/${slug}` }]), ...(faqs.length ? [faqJsonLd(faqs)] : [])]} />
 
       {fac.logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- the facility's own logo, any host; alt is its name
@@ -134,6 +151,13 @@ export default async function FacilityCanonicalPage({ params }: Props) {
       {insurance.length ? (
         <LandingSection id="insurance" title={t("facility.insurance")}>
           <ChipSet label={t("facility.insurance")} items={insurance} tone={SERVICE_ICONS.insurance.tone} />
+          <p>{consultT("insuranceDisplayOnly")}</p>
+        </LandingSection>
+      ) : null}
+
+      {faqs.length ? (
+        <LandingSection id="faq" title={faqT("title")}>
+          <FaqList label={faqT("title")} items={faqs} />
         </LandingSection>
       ) : null}
 

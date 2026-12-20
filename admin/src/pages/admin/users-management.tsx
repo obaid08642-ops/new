@@ -1,9 +1,11 @@
+import Head from 'next/head';
 import { useState, useEffect, useMemo } from 'react';
 import { apiFetch } from '../../utils/api';
 import ProviderFullDetail from '../../components/ProviderFullDetail';
 import { GeoPicker } from "../../components/GeoPicker";
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { getMarketCurrencyCode } from '../../lib/market-switch';
 
 const ROLE_LABELS: Record<string, string> = {
   patient: 'مريض',
@@ -186,7 +188,7 @@ export default function UsersManagementPage() {
   const handleDelete = async (u: any) => {
     const id = u.id || u._id;
     const name = u.full_name || u.phone || id;
-    if (!confirm(`⚠️ حذف نهائي!\nسيتم حذف «${name}» وبياناته من قاعدة البيانات نهائياً ولا يمكن التراجع.\n\nهل أنت متأكد تماماً؟`)) return;
+    if (!confirm(`حذف نهائي!\nسيتم حذف «${name}» وبياناته من قاعدة البيانات نهائياً ولا يمكن التراجع.\n\nهل أنت متأكد تماماً؟`)) return;
     if (!confirm(`تأكيد أخير: حذف «${name}» نهائياً من الـ backend وقاعدة البيانات؟`)) return;
     setActionBusy(id);
     try {
@@ -256,7 +258,7 @@ export default function UsersManagementPage() {
   return (
     <div className="p-8">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">إدارة المستخدمين ({total})</h1>
+        <Head><title>إدارة المستخدمين | نبض بلس</title></Head><h1 className="text-2xl font-bold">إدارة المستخدمين ({total})</h1>
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
@@ -272,6 +274,12 @@ export default function UsersManagementPage() {
           >
             {ROLE_FILTERS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
           </select>
+          <a
+            href={(() => { const params = new URLSearchParams(); if (roleFilter) params.set('role', roleFilter); if (searchTerm.trim()) params.set('q', searchTerm.trim()); const qs = params.toString(); return `/api/admin/admin/users/export${qs ? `?${qs}` : ''}`; })()}
+            className="nabd-btn-outline px-4 py-2 font-bold"
+          >
+            تصدير CSV
+          </a>
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
@@ -403,8 +411,8 @@ export default function UsersManagementPage() {
                 <span className="ms-3 text-xs bg-slate-700 px-2 py-1 rounded">{ROLE_LABELS[String(viewUser.role || 'patient').toLowerCase()] || viewUser.role}</span>
               </h2>
               <div className="flex items-center gap-2">
-                <button onClick={() => setViewUser(null)} className="bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold px-4 py-2 rounded-lg">← عودة لإدارة المستخدمين</button>
-                <button onClick={() => setViewUser(null)} className="bg-red-600 hover:bg-red-500 text-white text-sm font-bold px-4 py-2 rounded-lg">✕ خروج</button>
+                <button onClick={() => setViewUser(null)} className="nabd-btn-ink text-sm font-bold px-4 py-2">← عودة لإدارة المستخدمين</button>
+                <button onClick={() => setViewUser(null)} className="nabd-btn-danger text-sm font-bold px-4 py-2">× خروج</button>
               </div>
             </div>
             <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -418,7 +426,7 @@ export default function UsersManagementPage() {
                     <div className="flex gap-1">
                       {[{ d: 7, l: '٧ أيام' }, { d: 30, l: '٣٠ يوم' }, { d: 90, l: '٩٠ يوم' }, { d: 0, l: 'كل الفترات' }].map(p => (
                         <button key={p.d} onClick={() => reloadActivity(p.d)}
-                          className={`text-xs px-2 py-1 rounded font-bold ${activityDays === p.d ? 'bg-teal-500 text-white' : 'bg-slate-600 text-slate-200 hover:bg-slate-500'}`}>
+                          className={`text-xs px-2 py-1 font-bold ${activityDays === p.d ? 'nabd-btn-primary' : 'nabd-btn-ink'}`}>
                           {p.l}
                         </button>
                       ))}
@@ -495,7 +503,7 @@ export default function UsersManagementPage() {
                           <div key={r.id} className="flex justify-between items-center border border-gray-200 rounded-lg px-3 py-2 text-xs">
                             <span className="font-bold text-gray-700">{r.summary_ar || r.type || '—'}</span>
                             <span className="text-gray-500">{r.status}</span>
-                            <span className="font-mono" dir="ltr">{r.amount_total ? `${r.amount_total} ${r.currency || 'SAR'}` : ''} {String(r.createdAt || '').slice(0, 10)}</span>
+                            <span className="font-mono" dir="ltr">{r.amount_total ? `${r.amount_total} ${r.currency || getMarketCurrencyCode()}` : ''} {String(r.createdAt || '').slice(0, 10)}</span>
                           </div>
                         ))}
                       </div>
@@ -523,14 +531,14 @@ export default function UsersManagementPage() {
                   <div className="sticky top-[72px] z-10 flex flex-wrap items-center gap-2 bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
                     <span className="text-sm font-bold text-gray-500 me-2">إجراءات الاعتماد:</span>
                     <button onClick={() => handleProviderAction('approve')} disabled={!!actionBusy}
-                      className="bg-green-600 hover:bg-green-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">✓ اعتماد</button>
+                      className="nabd-btn-success text-sm font-bold px-5 py-2 disabled:opacity-50">✓ اعتماد</button>
                     <button onClick={() => handleProviderAction('reject')} disabled={!!actionBusy}
-                      className="bg-red-600 hover:bg-red-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">✕ رفض</button>
+                      className="nabd-btn-danger text-sm font-bold px-5 py-2 disabled:opacity-50">× رفض</button>
                     <button onClick={() => handleProviderAction('suspend')} disabled={!!actionBusy}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">⏸ إيقاف / تعليق</button>
+                      className="nabd-btn-warning text-sm font-bold px-5 py-2 disabled:opacity-50">⏸ إيقاف / تعليق</button>
                     {String(providerFile?.account?.status || '').toLowerCase() === 'suspended' && (
                       <button onClick={() => handleProviderAction('reactivate')} disabled={!!actionBusy}
-                        className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold px-5 py-2 rounded-lg disabled:opacity-50">↩ إعادة تفعيل</button>
+                        className="nabd-btn-primary text-sm font-bold px-5 py-2 disabled:opacity-50">↩ إعادة تفعيل</button>
                     )}
                   </div>
                   <ProviderFullDetail detail={providerFile} accountId={providerFile.account?.id || providerFile.onboarding?.account_id} />

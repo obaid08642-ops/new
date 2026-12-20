@@ -105,3 +105,15 @@ b752ce5462182f1ccf2dd3bb268cf95f668a65b4:tools/ops/tasks/60-deploy-main.sh:curl-
 f0ab3488b07b5c274efef0b29cce33f9e9b0c0a8:patient-app/src/__tests__/receipt/receipt-screen.test.tsx:generic-api-key:51
 # local test script: fake test secret
 fd59d435e68207e370a3e39d2cf51617c3300065:backend/scripts/test-extensions.ts:generic-api-key:27
+# locale label, not a secret: provider-app English UI labels (Confirm Password / Password / Passwords do not match) on the keys facreg.confirmPassword, nurreg.confirmPassword, phreg.confirmPassword, labreg.passwordsMismatch, labreg.password, labreg.confirmPassword
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:764
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:993
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1188
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1437
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1451
+31deee7381a515f7af54015afcd6f8136977bb8d:provider-app/src/i18n/locales/en.json:generic-api-key:1453
+# test fixture: fake idempotency-key strings in a payout spec, commit 54d2ced3 of closed PR #2796 (replaced by #2797 with non-key-like values); not a secret
+54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:49
+54d2ced3493efa037f4540c6edf312e314b2f5c2:backend/src/modules/payouts/provider-payouts.controller.spec.ts:generic-api-key:53
+# - #3169 live-proof self-test fixture: fake IndexNow key value '0123456789abcdef' in local fixture (not a credential; replaced by a non-key fixture value since)
+e10216ad4e00bd79b491e9b0e66b4b4afa6d85d8:tools/seo/live_proof.py:generic-api-key:103

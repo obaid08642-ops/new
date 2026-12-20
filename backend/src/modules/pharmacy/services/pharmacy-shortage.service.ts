@@ -15,6 +15,9 @@ import { MedicineRepository } from "./repositories/medicine.repository";
 import { PharmacyOrderRepository } from "./repositories/pharmacyorder.repository";
 import { isProviderRole } from '../../../common/enums';
 import { escapeRegex } from '../../../common/slug.util';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../../markets/reports-market-scope';
+import { currentMarketContext } from '../../markets/market-context';
+import { applyStampedMarketFilter, CATALOGUE_LAUNCH_MARKET } from '../../markets/catalogue/catalogue-market-scope';
 
 @Injectable()
 export class PharmacyShortageService {
@@ -29,6 +32,24 @@ export class PharmacyShortageService {
     return doc && doc.toObject ? doc.toObject() : doc;
   }
 
+  /**
+   * Shortage flags are market data: a flag raised in one market must never
+   * list, approve or answer in another. The collection was never in the
+   * M-01 stamped set, so rows born before this slice are unstamped launch
+   * legacy — the stamped-family filter keeps them for SA (correct-market
+   * rows never vanish) and matches a non-launch market exactly. No request
+   * context (jobs/internal/bare specs) keeps today's global behaviour.
+   */
+  private scopeFlagFilter<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
+  private flagMarketStamp(): Record<string, string> {
+    const ctx = currentMarketContext();
+    return ctx ? { market_id: ctx.market_id } : {};
+  }
+
   async reportByPharmacy(user: any, body: { sku?: string; generic_name?: string; name_ar?: string; dosage?: string; form?: string; reason?: string }): Promise<any> {
     if (!isProviderRole(user?.role)) throw new ForbiddenException();
     if (![body.sku, body.generic_name, body.name_ar].some((v) => String(v || '').trim())) {
@@ -38,7 +59,7 @@ export class PharmacyShortageService {
       id: uuidv4(),
       sku: body.sku, generic_name: body.generic_name, name_ar: body.name_ar, dosage: body.dosage, form: body.form,
       source: 'pharmacy', reported_by_pharmacy_account_id: user.id,
-      status: 'pending', reason: body.reason,
+      status: 'pending', reason: body.reason, ...this.flagMarketStamp(),
     });
     return this.toObj(flag);
   }
@@ -48,7 +69,7 @@ export class PharmacyShortageService {
     const flag = await this.flags.create({
       id: uuidv4(),
       sku: body.sku, generic_name: body.generic_name, name_ar: body.name_ar, dosage: body.dosage, form: body.form,
-      source: 'admin', status: 'approved', reason: body.reason, approved_by: user.id, approved_at: new Date(),
+      source: 'admin', status: 'approved', reason: body.reason, approved_by: user.id, approved_at: new Date(), ...this.flagMarketStamp(),
     });
     
     // If flagged by admin, update medicine availability status to admin_flagged_shortage
@@ -64,7 +85,7 @@ export class PharmacyShortageService {
 
   async approve(user: any, id: string): Promise<any> {
     if (user?.role !== 'admin') throw new ForbiddenException();
-    const f = await this.flags.findOneAndUpdate({ id, status: 'pending' }, { $set: { status: 'approved', approved_by: user.id, approved_at: new Date() } }, { new: true });
+    const f = await this.flags.findOneAndUpdate(this.scopeFlagFilter({ id, status: 'pending' }), { $set: { status: 'approved', approved_by: user.id, approved_at: new Date() } }, { new: true });
     if (!f) throw new NotFoundException();
     
     if (f.sku) {
@@ -79,14 +100,14 @@ export class PharmacyShortageService {
 
   async reject(user: any, id: string, reason?: string): Promise<any> {
     if (user?.role !== 'admin') throw new ForbiddenException();
-    const f = await this.flags.findOneAndUpdate({ id, status: 'pending' }, { $set: { status: 'rejected', reason } }, { new: true });
+    const f = await this.flags.findOneAndUpdate(this.scopeFlagFilter({ id, status: 'pending' }), { $set: { status: 'rejected', reason } }, { new: true });
     if (!f) throw new NotFoundException();
     return this.toObj(f);
   }
 
   async resolve(user: any, id: string): Promise<any> {
     if (user?.role !== 'admin') throw new ForbiddenException();
-    const f = await this.flags.findOneAndUpdate({ id, status: 'approved' }, { $set: { status: 'resolved', resolved_at: new Date() } }, { new: true });
+    const f = await this.flags.findOneAndUpdate(this.scopeFlagFilter({ id, status: 'approved' }), { $set: { status: 'resolved', resolved_at: new Date() } }, { new: true });
     if (!f) throw new NotFoundException();
     
     if (f.sku) {
@@ -103,11 +124,18 @@ export class PharmacyShortageService {
     const q: any = {};
     if (status) q.status = status;
     if (user?.role === 'provider') q.$or = [{ source: 'admin', status: 'approved' }, { reported_by_pharmacy_account_id: user.id }];
-    return this.flags.find(q).sort({ createdAt: -1 }).limit(200).lean();
+    return this.flags.find(this.scopeFlagFilter(q)).sort({ createdAt: -1 }).limit(200).lean();
   }
 
   /** Patient-facing: lookup shortage */
   async lookupForPatient(sku?: string, generic_name?: string): Promise<any> {
+    // availability_status/shortage_notes live on the global medicine row and
+    // are written by the launch market's admin/engine — there is no
+    // per-market availability yet, so a non-launch request must not inherit
+    // the launch shortage badge (fail-closed, as the empty non-launch home
+    // curation does). SA and context-less reads answer exactly as before.
+    const ctx = currentMarketContext();
+    if (ctx && ctx.market_id !== CATALOGUE_LAUNCH_MARKET) return null;
     const q: any = {};
     if (sku) q.barcode = sku;
     else if (generic_name) q.active_ingredient = { $regex: new RegExp(escapeRegex(String(generic_name)), 'i') };
@@ -194,9 +222,14 @@ export class PharmacyShortageService {
   async getShortageDashboard(user: any): Promise<any> {
     if (user?.role !== 'admin') throw new ForbiddenException('Admin role required');
 
+    // M-05: the dashboard's market-data sources (rejection logs + pharmacy_orders) are
+    // market-stamped collections, so the dashboard totals the request's resolved market
+    // only; the medicines it names are the global catalogue, resolved by id as before.
+    const scope = resolveReportsMarketScope();
+
     // 1. Most rejected medicines
     const aggregateRejections = await this.rejections.aggregate([
-      { $match: { type: 'reject' } },
+      { $match: applyReportsMarketScope({ type: 'reject' }, scope) },
       { $group: { _id: '$medicine_id', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
       { $limit: 10 }
@@ -218,7 +251,7 @@ export class PharmacyShortageService {
     }
 
     // 2. Cancellation counts (orders containing rejected medicines that ended up cancelled)
-    const cancelledOrders = await this.orders.find({ status: 'cancelled' }).lean();
+    const cancelledOrders = await this.orders.find(applyReportsMarketScope({ status: 'cancelled' as never }, scope)).lean();
     const cancellationMap: Record<string, number> = {};
     for (const order of cancelledOrders) {
       for (const item of order.items) {
@@ -238,7 +271,7 @@ export class PharmacyShortageService {
     // 3. Shortage trends (rejections aggregated by day over last 30 days)
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
     const trends = await this.rejections.aggregate([
-      { $match: { type: 'reject', timestamp: { $gte: thirtyDaysAgo } } },
+      { $match: applyReportsMarketScope({ type: 'reject', timestamp: { $gte: thirtyDaysAgo } }, scope) },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$timestamp' } },

@@ -27,6 +27,7 @@ import {
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
+import { stampMarketFields } from '../markets/market-scope';
 import { CreateDto, CreateRuleDto, CreateAutoRuleDto, ExpandDto, ReassignDto, UpdateDto, CreateDto2, ManualAdjustDto, RedeemDto, ToggleSystemDto, SendDto, RejectDto, ShortageDto, CustomReportDto, AssignDto, CouponUpdateDto, LoyaltyEarnRuleUpdateDto, DeliveryRuleUpdateDto, PromotionUpdateDto, ClaimApprovalDto, PermissionEntryDto, WorkflowEntryDto, AlertRuleDto, ThemeConfigDto, AiConfigDto, AutoRuleUpdateDto } from './admin-spa.dto';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -38,6 +39,7 @@ import { CreateDtoGen2, CreateDto2Gen2, CreateDto3, CreateDto4, CreateDto5, Uplo
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 // These config endpoints intentionally store admin-owned, free-form JSON values.
 class FreeformConfigObjectPipe implements PipeTransform<unknown, Record<string, unknown>> {
   transform(value: unknown): Record<string, unknown> {
@@ -71,6 +73,7 @@ abstract class AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminDashboardController extends AdminController {
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get('kpis')
   async kpis() {
     const day = new Date(Date.now() - 24 * 3600 * 1000);
@@ -91,6 +94,7 @@ class AdminDashboardController extends AdminController {
     };
   }
 
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get('alerts')
   async alerts() {
     const [shortages, pendingProviders, openComplaints] = await Promise.all([
@@ -106,6 +110,7 @@ class AdminDashboardController extends AdminController {
     return alerts.slice(0, 30);
   }
 
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get('live-feed')
   async liveFeed() {
     const [orders, appts] = await Promise.all([
@@ -126,6 +131,7 @@ class AdminDashboardController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminBroadcastController extends AdminController {
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('live')
   async live() {
     const rows = await this.conn.collection('admin_broadcasts')
@@ -134,6 +140,7 @@ class AdminBroadcastController extends AdminController {
     return rows.map((b: any) => ({ ...b, id: b.id || String(b._id) }));
   }
 
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('config')
   async config() {
     const doc = await this.conn.collection('admin_config').findOne({ key: 'broadcast' } as any);
@@ -180,6 +187,7 @@ class AdminBroadcastController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminContractsController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('provider_contracts').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -191,6 +199,7 @@ class AdminContractsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminShiftsController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get()
   async list(@Query('facility_id') facilityId?: string) {
     const filter: any = facilityId ? { facility_id: facilityId } : {};
@@ -217,6 +226,7 @@ class AdminShiftsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminScorecardController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get()
   async list() {
     const profiles = await this.conn.collection('provider_profiles').find({} as any)
@@ -241,6 +251,7 @@ class AdminScorecardController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminComplianceController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get()
   async list() {
     const profiles = await this.conn.collection('provider_profiles')
@@ -272,6 +283,7 @@ class AdminComplianceController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminTransportController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('transport_units').find({} as any).sort({ createdAt: -1 }).limit(200).toArray();
@@ -283,6 +295,7 @@ class AdminTransportController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminFamilyCardsController extends AdminController {
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   async list() {
     const groups = await this.conn.collection('family_groups').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -298,6 +311,7 @@ class AdminFamilyCardsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminBlacklistController extends AdminController {
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('bans').find({ active: { $ne: false } } as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -313,6 +327,7 @@ class AdminBlacklistController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminFraudController extends AdminController {
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get('alerts')
   async alerts() {
     const rows = await this.conn.collection('fraud_alerts').find({ status: { $nin: ['resolved', 'dismissed'] } } as any)
@@ -325,6 +340,7 @@ class AdminFraudController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminAdminsController extends AdminController {
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('users')
@@ -342,6 +358,7 @@ class AdminAdminsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminWaitlistController extends AdminController {
+  @RequirePermissions(Permission.USER_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('waitlist_entries').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -353,6 +370,7 @@ class AdminWaitlistController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminReferralsController extends AdminController {
+  @RequirePermissions(Permission.CRM_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('outbound_referrals').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -367,6 +385,7 @@ class AdminReferralsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminTasksController extends AdminController {
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('admin_tasks').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -403,6 +422,7 @@ const SA_SPECIALTIES = [
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminSpecialtiesController extends AdminController {
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get()
   async list() {
     const col = this.conn.collection('specialties');
@@ -430,6 +450,7 @@ class AdminSpecialtiesController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminServicesController extends AdminController {
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get()
   async list() {
     const [labs, rads, home] = await Promise.all([
@@ -449,6 +470,7 @@ class AdminServicesController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminComplaintsController extends AdminController {
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('complaints').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -460,6 +482,7 @@ class AdminComplaintsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminCmsController extends AdminController {
+  @RequirePermissions(Permission.CMS_EDIT)
   @Get()
   async list() {
     const rows = await this.conn.collection('cms_pages').find({} as any).sort({ updatedAt: -1 }).limit(100).toArray();
@@ -517,6 +540,7 @@ class AdminFinancialController extends AdminController {
     ]).toArray();
   }
 
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('summary')
   async summary() {
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
@@ -542,33 +566,15 @@ class AdminFinancialController extends AdminController {
 }
 
 /* ── commissions / refunds / coupons ─────────────────────────────────────── */
-@Controller('commissions')
-@UseGuards(JwtAuthGuard)
-@Roles(UserRole.ADMIN)
-class AdminCommissionsController extends AdminController {
-  @Get()
-  async list() {
-    const rows = await this.conn.collection('commissionrules').find({} as any).limit(200).toArray();
-    return rows.map((r: any) => ({ ...r, id: r.id || String(r._id) }));
-  }
-
-  @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
-  @Put(':id')
-  async update(@Param('id') id: string, @CurrentUser() user: any, @Body() body: UpdateDto) {
-    if (body?.commission === undefined) throw new BadRequestException('قيمة العمولة مطلوبة');
-    const res = await this.conn.collection('commissionrules').updateOne(
-      byId(id) as any,
-      { $set: { commission: body.commission, updated_by: uid(user), updatedAt: now() } },
-    );
-    if (!res.matchedCount) throw new NotFoundException('قاعدة العمولة غير موجودة');
-    return { ok: true };
-  }
-}
+// SEC-6 (DS-03) duplicate-route dedupe: GET/PUT commissions is served by CommissionsController (admin/governance, registered via
+// AdminModule before AdminSpaModule; settlement-truth figures + reason + audit). The commissionrules
+// copy here was shadowed and is removed.
 
 @Controller('refunds')
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminRefundsController extends AdminController {
+  @RequirePermissions(Permission.ORDER_REFUND)
   @Get()
   async list() {
     const rows = await this.conn.collection('refund_requests').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -592,6 +598,7 @@ class AdminRefundsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminCouponsController extends AdminController {
+  @RequirePermissions(Permission.COUPONS_MANAGE)
   @Get()
   async list() {
     const rows = await this.conn.collection('coupons').find({} as any).sort({ createdAt: -1 }).limit(300).toArray();
@@ -672,6 +679,7 @@ class AdminLoyaltyController extends AdminController {
     return { ok: true, active: !doc.active };
   }
 
+  @RequirePermissions(Permission.USER_READ)
   @Get('users/:id/balance')
   async balance(@Param('id') id: string) {
     const acc: any = await this.conn.collection('loyalty_accounts').findOne({ user_id: id } as any);
@@ -689,12 +697,12 @@ class AdminLoyaltyController extends AdminController {
       { user_id: userId } as any,
       {
         $inc: { balance: points, ...(points > 0 ? { lifetime_earned: points } : {}) },
-        $setOnInsert: { user_id: userId, tier: 'bronze', createdAt: now() },
+        $setOnInsert: { user_id: userId, tier: 'bronze', createdAt: now(), ...stampMarketFields({}) },
         $set: { updatedAt: now() },
       },
       { upsert: true },
     );
-    await this.conn.collection('loyalty_transactions').insertOne({
+    await this.conn.collection('loyalty_transactions').insertOne({ ...stampMarketFields({}),
       user_id: userId, points, kind, reason, order_id: orderId || null, by, createdAt: now(),
     } as any);
     const acc: any = await this.conn.collection('loyalty_accounts').findOne({ user_id: userId } as any);
@@ -727,6 +735,7 @@ class AdminLoyaltyController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminDeliveryController extends AdminController {
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('rules')
   async rules() {
     const rows = await this.conn.collection('delivery_rules').find({} as any).sort({ createdAt: -1 }).limit(100).toArray();
@@ -828,6 +837,7 @@ class DeliveryCheckController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminPromotionsController extends AdminController {
+  @RequirePermissions(Permission.COUPONS_MANAGE)
   @Get()
   async list(@Query('status') status?: string) {
     const filter: any = status ? { status } : {};
@@ -835,6 +845,7 @@ class AdminPromotionsController extends AdminController {
     return rows.map((r: any) => ({ ...r, id: r.id || String(r._id) }));
   }
 
+  @RequirePermissions(Permission.COUPONS_MANAGE)
   @Get(':id')
   async one(@Param('id') id: string) {
     const doc: any = await this.conn.collection('promotioncampaigns').findOne(byId(id) as any);
@@ -855,7 +866,7 @@ class AdminPromotionsController extends AdminController {
       image_url: body.image_url || null, target_parameters: body.target_parameters || {},
       status: body.status || 'approved', created_by: uid(user), createdAt: now(), updatedAt: now(),
     };
-    await this.conn.collection('promotioncampaigns').insertOne(doc as any);
+    await this.conn.collection('promotioncampaigns').insertOne({ ...stampMarketFields(doc), ...doc } as any);
     return doc;
   }
 
@@ -925,6 +936,7 @@ class PromotionsApplicableController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminNotificationsController extends AdminController {
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('history')
   async history() {
     const rows = await this.conn.collection('notifications').find({} as any).sort({ createdAt: -1 }).limit(100).toArray();
@@ -944,7 +956,7 @@ class AdminNotificationsController extends AdminController {
         id: uuid(), user_id: String(body.user_id), title: String(body.title), body: text,
         kind: 'admin_direct', read: false, createdAt: now(),
       };
-      await this.conn.collection('notifications').insertOne(doc as any);
+      await this.conn.collection('notifications').insertOne({ ...stampMarketFields(doc), ...doc } as any);
       return { ok: true, mode: 'direct', id: doc.id };
     }
     const doc = {
@@ -956,6 +968,7 @@ class AdminNotificationsController extends AdminController {
     return { ok: true, mode: 'broadcast', id: doc.id };
   }
 
+  @RequirePermissions(Permission.NOTIFICATIONS_SEND)
   @Get('auto-rules')
   async autoRules() {
     const rows = await this.conn.collection('notification_auto_rules').find({} as any).sort({ createdAt: -1 }).limit(200).toArray();
@@ -1000,6 +1013,7 @@ class AdminNotificationsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminNursingServicesController extends AdminController {
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get()
   async list() {
     const rows = await this.conn.collection('nurse_providers').find({} as any).limit(300).toArray();
@@ -1064,6 +1078,7 @@ class AdminInsuranceClaimsController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminProviderSubAccountsController extends AdminController {
+  @RequirePermissions(Permission.FACILITY_READ)
   @Get(':id/sub-accounts')
   async subAccounts(@Param('id') id: string) {
     const rows = await this.conn.collection('provider_accounts')
@@ -1155,8 +1170,12 @@ class AdminBulkUploadController extends AdminController {
 @UseGuards(JwtAuthGuard)
 class AdminNursingMyController extends AdminController {
   @Get('bookings/nursing/my')
-  async my(@CurrentUser() user: any, @Query('nurse_id') nurseId?: string) {
-    const target = String(nurseId || uid(user));
+  async my(@CurrentUser() user: any) {
+    // Self-scoped ONLY: the caller is the nurse. A caller-supplied nurse_id
+    // here was an IDOR — any authenticated account could enumerate another
+    // nurse's bookings incl. patient_id and home address. Cross-nurse views
+    // belong on an ADMIN + permission-guarded route, not on "my".
+    const target = String(uid(user));
     const rows = await this.conn.collection('homecarebookings')
       .find({ $or: [{ provider_id: target }, { nurse_id: target }, { provider_account_id: target }] } as any)
       .sort({ createdAt: -1 }).limit(200).toArray();
@@ -1207,22 +1226,28 @@ class AdminSystemController extends AdminController {
     return { ok: true };
   }
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('theme') theme() { return this.getConfig('theme', DEFAULT_THEME); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('theme') putTheme(@CurrentUser() u: any, @Body() b: ThemeConfigDto) { return this.putConfig('theme', b, u); }
 
+  @RequirePermissions(Permission.RBAC_MANAGE)
   @Get('permissions') permissions() { return this.getConfig('permissions', DEFAULT_PERMISSIONS); }
+  @StepUp()
   @RequirePermissions(Permission.RBAC_MANAGE)
   @Put('permissions') putPermissions(@CurrentUser() u: any, @Body(new ParseArrayPipe({ items: PermissionEntryDto })) b: PermissionEntryDto[]) { return this.putConfig('permissions', b, u); }
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('workflows') workflows() { return this.getConfig('workflows', DEFAULT_WORKFLOWS); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('workflows') putWorkflows(@CurrentUser() u: any, @Body(new ParseArrayPipe({ items: WorkflowEntryDto })) b: WorkflowEntryDto[]) { return this.putConfig('workflows', b, u); }
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('ai-config') aiConfig() { return this.getConfig('ai-config', DEFAULT_AI_CONFIG); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('ai-config') putAiConfig(@CurrentUser() u: any, @Body() b: AiConfigDto) { return this.putConfig('ai-config', b, u); }
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get('alert-rules') alertRules() { return this.getConfig('alert-rules', []); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('alert-rules') putAlertRules(@CurrentUser() u: any, @Body(new ParseArrayPipe({ items: AlertRuleDto })) b: AlertRuleDto[]) { return this.putConfig('alert-rules', b, u); }
@@ -1233,6 +1258,7 @@ class AdminSystemController extends AdminController {
 @UseGuards(JwtAuthGuard)
 @Roles(UserRole.ADMIN)
 class AdminAnalyticsController extends AdminController {
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('overview')
   async overview() {
     const since = new Date(Date.now() - 30 * 86400000);
@@ -1261,6 +1287,7 @@ class AdminAnalyticsController extends AdminController {
     };
   }
 
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('heatmap')
   async heatmap() {
     const [byCityAppts, byCityOrders] = await Promise.all([
@@ -1322,6 +1349,7 @@ class AdminAnalyticsController extends AdminController {
 class AdminNursingPortalController extends AdminController {
   // F46: admin nursing ops on the canonical homecarebookings collection
   // (same records as /nursing/bookings). No stubs.
+  @RequirePermissions(Permission.APPOINTMENT_READ)
   @Get('requests')
   async requests(@Query('state') state?: string, @Query('limit') limit = '100') {
     const filter: any = {};
@@ -1356,6 +1384,7 @@ class AdminNursingPortalController extends AdminController {
   }
 
   /** R6-1: nurses eligible for this booking (same rule as assign). */
+  @RequirePermissions(Permission.APPOINTMENT_READ)
   @Get('requests/:id/eligible-providers')
   async eligibleProviders(@Param('id') id: string) {
     const b: any = await this.conn.collection('homecarebookings').findOne({ id: { $eq: id } } as any);
@@ -1416,14 +1445,16 @@ class AdminNursingPortalController extends AdminController {
     AdminCmsController,
     AdminOrdersController,
     AdminFinancialController,
-    AdminCommissionsController,
     AdminRefundsController,
     AdminCouponsController,
     AdminLoyaltyController,
     AdminDeliveryController,
     DeliveryCheckController,
-    AdminPromotionsController,
+    // B12: PromotionsApplicableController (GET promotions/applicable, any signed-in user) must register
+    // BEFORE AdminPromotionsController (GET promotions/:id, admin+COUPONS_MANAGE) or Express matches
+    // "applicable" as a promotion id and the patient checkout route never answers.
     PromotionsApplicableController,
+    AdminPromotionsController,
     AdminNotificationsController,
     AdminNursingServicesController,
     AdminInsuranceClaimsController,

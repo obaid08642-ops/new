@@ -24,6 +24,30 @@ describe('facility page for a registered hospital', () => {
     expect(profileQuery).toMatchObject({ status: 'active', public_eligibility: true, medical_review_status: 'approved', type: { $in: ['hospital', 'clinic'] } });
   });
 
+  it('carries the display-only insurance block from a registered hospital profile (inactive contracts never show)', async () => {
+    const { service } = serviceWith(null, {
+      id: 'p1', type: 'hospital', name_ar: 'مستشفى', accepted_insurance: ['Bupa'],
+      insurance_class_contracts: [
+        { company_id: 'Bupa', classes: ['Gold', 'Silver'], active: true },
+        { company_id: 'Tawuniya', classes: ['VIP'], active: false },
+      ],
+    });
+    const out: any = await service.getRelated('facility', 'p1');
+    expect(out.entity.insurance_display).toEqual({
+      display_only: true, coverage_guaranteed: false, disclaimer_key: 'insuranceDisplayOnly',
+      accepted_insurance: ['Bupa'],
+      insurance_contracts: [{ company_id: 'Bupa', classes: ['Gold', 'Silver'] }],
+    });
+  });
+
+  it('carries the display-only insurance block from a seeded facility, empty when it contracts none', async () => {
+    const { service } = serviceWith({ id: 'f1', slug: 'f', name_ar: 'م', type: 'hospital', accepted_insurance: ['Medgulf'] }, null);
+    const out: any = await service.getRelated('facility', 'f');
+    expect(out.entity.insurance_display).toMatchObject({ display_only: true, coverage_guaranteed: false, accepted_insurance: ['Medgulf'] });
+    const bare: any = await serviceWith({ id: 'f2', slug: 'g', name_ar: 'م', type: 'clinic' }, null).service.getRelated('facility', 'g');
+    expect(bare.entity.insurance_display).toMatchObject({ accepted_insurance: [], insurance_contracts: [] });
+  });
+
   it('is still not found when neither exists', async () => {
     const { service } = serviceWith(null, null);
     await expect(service.getRelated('facility', 'nope')).rejects.toBeInstanceOf(NotFoundException);

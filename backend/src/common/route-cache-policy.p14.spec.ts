@@ -31,7 +31,16 @@ describe('14.7 @PublicCache marks a route explicitly', () => {
       list() { return []; }
     }
     const meta = Reflect.getMetadata(PUBLIC_CACHE_KEY, (Probe.prototype as any).list);
-    expect(meta).toEqual({ ttl: 300, tags: ['medicines'], varyLanguage: true });
+    expect(meta).toEqual({ ttl: 300, tags: ['medicines'], varyLanguage: true, varyMarket: false });
+  });
+
+  it('exposes the market flag for market-scoped bodies (EG-7 family labels)', () => {
+    class Probe {
+      @PublicCache(300, ['catalogs'], { varyMarket: true })
+      list() { return []; }
+    }
+    const meta = Reflect.getMetadata(PUBLIC_CACHE_KEY, (Probe.prototype as any).list);
+    expect(meta).toEqual({ ttl: 300, tags: ['catalogs'], varyLanguage: false, varyMarket: true });
   });
 
   it('defaults varyLanguage to false and tags to []', () => {
@@ -40,7 +49,7 @@ describe('14.7 @PublicCache marks a route explicitly', () => {
       health() { return {}; }
     }
     const meta = Reflect.getMetadata(PUBLIC_CACHE_KEY, (Probe.prototype as any).health);
-    expect(meta).toEqual({ ttl: 60, tags: [], varyLanguage: false });
+    expect(meta).toEqual({ ttl: 60, tags: [], varyLanguage: false, varyMarket: false });
   });
 });
 

@@ -142,7 +142,7 @@ describe('labels exist in the six languages', () => {
   const en = JSON.parse(readFileSync('src/i18n/locales/en.json', 'utf8')) as Record<string, string>;
   const keys = ['diag.filter.price', 'diag.filter.rating', 'diag.kind.group', 'diag.tag.noFasting', 'diag.cat.packages', 'diag.hub.rxOrder', 'diag.filter.placeLab', 'diag.filter.placeHome', 'diag.filter.sortBy', 'diag.filter.noFasting', 'diag.filter.sameDay', 'diag.filter.showCount', 'diag.hub.filter', 'diag.filter.title', 'diag.rad.modality', 'pharmacy.filters.reset', 'pharmacy.filters.clearAll', 'pharmacy.filters.applyCount',
     'nur.filter.all', 'nur.filter.male', 'nur.filter.female', 'nur.filter.now', 'nur.filter.saudi', 'nur.filter.filipino', 'nur.filter.egyptian', 'nur.filter.gender', 'nur.filter.availability', 'nur.filter.nationality', 'nur.filter.reset', 'nur.filter.apply', 'nur.filter.title', 'nur.hub.filter'];
-  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'tl'])('%s', (loc) => {
+  it.each(['ar', 'en', 'ur', 'hi', 'bn', 'fil'])('%s', (loc) => {
     const m = JSON.parse(readFileSync(`src/i18n/locales/${loc}.json`, 'utf8')) as Record<string, string>;
     for (const key of keys) {
       expect(m[key]?.trim()).toBeTruthy();

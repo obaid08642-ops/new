@@ -34,6 +34,7 @@ export const MAIN_SERVICES: MainService[] = [
 
 /** The rest of the Services tab, as rows. */
 export const MORE_SERVICES: ServiceRow[] = [
+  { icon: 'stethoscope', tone: tone('consult'), title: 'instant.title', desc: 'instant.serviceDesc', route: '/consultations/instant' },
   { icon: 'ambulance', tone: tone('emergency'), title: 'emergency.title', desc: 'emergency.serviceDesc', route: '/emergency' },
   { icon: 'eye', tone: 'blue', title: 'services.cat.visionTest', desc: 'services.cat.bookEyeExamWith', route: '/search?view=doctors&specialty=ophthalmology' },
   { icon: 'tooth', tone: 'blue', title: 'services.cat.dentistry', desc: 'services.cat.cleaningFillingOrthoImplants', route: '/search?view=doctors&specialty=dentistry' },

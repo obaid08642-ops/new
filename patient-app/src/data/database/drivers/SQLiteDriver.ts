@@ -33,9 +33,9 @@ export class SQLiteDriver implements IDatabaseDriver {
     this.db = null;
     try {
       await SQLite.deleteDatabaseAsync(this.dbName);
-      console.warn(`[SQLiteDriver] Corrupt database "${this.dbName}" deleted; recreating.`);
+      if (__DEV__) console.warn(`[SQLiteDriver] Corrupt database "${this.dbName}" deleted; recreating.`);
     } catch (e) {
-      console.warn(`[SQLiteDriver] Failed to delete corrupt database "${this.dbName}"`, e);
+      if (__DEV__) console.warn(`[SQLiteDriver] Failed to delete corrupt database "${this.dbName}"`, e);
     }
     this.db = await SQLite.openDatabaseAsync(this.dbName);
   }
@@ -67,7 +67,7 @@ export class SQLiteDriver implements IDatabaseDriver {
       return await this.runStatement(sqlStatement, args, isMutation);
     } catch (error) {
       if (this.isCorruptionError(error)) {
-        console.warn('[SQLiteDriver] Corruption detected during query; self-healing…');
+        if (__DEV__) console.warn('[SQLiteDriver] Corruption detected during query; self-healing…');
         await this.healDatabase();
         return this.runStatement(sqlStatement, args, isMutation);
       }

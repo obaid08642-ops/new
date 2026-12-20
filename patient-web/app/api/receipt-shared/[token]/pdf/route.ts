@@ -8,6 +8,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer" };
   if (!isShareToken(token)) return new Response(null, { status: 404, headers });
   const upstream = await getSharedInvoicePdf(token);
-  if (!upstream.ok) return new Response(null, { status: upstream.status === 404 || upstream.status === 429 ? upstream.status : 502, headers });
+  // W-23: every upstream status passes through as itself (a 401/403/500 is not a 502).
+  if (!upstream.ok) return new Response(null, { status: upstream.status, headers });
   return new Response(upstream.body, { status: 200, headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="receipt.pdf"' } });
 }

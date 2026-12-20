@@ -82,6 +82,12 @@ jobs:
         run: |
           npm ci
           npm run build
+                    # SEC-2: ephemeral per-run live passwords (no committed fallback); shared with later steps via GITHUB_ENV.
+          LIVE_ADMIN_PASSWORD="$(openssl rand -hex 24)"; LIVE_OWNER_PASSWORD="$(openssl rand -hex 24)"
+          export LIVE_ADMIN_PASSWORD LIVE_OWNER_PASSWORD
+          echo "::add-mask::$LIVE_ADMIN_PASSWORD"; echo "::add-mask::$LIVE_OWNER_PASSWORD"
+          echo "LIVE_ADMIN_PASSWORD=$LIVE_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "LIVE_OWNER_PASSWORD=$LIVE_OWNER_PASSWORD" >> "$GITHUB_ENV"
           node ../tools/live/seed_admin.js
           node ../tools/perf/k6/seed-perf-data.js 21000 20000
           bash ../tools/live/start-backend.sh
@@ -101,7 +107,7 @@ jobs:
           python3 tools/perf/k6/fanout.py | tee /tmp/k6-ladder/fanout.json
           { echo; echo "Campaign fan-out: \`$(cat /tmp/k6-ladder/fanout.json)\`"; } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: capacity-${{ github.run_id }}

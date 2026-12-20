@@ -1,4 +1,4 @@
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
@@ -42,6 +42,8 @@ export type PublicProduct = {
   online_exclusive?: boolean;
   /** Approved for search engines (indexing_eligibility); a published item that is not stays on the site with noindex. */
   indexable?: boolean;
+  /** Date of the last medical review (owner decision 2026-10-16: a public trust signal on the product page); absent on answers from before the field was sent. */
+  last_reviewed?: string | null;
   available_online: boolean;
   availability_status: string;
   available: boolean;
@@ -50,6 +52,16 @@ export type PublicProduct = {
   cold_chain?: boolean;
   /** issue 1819: the active ingredients recorded as interacting with this product; absent on older answers. */
   interactions?: string[];
+  /** Visibility S2: leaflet sections in the page language only (ar/en columns, or a real translation); empty/null when the locale has no such text. Absent on older answers. */
+  contraindications?: string[];
+  precautions?: string[];
+  pregnancy?: string | null;
+  breastfeeding?: string | null;
+  more_info?: string | null;
+  /** The generic (scientific) name as stored; null when the record has none. */
+  generic_name?: string | null;
+  /** Insurance company ids covering this product (ids, not names); empty when none recorded. */
+  covered_by_insurance?: string[];
   images: string[];
   image: string | null;
   /** Decision D (issue 1556): the product's variant group (powers, colours, shades), null when it has none. */
@@ -207,7 +219,9 @@ export async function readPublicProduct(locale: Locale, slug: string): Promise<P
 
 export type CategoryTree = {
   locale: string;
-  categories: Array<{ name: string; count: number; subs: Record<string, number> }>;
+  // ar_name / sub_ar_names: the Arabic canonical name of the same category/sub — the join key
+  // that lets hreflang alternates name each locale's own category page (absent from older backends).
+  categories: Array<{ name: string; ar_name?: string; count: number; subs: Record<string, number>; sub_ar_names?: Record<string, string> }>;
 };
 
 export async function getPublicCategories(locale: Locale): Promise<CategoryTree | null> {
@@ -348,7 +362,8 @@ export type ProductSitemapPage = {
   urls: Array<{ slug: string; alternates?: Partial<Record<string, string>>; lastmod?: string }>;
 };
 
-export async function getProductSitemap(locale: string, page: number): Promise<ProductSitemapPage | null> {
+export async function getProductSitemap(locale: string, page: number, market: "SA" | "EG" = "SA"): Promise<ProductSitemapPage | null> {
   if (!isLocale(locale) || !Number.isInteger(page) || page < 1 || page > 1000) return null;
-  return getJson<ProductSitemapPage>(`/public/sitemaps/products/${locale}/${page}`, 21600);
+  // EG-9: Egypt asks for its own product scope; the SA URL is unchanged.
+  return getJson<ProductSitemapPage>(`/public/sitemaps/products/${locale}/${page}${market === "SA" ? "" : `?market=${market}`}`, 21600);
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, VERSION_NEUTRAL } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, ServiceUnavailableException, VERSION_NEUTRAL } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, Public, Roles } from '../../common/auth.guard';
 import { UserRole } from '../../common/enums';
@@ -17,14 +17,14 @@ export class AgentOAuthWellKnownController {
   @Get('oauth-authorization-server')
   @Header('Access-Control-Allow-Origin', '*')
   authorizationServer() {
-    return authorizationServerMetadata();
+    return authorizationServerMetadata() ?? (() => { throw new ServiceUnavailableException('oauth_metadata_not_configured_for_market'); })();
   }
 
   @Public()
   @Get('oauth-protected-resource')
   @Header('Access-Control-Allow-Origin', '*')
   protectedResource() {
-    return protectedResourceMetadata();
+    return protectedResourceMetadata() ?? (() => { throw new ServiceUnavailableException('oauth_metadata_not_configured_for_market'); })();
   }
 
   /** RFC 9728 §3.1 path-inserted form for the MCP endpoint. */
@@ -32,7 +32,7 @@ export class AgentOAuthWellKnownController {
   @Get('oauth-protected-resource/api/v1/mcp')
   @Header('Access-Control-Allow-Origin', '*')
   protectedResourceMcp() {
-    return protectedResourceMetadata();
+    return protectedResourceMetadata() ?? (() => { throw new ServiceUnavailableException('oauth_metadata_not_configured_for_market'); })();
   }
 }
 
@@ -44,14 +44,14 @@ export class AgentOAuthController {
   @Public()
   @Get('metadata')
   metadata() {
-    return authorizationServerMetadata();
+    return authorizationServerMetadata() ?? (() => { throw new ServiceUnavailableException('oauth_metadata_not_configured_for_market'); })();
   }
 
   /** Same document as the RFC 9728 well-known for the MCP resource. */
   @Public()
   @Get('protected-resource')
   protectedResource() {
-    return protectedResourceMetadata();
+    return protectedResourceMetadata() ?? (() => { throw new ServiceUnavailableException('oauth_metadata_not_configured_for_market'); })();
   }
 
   @Public()
@@ -118,6 +118,7 @@ export class PatientAgentConnectionsController {
 export class AdminAgentClientsController {
   constructor(private readonly oauth: AgentOAuthService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get()
   list() {
     return this.oauth.adminList();
@@ -145,6 +146,7 @@ export class AdminAgentClientsController {
 export class AgentActivityController {
   constructor(private readonly oauth: AgentOAuthService) {}
 
+  @RequirePermissions(Permission.SECURITY_MANAGE)
   @Get()
   list(@Query() q: AgentActivityQueryDto) {
     return this.oauth.listAgentActivity(q);

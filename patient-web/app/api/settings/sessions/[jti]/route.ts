@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 type Context = { params: Promise<{ jti: string }> };
 
@@ -11,6 +12,8 @@ type Context = { params: Promise<{ jti: string }> };
  * on it and the patient API proxy does not forward one for DELETE, so this route adds it.
  */
 export async function DELETE(_request: Request, context: Context) {
+  const blocked = assertSameOrigin(_request);
+  if (blocked) return blocked;
   const { jti } = await context.params;
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(jti)) return NextResponse.json({ message: "invalid_session_id" }, { status: 400 });
   const store = await cookies();

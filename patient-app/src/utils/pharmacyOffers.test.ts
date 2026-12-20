@@ -82,6 +82,11 @@ describe('parseOffers', () => {
     expect(o.availableCount).toBe(1);
   });
 
+  it('entered lines (priced by the pharmacist from the Rx) keep their flag; typed lines do not', () => {
+    const [o] = parseOffers([offer({ lines: [{ order_item_id: 'entered:1', name: 'A', available: true, entered: true }, { order_item_id: 'b', name: 'B', available: true }] })]);
+    expect(o.lines.map((l) => l.entered)).toEqual([true, false]);
+  });
+
   it('drops a row without an id', () => {
     expect(parseOffers([{ totals: { total: 5 } }, offer()])).toHaveLength(1);
   });

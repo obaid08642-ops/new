@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   height_cm: z.number().min(30).max(300).optional(),
@@ -16,6 +17,8 @@ const schema = z.object({
 }).passthrough();
 
 export async function PATCH(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ message: "invalid_profile_payload" }, { status: 400 });

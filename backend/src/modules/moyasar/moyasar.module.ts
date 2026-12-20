@@ -1,5 +1,6 @@
 import { isAllowedCallbackUrl } from '../../common/callback-url';
 import { halalaShadowPlugin } from '../../common/halala-shadow';
+import { minorShadowPlugin } from '../../common/minor-shadow';
 import { toHalalas } from '../../common/money';
 import { GatewayTimeoutException, ServiceUnavailableException } from '@nestjs/common';
 import {
@@ -38,7 +39,11 @@ import { PaymentsModule, PaymentsService } from '../payments/payments.module';
 import { timedFetch } from '../../common/external-call';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { StepUp } from '../../common/step-up.guard';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { paymentsConfigFor } from '../payments/payment-gateway-registry';
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
 @Schema({ timestamps: true, collection: 'moyasar_payments' })
@@ -47,11 +52,11 @@ export class MoyasarPayment {
   @Prop({ required: true }) booking_kind: string;
   @Prop({ required: true }) patient_id: string;
   @Prop({ required: true }) amount: number; // in SAR (stored as SAR, sent as halalas)
-  @Prop({ default: 'SAR' }) currency: string;
+  @Prop({ default: DEFAULT_CURRENCY }) currency: string;
   @Prop() moyasar_id?: string; // Moyasar payment ID
   @Prop({
     default: 'initiated',
-    enum: ['initiated', 'paid', 'failed', 'refunded', 'authorized'],
+    enum: ['initiated', 'paid', 'failed', 'refunded', 'partially_refunded', 'authorized', 'canceled', 'expired'],
   })
   status: string;
   @Prop() payment_url?: string; // redirect URL for hosted checkout
@@ -72,6 +77,7 @@ export class MoyasarPayment {
 export type MoyasarPaymentDocument = MoyasarPayment & Document;
 export const MoyasarPaymentSchema = SchemaFactory.createForClass(MoyasarPayment);
 halalaShadowPlugin(MoyasarPaymentSchema, ['amount', 'refunded_amount']);
+minorShadowPlugin(MoyasarPaymentSchema, ['amount', 'refunded_amount']);
 MoyasarPaymentSchema.index({ booking_id: 1, status: 1 });
 MoyasarPaymentSchema.index({ patient_id: 1, createdAt: -1 });
 MoyasarPaymentSchema.index({ moyasar_id: 1 }, { sparse: true });
@@ -138,6 +144,26 @@ export class MoyasarService {
     if (process.env.NODE_ENV === 'production') throw new ServiceUnavailableException('payment_gateway_not_configured');
   }
 
+  /**
+   * Step 8 PR 3: this module's own routes are the Moyasar gateway's direct surface, so
+   * they serve only markets whose payment config actually routes through Moyasar.
+   * Inside a market context that lists other gateways, creating or refunding a Moyasar
+   * payment here would charge a market through a gateway it never configured — refused
+   * with the registry's own error. Outside a market context, and for SA (whose config
+   * lists Moyasar), behaviour is exactly as before. Read paths (sync, webhook, callback)
+   * are NOT gated: they only describe Moyasar payments that already exist.
+   */
+  private assertMoyasarServesCurrentMarket(): void {
+    const ctx = currentMarketContext();
+    if (!ctx) return;
+    const payments = paymentsConfigFor(ctx.market_id, ctx.config);
+    if (!(payments.gateways as string[]).includes('moyasar')) {
+      throw new ServiceUnavailableException(
+        `payment_gateway_not_for_market: "moyasar" is not one of market ${ctx.market_id}'s gateways (${payments.gateways.join(', ')})`,
+      );
+    }
+  }
+
   private authHeaders(): Record<string, string> {
     const b64 = Buffer.from(`${this.apiKey}:`).toString('base64');
     return {
@@ -158,6 +184,7 @@ export class MoyasarService {
     /** Internal flows with user-chosen amounts (wallet top-up) set this explicitly. */
     skipBookingValidation?: boolean;
   }): Promise<MoyasarPaymentDocument> {
+    this.assertMoyasarServesCurrentMarket();
     // Order d (2026-11-13): a caller-supplied return address must be one of our own origins; the default below is built from PUBLIC_APP_URL.
     if (params.callbackUrl !== undefined && params.callbackUrl !== null && params.callbackUrl !== '' && !isAllowedCallbackUrl(params.callbackUrl)) {
       throw new BadRequestException('callback_url_not_allowed');
@@ -185,7 +212,7 @@ export class MoyasarService {
 
     const requestBody = {
       amount: amountHalalas,
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
       description:
         params.description ||
         `Nabd ${params.bookingKind} #${params.bookingId.slice(0, 8)}`,
@@ -244,7 +271,7 @@ export class MoyasarService {
       booking_kind: params.bookingKind,
       patient_id: params.patientId,
       amount: params.amount,
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
       moyasar_id: moyasarResponse?.id,
       status: moyasarResponse?.status || 'initiated',
       payment_url: moyasarResponse?.url ?? moyasarResponse?.source?.transaction_url,
@@ -283,6 +310,10 @@ export class MoyasarService {
           authorized: 'authorized',
           initiated: 'initiated',
           refunded: 'refunded',
+          // a checkout the patient cancelled, or that ran out: never left as "initiated" (the return page must not read them as still pending)
+          canceled: 'canceled',
+          cancelled: 'canceled',
+          expired: 'expired',
         };
 
         payment.status = statusMap[data?.status] ?? payment.status;
@@ -311,55 +342,92 @@ export class MoyasarService {
     moyasarId: string,
     amount?: number,
   ): Promise<{ ok: boolean; refund?: any; sandbox?: boolean }> {
+    this.assertMoyasarServesCurrentMarket();
     this.assertMoyasarId(moyasarId);
     const isSandbox = !this.apiKey || moyasarId.startsWith('sandbox_');
-
     if (isSandbox) {
       // Without a key in production, marking a payment refunded would record a
       // refund that never reached Moyasar.
       this.assertSandboxAllowed();
-      const p = await this.paymentModel.findOne({ moyasar_id: { $eq: moyasarId } });
-      if (p) {
-        p.status = 'refunded';
-        p.refunded_at = new Date();
-        p.refunded_amount = amount ?? p.amount;
-        await p.save();
-      }
-      return { ok: true, sandbox: true };
     }
+    const existing = await this.paymentModel.findOne({ moyasar_id: { $eq: moyasarId } });
+    if (!existing) {
+      if (isSandbox) return { ok: true, sandbox: true };
+      throw new BadRequestException('payment_not_found');
+    }
+    // SEC-4: only a paid (or partly refunded) payment can be refunded, and never past the cumulative
+    // ceiling of what was paid. An omitted amount means the REMAINING refundable balance, not the full
+    // amount again after a partial refund.
+    if (existing.status !== 'paid' && existing.status !== 'partially_refunded') {
+      throw new BadRequestException('cannot_refund');
+    }
+    const refundableMinor = Math.max(0, Math.round(Number(existing.amount || 0) * 100) - Math.round(Number(existing.refunded_amount || 0) * 100));
+    const refundable = refundableMinor / 100;
+    const valueMinor = amount === undefined ? refundableMinor : Math.round(Number(amount) * 100);
+    const value = valueMinor / 100;
+    if (!(value > 0) || value > refundable + 0.001) throw new BadRequestException('refund_exceeds_paid');
+    // Atomic reservation of the cumulative cap before any gateway call (same pattern as payments refund):
+    // concurrent partial refunds cannot both pass, and local refunded_amount can never exceed amount.
+    const payment: any = await this.paymentModel.findOneAndUpdate(
+      {
+        moyasar_id: { $eq: moyasarId },
+        status: { $in: ['paid', 'partially_refunded'] },
+        $expr: { $lte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $add: ['$amount', 0.001] }] },
+      },
+      [{
+        $set: {
+          refunded_amount: { $round: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 2] },
+          status: {
+            $cond: [
+              { $gte: [{ $add: [{ $ifNull: ['$refunded_amount', 0] }, value] }, { $subtract: ['$amount', 0.001] }] },
+              'refunded', 'partially_refunded',
+            ],
+          },
+          refunded_at: new Date(),
+        },
+      }],
+      { returnDocument: 'after', updatePipeline: true },
+    );
+    if (!payment) throw new BadRequestException('refund_exceeds_paid');
+    if (isSandbox) return { ok: true, sandbox: true };
 
-    const payment = await this.paymentModel.findOne({ moyasar_id: { $eq: moyasarId } });
-    if (!payment) throw new BadRequestException('payment_not_found');
-
+    const rollback = async () => {
+      await this.paymentModel.updateOne({ moyasar_id: { $eq: moyasarId } }, [{
+        $set: {
+          refunded_amount: { $round: [{ $max: [0, { $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }] }, 2] },
+          status: {
+            $cond: [
+              { $lte: [{ $subtract: [{ $ifNull: ['$refunded_amount', 0] }, value] }, 0.001] },
+              'paid', 'partially_refunded',
+            ],
+          },
+        },
+      }], { updatePipeline: true }).catch(() => undefined);
+    };
     try {
-      const amountHalalas = amount ? toHalalas(amount) : undefined;
+      const amountHalalas = toHalalas(value);
       // moyasar_id is the invoice; the refund goes to the payment that settled it (recorded by syncPaymentStatus).
       const raw: any = payment.raw_response;
       const settledPaymentId: string = raw?.invoice_id && typeof raw?.id === 'string' ? raw.id : moyasarId;
-      // Never repeated: a second POST could refund twice. On a timeout nothing is recorded locally; the payment
-      // stays `paid` until syncPaymentStatus reads `refunded` from Moyasar, so check it before asking again.
+      // Never repeated: a second POST could refund twice. On a timeout the reservation is rolled back and
+      // the payment stays `paid` until syncPaymentStatus reads `refunded` from Moyasar, so check it before asking again.
       const resp = await timedFetch(`${this.baseUrl}/payments/${encodeURIComponent(settledPaymentId)}/refund`, {
         method: 'POST',
         headers: this.authHeaders(),
-        body: JSON.stringify(amountHalalas ? { amount: amountHalalas } : {}),
+        body: JSON.stringify({ amount: amountHalalas }),
       }, { label: 'moyasar.refund', timeoutCode: 'refund_gateway_timeout' });
       const data: any = await resp.json();
       if (!resp.ok) throw new BadRequestException(data?.message || 'refund_failed');
 
-      payment.status = 'refunded';
-      payment.refunded_at = new Date();
-      payment.refunded_amount =
-        (payment.refunded_amount || 0) + (amount ?? payment.amount);
-      await payment.save();
-
       await emitDurable(this.durable, this.events, 'payment.refund', {
         actor_id: 'admin', transaction_id: payment.moyasar_id,
         booking_id: payment.booking_id, booking_kind: payment.booking_kind,
-        patient_id: payment.patient_id, amount: amount ?? payment.amount,
+        patient_id: payment.patient_id, amount: value,
       }, `payment.refund:moyasar:${payment.moyasar_id}:${payment.refunded_amount}`);
 
       return { ok: true, refund: data };
     } catch (e: any) {
+      await rollback();
       this.logger.error('Refund error', e?.message);
       if (e instanceof GatewayTimeoutException) throw e;
       throw new BadRequestException(e?.message || 'refund_failed');
@@ -526,6 +594,7 @@ export class MoyasarController {
    * any payment by id. Patients must use POST /refunds/request (approval flow).
    */
   @RequirePermissions(Permission.ORDER_REFUND)
+  @StepUp()
   @Post('payments/:moyasarId/refund')
   @UseGuards(JwtAuthGuard)
   @Roles(UserRole.ADMIN)

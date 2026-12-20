@@ -34,6 +34,14 @@ describe('IndexNow on every add, change and removal (owner 2026-10-12)', () => {
       { id: 'ph-prof', user_id: 'ph-user', account_id: 'ph-acc', type: 'pharmacy', slug: 'al-dawaa' },
     ]);
     await db.collection('facilities').insertOne({ id: 'f1', slug: 'kfsh' });
+    // S4: catalogue concepts ping only when offered in the SEO surface
+    // market; the fixture stands in for the registration backfill.
+    await db.collection('catalogue_registrations').insertMany([
+      { kind: 'medicine', concept_id: 'm1', market_id: 'SA', status: 'active', effective_from: new Date(0) },
+      { kind: 'lab_test', concept_id: 'l1', market_id: 'SA', status: 'active', effective_from: new Date(0) },
+      { kind: 'radiology_service', concept_id: 'r1', market_id: 'SA', status: 'active', effective_from: new Date(0) },
+      { kind: 'nursing_service', concept_id: 'h1', market_id: 'SA', status: 'active', effective_from: new Date(0) },
+    ]);
   });
   afterAll(async () => { await conn?.close(); await mongo?.stop(); });
 
@@ -51,6 +59,7 @@ describe('IndexNow on every add, change and removal (owner 2026-10-12)', () => {
 
   it('a medicine decision pings its six localized product pages', async () => {
     await listener.onProjected({ entity_type: 'medicine', entity_id: 'm1' });
+    await service.flushQueue();
     expect(all()).toEqual(expect.arrayContaining([
       'https://nabd.plus/ar/p/panadol-m1', 'https://nabd.plus/en/p/panadol-en', 'https://nabd.plus/fil/p/panadol-tl',
       'https://nabd.plus/ur/p/panadol-m1', 'https://nabd.plus/hi/p/panadol-m1', 'https://nabd.plus/bn/p/panadol-m1',
@@ -59,44 +68,55 @@ describe('IndexNow on every add, change and removal (owner 2026-10-12)', () => {
 
   it('lab tests: approve and disable ping the city pages in six locales (active cities only)', async () => {
     await listener.onServiceApproved({ entity_id: 'l1', meta: { kind: 'lab' } });
+    await service.flushQueue();
     expectSixLocales(/\/labs\/CBC\/(riyadh|jeddah)$/);
+    await service.flushQueue();
     expect(all().length).toBe(12);
     expect(all().some((u) => u.includes('closed'))).toBe(false);
     submitted = [];
     await listener.onServiceDisabled({ entity_id: 'l1', meta: { kind: 'lab' } });
+    await service.flushQueue();
     expect(all().length).toBe(12);
   });
 
   it('radiology (catalog delta and projection) pings the service page in six locales', async () => {
     await listener.onCatalogDelta({ id: 'r1' });
+    await service.flushQueue();
     expectSixLocales(/\/diagnostics\/radiology\/r1$/);
     expect(all().some((u) => /\/radiology\/mri\//.test(u))).toBe(false);
     submitted = [];
     await listener.onProjected({ entity_type: 'radiology_service', entity_id: 'r1' });
+    await service.flushQueue();
     expect(all().length).toBe(6);
   });
 
   it('nursing / home-care services', async () => {
     await listener.onProjected({ entity_type: 'home_care_service', entity_id: 'h1' });
+    await service.flushQueue();
     expectSixLocales(/\/home-care\/services\/h1$/);
   });
 
   it('a deleted article is still announced so crawlers drop it', async () => {
     await listener.onArticleChanged({ id: 'a1' });
+    await service.flushQueue();
     expectSixLocales(/\/articles\/vitamin-d-a1$/);
   });
 
   it('providers: an account id, user id or profile id resolves to the doctor or pharmacy pages', async () => {
     await listener.onApproved({ provider_id: 'doc-acc' });
+    await service.flushQueue();
     expectSixLocales(/\/doctor\/dr-sara$/);
     submitted = [];
     await listener.onSuspended({ provider_id: 'ph-user' });
+    await service.flushQueue();
     expectSixLocales(/\/pharmacy\/al-dawaa$/);
     submitted = [];
     await listener.onProjected({ entity_type: 'provider', entity_id: 'doc-prof' });
+    await service.flushQueue();
     expectSixLocales(/\/doctor\/dr-sara$/);
     submitted = [];
     await listener.onProjected({ entity_type: 'facility', entity_id: 'f1' });
+    await service.flushQueue();
     expectSixLocales(/\/facility\/kfsh$/);
   });
 

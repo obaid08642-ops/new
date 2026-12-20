@@ -27,4 +27,10 @@ describe('credential fields waiting for review', () => {
     expect(screen.queryByText('profile.credential.pending:ENT')).toBeNull();
     expect(screen.getAllByText(/profile\.credential\.pending/)).toHaveLength(1);
   });
+
+  it('marks a pending licence number for an ordering provider (other role)', async () => {
+    (client.get as jest.Mock).mockResolvedValue({ data: { medical_license_number: 'OLD-1', pending_credentials: { delta_id: 'd2', fields: { medical_license_number: 'NEW-9' } } } });
+    render(<ProviderProfileEditor role="other" onBack={() => undefined} />);
+    await waitFor(() => expect(screen.getByText('profile.credential.pending:NEW-9')).toBeTruthy());
+  });
 });

@@ -55,7 +55,7 @@ const wrap = (node: React.ReactNode, signedIn = false) => (
 );
 
 describe('pharmacy translations (owner rule: every key in all six languages, real translations)', () => {
-  const locales = { ar: require('../src/i18n/locales/ar.json'), en: require('../src/i18n/locales/en.json'), ur: require('../src/i18n/locales/ur.json'), hi: require('../src/i18n/locales/hi.json'), bn: require('../src/i18n/locales/bn.json'), tl: require('../src/i18n/locales/tl.json') } as Record<string, Record<string, string>>;
+  const locales = { ar: require('../src/i18n/locales/ar.json'), en: require('../src/i18n/locales/en.json'), ur: require('../src/i18n/locales/ur.json'), hi: require('../src/i18n/locales/hi.json'), bn: require('../src/i18n/locales/bn.json'), tl: require('../src/i18n/locales/fil.json') } as Record<string, Record<string, string>>;
   const keys = Object.keys(locales.ar).filter((k) => k.startsWith('pharmacy.'));
 
   it('has every pharmacy key, non-empty, with the same {slots}, in all six files', () => {

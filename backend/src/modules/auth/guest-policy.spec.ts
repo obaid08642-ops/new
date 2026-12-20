@@ -77,7 +77,7 @@ describe('GUEST_ROUTE_RULES (the table)', () => {
       ['modules/labs/labs.controller.ts', ["@Controller('labs')", "@Post('bookings')"]],
       ['modules/radiology/radiology.controller.ts', ["@Controller('radiology')", "@Post('bookings')"]],
       ['modules/care/appointments.controller.ts', ["@Controller('care/appointments')", '@Post()']],
-      ['modules/home-care/patient-home-care.controller.ts', ["@Controller('home-care')", "@Post('bookings')"]],
+      ['modules/home-care/home-care-compat.module.ts', ["@Controller('home-care')", "@Post('bookings')"]], // SEC-6 dedupe: survivor route lives in HomeCareCompatController
       ['modules/pharmacy/pharmacy.controllers.ts', ["@Controller('patient/pharmacy')", "@Post('orders')", "orders/:id/cod/register", "orders/:id/payment-retry"]],
       ['modules/payments/payments.module.ts', ["@Controller('payments')", "@Post('intent/:type/:id')"]],
       ['modules/moyasar/moyasar.module.ts', ["@Controller('moyasar')", "@Post('payments')"]],

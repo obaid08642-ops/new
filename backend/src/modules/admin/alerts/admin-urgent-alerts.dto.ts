@@ -1,11 +1,10 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
 
-export const ADMIN_ALERT_KINDS = ['sla_breach', 'order_stuck', 'payment_failures', 'fraud_high'] as const;
+export const ADMIN_ALERT_KINDS = ['sla_breach', 'order_stuck', 'payment_failures', 'fraud_high', 'catalogue_stale'] as const;
 export type AdminAlertKind = typeof ADMIN_ALERT_KINDS[number];
 
-/** One admin-edited urgent-alert rule (admin/src/pages/admin/alerts.tsx, rules section). */
-export class AdminAlertRuleDto {
+/** One admin-edited urgent-alert rule (admin/src/pages/admin/alerts.tsx, rules section). */export class AdminAlertRuleDto {
   @IsIn(ADMIN_ALERT_KINDS as unknown as string[])
   kind: AdminAlertKind;
 

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import * as LocalAuth from 'expo-local-authentication';
 import { getTheme, type ThemeMode, type Theme, API_BASE } from '../constants';
+import { I } from '../components/icons';
 import { isRtlLang, langFromCode, translate, type Lang, type TKey } from '../i18n';
 import { Vault, Tokens, SessionMgr, RateLimiter, Audit, SK, Validate, Biometric, buildHeaders, DeviceId } from '../security/Security';
 import { mapAccountStatus } from '../utils/accountStatus';
@@ -123,13 +124,14 @@ interface ToastCtxType { show: (msg: string, type?: ToastType, dur?: number) => 
 const ToastCtx = createContext<ToastCtxType | null>(null);
 
 function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone: () => void }) {
+ const { theme } = useTheme();
  const y = useRef(new Animated.Value(-100)).current;
  const op = useRef(new Animated.Value(0)).current;
  const cfg: Record<ToastType,{bg:string;icon:string}> = {
- success:{ bg:'#1B5E20', icon:'' },
- error: { bg:'#B71C1C', icon:'' },
- warning:{ bg:'#E65100', icon:'' },
- info: { bg:'#0D47A1', icon:'' },
+ success:{ bg:theme.success, icon:'check-circle' },
+ error: { bg:theme.danger, icon:'alert-circle' },
+ warning:{ bg:theme.warn, icon:'alert' },
+ info: { bg:theme.info, icon:'info' },
  };
  const { bg, icon } = cfg[type];
 
@@ -149,7 +151,7 @@ function ToastItem({ msg, type, onDone }: { msg: string; type: ToastType; onDone
 
  return (
  <Animated.View style={[tStyles.toast, { backgroundColor:bg, transform:[{translateY:y}], opacity:op }]}>
- <Text style={{ fontSize:20 }}>{icon}</Text>
+ <I name={icon} size={20} color={theme.textInv} />
  <Text style={tStyles.toastTxt} numberOfLines={2}>{msg}</Text>
  </Animated.View>
  );
@@ -297,7 +299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const u = mapBackendResponseToUser(data);
       setUser(u);
       if (!checkAppStatus(u.status)) return 'blocked';
-      await syncOnline();
+      await syncOnline(u.providerType);
       return 'ok';
     } catch {
       return 'unreachable';
@@ -305,14 +307,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const tryRefresh = async (): Promise<boolean> => (await refreshDetailed()) === 'ok';
 
+  // A2-6: the patient instant-consult broadcast reads the doctor_instant_availability collection, whose only
+  // writer is PUT /doctors/me/instant-availability — a route no client called, so a doctor who switched
+  // "online" here (the provideravailability store, for order routing) could never be matched for an instant
+  // consultation. A doctor's online switch now drives BOTH stores: the toggle writes both, and sign-in /
+  // session refresh re-aligns the consult store with the ops switch. Other provider types have no consult
+  // store (the backend route is doctors-only), so they are skipped. Best-effort: a failed write is retried
+  // by the next toggle or sign-in; the ops switch stays the one the UI shows.
+  const syncInstantConsult = async (available: boolean, providerType?: string) => {
+    const pt = providerType ?? user?.providerType;
+    if (pt !== 'doctor' && pt !== 'physician') return;
+    try {
+      const headers = await buildHeaders(true);
+      await timedFetch(`${API_BASE}/doctors/me/instant-availability`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ available }),
+      });
+    } catch { /* aligned again on the next toggle or sign-in */ }
+  };
+
   // The server holds the provider's online switch; the app used to start from "offline" whatever it said.
-  const syncOnline = async () => {
+  const syncOnline = async (providerType?: string) => {
     try {
       const headers = await buildHeaders(true);
       const res = await timedFetch(`${API_BASE}/provider/ops/availability/instant`, { method: 'GET', headers });
       if (!res.ok) return;
       const data = await res.json();
       updateUser({ isOnline: data?.instant_available === true });
+      await syncInstantConsult(data?.instant_available === true, providerType);
     } catch { /* the switch keeps its last known value */ }
   };
 
@@ -341,7 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!checkAppStatus(u.status)) return { ok: false, err: mapAccountStatus(u.status) === 'suspended' ? 'الحساب موقوف' : 'الحساب غير معتمد بعد' };
       RateLimiter.reset(key);
       Audit.log('login', true, { provider: u.providerType });
-      await syncOnline();
+      await syncOnline(u.providerType);
       return { ok: true };
     } catch (e: any) {
       Audit.log('login_fail', false, { identifier });
@@ -421,6 +444,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  if (!res.ok) throw new Error('Toggle failed');
  const data = await res.json();
  updateUser({ isOnline: data.instant_available });
+ await syncInstantConsult(data.instant_available === true);
  } catch (err) {
  // Revert optimistic update on failure
  updateUser({ isOnline: !next });

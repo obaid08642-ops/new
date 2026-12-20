@@ -5,7 +5,7 @@
  * (401/403), limited (429), down (5xx) or slow; a failing provider is parked in-process for a while.
  */
 import { countPreferredListed, fetchModelList, firstListedChatModel, rankedModels, FREE_ONLY, MODEL_PREFERENCE } from './ai-model-resolver';
-import { AiProviderName, DEFAULT_PROVIDERS, NON_CHAT_PROVIDERS, PROVIDER_ENV_KEY, ProviderConfig, providerHttpErrorCode } from './ai-provider-catalog';
+import { AiProviderName, DEFAULT_PROVIDERS, NON_CHAT_PROVIDERS, PROVIDER_ENV_KEY, ProviderConfig, providerHttpErrorCode, validatedProviderBaseUrl } from './ai-provider-catalog';
 
 export type Caller = (prompt: string) => Promise<string>;
 
@@ -33,7 +33,7 @@ export function envChainProviders(env: NodeJS.ProcessEnv, registry: RegistryReco
   const rec = new Map(registry.map((r) => [r.key, r]));
   const set = CHAT_PROVIDERS
     .filter((p) => String(env[PROVIDER_ENV_KEY[p.key]] || '').trim() !== '' && rec.get(p.key)?.enabled !== false)
-    .map((p) => { const r = rec.get(p.key); return r ? { ...p, model: r.model || p.model, base_url: r.base_url || p.base_url } : p; });
+    .map((p) => { const r = rec.get(p.key); return r ? { ...p, model: r.model || p.model, base_url: validatedProviderBaseUrl(p.key, r.base_url) || p.base_url } : p; }); // SEC-5 F5: a registry base_url off the catalogue host is ignored, never called with the key
   const pinned = String(env.AI_PROVIDER || '').toLowerCase();
   const first = set.find((p) => p.key === pinned);
   return first ? [first, ...set.filter((p) => p !== first)] : set;
@@ -81,7 +81,8 @@ async function callProvider(p: ProviderConfig, key: string, model: string, promp
     const body = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
     return body.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '';
   }
-  const base = p.base_url || 'https://api.openai.com/v1';
+  const base = validatedProviderBaseUrl(p.key, p.base_url);
+  if (!base) throw new Error(`${p.key}_base_url_rejected`); // SEC-5 F5
   const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${key}` };
   if (p.key === 'openrouter') { headers['HTTP-Referer'] = process.env.API_PUBLIC_URL || 'https://api.nabd.plus'; headers['X-Title'] = 'Nabd'; }
   const res = await f(`${base}/chat/completions`, {

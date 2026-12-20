@@ -81,6 +81,30 @@ describe("public product page (catalog v14)", () => {
     expect(html).toContain('href="/en/c/Medicine%20%26%20Treatment/Prescribed%20Treatments"');
   });
 
+  // SEO Phase 6 (6.1): structured data must match the visible page — with no price the buy card
+  // says "price unavailable", so the Product carries no Offer at all rather than a price of 0.
+  it("asserts no Offer when the product has no price", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, price: 0, old_price: null, has_discount: false });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).toContain('"@type":"Product"');
+    expect(html).not.toContain('"@type":"Offer"');
+    expect(html).not.toContain('"price":0');
+  });
+
+  // SEO Phase 6 (6.1): the Offer's availability mirrors the visible three-state chip —
+  // available / limited / unavailable (discontinued) — never "limited" for a discontinued item.
+  it("maps the visible availability states into the Offer", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, available: false, availability_status: "discontinued" });
+    const discontinued = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(discontinued).toContain('"availability":"https://schema.org/Discontinued"');
+    state.getPublicProduct.mockResolvedValue({ ...product, available: false, availability_status: "none" });
+    const limited = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(limited).toContain('"availability":"https://schema.org/LimitedAvailability"');
+    state.getPublicProduct.mockResolvedValue({ ...product, available: true, availability_status: "none" });
+    const inStock = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(inStock).toContain('"availability":"https://schema.org/InStock"');
+  });
+
   // Decision D (issue 1556): a product with variants draws the picker and the chosen variant's own price.
   it("issue 1819: draws the cold-chain chip and the interactions section only when the server sends them", async () => {
     state.getPublicProduct.mockResolvedValue({ ...product, cold_chain: true, interactions: ["warfarin", "aspirin"] });
@@ -92,6 +116,19 @@ describe("public product page (catalog v14)", () => {
     const plain = renderToStaticMarkup(await PublicProductPage({ params }));
     expect(plain).not.toContain("coldChain");
     expect(plain).not.toContain("warfarin");
+  });
+
+  it("SEO Phase 5.3: draws the last-medical-review freshness fact only when the API sends a date", async () => {
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: "2026-10-16T08:30:00.000Z" });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).toContain("lastReviewed");
+    expect(html).toContain("Oct 16, 2026");
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: null });
+    const plain = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(plain).not.toContain("lastReviewed");
+    state.getPublicProduct.mockResolvedValue({ ...product, last_reviewed: "not-a-date" });
+    const garbage = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(garbage).not.toContain("lastReviewed");
   });
 
   it("draws the variant picker and the chosen variant's price when the product has variants", async () => {
@@ -173,6 +210,65 @@ describe("public product page (catalog v14)", () => {
     state.getPublicProduct.mockResolvedValue(null);
     const metadata = await generateMetadata({ params });
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
+  });
+
+  // Visibility S2: the leaflet sections the DTO now carries render as sections, FAQ entries and
+  // structured data — contraindication/adverseOutcome on MedicalTherapy (the type schema.org
+  // defines them for, never on Drug), pregnancy/breastfeeding/generic name on Drug.
+  it("surfaces contraindications, precautions, pregnancy, breastfeeding, generic name and insurance coverage", async () => {
+    state.getPublicProduct.mockResolvedValue({
+      ...product,
+      contraindications: ["Hypersensitivity to aripiprazole"],
+      precautions: ["Monitor for neuroleptic malignant syndrome"],
+      pregnancy: "Use in pregnancy only if clearly needed",
+      breastfeeding: "Discontinue nursing or the drug",
+      more_info: "Additional leaflet information",
+      generic_name: "Aripiprazole",
+      covered_by_insurance: ["bupa", "tawuniya"],
+      interactions: ["Ketoconazole"],
+      last_reviewed: "2026-11-01T00:00:00.000Z",
+    });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    for (const text of ["Hypersensitivity to aripiprazole", "Monitor for neuroleptic malignant syndrome",
+      "Use in pregnancy only if clearly needed", "Discontinue nursing or the drug",
+      "Additional leaflet information", "bupa", "tawuniya"]) expect(html).toContain(text);
+    expect(html).toContain('"@type":"MedicalTherapy"');
+    expect(html).toContain('"contraindication":["Hypersensitivity to aripiprazole"]');
+    expect(html).toContain('"adverseOutcome":[{"@type":"MedicalEntity","name":"Dizziness"}]');
+    expect(html).toContain('"nonProprietaryName":"Aripiprazole"');
+    expect(html).toContain('"pregnancyWarning":"Use in pregnancy only if clearly needed"');
+    expect(html).toContain('"breastfeedingWarning":"Discontinue nursing or the drug"');
+    expect(html).toContain('"interactingDrug":[{"@type":"Drug","name":"Ketoconazole"}]');
+    expect(html).toContain('"name":"covered_by_insurance_ids","value":"bupa, tawuniya"');
+    // dateModified rides on the MedicalWebPage node (a CreativeWork), from last_reviewed
+    expect(html).toContain('"@type":"MedicalWebPage"');
+    expect(html).toContain('"dateModified":"2026-11-01T00:00:00.000Z"');
+    // the Drug node itself carries none of the properties schema.org does not define on it
+    const nodes = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] ?? "[]") as Array<Record<string, unknown>>;
+    const drug = nodes.find((n) => n["@type"] === "Drug") ?? {};
+    expect(drug).not.toHaveProperty("contraindication");
+    expect(drug).not.toHaveProperty("adverseOutcome");
+    expect(drug).not.toHaveProperty("indication");
+    const therapy = nodes.find((n) => n["@type"] === "MedicalTherapy") ?? {};
+    expect(therapy.contraindication).toEqual(["Hypersensitivity to aripiprazole"]);
+  });
+
+  it("emits none of the leaflet structured data when the DTO carries none (negative control)", async () => {
+    state.getPublicProduct.mockResolvedValue({
+      ...product, side_effects: [], contraindications: [], precautions: [],
+      pregnancy: null, breastfeeding: null, more_info: null, generic_name: null,
+      covered_by_insurance: [], interactions: [], last_reviewed: null,
+    });
+    const html = renderToStaticMarkup(await PublicProductPage({ params }));
+    expect(html).not.toContain("MedicalTherapy");
+    expect(html).not.toContain("contraindication");
+    expect(html).not.toContain("adverseOutcome");
+    expect(html).not.toContain("pregnancyWarning");
+    expect(html).not.toContain("breastfeedingWarning");
+    expect(html).not.toContain("nonProprietaryName");
+    expect(html).not.toContain("interactingDrug");
+    expect(html).not.toContain("covered_by_insurance");
+    expect(html).not.toContain("dateModified");
   });
 
   // F82-3: the page is cached, so a failed read must throw (Next keeps the last good copy) and never become a cached 404.

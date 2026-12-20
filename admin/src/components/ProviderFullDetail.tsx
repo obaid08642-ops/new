@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { fetchWithAdminGuard } from '@/utils/api';
 import { DataTable, type LooseRow } from '@/components/DataTable';
 import { useCan } from '@/components/AdminGuard';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import PharmacyOwnDeliveryAdmin from '@/components/PharmacyOwnDeliveryAdmin';
+import { licenceProblemLabel, licenceReviewView } from '@/components/licence-review-labels';
+import { marketCurrencyLabel } from '../lib/market-switch';
 
 const DAY_AR: Record<string, string> = {
   SUN: 'الأحد', MON: 'الاثنين', TUE: 'الثلاثاء', WED: 'الأربعاء',
@@ -10,28 +13,44 @@ const DAY_AR: Record<string, string> = {
 };
 
 /** Resolve a storage object UUID (or passthrough an http/data URL) to a viewable URL. */
-const urlCache = new Map<string, string | null>();
+type UrlCacheEntry = { url: string | null; expiresAt: number };
+const urlCache = new Map<string, UrlCacheEntry>();
+// Signed delivery URLs are valid for five minutes server-side. Cache them for
+// four minutes at most so an already-rendered page cannot keep handing out a
+// URL after it has expired; failures are only cached briefly.
+const SIGNED_URL_CACHE_MS = 4 * 60_000;
+const FALLBACK_URL_CACHE_MS = 15 * 60_000;
+const FAILED_URL_CACHE_MS = 30_000;
+
+function cacheStorageUrl(id: string, url: string | null, ttlMs: number) {
+  urlCache.set(id, { url, expiresAt: Date.now() + ttlMs });
+  return url;
+}
+
 export async function resolveStorageUrl(idOrUrl?: string | null): Promise<string | null> {
   if (!idOrUrl) return null;
   if (/^(https?:)?\/\//i.test(idOrUrl) || idOrUrl.startsWith('data:')) return idOrUrl;
-  if (urlCache.has(idOrUrl)) return urlCache.get(idOrUrl) || null;
+  const cached = urlCache.get(idOrUrl);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  if (cached) urlCache.delete(idOrUrl);
   try {
     // Prefer a signed delivery URL — private Cloudinary assets (provider photos,
     // clinic galleries, KYC docs) 401 on their raw external_url.
     const sres = await fetchWithAdminGuard(`/api/admin/storage/${idOrUrl}/signed-url`);
     if (sres.ok) {
       const sd = await sres.json();
-      if (sd.url) { urlCache.set(idOrUrl, sd.url); return sd.url; }
+      if (sd.url) {
+        const serverTtlMs = Number(sd.expires_in) > 60 ? (Number(sd.expires_in) - 60) * 1000 : SIGNED_URL_CACHE_MS;
+        return cacheStorageUrl(idOrUrl, sd.url, Math.min(SIGNED_URL_CACHE_MS, serverTtlMs));
+      }
     }
     const res = await fetchWithAdminGuard(`/api/admin/storage/${idOrUrl}`);
-    if (!res.ok) { urlCache.set(idOrUrl, null); return null; }
+    if (!res.ok) return cacheStorageUrl(idOrUrl, null, FAILED_URL_CACHE_MS);
     const d = await res.json();
     const u = d.external_url || (d.data_base64 ? `data:${d.mime || 'application/octet-stream'};base64,${d.data_base64}` : null);
-    urlCache.set(idOrUrl, u);
-    return u;
+    return cacheStorageUrl(idOrUrl, u, u ? FALLBACK_URL_CACHE_MS : FAILED_URL_CACHE_MS);
   } catch {
-    urlCache.set(idOrUrl, null);
-    return null;
+    return cacheStorageUrl(idOrUrl, null, FAILED_URL_CACHE_MS);
   }
 }
 
@@ -83,8 +102,8 @@ function Field({ label, value, mono, bool, span }: { label: string; value: any; 
   );
 }
 
-function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' }) {
-  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700' };
+function Section({ title, children, tone = 'slate' }: { title: string; children: React.ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'indigo' | 'success' | 'warning' }) {
+  const tones = { slate: 'bg-slate-700', teal: 'bg-teal-700', amber: 'bg-amber-600', indigo: 'bg-indigo-700', success: 'bg-[var(--nabd-color-status-success-fill)]', warning: 'bg-[var(--nabd-color-status-warning-fg)]' };
   return (
     <div className="border border-gray-200 rounded-xl overflow-hidden">
       <div className={`${tones[tone]} text-white px-4 py-2.5 font-bold text-sm`}>{title}</div>
@@ -172,13 +191,23 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
   const [docBusy, setDocBusy] = useState<string | null>(null);
   // Document decisions need facility.edit (provider admin controller).
   const canReviewDocs = useCan('facility.edit');
-  const reviewDoc = async (docId: string, decision: 'approve' | 'reject') => {
+  // A rejection asks for its reason (shown to the provider) in the shared confirm dialog, not the browser prompt: no focus trap, no keyboard, unstyled.
+  const [rejectFor, setRejectFor] = useState<string | null>(null);
+  const [rejectText, setRejectText] = useState('');
+  const [rejectError, setRejectError] = useState('');
+  const reviewDoc = (docId: string, decision: 'approve' | 'reject') => {
     if (!cid) return;
-    let reason = '';
-    if (decision === 'reject') {
-      reason = (window.prompt('سبب رفض المستند (يظهر للمزود):') || '').trim();
-      if (reason.length < 5) { alert('اكتب سبباً واضحاً (5 أحرف على الأقل).'); return; }
-    }
+    if (decision === 'reject') { setRejectText(''); setRejectError(''); setRejectFor(docId); return; }
+    void sendDocDecision(docId, 'approve', '');
+  };
+  const confirmReject = () => {
+    if (!rejectFor) return;
+    if (rejectText.trim().length < 5) { setRejectError('اكتب سبباً واضحاً (5 أحرف على الأقل).'); return; }
+    const docId = rejectFor;
+    setRejectFor(null);
+    void sendDocDecision(docId, 'reject', rejectText.trim());
+  };
+  const sendDocDecision = async (docId: string, decision: 'approve' | 'reject', reason: string) => {
     setDocBusy(docId);
     try {
       const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/documents/${docId}/${decision}`, {
@@ -197,6 +226,84 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
   const [contractMeta, setContractMeta] = useState<any | null>(null);
   const [contractState, setContractState] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
   const [contractBusy, setContractBusy] = useState(false);
+
+  // A4-ADM-10: the provider image processor has admin maintenance endpoints
+  // (reprocess, replace, retry failed jobs, processing logs) that no console
+  // surface called. They live here, next to the images they operate on.
+  const [imageBusy, setImageBusy] = useState<'reprocess' | 'retry' | 'replace' | 'logs' | null>(null);
+  const [imageNotice, setImageNotice] = useState('');
+  const [imageError, setImageError] = useState('');
+  const [imageLogs, setImageLogs] = useState<any[] | null>(null);
+  const [replacement, setReplacement] = useState<{ data_base64: string; mime: string; name: string } | null>(null);
+
+  const runImageAction = async (action: 'reprocess' | 'retry') => {
+    if (!cid) return;
+    setImageBusy(action); setImageNotice(''); setImageError('');
+    try {
+      const path = action === 'reprocess' ? 'reprocess-image' : 'retry-image-jobs';
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/${path}`, { method: 'POST', body: JSON.stringify({}) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setImageNotice(action === 'reprocess'
+        ? 'أُعيدت جدولة معالجة آخر صورة مرفوعة.'
+        : `أُعيدت جدولة ${Number(data?.retriedCount || 0)} مهمة صورة فاشلة.`);
+    } catch (e: any) {
+      setImageError(`تعذر تنفيذ صيانة الصورة: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
+
+  const loadImageLogs = async () => {
+    if (!cid) return;
+    setImageBusy('logs'); setImageError('');
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/image-logs`);
+      const data = await res.json().catch(() => []);
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setImageLogs(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      setImageError(`تعذر تحميل سجل معالجة الصور: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
+
+  const chooseReplacement = (file: File | null) => {
+    setReplacement(null); setImageError('');
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageError('اختر صورة JPEG أو PNG أو WebP.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => setImageError('تعذرت قراءة ملف الصورة.');
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const comma = result.indexOf(',');
+      if (comma < 0) { setImageError('تعذرت قراءة ملف الصورة.'); return; }
+      setReplacement({ data_base64: result.slice(comma + 1), mime: file.type, name: file.name });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const replaceImage = async () => {
+    if (!cid || !replacement) return;
+    setImageBusy('replace'); setImageNotice(''); setImageError('');
+    try {
+      const res = await fetchWithAdminGuard(`/api/admin/admin/providers/${cid}/replace-image`, {
+        method: 'POST', body: JSON.stringify({ data_base64: replacement.data_base64, mime: replacement.mime }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
+      setReplacement(null);
+      setImageNotice('استُبدلت الصورة وأُضيفت إلى قائمة المعالجة.');
+    } catch (e: any) {
+      setImageError(`تعذر استبدال الصورة: ${e?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setImageBusy(null);
+    }
+  };
 
   // The facts of the signed contract (no PDF): shown as soon as the page opens.
   useEffect(() => {
@@ -249,8 +356,38 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
     ['طاقم الأشعة', ob.radiology_roster], ['طاقم التمريض', ob.nursing_roster],
   ].filter(([, v]) => Array.isArray(v) && v.length > 0) as any;
 
+  const licenceReview = licenceReviewView(detail?.licence_review);
+
   return (
     <div className="space-y-6">
+      {/* ═══ 0) اكتمال ملف الترخيص — ما يمنع القبول قبل الضغط على اعتماد ═══ */}
+      {licenceReview && (
+        <Section title="اكتمال ملف الترخيص" tone={licenceReview.complete ? 'success' : 'warning'}>
+          {licenceReview.complete ? (
+            <p className="text-sm font-bold text-[var(--nabd-color-status-success-fg)]">ملف الترخيص مكتمل: رقم الترخيص مسجل، والمستندات المطلوبة مرفوعة وغير مرفوضة، ولا يوجد ترخيص منتهٍ. يبقى الحكم على أصالة المستندات نفسها لمراجعتك للملفات أدناه.</p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm font-bold text-[var(--nabd-color-status-danger-fg)]">لا يمكن اعتماد هذا المزود أو إظهاره للمرضى قبل إصلاح ما يلي (الاعتماد سيرفض بنفس القائمة):</p>
+              <ul className="list-disc pr-5 space-y-1">
+                {licenceReview.problems.map((code) => (
+                  <li key={code} className="text-sm text-[var(--nabd-color-status-danger-fg)]">{licenceProblemLabel(code)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {licenceReview.requiredDocuments.length > 0 && (
+            <div>
+              <label className="text-sm font-bold text-gray-500 block mb-2">المستندات المطلوبة لهذا النوع</label>
+              <div className="flex flex-wrap gap-2">
+                {licenceReview.requiredDocuments.map((d) => (
+                  <span key={d} className="text-xs bg-slate-100 border border-slate-300 rounded px-2 py-1 font-mono" dir="ltr">{d}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </Section>
+      )}
+
       {/* ═══ 1) الحساب ═══ */}
       <Section title="بيانات الحساب" tone="slate">
         <div className="grid grid-cols-2 gap-4">
@@ -381,15 +518,15 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
               <Field label="اللغات" value={ob.languages} />
               <Field label="تفضيل جنس المريض" value={ob.gender_pref} />
               <Field label="أنماط الاستشارة" value={ob.consultation_modes} span />
-              <Field label="سعر الكشف بالعيادة" value={ob.price_clinic != null ? `${ob.price_clinic} ر.س` : null} />
-              <Field label="سعر الاستشارة عن بعد" value={ob.price_online != null ? `${ob.price_online} ر.س` : null} />
-              <Field label="سعر الزيارة المنزلية" value={ob.price_home != null ? `${ob.price_home} ر.س` : null} />
+              <Field label="سعر الكشف بالعيادة" value={ob.price_clinic != null ? `${ob.price_clinic} ${marketCurrencyLabel()}` : null} />
+              <Field label="سعر الاستشارة عن بعد" value={ob.price_online != null ? `${ob.price_online} ${marketCurrencyLabel()}` : null} />
+              <Field label="سعر الزيارة المنزلية" value={ob.price_home != null ? `${ob.price_home} ${marketCurrencyLabel()}` : null} />
               <Field label="يدعم الزيارة المنزلية" value={ob.home_visit_supported ?? (Array.isArray(ob.consultation_modes) && ob.consultation_modes.includes('home'))} bool />
               <Field label="نطاق الزيارة المنزلية (كم)" value={ob.home_visit_radius_km} />
               <Field label="مدة الكشف بالعيادة (دقيقة)" value={ob.clinic_duration} />
               <Field label="مدة الاستشارة عن بعد (دقيقة)" value={ob.video_duration} />
               <Field label="رسوم مواصلات الزيارة المنزلية" value={ob.home_transport_fee} bool />
-              {ob.home_transport_fee && <Field label="سعر المواصلات" value={ob.home_transport_price != null ? `${ob.home_transport_price} ر.س` : null} />}
+              {ob.home_transport_fee && <Field label="سعر المواصلات" value={ob.home_transport_price != null ? `${ob.home_transport_price} ${marketCurrencyLabel()}` : null} />}
               {ob.vacation_date && <Field label="إجازة حتى" value={ob.vacation_date} />}
               <Field label="نطاق التغطية (كم)" value={ob.coverage_radius_km} />
               <Field label="يقبل الدفع النقدي" value={ob.accepts_cash} bool />
@@ -533,6 +670,38 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
         {docs.length === 0 && (ob.license_documents || []).length === 0 && (ob.clinic_images || []).length === 0 && !ob.profile_photo && !ob.logo && (
           <p className="text-gray-500 text-sm">لم يرفع المزود أي مستندات بعد.</p>
         )}
+        {canReviewDocs && cid && (
+          <div className="border border-indigo-200 bg-indigo-50/50 rounded-lg p-3 space-y-3">
+            <div>
+              <label className="text-sm font-bold text-gray-700 block">صيانة معالجة صورة الملف</label>
+              <p className="text-xs text-gray-500 mt-1">إعادة المعالجة والاستبدال وإعادة محاولة المهام الفاشلة تضع العمل في قائمة المعالجة؛ لا تكتمل الصورة الجديدة فوراً.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('reprocess')} className="nabd-btn-info px-3 py-1.5 text-xs font-bold disabled:opacity-50">إعادة معالجة آخر صورة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void runImageAction('retry')} className="nabd-btn-info-outline px-3 py-1.5 text-xs font-bold disabled:opacity-50">إعادة محاولة المهام الفاشلة</button>
+              <button type="button" disabled={imageBusy !== null} onClick={() => void loadImageLogs()} className="nabd-btn-secondary px-3 py-1.5 text-xs font-bold disabled:opacity-50">{imageLogs ? 'تحديث سجل المعالجة' : 'عرض سجل المعالجة'}</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="اختيار صورة بديلة" onChange={(e) => chooseReplacement(e.target.files?.[0] || null)} className="text-xs" />
+              <button type="button" disabled={!replacement || imageBusy !== null} onClick={() => void replaceImage()} className="nabd-btn-primary px-3 py-1.5 text-xs font-bold disabled:opacity-50">استبدال الصورة</button>
+              {replacement && <span className="text-xs text-gray-500">{replacement.name}</span>}
+            </div>
+            {imageNotice && <p className="text-xs font-bold text-emerald-700">{imageNotice}</p>}
+            {imageError && <p role="alert" className="text-xs font-bold text-rose-700">{imageError}</p>}
+            {imageLogs && (
+              <div className="space-y-1">
+                {imageLogs.length === 0 ? <p className="text-xs text-gray-500">لا توجد سجلات معالجة صور لهذا المزود.</p> : imageLogs.slice(0, 20).map((log: any, i: number) => (
+                  <div key={log.id || log._id || i} className="text-xs bg-white border border-gray-200 rounded px-3 py-2 flex flex-wrap gap-2">
+                    <span className={log.processing_result === 'success' ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'}>{log.processing_result === 'success' ? 'ناجحة' : 'فاشلة'}</span>
+                    <span className="text-gray-500">{String(log.processing_date || log.createdAt || '').slice(0, 19).replace('T', ' ')}</span>
+                    <span>{log.selected_provider || ''}</span>
+                    {log.failure_reason && <span className="text-rose-600">{log.failure_reason}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {docs.length > 0 && (
           <div className="space-y-2">
             <label className="text-sm font-bold text-gray-500 block">مستندات التوثيق (KYC)</label>
@@ -550,9 +719,9 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
                 {canReviewDocs && ['pending', 'under_review', 'needs_replacement'].includes(String(docStatus[doc.id]?.status || doc.review_status)) && (
                   <div className="flex gap-2">
                     <button type="button" disabled={docBusy === doc.id} onClick={() => reviewDoc(doc.id, 'approve')}
-                      className="px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white disabled:opacity-50">قبول</button>
+                      className="nabd-btn-success px-3 py-1 text-xs font-bold disabled:opacity-50">قبول</button>
                     <button type="button" disabled={docBusy === doc.id} onClick={() => reviewDoc(doc.id, 'reject')}
-                      className="px-3 py-1 rounded-md text-xs font-bold border border-red-300 text-red-700 disabled:opacity-50">رفض</button>
+                      className="nabd-btn-danger-outline px-3 py-1 text-xs font-bold disabled:opacity-50">رفض</button>
                   </div>
                 )}
               </div>
@@ -589,9 +758,9 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
             {(['ar', ...(hasEnglishContract ? ['en'] : [])] as Array<'ar' | 'en'>).map((l) => (
               <span key={l} className="flex gap-1">
                 <button onClick={() => openContract('download', l)} disabled={contractBusy || !cid || contractState !== 'ready'}
-                  className="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-lg shadow">{l === 'ar' ? 'تحميل PDF عربي' : 'تحميل PDF إنجليزي'}</button>
+                  className="nabd-btn-primary disabled:opacity-50 text-xs font-bold px-3 py-2">{l === 'ar' ? 'تحميل PDF عربي' : 'تحميل PDF إنجليزي'}</button>
                 <button onClick={() => openContract('view', l)} disabled={contractBusy || !cid || contractState !== 'ready'}
-                  className="bg-white border border-teal-700 text-teal-800 disabled:opacity-50 text-xs font-bold px-3 py-2 rounded-lg">{l === 'ar' ? 'عرض العربي' : 'عرض الإنجليزي'}</button>
+                  className="nabd-btn-outline disabled:opacity-50 text-xs font-bold px-3 py-2">{l === 'ar' ? 'عرض العربي' : 'عرض الإنجليزي'}</button>
               </span>
             ))}
           </div>
@@ -612,8 +781,8 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
         )}
         <div className="grid grid-cols-2 gap-4 items-end">
           <div>
-            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض</p>
-            <p className="font-bold text-gray-700">منصة نبض الصحية</p>
+            <p className="text-xs text-gray-500 mb-1">الطرف الأول: منصة نبض بلس</p>
+            <p className="font-bold text-gray-700">منصة نبض بلس الصحية</p>
           </div>
           <div>
             <p className="text-xs text-gray-500 mb-1">الطرف الثاني: المزود</p>
@@ -637,6 +806,11 @@ export default function ProviderFullDetail({ detail, accountId }: { detail: any;
           </div>
         </Section>
       )}
+      <ConfirmDialog open={rejectFor !== null} title="سبب رفض المستند" confirmLabel="رفض" onConfirm={confirmReject} onCancel={() => { setRejectFor(null); setRejectError(''); }}>
+        <p className="text-slate-600">يظهر السبب للمزود.</p>
+        <textarea value={rejectText} onChange={(e) => setRejectText(e.target.value)} rows={3} aria-label="سبب رفض المستند" className="w-full rounded-lg border p-2" />
+        {rejectError ? <p role="alert" className="text-sm text-rose-700">{rejectError}</p> : null}
+      </ConfirmDialog>
     </div>
   );
 }

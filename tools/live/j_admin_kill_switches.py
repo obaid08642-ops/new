@@ -23,7 +23,7 @@ import time
 from lib import Client, journey, step, mail_code, uniq, phone
 
 OWNER_EMAIL = os.environ.get('LIVE_OWNER_EMAIL', 'owner@nabd.test')
-OWNER_PASSWORD = os.environ.get('LIVE_OWNER_PASSWORD', 'Own3r!Live-Pass')
+OWNER_PASSWORD = os.environ['LIVE_OWNER_PASSWORD']
 SWITCHES = {'chat_enabled', 'online_consultations', 'provider_withdrawals', 'pharmacy_broadcast', 'nursing_broadcast',
             'new_registrations', 'reviews_enabled', 'wearables_enabled'}
 APPS = ('patient', 'provider', 'driver', 'pharmacy', 'web')

@@ -27,7 +27,7 @@ export class UserRepository extends BaseRepository<User, string> implements IUse
         return found;
       }
     } catch (e) {
-      console.warn('[UserRepository] findByEmail error', e);
+      if (__DEV__) console.warn('[UserRepository] findByEmail error', e);
     }
     
     return null;

@@ -1,5 +1,5 @@
 import { articleQuery, articleSlug } from "@/lib/api/articles";
-import { callPatientApi, patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { publicReadSignal } from "@/lib/api/public-timeout";
 
 function publicArticlePath(path: string) {
@@ -25,7 +25,6 @@ export async function getPublicArticle(slug: string) {
   if (!articleSlug(slug)) throw new Error("invalid_article_slug");
   try { return await fetch(patientApiUrl(publicArticlePath(`/articles/${slug}`)), { headers: { Accept: "application/json" }, signal: publicReadSignal(), ...publicRead }); } catch { return null; }
 }
-export function getPatientArticleBookmarks(accessToken: string) { return callPatientApi("/articles/bookmarks/mine", {}, accessToken); }
 
 /** The sleep tips: the published articles tagged "sleep" (decision B8; the app reads GET /articles?tag=sleep&limit=4). Public, kept like the other article reads. */
 export async function getPublicSleepArticles() {

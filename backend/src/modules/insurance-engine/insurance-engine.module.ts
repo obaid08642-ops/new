@@ -1,6 +1,7 @@
 import { earningsPipeline, foldPlatformSummary, foldProviderSummary, reversalsPipeline } from '../finance-engine/commission-summary';
 import { consultationRefundWindow, consultationRefundWindows } from '../finance-engine/consultation-refund-table';
 import { halalaShadowPlugin } from '../../common/halala-shadow';
+import { minorShadowPlugin } from '../../common/minor-shadow';
 import { PROVIDER_ROLES } from '../../common/enums';
 /**
  * M3 — Insurance Engine (BR-2) + Unified Booking Quote (BR-1) + Financial Core.
@@ -39,6 +40,7 @@ import { SavePolicyDto, CreateRequestDto, PayCopayDto, ResubmitDto, AppealDto, D
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { ScheduledOnce } from '../../common/scheduled-once';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 // ============================================================================
 // Schemas
@@ -147,6 +149,7 @@ export class RefundRequest {
 }
 export const RefundRequestSchema = SchemaFactory.createForClass(RefundRequest);
 halalaShadowPlugin(RefundRequestSchema, ['amount_paid', 'refund_amount']);
+minorShadowPlugin(RefundRequestSchema, ['amount_paid', 'refund_amount']);
 
 @Schema({ timestamps: true })
 export class PlatformLedgerEntry {
@@ -368,7 +371,7 @@ export class InsuranceFlowService {
       patientShare += share;
     }
     const round = (n: number) => Math.round(n * 100) / 100;
-    return { requests: rows.length, approved, rejected: rows.length - approved, insurer_covered: round(covered), patient_share: round(patientShare), currency: 'SAR' };
+    return { requests: rows.length, approved, rejected: rows.length - approved, insurer_covered: round(covered), patient_share: round(patientShare), currency: DEFAULT_CURRENCY };
   }
 
   private bookingModel(kind: string): { kind: string; model: Model<any> } {
@@ -713,7 +716,7 @@ export class InsuranceFlowService {
     return {
       booking_id: req.booking_id,
       amount: mode === 'copay' ? Number(req.copay_amount || 0) : Number(req.total_amount || req.price || 0),
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
       purpose: mode === 'copay' ? 'insurance_copay' : 'insurance_self_pay',
       methods,
     };
@@ -832,7 +835,7 @@ export class InsuranceFlowService {
   // Every 15s, not every minute: the patient is waiting on the result, and a
   // 60s safety net means a failed event delivery holds the service for a full
   // minute. The sweep is cheap (one indexed find + at most 100 guarded writes).
-  @Cron('*/15 * * * * *')
+  @Cron('*/15 * * * * *', { timeZone: 'UTC' })
   @ScheduledOnce({ holdMs: 3000 })
   async reconcileCopays() {
     try {
@@ -1141,6 +1144,7 @@ export class FinanceCoreController {
   /** Internal hook: record commission when an order/booking is paid. */
   @RequirePermissions(Permission.FINANCE_CONFIG_EDIT)
   @Post('ledger/accrue') accrue(@Body() b: AccrueDto) { return this.finance.accrue(b); }
+  @RequirePermissions(Permission.FINANCE_READ)
   @Get('ledger/provider/summary') providerSummary(@CurrentUser() u: any) { return this.finance.providerSummary(u.id); }
 }
 

@@ -6,7 +6,6 @@ vi.mock("@/lib/api/upstream", () => ({ callPatientApi: state.callPatientApi }));
 import { POST as requestOtp } from "./request/route";
 import { POST as verifyOtp } from "./verify/route";
 import { POST as exchangeSession } from "../session/exchange/route";
-import { POST as sendRegistrationOtp } from "../send-otp/route";
 import { POST as register } from "../register/route";
 
 function jsonRequest(path: string, body: unknown, headers?: HeadersInit) { return new Request(`https://web.test${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }); }
@@ -53,12 +52,6 @@ describe("patient OTP BFF routes", () => {
     const response = await verifyOtp(jsonRequest("/api/auth/otp/verify", { identifier: "patient@example.com", code: "123456" }));
     expect(response.status).toBe(502);
     expect(response.headers.get("set-cookie")).toBeNull();
-  });
-  it("validates registration OTP and sanitizes the successful response", async () => {
-    state.callPatientApi.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, expires_in: 60, access_token: "must-not-leak" }), { status: 201 }));
-    const response = await sendRegistrationOtp(jsonRequest("/api/auth/send-otp", { email: "Patient@Example.com", purpose: "register" }));
-    expect(response.status).toBe(502);
-    expect((await sendRegistrationOtp(jsonRequest("/api/auth/send-otp", { email: "bad", purpose: "register" }))).status).toBe(400);
   });
   it("validates registration input, strips confirm_password, and rejects token-shaped success", async () => {
     process.env.NABD_TERMS_POLICY_ID = "terms"; process.env.NABD_TERMS_POLICY_VERSION = "v1"; process.env.NABD_PRIVACY_POLICY_ID = "privacy"; process.env.NABD_PRIVACY_POLICY_VERSION = "v1";

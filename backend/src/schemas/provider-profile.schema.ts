@@ -45,10 +45,18 @@ export class ProviderProfile {
   @Prop() moh_license_number?: string; // Ministry of Health license
   @Prop() sfda_license_number?: string; // SFDA license (Pharmacies)
   @Prop() tax_number?: string; // VAT / Tax Number
+  // C5 (2026-12-13): declared Saudi VAT-registration status, required before
+  // a Saudi provider is approved/listed (marketplace deemed-supplier rule).
+  @Prop({ type: String, enum: ['registered', 'not_registered'] }) vat_registration_status?: string;
+  @Prop() vat_number?: string;
   @Prop() license_expiry_date?: Date;
   @Prop({ type: String, enum: ['pending_documents', 'pending_verification', 'verified', 'rejected', 'suspended', 'expired'], default: 'pending_documents' })
   license_status: string;
   @Prop({ default: [] }) license_documents: string[]; // s3/r2 document urls
+  // A2-3/U-32: the same uploads with their document types, as the wizards send them; submit()
+  // turns each entry into a provider_documents KYC row (the untyped array alone cannot —
+  // positional mapping is unsound). Never exposed publicly (provider-private-fields).
+  @Prop({ type: [Object], default: [] }) license_documents_typed: Array<{ doc_type: string; storage_id: string }>;
   @Prop({ default: false }) license_verified: boolean;
   // Public discovery requires a separate, reviewed publication decision.
   @Prop({ default: false, index: true }) public_eligibility: boolean;
@@ -317,21 +325,19 @@ function syncGeoPoint(target: any) {
   }
 }
 
-ProviderProfileSchema.pre('save', function (next) {
+ProviderProfileSchema.pre('save', function () {
   if (this.isModified('name_ar') || this.isModified('name_en') || !this.slug) {
     const name = this.name_ar || this.name_en || 'provider';
     this.slug = buildSlug(name, this.id);
   }
   syncGeoPoint(this);
-  next();
 });
 
 for (const hook of ['updateOne', 'updateMany', 'findOneAndUpdate'] as const) {
-  ProviderProfileSchema.pre(hook, function (next) {
+  ProviderProfileSchema.pre(hook, function () {
     const upd: any = (this as any).getUpdate?.() || {};
     if (upd.location) syncGeoPoint(upd);
     else if (upd.$set?.location) syncGeoPoint(upd.$set);
-    next();
   });
 }
 

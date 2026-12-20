@@ -41,7 +41,7 @@ export const DIAG_ART_TONE = {
   vitamins: 'lime',
   sugar: 'amber',
   urine: 'mint',
-  liver: 'peach',
+  liver: 'coral',
   xray: 'violet',
   ct: 'blue',
   mri: 'teal',
@@ -59,15 +59,15 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
   blood: [
     { d: 'M32 6C32 6 46 22 46 34A14 14 0 0 1 18 34C18 22 32 6 32 6Z', fill: 'coral' },
     { d: 'M25 36a7 7 0 0 0 6 7', stroke: 'surface', sw: 2 },
-    { d: rr(40, 38, 12, 20, 5), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(40, 38, 12, 20, 5), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M40 46h12v7a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5z', fill: 'fg' },
   ],
   // a molecule: three linked atoms
   hormones: [
-    { d: 'M20 44L32 20L46 42', stroke: 'ink', sw: 2.5 },
+    { d: 'M20 44L32 20L46 42', stroke: 'fg', sw: 2.5 },
     { d: circle(32, 18, 9), fill: 'fg' },
     { d: circle(18, 46, 8), fill: 'coral' },
-    { d: circle(47, 44, 7), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: circle(47, 44, 7), fill: 'surface', stroke: 'fg', sw: 2 },
   ],
   // the pharmacy vitamins art: a supplement bottle
   vitamins: CATEGORY_ART.vitamins,
@@ -76,26 +76,30 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
     { d: rr(8, 18, 32, 42, 7), fill: 'fg' },
     { d: rr(13, 24, 22, 14, 3), fill: 'surface' },
     { d: circle(24, 49, 5), fill: 'surface' },
-    { d: rr(20, 6, 8, 14, 2), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(20, 6, 8, 14, 2), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M47 20C47 20 58 32 58 40A11 11 0 0 1 36 40C36 32 47 20 47 20Z', fill: 'coral', stroke: 'surface', sw: 2.5 },
   ],
   // a specimen cup
   urine: [
     { d: rr(15, 8, 34, 8, 3), fill: 'fg' },
-    { d: 'M18 16h28l-3 40H21z', fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: 'M18 16h28l-3 40H21z', fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M19.5 34h25l-1.5 22H21z', fill: 'fg' },
-    { d: 'M26 26h8', stroke: 'ink', sw: 2 },
+    { d: 'M26 26h8', stroke: 'fg', sw: 2 },
   ],
-  // a liver (wedge) with a smaller kidney (bean) overlapping it
+  // a liver in profile: big right lobe tapering to the left lobe, the
+  // falciform line, and the gallbladder tucked under the right lobe.
+  // (Was a peach wedge + kidney bean, which read as a chunk of meat; the
+  // kidney rows share this art and the organ silhouette carries both.)
   liver: [
-    { d: 'M4 22C4 14 14 10 26 12L52 17C60 19 61 27 56 33C48 46 36 52 24 48C10 44 4 34 4 22Z', fill: 'fg' },
-    { d: 'M30 13C30 22 31 30 38 38', stroke: 'surface', sw: 2.5 },
-    { d: 'M8 28C12 36 18 41 24 43', stroke: 'surface', sw: 2.5 },
-    { d: 'M46 31C38 31 34 39 38 47C42 55 55 56 58 48C59 43 53 43 53 40C53 36 51 31 46 31Z', fill: 'coral', stroke: 'surface', sw: 2.5 },
+    { d: 'M6 22C6 13 15 8 27 10L49 13C58 15 60 22 56 29C49 42 37 50 24 47C11 44 6 34 6 22Z', fill: 'fg' },
+    { d: 'M33 11C32 19 33 27 37 35', stroke: 'surface', sw: 2.5 },
+    { d: 'M11 20C15 15 22 13 28 14', stroke: 'surface', sw: 2.5 },
+    { d: 'M41 33C47 33 50 38 48 44C46 50 38 50 36 44C35 38 37 33 41 33Z', fill: 'bg', stroke: 'surface', sw: 2 },
+    { d: 'M42 38C43 41 43 44 42 46', stroke: 'fg', sw: 2 },
   ],
   // a chest film: a frame with a spine and three pairs of ribs
   xray: [
-    { d: rr(8, 6, 48, 52, 6), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(8, 6, 48, 52, 6), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: 'M32 13V51', stroke: 'fg', sw: 5 },
     { d: 'M32 21C24 19 18 23 16 29M32 31C23 29 16 33 14 40M32 41C25 40 20 43 19 48', stroke: 'fg', sw: 3.5 },
     { d: 'M32 21C40 19 46 23 48 29M32 31C41 29 48 33 50 40M32 41C39 40 44 43 45 48', stroke: 'fg', sw: 3.5 },
@@ -104,31 +108,37 @@ export const DIAG_ART: Record<DiagArtKey, readonly CategoryArtShape[]> = {
   // a ring scanner seen from the front, on a bed
   ct: [
     { d: circle(32, 28, 21), fill: 'fg' },
-    { d: circle(32, 28, 12), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: circle(32, 28, 12), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(10, 52, 44, 6, 3), fill: 'coral' },
-    { d: 'M44 10l5 -4', stroke: 'ink', sw: 2 },
+    { d: 'M44 10l5 -4', stroke: 'fg', sw: 2 },
   ],
   // a tunnel scanner from the side, with the bed sliding in
   mri: [
     { d: rr(14, 10, 36, 34, 14), fill: 'fg' },
-    { d: rr(24, 20, 16, 14, 7), fill: 'surface', stroke: 'ink', sw: 2 },
+    { d: rr(24, 20, 16, 14, 7), fill: 'surface', stroke: 'fg', sw: 2 },
     { d: rr(4, 47, 56, 7, 3), fill: 'coral' },
-    { d: 'M20 54v4M44 54v4', stroke: 'ink', sw: 2 },
+    { d: 'M20 54v4M44 54v4', stroke: 'fg', sw: 2 },
   ],
-  // a probe sending waves
+  // a probe pressed to the skin line, sound waves travelling down into the
+  // tissue (the arcs used to sit above the probe and read as wifi)
   ultrasound: [
-    { d: rr(25, 30, 14, 26, 6), fill: 'fg' },
-    { d: rr(22, 22, 20, 10, 4), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: 'M16 16a22 22 0 0 1 32 0', stroke: 'coral', sw: 3 },
-    { d: 'M23 10a12 12 0 0 1 18 0', stroke: 'coral', sw: 3 },
+    { d: rr(26, 5, 12, 20, 5), fill: 'fg' },
+    { d: rr(18, 23, 28, 10, 5), fill: 'surface', stroke: 'fg', sw: 2 },
+    { d: 'M8 37h48', stroke: 'fg', sw: 3 },
+    { d: 'M21 43a15 15 0 0 0 22 0', stroke: 'coral', sw: 3 },
+    { d: 'M14 50a24 24 0 0 0 36 0', stroke: 'coral', sw: 3 },
+    { d: circle(32, 57, 3), fill: 'coral' },
   ],
-  // a breast in profile pressed between a paddle above and a platform below
+  // a breast in profile against the chest wall (left bar), compressed
+  // between paddle and platform, nipple at the tip, duct arc inside
   mammography: [
-    { d: rr(6, 6, 52, 8, 3), fill: 'fg' },
-    { d: rr(6, 50, 52, 8, 3), fill: 'fg' },
-    { d: 'M8 14H34C46 14 52 22 52 32C52 42 46 50 34 50H8Z', fill: 'surface', stroke: 'ink', sw: 2.5 },
-    { d: circle(55, 32, 3), fill: 'surface', stroke: 'ink', sw: 2 },
-    { d: circle(30, 32, 5), fill: 'coral' },
+    { d: rr(5, 12, 6, 40, 3), fill: 'fg' },
+    { d: rr(13, 5, 45, 8, 3), fill: 'fg' },
+    { d: rr(13, 51, 45, 8, 3), fill: 'fg' },
+    { d: 'M13 13h17C43 13 52 21 52 32C52 43 43 51 30 51H13Z', fill: 'surface', stroke: 'fg', sw: 2.5 },
+    { d: 'M24 21a13 13 0 0 1 0 22', stroke: 'coral', sw: 2.5 },
+    { d: circle(35, 32, 4.5), fill: 'coral' },
+    { d: circle(54, 32, 3.5), fill: 'coral' },
   ],
   // a heart and its pulse line
   ecg: [

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
  View, Text, TouchableOpacity, ScrollView, StyleSheet,
- Animated, FlatList, Alert, Dimensions, Platform, Switch,
+ Animated, FlatList, Alert, Platform, Switch,
  RefreshControl, ActivityIndicator, Modal
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -38,7 +38,6 @@ import { DischargeSummaryScreen } from '../DischargeSummaryScreen';
 import { MedicalJobsScreen, MedicalDrugIndexScreen, InsuranceConfigScreen, CertificatesConfigScreen, MediaConfigScreen, ProviderWalletScreen, ProviderHomeStats, GlobalSystemSettings } from '../../shared/SharedScreens';
 import { NotificationsCenterScreen, TechnicalSupportTicketsScreen, SecurityManagementScreen } from '../../shared/RealScreens';
 
-export const { width: W } = Dimensions.get('window');
 
 // F51: the shared style sheet the split screens reference as `s`.
 export const s = StyleSheet.create({

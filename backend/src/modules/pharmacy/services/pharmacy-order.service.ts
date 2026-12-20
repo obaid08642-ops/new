@@ -1,12 +1,14 @@
 import { stampAcceptance } from '../../../common/refund-policy-stamp';
 import { refundPolicyAcceptance } from '../../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../../common/family-member';
+import { applyPharmacyMarketScope, resolvePharmacyMarketScope } from '../../markets/pharmacy-market-scope';
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException, ConflictException, Inject, Optional } from '@nestjs/common';
 import { assertUnverifiedCodAllowed, hasContactPhone } from '../../auth/checkout-contact.service';
 import { KillSwitchesService } from '../../kill-switches/kill-switches.service';
 import { Connection, Model } from 'mongoose';
 import { InjectConnection } from '@nestjs/mongoose';
 import { enforceRxRules } from './rx-rules';
+import { effectiveRequiresPrescription, requestRxOverrides } from '../../markets/catalogue/catalogue-rx';
 import { v4 as uuidv4 } from 'uuid';
 import { PharmacyOrder, PharmacyOrderState, ORDER_TRANSITIONS, OrderItemMatchStatus, PharmacyAllocation } from '../schemas/pharmacy.schema';
 import { SmartSplitService } from './smart-split.service';
@@ -19,6 +21,7 @@ import { WorkflowEngineService } from '../../workflow-engine/workflow-engine.mod
 import { PharmacyAllocationState } from '../schemas/pharmacy.schema';
 import { PharmacyOrderRepository } from "./repositories/pharmacyorder.repository";
 import { PharmacyAllocationRepository } from "./repositories/pharmacyallocation.repository";
+import { DEFAULT_CURRENCY } from '../../../common/market-defaults';
 
 function assertPatient(u: any) { if (!u || u.role !== 'patient') throw new ForbiddenException('patient_scope_required'); }
 
@@ -175,7 +178,7 @@ export class PharmacyOrderService {
     if (!items.length && !body.prescription_id) throw new BadRequestException('items_required');
     await this.assertOwnPrescriptionRefs(user, body);
     // owner decision 2026-11-09: the refund policy is agreed before the order exists
-    const policyAcceptance = await stampAcceptance(this.conn, refundPolicyAcceptance(user, body.refund_policy_accepted), 'pharmacy');
+    const policyAcceptance = await stampAcceptance(this.conn, refundPolicyAcceptance(user, body.refund_policy_accepted), 'pharmacy', body.refund_policy_hash);
     // owner decision 1: an order for a family member (the caller stays the patient account that orders and pays)
     const familyMemberId = await resolveFamilyMemberId(this.conn as never, user.id, body.family_member_id);
     const attachments = await this.resolvePrescriptionAttachments(user, body.prescription_attachments);
@@ -200,7 +203,7 @@ export class PharmacyOrderService {
       insurance_policy_id: typeof body.insurance_policy_id === 'string' ? body.insurance_policy_id : undefined,
       delivery_address_id: typeof body.delivery_address_id === 'string' ? body.delivery_address_id : undefined,
       prescription_attachments: attachments.files,
-      totals: { subtotal: 0, delivery_fee: 0, total: 0, currency: 'SAR' },
+      totals: { subtotal: 0, delivery_fee: 0, total: 0, currency: DEFAULT_CURRENCY },
       // P17-17.5: campaign attribution for the campaign report.
       attribution: pickAttribution(body) ?? undefined,
       timeline: [{ ts: new Date(), event: 'created' }],
@@ -213,6 +216,7 @@ export class PharmacyOrderService {
     assertPatient(user);
     const q: any = { patient_account_id: user.id };
     if (status) q.status = status;
+    applyPharmacyMarketScope(q, resolvePharmacyMarketScope());
     const orders = await this.orders.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200).lean();
     if (!orders.length) return [];
 
@@ -460,6 +464,9 @@ export class PharmacyOrderService {
       .find({ $or: or }, { projection: { _id: 0, id: 1, sku: 1, name_ar: 1, name_en: 1, requires_prescription: 1, controlled: 1, online_exclusive: 1 } })
       .toArray();
 
+    // FP-A-54: as in rx-rules, the request market's registration override wins over the concept's global flag.
+    const overrides = meds.length ? await requestRxOverrides(this.conn as any, meds.map((m: any) => m.id).filter(Boolean)) : null;
+
     for (const it of items) {
       const id = typeof it?.medicine_id === 'string' ? it.medicine_id.trim() : '';
       const sku = it?.sku ?? it?.matched_sku;
@@ -469,7 +476,7 @@ export class PharmacyOrderService {
         || (skuStr && meds.find((m) => m.sku !== undefined && m.sku !== null && String(m.sku) === skuStr))
         || meds.find((m) => ln.includes(typeof m.name_ar === 'string' ? m.name_ar.trim().toLowerCase() : '') || ln.includes(typeof m.name_en === 'string' ? m.name_en.trim().toLowerCase() : ''));
       result.set(it.id, {
-        requires_prescription: med?.requires_prescription === true,
+        requires_prescription: med ? effectiveRequiresPrescription(med.requires_prescription, overrides?.get(String(med.id))) : false,
         controlled: med?.controlled === true,
         online_exclusive: med?.online_exclusive === true,
       });
@@ -554,7 +561,7 @@ export class PharmacyOrderService {
         decision: decision.outcome === 'full' ? 'APPROVED_FULL' : decision.outcome === 'partial' ? 'APPROVED_PARTIAL' : 'REJECTED',
         co_pay_amount: Number(decision.patient_share || 0),
         insurer_share: Number(decision.insurer_share || 0),
-        currency: decision.currency || snapshot?.totals?.currency || 'SAR',
+        currency: decision.currency || snapshot?.totals?.currency || DEFAULT_CURRENCY,
         // #523: what the patient already accepted, so a screen reopened after a reload says so instead of offering it again
         patient_acceptance: decision.patient_acceptance
           ? { kind: decision.patient_acceptance.kind, accepted_at: decision.patient_acceptance.accepted_at ?? null }
@@ -724,7 +731,7 @@ export class PharmacyOrderService {
       payment_status: order.payment_status || null,
       governed_state: governed.governed_state || null,
       amount: order.pricing_snapshot?.totals?.total ?? null,
-      currency: order.pricing_snapshot?.totals?.currency || 'SAR',
+      currency: order.pricing_snapshot?.totals?.currency || DEFAULT_CURRENCY,
       co_pay_amount: decision?.patient_share ?? null,
       insurer_share: decision?.insurer_share ?? null,
       active_intent: activeIntent ? { intent_id: activeIntent.intent_id, status: activeIntent.status, amount: activeIntent.amount, currency: activeIntent.currency, created_at: activeIntent.createdAt } : null,

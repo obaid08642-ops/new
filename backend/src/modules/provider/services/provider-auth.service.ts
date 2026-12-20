@@ -4,7 +4,7 @@ import * as bcrypt from '../../../common/password-hash';
 import { isEmail } from 'class-validator';
 import { JwtService } from '@nestjs/jwt';
 import { ProviderAccount, ProviderProfile, ProviderAuditLog } from '../schemas';
-import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS } from '../provider.enums';
+import { ProviderAccountStatus, ProviderType, REQUIRED_DOCS_BY_PROVIDER_TYPE, PROVIDER_STATUS_TRANSITIONS , normalizeProviderType, isLaunchOpenProviderType } from '../provider.enums';
 import { ProviderOtpService } from './provider-otp.service';
 import { OtpPurpose } from '../schemas';
 import { ProviderAccountRepository } from "./repositories/provideraccount.repository";
@@ -17,6 +17,7 @@ import { RedisService } from '../../redis/redis.service';
 import { findLinkedUser } from '../provider-credential';
 import { enforcePasswordPolicy, dummyPasswordHash } from '../../../common/password-security.service';
 import { LoginLockService } from '../../../common/login-lock.service';
+import { creationMarketStamp } from '../../markets/account-market-stamp';
 
 @Injectable()
 export class ProviderAuthService {
@@ -51,6 +52,8 @@ export class ProviderAuthService {
     await this.validatePassword(input.password);
     if (input.password !== input.confirm_password) throw new BadRequestException('passwords do not match');
     if (!Object.values(ProviderType).includes(input.provider_type)) throw new BadRequestException('invalid provider_type');
+    // A11: five core verticals only at launch; closed types cannot register.
+    if (!isLaunchOpenProviderType(input.provider_type)) throw new BadRequestException('provider_type_not_open');
     const email = input.email.toLowerCase().trim();
     const exists = await this.accounts.findOne({ email });
     if (exists) throw new ConflictException('email already registered');
@@ -61,14 +64,17 @@ export class ProviderAuthService {
     const userId = crypto.randomUUID();
     const now = new Date();
     await users.insertOne({
+      // EG-8: raw insert bypasses the market-scope plugin — stamp the login
+      // identity and the provider account with the same resolved market.
+      ...creationMarketStamp(),
       id: userId, email, full_name: '', password_hash: await bcrypt.hash(input.password, 12),
       role: 'guest', active: true, onboarding_only: true, token_version: 0, createdAt: now, updatedAt: now,
     });
-    const acc = await this.accounts.create({ id: userId, user_id: userId, email, provider_type: input.provider_type, status: ProviderAccountStatus.EMAIL_UNVERIFIED, status_history: [{ from: '', to: ProviderAccountStatus.EMAIL_UNVERIFIED, by_user_id: 'system', by_role: 'system', at: new Date() }] });
+    const acc = await this.accounts.create({ ...creationMarketStamp(), id: userId, user_id: userId, email, provider_type: input.provider_type, status: ProviderAccountStatus.EMAIL_UNVERIFIED, status_history: [{ from: '', to: ProviderAccountStatus.EMAIL_UNVERIFIED, by_user_id: 'system', by_role: 'system', at: new Date() }] });
     await this.profiles.create({ account_id: acc.id, provider_type: input.provider_type });
     await this.audit.create({ provider_account_id: acc.id, actor_id: acc.id, actor_role: 'provider', action: 'auth.register', target: { collection: 'provider_accounts', id: acc.id } });
     const otpRes = await this.otp.issue(email, OtpPurpose.EMAIL_VERIFICATION, { ip: input.meta?.ip, ua: input.meta?.ua, account_id: acc.id });
-    return { account: this.publicAccount(acc), otp: otpRes, required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[input.provider_type] };
+    return { account: this.publicAccount(acc), otp: otpRes, required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(input.provider_type) as ProviderType] ?? [] };
   }
 
   private db() {
@@ -239,9 +245,13 @@ export class ProviderAuthService {
     };
   }
 
-  async logout(input: { session_id: string; meta?: any }) {
-    await this.sessions.model.updateOne({ id: input.session_id }, { status: 'revoked' });
+  async logout(input: { session_id: string; user_id?: string; meta?: any }) {
     const session = await this.sessions.findOne({ id: input.session_id });
+    // H-4: a provider may only revoke its own sessions — the session id alone is not proof of ownership.
+    if (session && input.user_id && session.provider_account_id !== input.user_id) {
+      throw new ForbiddenException('session_not_owned');
+    }
+    await this.sessions.model.updateOne({ id: input.session_id }, { status: 'revoked' });
     if (session) {
       await this.audit.create({ provider_account_id: session.provider_account_id, actor_id: session.provider_account_id, actor_role: 'provider', action: 'auth.logout', meta: { ip: input.meta?.ip } });
     }
@@ -347,6 +357,6 @@ export class ProviderAuthService {
     const a = await this.accounts.findOne({ id: user.id });
     if (!a) throw new NotFoundException();
     const p = await this.profiles.findOne({ account_id: a.id });
-    return { account: this.publicAccount(a), profile: p?.toObject(), required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[a.provider_type] };
+    return { account: this.publicAccount(a), profile: p?.toObject(), required_documents: REQUIRED_DOCS_BY_PROVIDER_TYPE[normalizeProviderType(a.provider_type) as ProviderType] ?? [] };
   }
 }

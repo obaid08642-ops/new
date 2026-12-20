@@ -1,3 +1,4 @@
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,9 +9,10 @@ import { fallbackMark, fallbackNoteKey, type FallbackMark } from "@/lib/content-
 import { cdnImage, getPublicEquivalents, getPublicVariants, readPublicProduct, type PublicProduct, type PublicProductCard } from "@/lib/api/public-products-server";
 import { PublicDataUnavailableError } from "@/lib/api/public-unavailable";
 import { JsonLd } from "@/components-next/json-ld";
-import { isLocale, locales } from "@/lib/i18n";
+import { isLocale, locales, type Locale } from "@/lib/i18n";
 import { localizedUrl, siteOrigin } from "@/lib/seo";
 import { howToJsonLd } from "@/lib/seo/json-ld";
+import { medicalWebPage } from "@/lib/seo/structured-data";
 import { DirectAnswer, speakableSpec } from "@/components-next/seo/direct-answer";
 import { CoreShell } from "@/components-next/core/core-shell";
 import { StickyFooter } from "@/components-next/ui-generated/shells/StickyFooter";
@@ -29,6 +31,7 @@ import { ProductGrid, type GridProduct } from "@/components-next/pharmacy/produc
 import { productCardImageSrc } from "@/components-next/pharmacy/catalog-image";
 import { promoOldPrice, promoPercent } from "@/lib/discount";
 import { formatNumber, formatPrice } from "@/lib/format-price";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
 import { ProductSections, type DetailGroup, type DetailSection } from "@/components-next/pharmacy/product-sections";
 import { PHARMACY_TONE } from "@/components-next/pharmacy/tones";
 import { englishNameUnder } from "@/lib/english-name-under";
@@ -97,6 +100,7 @@ export default async function PublicProductPage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
+  const currency = (await getSharedMarketConfig()).currency.code;
   const t = await getTranslations("PublicProduct");
   const b = await getTranslations("PharmacyBrowse");
   const shared = await getTranslations("Shared");
@@ -137,6 +141,10 @@ export default async function PublicProductPage({ params }: Props) {
         product.package_content_details ? { "@type": "PropertyValue", name: "package_content", value: product.package_content_details } : null,
         product.country_of_origin ? { "@type": "PropertyValue", name: "country_of_origin", value: product.country_of_origin } : null,
         product.active_ingredient ? { "@type": "PropertyValue", name: "active_ingredient", value: product.active_ingredient } : null,
+        product.generic_name ? { "@type": "PropertyValue", name: "generic_name", value: product.generic_name } : null,
+        // insurer ids as stored (names belong to the insurers surface, §H-1): labelled as ids so
+        // no reader mistakes a slug for a plan name; includedInHealthInsurancePlan is not used.
+        product.covered_by_insurance?.length ? { "@type": "PropertyValue", name: "covered_by_insurance_ids", value: product.covered_by_insurance.join(", ") } : null,
         product.strength ? { "@type": "PropertyValue", name: "strength", value: product.strength } : null,
         product.form ? { "@type": "PropertyValue", name: "form", value: product.form } : null,
       ].filter(Boolean) as any,
@@ -144,20 +152,25 @@ export default async function PublicProductPage({ params }: Props) {
       isAccessibleForFree: true,
       isFamilyFriendly: true,
       speakable: speakableSpec,
-      offers: {
-        "@type": "Offer",
-        price: product.price,
-        priceCurrency: product.currency || "SAR",
-        url: canonical,
-        availability: product.available ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
-        itemCondition: "https://schema.org/NewCondition",
-        seller: {
-          "@type": "Organization",
-          name: "Nabd Plus",
-          url: "https://nabd.plus",
+      // An Offer exists only when the page itself can sell at a price: with no price the buy card
+      // says "price unavailable", so asserting one would fabricate it. Availability mirrors the
+      // page's own visible three-state chip: available / limited / unavailable (discontinued).
+      ...(product.price > 0 ? {
+        offers: {
+          "@type": "Offer",
+          price: product.price,
+          priceCurrency: product.currency || SA_MARKET_DEFAULTS.currency.code,
+          url: canonical,
+          availability: product.availability_status === "discontinued" ? "https://schema.org/Discontinued" : product.available ? "https://schema.org/InStock" : "https://schema.org/LimitedAvailability",
+          itemCondition: "https://schema.org/NewCondition",
+          seller: {
+            "@type": "Organization",
+            name: "Nabd Plus",
+            url: "https://nabd.plus",
+          },
+          // Needs-review #471: no shipping rate, return policy or price expiry is published until the backend provides them.
         },
-        // Needs-review #471: no shipping rate, return policy or price expiry is published until the backend provides them.
-      },
+      } : {}),
     },
     // schema.org Drug (MedicalDrug is not a schema.org type): only properties Drug defines, from catalogue fields.
     {
@@ -170,12 +183,40 @@ export default async function PublicProductPage({ params }: Props) {
       availableStrength: drugStrength(product.strength),
       prescriptionStatus: product.is_rx ? "https://schema.org/PrescriptionOnly" : "https://schema.org/OTC",
       warning: product.warnings?.length ? product.warnings.join(" ") : undefined,
-      indication: product.indications?.length ? product.indications.map((text) => ({ "@type": "MedicalIndication", name: text })) : undefined,
+      // Leaflet facts schema.org/Drug does define (verified against the type's property list):
+      // the generic name, and the pregnancy/breastfeeding leaflet text in the page language.
+      nonProprietaryName: product.generic_name || undefined,
+      pregnancyWarning: product.pregnancy || undefined,
+      breastfeedingWarning: product.breastfeeding || undefined,
+      // The stored interacting ingredients, as the Drug nodes schema.org expects here.
+      interactingDrug: product.interactions?.length ? product.interactions.map((ingredient) => ({ "@type": "Drug", name: ingredient })) : undefined,
+      // No `indication`, `contraindication` or `adverseOutcome` property on Drug: schema.org
+      // defines none of them there (contraindication/adverseOutcome belong to MedicalTherapy —
+      // emitted as that node below; indications stay visible on the page and in its FAQPage).
       manufacturer: product.manufacturer ? { "@type": "Organization", name: product.manufacturer } : undefined,
       url: canonical,
       image: images[0],
       inLanguage: locale,
     },
+    // Contraindications and side effects, on the type schema.org defines them for:
+    // MedicalTherapy.contraindication (Text) and TherapeuticProcedure.adverseOutcome
+    // (MedicalEntity). Emitted only when the leaflet text exists in this page's language.
+    ...((product.contraindications?.length || product.side_effects?.length) ? [{
+      "@context": "https://schema.org",
+      "@type": "MedicalTherapy",
+      name,
+      url: canonical,
+      inLanguage: locale,
+      drug: { "@type": "Drug", name, url: canonical },
+      ...(product.contraindications?.length ? { contraindication: product.contraindications } : {}),
+      ...(product.side_effects?.length ? { adverseOutcome: product.side_effects.map((effect) => ({ "@type": "MedicalEntity", name: effect })) } : {}),
+    }] : []),
+    // dateModified is a CreativeWork property, so it rides on the page node, not on
+    // Product/Drug: the last medical review date, only when the record carries one.
+    ...(product.last_reviewed ? [medicalWebPage({
+      title: name, locale: locale as Locale, path: `/p/${encodeURIComponent(product.slug)}`,
+      dateModified: product.last_reviewed, about: name,
+    })] : []),
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -186,12 +227,18 @@ export default async function PublicProductPage({ params }: Props) {
         { "@type": "ListItem", position: product.category ? 4 : 3, name, item: canonical },
       ],
     },
-    ...((product.indications?.length || product.warnings?.length || product.side_effects?.length || product.storage_conditions) ? [{
+    ...((product.indications?.length || product.warnings?.length || product.side_effects?.length || product.storage_conditions
+      || product.contraindications?.length || product.precautions?.length || product.pregnancy || product.breastfeeding
+      || product.dosage_instructions) ? [{
       "@context": "https://schema.org",
       "@type": "FAQPage",
       mainEntity: [
         ...(product.indications?.length ? [{ "@type": "Question", name: `${t("indications")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.indications.join(" ") } }] : []),
+        ...(product.contraindications?.length ? [{ "@type": "Question", name: `${t("contraindications")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.contraindications.join(" ") } }] : []),
         ...(product.warnings?.length ? [{ "@type": "Question", name: `${t("warnings")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.warnings.join(" ") } }] : []),
+        ...(product.precautions?.length ? [{ "@type": "Question", name: `${t("precautions")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.precautions.join(" ") } }] : []),
+        ...(product.pregnancy ? [{ "@type": "Question", name: `${t("pregnancy")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.pregnancy } }] : []),
+        ...(product.breastfeeding ? [{ "@type": "Question", name: `${t("breastfeeding")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.breastfeeding } }] : []),
         ...(product.side_effects?.length ? [{ "@type": "Question", name: `${t("sideEffects")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.side_effects.join(" ") } }] : []),
         ...(product.storage_conditions ? [{ "@type": "Question", name: `${t("storage")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.storage_conditions } }] : []),
         ...(product.dosage_instructions ? [{ "@type": "Question", name: `${t("dosage")} — ${name}`, acceptedAnswer: { "@type": "Answer", text: product.dosage_instructions } }] : []),
@@ -207,7 +254,7 @@ export default async function PublicProductPage({ params }: Props) {
   // Decision 10: no discount, crossed-out price or promo badge on prescription-only items (canShowPromo, via promoPercent).
   const percent = promoPercent(product, product.price, product.old_price);
   const crossedPrice = promoOldPrice(product, product.price, product.old_price);
-  const money = formatPrice(locale, product.price);
+  const money = formatPrice(locale, product.price, product.currency || currency);
 
   // Decision D (issue 1556): the product's variants (powers, colours, shades), each its own record with its own SKU and price.
   const variants: BuyVariant[] = (await getPublicVariants(locale, product)).map((v) => ({
@@ -256,17 +303,37 @@ export default async function PublicProductPage({ params }: Props) {
       section("dosage", t("dosage"), lines(product.dosage_instructions), "dosage_instructions"),
       section("howToUse", t("howToUse"), product.how_to_use || [], "how_to_use"),
     ]),
-    // issue 1819: the active ingredients recorded as interacting with this product (leaflet information, as stored)
-    group("warnings", t("warnings"), [section("warnings", t("warnings"), product.warnings || [], "warnings"), section("interactions", t("interactions"), product.interactions || [])]),
+    // issue 1819: the active ingredients recorded as interacting with this product (leaflet information, as stored).
+    // Visibility S2: contraindications/precautions/pregnancy/breastfeeding join the same group —
+    // each section exists only when the DTO carried leaflet text in this page's language.
+    group("warnings", t("warnings"), [
+      section("contraindications", t("contraindications"), product.contraindications || [], "contraindications"),
+      section("warnings", t("warnings"), product.warnings || [], "warnings"),
+      section("precautions", t("precautions"), product.precautions || [], "precautions"),
+      section("pregnancy", t("pregnancy"), lines(product.pregnancy), "pregnancy"),
+      section("breastfeeding", t("breastfeeding"), lines(product.breastfeeding), "breastfeeding"),
+      section("interactions", t("interactions"), product.interactions || []),
+    ]),
     group("sideEffects", t("sideEffects"), [section("sideEffects", t("sideEffects"), product.side_effects || [], "side_effects")]),
     group("more", b("groupMore"), [
       section("storage", t("storage"), lines(product.storage_conditions), "storage_conditions"),
       section("packageContent", t("packageContent"), lines(product.package_content_details), "package_content_details"),
       section("brandBenefits", t("brandBenefits"), lines(product.brand_benefits), "brand_benefits"),
+      section("moreInfo", t("moreInfo"), lines(product.more_info), "more_info"),
+      section("coveredByInsurance", t("coveredByInsurance"), product.covered_by_insurance || []),
     ]),
   ].filter((g): g is DetailGroup => g !== null);
 
+  // The freshness line (SEO Phase 5.3): the date of the last medical review, a public trust signal by owner
+  // decision 2026-10-16. Shown only when the API sends a parseable date — never an invented one.
+  const reviewedAt = product.last_reviewed ? new Date(product.last_reviewed) : null;
+  const reviewedDate = reviewedAt && !Number.isNaN(reviewedAt.getTime())
+    ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(reviewedAt)
+    : null;
+
   const facts: Array<[string, string, FallbackMark | null]> = ([
+    [t("lastReviewed"), reviewedDate, null],
+    [t("genericName"), product.generic_name, fallbackMark(product.fallback_langs, "generic_name", locale)],
     [t("form"), product.form, fallbackMark(product.fallback_langs, "form", locale)],
     [t("strength"), product.strength, fallbackMark(product.fallback_langs, "strength", locale)],
     [t("packageSize"), product.package_size || product.package_content_details, fallbackMark(product.fallback_langs, "package_size", locale)],
@@ -382,7 +449,7 @@ export default async function PublicProductPage({ params }: Props) {
                       <strong className={styles.price}>{money.amount}</strong>
                       <span className={styles.currency}>{money.currency}</span>
                       {crossedPrice ? (
-                        <s className={styles.oldPrice}>{formatPrice(locale, crossedPrice).text}</s>
+                        <s className={styles.oldPrice}>{formatPrice(locale, crossedPrice, product.currency || currency).text}</s>
                       ) : null}
                     </div>
                     <div className={styles.priceNote}>{[b("taxIncluded"), product.package_size].filter(Boolean).join(" · ")}</div>
@@ -441,7 +508,7 @@ export default async function PublicProductPage({ params }: Props) {
                     <Link className={styles.blockLink} href={`/${locale}/c?q=${encodeURIComponent(product.active_ingredient)}`}>{b("seeAll")}</Link>
                   ) : null}
                 </div>
-                <ProductGrid locale={locale} items={alternatives} layout="rail" />
+                <ProductGrid locale={locale} currency={currency} items={alternatives} layout="rail" />
               </section>
             ) : similar.length ? (
               <section className={`${styles.block} ${styles.alts}`} aria-label={b("similarTitle")} data-testid="product-similar">
@@ -449,7 +516,7 @@ export default async function PublicProductPage({ params }: Props) {
                   <h2 className={styles.blockTitle}>{b("similarTitle")}</h2>
                   {categoryPath ? <Link className={styles.blockLink} href={categoryPath}>{b("seeAll")}</Link> : null}
                 </div>
-                <ProductGrid locale={locale} items={similar} layout="rail" />
+                <ProductGrid locale={locale} currency={currency} items={similar} layout="rail" />
               </section>
             ) : null}
 

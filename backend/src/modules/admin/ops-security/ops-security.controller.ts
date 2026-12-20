@@ -15,6 +15,7 @@ import { Permission, RequirePermissions } from '../../../common/permissions';
 export class OpsSecurityController {
   constructor(private readonly ops: OpsSecurityService) {}
 
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get()
   async page() {
     return this.ops.page();

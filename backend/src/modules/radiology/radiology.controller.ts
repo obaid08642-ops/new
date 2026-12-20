@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { UseInterceptors } from '@nestjs/common';
 import { StripInternalReviewFieldsInterceptor } from '../../common/strip-internal-fields';
 import { BadRequestException, Body, Controller, Get, Post, Param, Query, Patch, Put, Delete, UseGuards, ServiceUnavailableException } from '@nestjs/common';
@@ -15,7 +14,7 @@ import { PublicCache } from '../../common/public-cache.decorator';
 export class RadiologyController {
   constructor(private readonly svc: RadiologyOpsService) {}
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('services')
   services(
     @Query('modality') m?: string,
@@ -33,8 +32,10 @@ export class RadiologyController {
     @Query('limit') limit?: string,
     @Query('category') category?: string,
     @Query('sort') sort?: string,
+    @Query('market') market?: string,
   ) {
     return this.svc.list({ 
+      market,
       sort,
       // with `page` the answer is { data, total, page, limit, total_pages }; without it, the array as before
       page: page !== undefined ? Number(page) : undefined,
@@ -53,9 +54,9 @@ export class RadiologyController {
     });
   }
 
-  @Public() @PublicCache(120, ['radiology', 'public-catalogue']) @Get('carousel')
-  carousel(@Query('modality') modality?: string, @Query('limit') limit?: string) {
-    return this.svc.getCarousel(modality, parseInt(limit || '20', 10));
+  @Public() @PublicCache(120, ['radiology', 'public-catalogue'], { varyMarket: true }) @Get('carousel')
+  carousel(@Query('modality') modality?: string, @Query('limit') limit?: string, @Query('market') market?: string) {
+    return this.svc.getCarousel(modality, parseInt(limit || '20', 10), market);
   }
 
   @Public() @Get('price-comparison')
@@ -80,7 +81,7 @@ export class RadiologyController {
     return this.svc.setSlotCapacity(user, body.slot_capacity);
   }
 
-  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20' })
+  @PublicCache(20, ['provider-slots'], { cacheControl: 'public, s-maxage=20', varyMarket: true })
   @Public() @Get('providers/:providerAccountId/slots')
   providerSlots(
     @Param('providerAccountId') providerAccountId: string,
@@ -94,11 +95,11 @@ export class RadiologyController {
     return this.svc.slotsForProvider(providerAccountId, date, dur);
   }
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('modalities')
-  modalities() { return this.svc.modalities(); }
+  modalities(@Query('market') market?: string) { return this.svc.modalities(market); }
 
-  @PublicCache(120, ['catalog', 'radiology'])
+  @PublicCache(120, ['catalog', 'radiology'], { varyMarket: true })
   @Public() @Get('services/:id')
   one(@Param('id') id: string) { return this.svc.getByIdWithOffers(id); }
 
@@ -143,7 +144,9 @@ export class RadiologyController {
     return this.svc.updateInsuranceStatus(id, user, body.status, body.reason);
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: the imaging inbox belongs to radiology (and a hospital's imaging
+  // department) only — not to every provider role.
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
   @Get('provider/inbox')
   providerInbox(@Query('status') st: string | undefined, @CurrentUser() user: any) {
     return this.svc.listForProvider(user, st);
@@ -223,6 +226,15 @@ export class RadiologyController {
     return this.svc.catalogDeltaRequest(user, body);
   }
 
+  // A5-N2: the centre's own schedule read — the approved radiology_schedule (the value slot
+  // generation actually uses) plus the newest still-pending schedule_update delta, so the
+  // availability editor opens on the centre's real hours instead of hardcoded defaults.
+  @Roles(UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN)
+  @Get('catalog/my-schedule')
+  mySchedule(@CurrentUser() user: any) {
+    return this.svc.mySchedule(user);
+  }
+
   // MODULE 12: Preparation confirmed by patient
   @SelfService()
   @Post('bookings/:id/confirm-preparation')
@@ -231,6 +243,7 @@ export class RadiologyController {
   }
 
   @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('admin/all')
   @UseGuards(require('../../common/auth.guard').JwtAuthGuard)
   adminAll(@Query() q: any) {
@@ -246,7 +259,7 @@ export class RadiologyController {
 
   // --- Admin Catalog CRUD ---
   @Roles(UserRole.ADMIN)
-  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.CATALOG_READ)
   @Get('admin/catalog')
   adminCatalog(@CurrentUser() u: any) { return this.svc.adminCatalog(u); }
 

@@ -2,12 +2,19 @@ import { WearablesController } from './wearables-compat.controller';
 
 // OC-C C-16 (667): wearable registration stays behind the wearables_enabled switch.
 function controllerFor(switches: any[] | null) {
+  // F-EH-13: register() now returns the STORED row (read back after the
+  // upsert), so the stub keeps the upserted document like a real collection.
+  let stored: any = null;
   const conn: any = {
     collection: jest.fn((name: string) => {
       if (name === 'system_configs') {
         return { findOne: jest.fn().mockResolvedValue(switches ? { key: 'kill_switches', value: switches } : null) };
       }
-      return { updateOne: jest.fn().mockResolvedValue({}), find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }) };
+      return {
+        updateOne: jest.fn(async (_filter: any, update: any) => { stored = { ...(update?.$setOnInsert || {}), ...(update?.$set || {}) }; return {}; }),
+        findOne: jest.fn(async () => stored),
+        find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }),
+      };
     }),
   };
   return new WearablesController(conn);

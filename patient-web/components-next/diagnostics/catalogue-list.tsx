@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations } from "next-intl/server";
 import { ConsultState } from "@/components-next/consult/consult-state";
 import { diagArtKeysOf, type DiagArtKey } from "@/components-next/ui-generated/icons/diag-art";
@@ -34,6 +35,7 @@ type Props = {
 ), and a service nobody offers yet stays in the list. The hub renders the same loader, rows and list. A plain async function (the page awaits it), so a page still renders in one pass.
  */
 export async function catalogueList({ kind, locale, search, sort, cat, pages, filters, chipHref, moreHref, detailHref }: Props): Promise<ReactElement> {
+  const currency = (await getMarketConfig()).currency.code;
   const t = await getTranslations({ locale, namespace: "DiagWeb" });
   const loads = await Promise.all(Array.from({ length: pages }, (_, i) => loadCatalogPage({
     kind, page: i + 1, search: search || undefined, sort: catalogSortOf(sort), category: serverCategoryOf(kind, cat), ...filters,
@@ -43,7 +45,7 @@ export async function catalogueList({ kind, locale, search, sort, cat, pages, fi
   if (ok.length === 0) return <ConsultState kind="error" title={t("catalogErrorTitle")} body={t("catalogErrorBody")} retryLabel={t("retry")} />;
   const itemHref = (id: string, itemKind: "lab" | "radiology", facilityOnly?: boolean) => detailHref && itemKind === "radiology" ? `/${locale}/diagnostics/radiology/${encodeURIComponent(id)}` : `/${locale}/labs/${encodeURIComponent(id)}${contextQuery({ kind: itemKind, place: facilityOnly ? "facility" : "home", pay: "cash" })}`;
   const order = { place: "all", pay: "self_pay" } as const;
-  const rows = catalogRows(kind, ok, order, { locale, tr: (key, values) => t(key, values), itemHref });
+  const rows = catalogRows(kind, ok, order, { locale, currency, tr: (key, values) => t(key, values), itemHref });
   const last = ok[ok.length - 1];
   const chips: CatalogChip[] = [{ key: "all", label: t("catAll"), href: chipHref("all") }, ...diagArtKeysOf(kind).map((key) => ({ key, label: t(CAT_LABEL[key]), href: chipHref(key) }))];
   const extra: Record<string, string> = {

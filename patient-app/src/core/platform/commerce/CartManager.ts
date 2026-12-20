@@ -1,3 +1,4 @@
+import { config } from '../../config/ConfigManager';
 import { logger } from '../../../services/Logger';
 import { Money } from '../../domain/value-objects';
 import { OrderItem } from '../../domain/entities';
@@ -83,8 +84,8 @@ export class CartManager {
     return dbItems.map(dbItem => ({
       productId: dbItem.product_id,
       quantity: dbItem.quantity,
-      unitPrice: { amount: dbItem.unit_price, currency: 'SAR' },
-      discount: { amount: 0, currency: 'SAR' },
+      unitPrice: { amount: dbItem.unit_price, currency: config.defaultCurrency },
+      discount: { amount: 0, currency: config.defaultCurrency },
       type: 'product',
       status: 'pending'
     }));
@@ -97,7 +98,7 @@ export class CartManager {
     const discount = 0; // Calculated from applied coupons
     const total = subtotal + tax + deliveryFeeValue - discount;
 
-    const currency = 'SAR'; 
+    const currency = config.defaultCurrency; 
 
     return {
       items,

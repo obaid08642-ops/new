@@ -277,4 +277,32 @@ describe('ApprovalWorkflowService', () => {
       expect(setArg.public_eligibility).toBe(true);
     });
   });
+
+  describe('getRequestDetails (S4-7: submitter-or-admin only)', () => {
+    const row = { id: 'r1', submitted_by: 'provider-1', edit_data: { price: 7 } };
+    beforeEach(() => {
+      reqModel.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(row) });
+    });
+
+    it('the submitter reads their own request incl. edit_data', async () => {
+      await expect(service.getRequestDetails('r1', { id: 'provider-1', role: 'lab' })).resolves.toEqual(row);
+    });
+
+    it('an admin reads any request', async () => {
+      await expect(service.getRequestDetails('r1', { id: 'admin-9', role: 'admin' })).resolves.toEqual(row);
+    });
+
+    it('another provider gets the same 404 as a missing request (no existence oracle)', async () => {
+      await expect(service.getRequestDetails('r1', { id: 'provider-2', role: 'lab' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('an unrelated patient account gets a 404', async () => {
+      await expect(service.getRequestDetails('r1', { id: 'patient-1', role: 'patient' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('a missing request is a 404 for everyone', async () => {
+      reqModel.findOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+      await expect(service.getRequestDetails('nope', { id: 'admin-9', role: 'admin' })).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
 });

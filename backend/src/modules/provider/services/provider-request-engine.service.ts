@@ -144,7 +144,7 @@ export class ProviderRequestEngineService {
     const staff: any = await this.operators.findOne({
       id: body.staff_id,
       provider_account_id: r.provider_account_id,
-      status: 'active',
+      status: 'active' as never,
     });
     if (!staff) throw new ForbiddenException('staff_not_in_active_facility_roster');
     const now = new Date();

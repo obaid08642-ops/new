@@ -1,0 +1,11 @@
+{
+  "locale": "ur",
+  "market": "SA",
+  "status": "DRAFT — pending native-speaker certification",
+  "sourceStrings": "Copy built from the app's own strings: src/i18n/locales/<locale>.json keys common.appName, common.tagline, set.about.body, plus feature words from src/i18n/index.ts.",
+  "title": "نبض پلس: ڈاکٹر اور فارمیسی",
+  "subtitle": "آپ کی مکمل صحت کی نگہداشت",
+  "shortDescription": "ڈاکٹر سے مشورہ، فارمیسی، لیب ٹیسٹ اور گھریلو نرسنگ ایک ہی ایپ میں",
+  "keywords": "ڈاکٹر,فارمیسی,لیب ٹیسٹ,نرسنگ,مشورہ,دوا کی قیمت,بکنگ,صحت ریکارڈ",
+  "fullDescription": "نبض پلس ڈاکٹروں سے مشورے، فارمیسی، لیب ٹیسٹ، نرسنگ اور آپ کا صحت ریکارڈ ایک ہی ایپ میں جمع کرتا ہے۔"
+}

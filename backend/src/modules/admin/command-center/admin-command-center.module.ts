@@ -5,6 +5,7 @@
  * ╚════════════════════════════════════════════════════════════════╝
  */
 import { Module, Controller, Get, Query, Param, UseGuards, Injectable, NotFoundException } from '@nestjs/common';
+import { Permission, RequirePermissions } from '../../../common/permissions';
 import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtAuthGuard, Roles } from '../../../common/auth.guard';
@@ -40,11 +41,11 @@ export class AdminCommandCenterService {
     const since = new Date(Date.now() - 7 * 86400000);
     // ESCALATED_TO_ADMIN maps to MATCHING universal, so it's already included in active live feed
     const [pharm, labs, rads, home, appts] = await Promise.all([
-      this.orders.find({ state: { $in: liveOf('pharmacy') }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, pharmacy_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
-      this.labs.find({ state: { $in: liveOf('lab') }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
-      this.rads.find({ state: { $in: liveOf('radiology') }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
-      this.home.find({ state: { $in: liveOf('nursing') }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
-      this.appts.find({ status: { $in: liveOf('consultation') }, createdAt: { $gte: since } }, { id: 1, status: 1, patient_id: 1, doctor_user_id: 1, price: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
+      this.orders.find({ state: { $in: liveOf('pharmacy') as never }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, pharmacy_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
+      this.labs.find({ state: { $in: liveOf('lab') as never }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
+      this.rads.find({ state: { $in: liveOf('radiology') as never }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
+      this.home.find({ state: { $in: liveOf('nursing') as never }, createdAt: { $gte: since } }, { id: 1, state: 1, patient_id: 1, provider_account_id: 1, account_id: 1, total: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
+      this.appts.find({ status: { $in: liveOf('consultation') as never }, createdAt: { $gte: since } }, { id: 1, status: 1, patient_id: 1, doctor_user_id: 1, price: 1, createdAt: 1, tracking_id: 1, _id: 0 }).sort({ createdAt: -1 }).limit(40).lean(),
     ]);
     const raw = [
       ...pharm.map(o => ({ kind: 'pharmacy' as const, x: o, sf: 'state' as const })),
@@ -95,8 +96,8 @@ export class AdminCommandCenterService {
     const cutoff = new Date(Date.now() - 15 * 60000);
     const stuckOf = (kind: any) => domainStatesFor(kind, ServiceState.MATCHING);
     const [pharm, home] = await Promise.all([
-      this.orders.find({ state: { $in: stuckOf('pharmacy') }, createdAt: { $lte: cutoff } }, { id: 1, tracking_id: 1, createdAt: 1, _id: 0 }).limit(30).lean(),
-      this.home.find({ state: { $in: stuckOf('nursing') }, createdAt: { $lte: cutoff } }, { id: 1, tracking_id: 1, createdAt: 1, _id: 0 }).limit(30).lean(),
+      this.orders.find({ state: { $in: stuckOf('pharmacy') as never }, createdAt: { $lte: cutoff } }, { id: 1, tracking_id: 1, createdAt: 1, _id: 0 }).limit(30).lean(),
+      this.home.find({ state: { $in: stuckOf('nursing') as never }, createdAt: { $lte: cutoff } }, { id: 1, tracking_id: 1, createdAt: 1, _id: 0 }).limit(30).lean(),
     ]);
     return { pharmacy: pharm, nursing: home };
   }
@@ -174,7 +175,9 @@ export class AdminCommandCenterService {
 @Roles(UserRole.ADMIN)
 export class AdminCommandCenterController {
   constructor(private svc: AdminCommandCenterService) {}
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get() snapshot() { return this.svc.snapshot(); }
+  @RequirePermissions(Permission.ORDER_READ)
   @Get('order/:kind/:id') orderDetail(@Param('kind') kind: string, @Param('id') id: string) { return this.svc.orderDetail(kind, id); }
 }
 

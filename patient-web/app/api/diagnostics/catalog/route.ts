@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { getTranslations } from "next-intl/server";
 import { catalogRows, loadCatalogPage } from "@/components-next/diagnostics/catalog-load";
 import { catalogSortOf, serverCategoryOf } from "@/lib/diagnostics-catalog";
@@ -12,6 +13,7 @@ import { contextQuery } from "@/lib/ordering/context";
  * page's language. Same loader as the server-rendered first page.
  */
 export async function GET(request: Request) {
+  const currency = (await getMarketConfig()).currency.code;
   const url = new URL(request.url);
   const locale = url.searchParams.get("locale") ?? "";
   if (!isLocale(locale)) return NextResponse.json({ message: "invalid_locale" }, { status: 400 });
@@ -27,9 +29,11 @@ export async function GET(request: Request) {
   const modality = url.searchParams.get("modality") ?? undefined;
   const bodyPart = url.searchParams.get("body_part") ?? undefined;
   const result = await loadCatalogPage({ kind, page, search: filter.q || undefined, sort: catalogSortOf(filter.sort), category: serverCategoryOf(kind, chip), modality, bodyPart, homeVisit: url.searchParams.get("home_visit") === "true", lowestPrice: url.searchParams.get("lowest_price") === "true", highestRated: url.searchParams.get("highest_rated") === "true" });
-  if (!result.ok) return NextResponse.json({ message: "catalog_unavailable" }, { status: 502, headers: { "cache-control": "no-store" } });
+  // W-23: pass the loader's upstream status on when there is one (a 404/429 is not a 502).
+  if (!result.ok) return NextResponse.json({ message: "catalog_unavailable" }, { status: result.status ?? 502, headers: { "cache-control": "no-store" } });
   const rows = catalogRows(kind, [result], { place, pay, noFasting: url.searchParams.get("nofast") === "1", sameDay: url.searchParams.get("sameday") === "1" }, {
     locale,
+    currency,
     tr: (key, values) => t(key, values),
     itemHref: (id, itemKind, facilityOnly) => url.searchParams.get("detail") === "1" && itemKind === "radiology" ? `/${locale}/diagnostics/radiology/${encodeURIComponent(id)}` : `/${locale}/labs/${encodeURIComponent(id)}${contextQuery({ kind: itemKind, place: facilityOnly ? "facility" : place === "all" ? "home" : place, pay: pay === "insurance" ? "insurance" : "cash" })}`,
   });

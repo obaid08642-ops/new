@@ -11,9 +11,12 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { expandMultilingualSearchTerms, normalizeSearchText } from '../seo-search/seo-search.module';
 import {
+  CATALOGUE_SEARCH_KINDS, CatalogueSearchScopes,
   SEARCH_SOURCES, SEARCH_TYPES, SECTION_TYPES, SearchDocument, SearchLocale, SearchSection, SearchSource, SearchType,
-  SEARCH_CACHE_TAG, displayName, escapeRegex, sourceFilter, textScore, toSearchDocument, tolerantPattern,
+  SEARCH_CACHE_TAG, displayName, escapeRegex, searchCatalogueMongoClause, searchDocCatalogueVisible, searchDocPrice, searchDocVisibleInMarket, searchMarketMongoClause, sourceFilter, textScore, toSearchDocument, tolerantPattern,
 } from './search-documents';
+import { currentMarketContext } from '../markets/market-context';
+import { resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
 import { MeiliClient } from './meili.client';
 import { runsBackgroundWork } from '../../common/process-role';
 import { connectionFlagSource, shouldDegrade } from '../../common/killswitches/killswitches.helper';
@@ -26,14 +29,19 @@ const META = 'search_index_meta';
 /** Bump when the document shape changes: the index is rebuilt at the next boot. */
 // 2: approved medicines no longer need the search-engine flag (439), so existing indexes rebuild once.
 // 3: medicine documents carry online_exclusive (rx-rules-web#4), so existing indexes rebuild once more.
-const INDEX_VERSION = 3;
+// 4: doctor documents carry the provider profile's market_id, so existing indexes rebuild once more
+//    (until they do, an unstamped doctor document is launch-market-only, never another market's).
+// 5: article documents carry the article's market_id (articles are market-stamped since the writer
+//    stamp + backfill join), so existing indexes rebuild once more; until they do, an unstamped
+//    article document is launch-market-only, never another market's.
+const INDEX_VERSION = 5;
 const BATCH = 500;
 /** Suggestions shown, and the candidates ranked to pick them (a short prefix matches many names). */
 const SUGGEST_LIMIT = 8;
 const SUGGEST_POOL = 200;
 /** The bounded second query for the inside-a-word tier, asked only when the first tiers are short of SUGGEST_LIMIT. */
 const SUGGEST_INFIX_POOL = 50;
-const SUGGEST_PROJECTION = { _id: 0, key: 1, id: 1, type: 1, section: 1, names: 1, text: 1, boost: 1, slug: 1, code: 1 };
+const SUGGEST_PROJECTION = { _id: 0, key: 1, id: 1, type: 1, section: 1, names: 1, text: 1, boost: 1, slug: 1, code: 1, market_id: 1 };
 
 /** Arabic-script text (Arabic, Urdu) is suggested from its first letter; other scripts from two letters. */
 export function suggestMinLength(query: string): number {
@@ -130,8 +138,17 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       const meta: any = await this.conn.collection(META).findOne({ _id: 'search' as any });
       const count = await this.index.estimatedDocumentCount();
-      if (meta?.version !== INDEX_VERSION || count === 0) await this.rebuild();
-      else if (this.meili) await this.syncMeiliFromIndex();
+      if (meta?.version !== INDEX_VERSION || count === 0) {
+        // A rebuild streams every searchable document (the medicines are ~20 KB each). If one was started a moment ago and never finished (mongod was killed in the middle, the worker restarted),
+        // starting another at once is the loop of 2026-11-16. It waits SEARCH_REBUILD_RETRY_MIN (default 30) minutes; the admin rebuild is not delayed.
+        const waitMin = Math.max(0, Number(process.env.SEARCH_REBUILD_RETRY_MIN ?? 30));
+        const startedAt = meta?.rebuild_started_at ? new Date(meta.rebuild_started_at).getTime() : 0;
+        if (startedAt && Date.now() - startedAt < waitMin * 60_000) {
+          this.log.warn(`search rebuild skipped at boot: one started ${Math.round((Date.now() - startedAt) / 60_000)} min ago did not finish; the next try is ${waitMin} min after it started`);
+          return;
+        }
+        await this.rebuild();
+      } else if (this.meili) await this.syncMeiliFromIndex();
     } catch (e) {
       this.log.warn(`boot rebuild failed: ${(e as Error).message}`);
     }
@@ -141,6 +158,8 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
   async rebuild(): Promise<{ indexed: number }> {
     const started = new Date();
     let indexed = 0;
+    // Marks the start: if the process or mongod dies before the end, the boot of the next process sees it (bootRebuild) and does not start another one at once.
+    await this.conn.collection(META).updateOne({ _id: 'search' as any }, { $set: { rebuild_started_at: started } }, { upsert: true }).catch(() => null);
     for (const source of SEARCH_SOURCES) {
       const cursor = this.conn.collection(source).find(sourceFilter(source) as any);
       let batch: SearchDocument[] = [];
@@ -157,7 +176,7 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.index.deleteMany({ indexed_at: { $lt: started } });
       await this.meiliCall((m) => m.remove(stale.map((s: any) => s.key)));
     }
-    await this.conn.collection(META).updateOne({ _id: 'search' as any }, { $set: { version: INDEX_VERSION, rebuilt_at: new Date(), indexed } }, { upsert: true });
+    await this.conn.collection(META).updateOne({ _id: 'search' as any }, { $set: { version: INDEX_VERSION, rebuilt_at: new Date(), indexed }, $unset: { rebuild_started_at: '' } }, { upsert: true });
     this.schedulePurge();
     this.log.log(`search index rebuilt: ${indexed} documents`);
     return { indexed };
@@ -305,6 +324,42 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /**
+   * The request market's catalogue registration scopes for the types being answered, resolved at
+   * query time from `catalogue_registrations` (the same db-only resolver the entity graph and
+   * ai-commerce reads use — no DI change, and a registration change answers on the next search
+   * with no reindex). Same empty rules as every catalogue read: no request context or an empty
+   * launch-market set leaves the type unscoped (correct-market rows never vanish); an empty
+   * non-launch set offers nothing. A registration read failure never leaks across markets: a
+   * non-launch market fails closed to offering nothing, the launch market keeps its legacy read.
+   */
+  private async catalogueScopes(types: SearchType[]): Promise<CatalogueSearchScopes> {
+    const marketId = currentMarketContext()?.market_id;
+    if (!marketId) return {};
+    const kinds = [...new Set(types.map((t) => CATALOGUE_SEARCH_KINDS[t]).filter(Boolean))] as string[];
+    const byKind = new Map<string, ReadonlySet<string> | null>();
+    await Promise.all(kinds.map(async (kind) => {
+      try {
+        const scope = await resolveCatalogueContextScopeFromDb(this.conn as never, kind as never);
+        byKind.set(kind, scope ? new Set(scope.concept_ids.map(String)) : null);
+      } catch (e) {
+        this.log.warn(`catalogue registration scope (${kind}) unreadable: ${(e as Error).message}`);
+        byKind.set(kind, marketId === 'SA' ? null : new Set<string>());
+      }
+    }));
+    const scopes: CatalogueSearchScopes = {};
+    for (const t of types) {
+      const kind = CATALOGUE_SEARCH_KINDS[t];
+      if (kind) scopes[t] = byKind.get(kind) ?? null;
+    }
+    return scopes;
+  }
+
+  /** True when any catalogue type is really scoped, so engine windows widen before the belt filter. */
+  private static anyScoped(scopes: CatalogueSearchScopes): boolean {
+    return Object.values(scopes).some((offered) => offered);
+  }
+
   // ── Queries ─────────────────────────────────────────────────────────────────────────────────
 
   async search(q: string, opts: { section?: SearchSection; locale?: SearchLocale; limit?: number; refine?: SearchRefine }) {
@@ -316,18 +371,30 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     const fetchLimit = hasRefine(opts.refine) ? 50 : limit;
     if (!query) return opts.section ? { query, section: opts.section, engine: 'none', items: [] } : { query, engine: 'none', groups: [] };
 
+    // Doctor and article documents are market-bound (their collections are market-stamped);
+    // catalogue documents are registration-scoped to the request market's offered concepts.
+    // No request context keeps today's global read, as the other market-scope families do.
+    const marketId = currentMarketContext()?.market_id;
+    const scopes = await this.catalogueScopes(types);
     let engine: 'meilisearch' | 'mongo' = 'mongo';
     let byType: Record<string, SearchItem[]> | null = null;
     if (this.meili) {
       try {
-        const hits = await this.meili.search(query, types, fetchLimit, [`names.${locale}`]);
-        byType = Object.fromEntries(Object.entries(hits).map(([t, list]) => [t, list.map((h) => this.toItem(h, locale, (h._formatted as any)?.names?.[locale]))]));
+        // The engine cannot filter by a registration set, so a scoped read fetches the widest
+        // page window and the belt below drops cross-market hits before the page is cut.
+        const hits = await this.meili.search(query, types, SearchService.anyScoped(scopes) ? 50 : fetchLimit, [`names.${locale}`], marketId);
+        byType = Object.fromEntries(Object.entries(hits).map(([t, list]) => [t, list
+          // Belt over the engine filter: a hit indexed before market_id existed (or by an older
+          // writer) must still never cross the market boundary, and a catalogue hit the request
+          // market does not offer is dropped the same way.
+          .filter((h) => searchDocVisibleInMarket(h, marketId) && searchDocCatalogueVisible(h, scopes))
+          .map((h) => this.toItem(h, locale, (h._formatted as any)?.names?.[locale], marketId))]));
         engine = 'meilisearch';
       } catch (e) {
         this.log.warn(`meilisearch query failed, answering from MongoDB: ${(e as Error).message}`);
       }
     }
-    if (!byType) byType = await this.mongoSearch(query, types, fetchLimit, locale);
+    if (!byType) byType = await this.mongoSearch(query, types, fetchLimit, locale, marketId, scopes);
     byType = Object.fromEntries(Object.entries(byType).map(([t, list]) => [t, opts.section ? list : refineItems(list, opts.refine).slice(0, limit)]));
 
     if (opts.section) {
@@ -349,18 +416,22 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
   async matchIds(q: string, types: SearchType[], limit = 60): Promise<string[] | null> {
     const query = normalizeSearchText(q || '').slice(0, 120);
     if (!query || !types.length) return null;
+    const marketId = currentMarketContext()?.market_id;
+    const scopes = await this.catalogueScopes(types);
     try {
       let byType: Record<string, SearchItem[]> | null = null;
       if (this.meili) {
         try {
-          const hits = await this.meili.search(query, types, limit, []);
-          byType = Object.fromEntries(Object.entries(hits).map(([t, list]) => [t, list.map((h) => this.toItem(h, 'ar'))]));
+          const hits = await this.meili.search(query, types, SearchService.anyScoped(scopes) ? 200 : limit, [], marketId);
+          byType = Object.fromEntries(Object.entries(hits).map(([t, list]) => [t, list
+            .filter((h) => searchDocVisibleInMarket(h, marketId) && searchDocCatalogueVisible(h, scopes))
+            .map((h) => this.toItem(h, 'ar', undefined, marketId))]));
         } catch (e) {
           this.log.warn(`meilisearch query failed, answering from MongoDB: ${(e as Error).message}`);
         }
       }
-      if (!byType) byType = await this.mongoSearch(query, types, limit, 'ar');
-      const ids = types.flatMap((t) => (byType![t] || []).map((i) => i.id));
+      if (!byType) byType = await this.mongoSearch(query, types, limit, 'ar', marketId, scopes);
+      const ids = types.flatMap((t) => (byType![t] || []).slice(0, limit).map((i) => i.id));
       return ids.length ? [...new Set(ids)] : null;
     } catch (e) {
       this.log.warn(`catalogue search failed, the list keeps its own match: ${(e as Error).message}`);
@@ -386,12 +457,15 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
 
     const allowed = suggestTypes(scope);
     if (allowed && !allowed.length) return { suggestions: [] };   // a scope no type fits (a type outside the section): nothing, not everything
-    const { rows: pool, fromMeili } = await this.suggestPool(query, allowed);
+    const marketId = currentMarketContext()?.market_id;
+    const scopes = await this.catalogueScopes(allowed ?? SEARCH_TYPES);
+    const { rows: pool, fromMeili } = await this.suggestPool(query, allowed, marketId, scopes);
     const seen = new Set<string>();
     const candidates: Array<{ row: SuggestRow; judged: JudgedSuggestion }> = [];
     const collect = (rows: SuggestRow[], meili: boolean) => {
       for (const row of rows) {
         if (!row || seen.has(row.key)) continue;
+      if (!searchDocVisibleInMarket(row, marketId) || !searchDocCatalogueVisible(row, scopes)) continue;   // a cross-market doctor/article or unoffered catalogue row is never suggested
         const judged = judgeSuggestion(row, query, locale, meili);
         if (!judged) continue;
         seen.add(row.key);
@@ -401,7 +475,7 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
     collect(pool, fromMeili);
     // The inside-a-word tier: a second, bounded query, only when the first tiers cannot fill the list.
     if (candidates.filter((c) => c.judged.tier <= 4).length < SUGGEST_LIMIT) {
-      collect(await this.suggestInfix(query, [...seen], allowed), false);
+      collect(await this.suggestInfix(query, [...seen], allowed, marketId, scopes), false);
     }
 
     const ranked = candidates
@@ -424,48 +498,61 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** The candidates of the first tiers: Meilisearch's prefix and typo-tolerant pool, or the MongoDB word-start pool. */
-  private async suggestPool(query: string, allowed: SearchType[] | null): Promise<{ rows: SuggestRow[]; fromMeili: boolean }> {
+  private async suggestPool(query: string, allowed: SearchType[] | null, marketId: string | undefined, scopes: CatalogueSearchScopes): Promise<{ rows: SuggestRow[]; fromMeili: boolean }> {
     if (this.meili) {
       try {
-        return { rows: await this.meili.suggest(query, SUGGEST_POOL, allowed), fromMeili: true };
+        return { rows: await this.meili.suggest(query, SUGGEST_POOL, allowed, marketId), fromMeili: true };
       } catch (e) {
         this.log.warn(`meilisearch suggest failed, answering from MongoDB: ${(e as Error).message}`);
       }
     }
     // The projection (SUGGEST_PROJECTION) is the SuggestRow shape; the driver types the rows loosely.
+    const catalogue = searchCatalogueMongoClause(scopes);
     const rows = (await this.index
-      .find({ text: new RegExp(`(^| )${escapeRegex(query)}`), ...(allowed ? { type: { $in: allowed } } : {}) }, { projection: SUGGEST_PROJECTION })
+      .find({ text: new RegExp(`(^| )${escapeRegex(query)}`), ...(allowed ? { type: { $in: allowed } } : {}), ...(marketId ? searchMarketMongoClause(marketId) : {}), ...(catalogue ? { $and: [catalogue] } : {}) }, { projection: SUGGEST_PROJECTION })
       .sort({ boost: -1 }).limit(SUGGEST_POOL).maxTimeMS(3000).toArray()) as unknown as SuggestRow[];
     return { rows, fromMeili: false };
   }
 
   /** The inside-a-word tier: names holding the text anywhere, popular first, bounded and time-limited. */
-  private async suggestInfix(query: string, exclude: string[], allowed: SearchType[] | null): Promise<SuggestRow[]> {
+  private async suggestInfix(query: string, exclude: string[], allowed: SearchType[] | null, marketId: string | undefined, scopes: CatalogueSearchScopes): Promise<SuggestRow[]> {
+    const catalogue = searchCatalogueMongoClause(scopes);
     return (await this.index
-      .find({ key: { $nin: exclude }, text: new RegExp(escapeRegex(query)), ...(allowed ? { type: { $in: allowed } } : {}) }, { projection: SUGGEST_PROJECTION })
+      .find({ key: { $nin: exclude }, text: new RegExp(escapeRegex(query)), ...(allowed ? { type: { $in: allowed } } : {}), ...(marketId ? searchMarketMongoClause(marketId) : {}), ...(catalogue ? { $and: [catalogue] } : {}) }, { projection: SUGGEST_PROJECTION })
       .sort({ boost: -1 }).limit(SUGGEST_INFIX_POOL).maxTimeMS(1500).toArray()) as unknown as SuggestRow[];
   }
 
-  private async mongoSearch(query: string, types: SearchType[], limit: number, locale: SearchLocale): Promise<Record<string, SearchItem[]>> {
+  private async mongoSearch(query: string, types: SearchType[], limit: number, locale: SearchLocale, marketId: string | undefined, scopes: CatalogueSearchScopes): Promise<Record<string, SearchItem[]>> {
     const terms = [...new Set([query, ...expandMultilingualSearchTerms(query)])].filter(Boolean);
     const contains = { $or: terms.map((t) => ({ text: { $regex: escapeRegex(t) } })) };
     const out: Record<string, SearchItem[]> = {};
     await Promise.all(types.map(async (type) => {
-      let rows: any[] = await this.index.find({ type, ...contains }, { projection: { _id: 0 } }).limit(200).maxTimeMS(5000).toArray();
+      const offered = scopes[type];
+      if (offered && offered.size === 0) { out[type] = []; return; }   // the market offers nothing of this type yet
+      // $and, not a spread: `contains` already owns the top-level $or and must not be overwritten.
+      const clauses = [
+        ...(marketId ? [searchMarketMongoClause(marketId)] : []),
+        ...(offered ? [{ id: { $in: [...offered] } }] : []),
+      ];
+      const market = clauses.length ? { $and: clauses } : {};
+      let rows: any[] = await this.index.find({ type, ...contains, ...market }, { projection: { _id: 0 } }).limit(200).maxTimeMS(5000).toArray();
       if (!rows.length && query.replace(/\s+/g, '').length >= 4) {
-        rows = await this.index.find({ type, text: { $regex: tolerantPattern(query) } }, { projection: { _id: 0 } }).limit(100).maxTimeMS(5000).toArray();
+        rows = await this.index.find({ type, text: { $regex: tolerantPattern(query) }, ...market }, { projection: { _id: 0 } }).limit(100).maxTimeMS(5000).toArray();
       }
       // the score of a row is worked out once (it splits and scans the row's text), not on every comparison of the sort
       const scored = rows.map((r) => ({ r, score: textScore(r, terms) + r.boost }));
       scored.sort((a, b) => b.score - a.score
         || Number(a.r.requires_prescription) - Number(b.r.requires_prescription)
         || String(a.r.id).localeCompare(String(b.r.id)));
-      out[type] = scored.slice(0, limit).map(({ r }) => this.toItem(r, locale));
+      out[type] = scored.slice(0, limit).map(({ r }) => this.toItem(r, locale, undefined, marketId));
     }));
     return out;
   }
 
-  private toItem(doc: SearchDocument, locale: SearchLocale, highlight?: unknown): SearchItem {
+  private toItem(doc: SearchDocument, locale: SearchLocale, highlight?: unknown, marketId?: string | null): SearchItem {
+    // A catalogue document's price is the launch market's concept price: a non-launch answer
+    // carries no price claim rather than a relabelled one (searchDocPrice).
+    const { price, old_price } = searchDocPrice(doc, marketId);
     return {
       id: doc.id,
       type: doc.type,
@@ -473,9 +560,9 @@ export class SearchService implements OnApplicationBootstrap, OnModuleDestroy {
       ...displayName(doc, locale),
       ...(typeof highlight === 'string' && highlight.includes('<mark>') ? { highlight } : {}),
       slug: doc.slug ?? null,
-      price: doc.price ?? null,
-      old_price: doc.old_price ?? null,
-      discount_percent: doc.old_price && doc.price && doc.old_price > doc.price ? Math.round((1 - doc.price / doc.old_price) * 100) : 0,
+      price,
+      old_price,
+      discount_percent: old_price && price && old_price > price ? Math.round((1 - price / old_price) * 100) : 0,
       specialty: doc.specialty ?? null,
       code: doc.code ?? null,
       requires_prescription: doc.requires_prescription === true,

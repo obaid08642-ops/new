@@ -199,6 +199,8 @@ export function Toast({
   dismissible = false,
   dismissLabel = 'Dismiss',
   actionLabel,
+  onAction,
+  onDismiss,
   durationMs,
   testID,
   theme = 'light',
@@ -239,12 +241,12 @@ export function Toast({
         {message}
       </Text>
       {actionLabel ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} style={{ padding: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onAction} style={{ padding: 8 }}>
           <Text style={{ fontFamily: 'ReadexPro-700', color: dark ? '#0B1B2B' : '#F5F5F7' }}>{actionLabel}</Text>
         </Pressable>
       ) : null}
       {dismissible ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={dismissLabel} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={dismissLabel} onPress={onDismiss} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="close" size={16} theme={dark ? 'light' : 'dark'} />
         </Pressable>
       ) : null}
@@ -261,6 +263,9 @@ export function Modal({
   cancelLabel,
   destructive = false,
   closeLabel,
+  onConfirm,
+  onCancel,
+  onClose,
   loading = false,
   testID,
   theme = 'light',
@@ -274,7 +279,7 @@ export function Modal({
       transparent
       animationType={isSheet ? 'slide' : 'fade'}
       // A hardware back press has to dismiss a native dialog; there is no Esc key.
-      onRequestClose={() => undefined}
+      onRequestClose={onClose}
       testID={testID}
     >
       <View
@@ -307,6 +312,7 @@ export function Modal({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={closeLabel}
+              onPress={onClose}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="close" size={18} theme={dark ? 'dark' : 'light'} />
@@ -314,8 +320,8 @@ export function Modal({
           </View>
           {body ? <Text style={{ fontSize: 15, fontFamily: 'ReadexPro-400', color: (dark ? tokens('dark') : tokens('light')).color.text.secondary }}>{body}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
-            {cancelLabel ? <Button label={cancelLabel} variant="ghost" size="sm" theme={dark ? 'dark' : 'light'} /> : null}
-            <Button label={confirmLabel} size="sm" variant={destructive ? 'danger' : 'primary'} loading={loading} theme={dark ? 'dark' : 'light'} />
+            {cancelLabel ? <Button label={cancelLabel} variant="ghost" size="sm" onPress={onCancel} theme={dark ? 'dark' : 'light'} /> : null}
+            <Button label={confirmLabel} size="sm" variant={destructive ? 'danger' : 'primary'} loading={loading} onPress={onConfirm} theme={dark ? 'dark' : 'light'} />
           </View>
         </View>
       </View>

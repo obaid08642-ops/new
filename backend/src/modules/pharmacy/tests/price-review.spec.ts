@@ -182,6 +182,40 @@ describe('the decisions need a reason', () => {
   });
 });
 
+describe('FP-A-43: the offer-level queue lives in the same service (merged queues)', () => {
+  const offerCol = () => conn.collection('pharmacy_price_reviews');
+  const offerRow = (over: Record<string, unknown> = {}) => ({
+    id: 'or1', order_id: 'o1', offer_id: 'of1', pharmacy_account_id: 'ph1', status: 'open',
+    lines: [{ order_item_id: 'i1', medicine_id: null, sku: 'S9', name_ar: 'صنف', reason: 'not_verified', catalogue_price: null, offered_price: 30 }],
+    updatedAt: new Date('2026-10-25T08:00:00Z'), ...over,
+  });
+  beforeEach(async () => { await offerCol().deleteMany({}); });
+
+  it('lists open offer reviews by default with the pharmacy name and the line catalogue match enriched', async () => {
+    await conn.collection('provider_profiles').insertOne({ account_id: 'ph1', display_name_ar: 'صيدلية النور' });
+    await offerCol().insertOne(offerRow());
+    await offerCol().insertOne(offerRow({ id: 'or2', status: 'closed', resolution: 'price_confirmed' }));
+    const open = await service.listOfferReviews({});
+    expect(open.total).toBe(1);
+    expect(open.items[0]).toMatchObject({ id: 'or1', pharmacy_name_ar: 'صيدلية النور' });
+    expect(open.items[0].lines[0].catalogue_item_id).toBeNull();
+    expect((await service.listOfferReviews({ status: 'closed' })).total).toBe(1);
+    expect((await service.listOfferReviews({ reason: 'price_above_catalogue' })).total).toBe(0);
+    expect((await service.listOfferReviews({ reason: 'not_verified' })).total).toBe(1);
+  });
+
+  it('resolve closes the row with who/when/how and marks the admin notice read; a second resolve is refused', async () => {
+    await offerCol().insertOne(offerRow());
+    await conn.collection('notifications').insertOne({ id: 'n1', role: 'admin', type: 'pharmacy_price_review', body: { review_id: 'or1' }, read: false });
+    const out = await service.resolveOfferReview(admin, 'or1', { resolution: 'price_confirmed' });
+    expect(out).toMatchObject({ status: 'closed', resolution: 'price_confirmed', resolved_by: 'admin-1' });
+    expect(out.resolved_at).toBeTruthy();
+    expect(await conn.collection('notifications').findOne({ id: 'n1' })).toMatchObject({ read: true });
+    await expect(service.resolveOfferReview(admin, 'or1', { resolution: 'price_confirmed' })).rejects.toThrow('price_review_already_closed');
+    await expect(service.resolveOfferReview(admin, 'nope', { resolution: 'price_confirmed' })).rejects.toThrow('price_review_not_found');
+  });
+});
+
 describe('a temporary suspension ends by itself', () => {
   const ended = new Date('2026-11-01T00:00:00Z');
   const after = new Date('2026-11-01T00:10:00Z');

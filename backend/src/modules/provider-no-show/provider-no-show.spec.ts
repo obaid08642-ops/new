@@ -154,7 +154,8 @@ describe('the dispute', () => {
 
 describe('the admin decision and the clawback', () => {
   const disputed = { id: 'r1', appointment_id: 'a1', doctor_user_id: 'doc', status: 'disputed', dispute: { reason: 'x'.repeat(12) }, reported_at: NOW };
-  const earning = { type: 'provider_earning', order_id: 'a1', provider_account_id: 'acc1', amount: 120 };
+  // The REAL earning-row shape (provider-ops creditEarning): keyed by ref_type/ref_id, no order_id.
+  const earning = { type: 'provider_earning', ref_type: 'appointment', ref_id: 'a1', provider_account_id: 'acc1', amount: 120 };
   const audits: any[] = [];
   beforeAll(() => registerAuditSink(async (r: any) => { audits.push(r); }));
 
@@ -165,6 +166,11 @@ describe('the admin decision and the clawback', () => {
     expect(m.appended).toEqual([expect.objectContaining({ type: 'provider_debit', amount: 120, provider_account_id: 'acc1', ref_type: 'no_show', ref_id: 'no-show-clawback-a1' })]);
     await expect(m.svc.decide(admin, 'a1', 'uphold_report', 'the door log shows nobody came')).rejects.toThrow('no_show_already_decided');
     expect(m.appended).toHaveLength(1);
+  });
+  it('a row keyed only by the legacy order_id shape is not the earning identity: no match, no clawback', async () => {
+    const m = make({ provider_no_show_reports: [{ ...disputed }], platformledgerentries: [{ type: 'provider_earning', order_id: 'a1', provider_account_id: 'acc1', amount: 120 }] }, 500);
+    expect(await m.svc.decide(admin, 'a1', 'uphold_report', 'the door log shows nobody came')).toMatchObject({ status: 'upheld', clawback_amount: 0, clawback_note: 'no_earning_credited' });
+    expect(m.appended).toHaveLength(0);
   });
   it('never below 0: the clawback is capped at the available balance, nothing when the balance is 0 or negative', async () => {
     const capped = make({ provider_no_show_reports: [{ ...disputed }], platformledgerentries: [earning] }, 45.5);
@@ -293,7 +299,7 @@ describe('owner decision 2026-11-10: the money of a report', () => {
   describe('admin decisions on the new states', () => {
     const disputedHeld = { id: 'r1', appointment_id: 'a1', patient_id: 'pat', doctor_user_id: 'doc', status: 'disputed', outcome: 'held', dispute: { reason: 'x'.repeat(12) }, reported_at: NOW };
     it('upholding a dispute on a HELD report releases the refund now and claws nothing back (nothing was paid yet)', async () => {
-      const m = make({ provider_no_show_reports: [{ ...disputedHeld }], platformledgerentries: [{ type: 'provider_earning', order_id: 'a1', provider_account_id: 'acc1', amount: 120 }] });
+      const m = make({ provider_no_show_reports: [{ ...disputedHeld }], platformledgerentries: [{ type: 'provider_earning', ref_type: 'appointment', ref_id: 'a1', provider_account_id: 'acc1', amount: 120 }] });
       const out = await m.svc.decide(admin, 'a1', 'uphold_report', 'the door log shows nobody came');
       expect(out).toMatchObject({ status: 'upheld', clawback_amount: 0, clawback_note: 'refund_released' });
       expect(m.events.emit).toHaveBeenCalledWith('provider_no_show.release', { appointment_id: 'a1', patient_id: 'pat' });

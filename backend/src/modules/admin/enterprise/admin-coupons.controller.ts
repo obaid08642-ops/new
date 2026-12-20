@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { codedError } from '../../../common/error-catalog';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { JwtAuthGuard, Roles, CurrentUser, SelfService } from '../../../common/auth.guard';
@@ -32,6 +33,14 @@ export interface CouponContext {
 }
 
 export interface CouponResult { ok: true; code: string; discount: number }
+
+/** Narrowing helper for the union above: the backend tsconfig is non-strict
+ *  (strictNullChecks off), so `!result.ok` does not narrow it — this guard does. */
+export function isCouponRejection(
+  result: CouponResult | { ok: false; reason: CouponRejection },
+): result is { ok: false; reason: CouponRejection } {
+  return result.ok === false;
+}
 export type CouponRejection =
   | 'not_found' | 'inactive' | 'expired' | 'not_started'
   | 'min_basket_not_met' | 'usage_limit_reached' | 'per_user_limit_reached' | 'invalid_value';
@@ -171,6 +180,16 @@ export class AdminCouponsController {
       basket_total: basketTotal, user_id: String(b?.user_id || 'anonymous'),
       user_previous_usage: userPrev,
     });
+    // FP-A-30: a rejected validation is an HTTP error with a catalog code, not a
+    // 200 { ok: false } body. applyCoupon itself stays a pure result for checkout.
+    if (isCouponRejection(result)) {
+      const code = result.reason === 'not_found'
+        ? 'NOT_FOUND'
+        : result.reason === 'usage_limit_reached' || result.reason === 'per_user_limit_reached'
+          ? 'CONFLICT'
+          : 'BAD_REQUEST';
+      throw codedError(code, `coupon_${result.reason}`);
+    }
     return result;
   }
 

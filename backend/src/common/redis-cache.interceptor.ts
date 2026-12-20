@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { RedisService } from '../modules/redis/redis.service';
 import { PUBLIC_CACHE_KEY, PublicCacheOptions } from './public-cache.decorator';
+import { currentMarketContext } from '../modules/markets/market-context';
 
 /**
  * 14.7 — Redis response cache, gated on `@PublicCache` (never by URL prefix).
@@ -43,7 +44,9 @@ export class RedisCacheInterceptor implements NestInterceptor {
     // A body that depends on the language is stored per language, or one locale's copy would be
     // served to every other.
     const lang = policy.varyLanguage ? String(request.headers?.['accept-language'] || '').split(',')[0].trim().toLowerCase().slice(0, 16) : '';
-    const cacheKey = `http_cache:${request.originalUrl || request.url || ''}${lang ? `|lang=${lang}` : ''}`;
+    // A market-scoped body (EG-7 family labels) is stored per resolved market, or one market's labels would be served to another.
+    const market = policy.varyMarket ? currentMarketContext()?.market_id ?? 'none' : '';
+    const cacheKey = `http_cache:${request.originalUrl || request.url || ''}${lang ? `|lang=${lang}` : ''}${market ? `|market=${market}` : ''}`;
     try {
       const cachedResponse = await this.redis.getClient().get(cacheKey);
       if (cachedResponse) {

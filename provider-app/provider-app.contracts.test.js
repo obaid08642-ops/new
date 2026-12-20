@@ -73,7 +73,7 @@ describe('Provider App release contracts', () => {
     expect(pharmacyDashboard).not.toContain('/provider/pharmacy/orders/${orderId}/accept');
     expect(pharmacyDashboard).not.toContain('/provider/pharmacy/broadcasts/${orderId}/i-have-all');
     expect(pharmacyDashboard).not.toContain('/provider/pharmacy/broadcasts/${orderId}/i-have-partial');
-    expect(pharmacyBroadcastResponse).toContain('the order is not assigned yet');
+    expect(fs.readFileSync(path.join(root, 'src/i18n/locales/en.json'), 'utf8')).toContain('the order is not assigned yet');
     expect(pharmacyDashboard).toContain("client.get('/provider/inventory/search', { params: { barcode: String(data) } })");
     expect(pharmacyDashboard).not.toContain('/pharmacy/orders/${rejectOrderId}/reject');
     expect(pharmacyDashboard).not.toMatch(/const\s+CHATS\s*=\s*\[/);
@@ -167,7 +167,11 @@ describe('Provider App release contracts', () => {
   it('isolates native maps behind a web-safe component', () => {
     expect(registrations).not.toContain("from 'react-native-maps'");
     expect(registrations).toContain('PlatformMap');
-    expect(platformMapWeb).toContain('Interactive map is available in the native app.');
+    // FP-A-10: the fallback sentence is a locale key, not a literal (no-literal baseline 0).
+    expect(platformMapWeb).toContain("t('map.webFallbackNotice')");
+    expect(platformMapWeb).not.toContain('Interactive map is available in the native app.');
+    // The visible text is pinned in the locale file, byte-identical to before.
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales/en.json'), 'utf8'))['map.webFallbackNotice']).toBe('Interactive map is available in the native app.');
   });
 
   it('does not seed provider registration with commercial or geographic values', () => {

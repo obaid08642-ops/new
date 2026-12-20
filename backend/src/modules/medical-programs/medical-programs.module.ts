@@ -1,14 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule, InjectModel } from '@nestjs/mongoose';
-import { Controller, Get, Post, Body, UseGuards, BadRequestException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { Injectable } from '@nestjs/common';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
-import { JwtAuthGuard, CurrentUser, SelfService } from '../../common/auth.guard';
-import { IdempotencyInterceptor, RequireIdempotency } from '../../common/idempotency.interceptor';
-import { UseInterceptors } from '@nestjs/common';
-import { CompleteDto } from './medical-programs.dto';
 
 @Schema({ timestamps: true, collection: 'medical_program_enrollments' })
 export class MedicalProgramEnrollment {
@@ -76,24 +72,15 @@ export class MedicalProgramsService {
   }
 }
 
-@UseGuards(JwtAuthGuard)
-@UseInterceptors(IdempotencyInterceptor)
-@Controller('medical/programs')
-@SelfService()
-export class MedicalProgramsController {
-  constructor(private readonly svc: MedicalProgramsService) {}
-
-  @Get('active')
-  active(@CurrentUser() user: any) { return this.svc.listActive(user); }
-
-  @RequireIdempotency()
-  @Post('complete-session')
-  complete(@CurrentUser() user: any, @Body() body: CompleteDto) { return this.svc.completeSession(user, body); }
-}
+// SEC-6 (DS-03) duplicate-route dedupe: MedicalProgramsController (GET medical/programs/active, POST medical/programs/complete-session)
+// is removed. It was registered before NabdExtensionsModule, so it answered both routes from
+// `medical_program_enrollments` — a collection with no writer anywhere — while enrollment is written
+// by POST medical/programs/enroll into the treatment-program store the nabd-extensions handlers read.
+// Programs were therefore permanently empty. The nabd-extensions handlers are the single survivor;
+// this module keeps the schema/service only (no route), so no second handler can shadow them again.
 
 @Module({
   imports: [MongooseModule.forFeature([{ name: 'MedicalProgramEnrollment', schema: MedicalProgramEnrollmentSchema }])],
-  controllers: [MedicalProgramsController],
   providers: [MedicalProgramsService],
 })
 export class MedicalProgramsModule {}

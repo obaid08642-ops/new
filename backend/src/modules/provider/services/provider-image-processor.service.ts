@@ -8,6 +8,7 @@ import { ProviderProfile, ProviderProfileDocument } from '../../../schemas/provi
 import { ProfileImageAuditLog, ProfileImageAuditLogDocument } from '../../../schemas/profile-image-audit-log.schema';
 import { isDbOutageError } from '../../../common/db-outage';
 import { StorageService } from '../../storage/storage.module';
+import { normaliseMime, sniffMimeType } from '../../storage/upload-security.service';
 import { ProfileImageMetadataRepository } from "./repositories/profileimagemetadata.repository";
 import { ImageProcessingJobRepository } from "./repositories/imageprocessingjob.repository";
 import { ProviderAccountProfileRepository } from "./repositories/provideraccountprofile.repository";
@@ -41,6 +42,14 @@ export class ProviderImageProcessorService {
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (buffer.length > maxSize) {
       throw new BadRequestException('File size exceeds the 5MB limit.');
+    }
+
+    // 2b. A-05: the declared mime is a claim; the bytes decide. A buffer whose magic
+    // bytes name a different type — or no accepted image type at all — never enters
+    // the processing queue (the same rule UploadSecurityService applies to uploads).
+    const detected = sniffMimeType(buffer);
+    if (!detected || normaliseMime(detected) !== normaliseMime(input.mime)) {
+      throw new BadRequestException('file_type_does_not_match_declared_mime');
     }
 
     // 3. Clear any existing pending/processing jobs for this owner to ensure single profile photo constraint
@@ -82,7 +91,7 @@ export class ProviderImageProcessorService {
     });
 
     this.logger.log(`Enqueued profile photo job for ${input.owner_type} ID: ${input.owner_id}`);
-    return { ok: true, jobId: job.id, status: 'pending' };
+    return { ok: true, jobId: job._id.toString(), status: 'pending' };
   }
 
   /** Retrieve current profile photo status */
@@ -107,7 +116,7 @@ export class ProviderImageProcessorService {
   }
 
   /** Run background image processor every 10 seconds */
-  @Cron('*/10 * * * * *')
+  @Cron('*/10 * * * * *', { timeZone: 'UTC' })
   @ScheduledOnce({ holdMs: 3000 })
   async processPendingJobs() {
     let jobs: any[];
@@ -303,7 +312,7 @@ export class ProviderImageProcessorService {
       processing_result: 'success',
     });
 
-    this.logger.log(`Job ${job.id} completed successfully for owner ${job.owner_id}`);
+    this.logger.log(`Job ${job._id.toString()} completed successfully for owner ${job.owner_id}`);
   }
 
   /** Manual admin overrides & controls */

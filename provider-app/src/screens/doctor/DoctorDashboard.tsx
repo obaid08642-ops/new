@@ -6,7 +6,6 @@ export { ReferralScreen } from './doctor/ReferralScreen';
 export { RequestTestScreen } from './doctor/RequestTestScreen';
 export { MedicalReportScreen } from './doctor/MedicalReportScreen';
 export { NotificationsScreen } from './doctor/NotificationsScreen';
-export { AvailabilityPulseScreen } from './doctor/AvailabilityPulseScreen';
 export { DoctorServiceManagementScreen } from './doctor/DoctorServiceManagementScreen';
 export { StatisticsScreen } from './doctor/StatisticsScreen';
 export { DoctorAvailabilityScreen } from './doctor/DoctorAvailabilityScreen';

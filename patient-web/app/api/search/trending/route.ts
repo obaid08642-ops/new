@@ -9,5 +9,5 @@ import { forwardApiResponse } from "@/lib/api/response";
  */
 export async function GET(request: NextRequest) {
   const upstream = await callPatientApi("/medicines/search/trending?limit=8", { signal: request.signal });
-  return forwardApiResponse(upstream);
+  return forwardApiResponse(upstream, { boundErrors: true, fallback: "trending_failed" });
 }

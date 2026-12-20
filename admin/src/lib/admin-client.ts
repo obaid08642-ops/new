@@ -1,4 +1,5 @@
-import { STEP_UP_HEADER, isStepUpRefusal, requestStepUpToken, stepUpAction } from './step-up';
+import { STEP_UP_HEADER, isStepUpRefusal, requestStepUpToken, stepUpActionWithBody } from './step-up';
+import { MARKET_HEADER, marketSelectionHeader } from './market-switch';
 
 export interface AdminSession {
   user: {
@@ -45,6 +46,11 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
     if (!token) throw new AdminApiError(403, { code: 'missing_csrf_token' });
     headers.set('x-admin-csrf', token);
   }
+  // M-06b: the shell's market selection rides every admin call (the BFF forwards it and
+  // the backend resolves that market for the request). No selection ⇒ no header ⇒ the
+  // backend keeps resolving the launch market, exactly as before this switcher existed.
+  const market = marketSelectionHeader();
+  if (market) headers.set(MARKET_HEADER, market);
 
   const send = async () => {
     const response = await fetch(bffPath(path), {
@@ -63,7 +69,7 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   let { response, payload } = await send();
   // A sensitive action the backend wants re-confirmed with a fresh passkey: ask once, retry once with the token.
   if (!response.ok && writeMethods.has(method) && isStepUpRefusal(response.status, payload)) {
-    headers.set(STEP_UP_HEADER, await passkeyStepUpToken(method, path));
+    headers.set(STEP_UP_HEADER, await passkeyStepUpToken(method, path, typeof options.body === 'string' ? options.body : undefined));
     ({ response, payload } = await send());
   }
 
@@ -71,12 +77,57 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   return payload as T;
 }
 
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+/** Filename from `content-disposition: attachment; filename="x.csv"`, else the fallback. */
+export function filenameFromDisposition(disposition: string | null, fallback: string): string {
+  if (disposition) {
+    const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition);
+    if (match) {
+      const raw = match[1].replace(/"/g, '');
+      try { return decodeURIComponent(raw); } catch { return raw; }
+    }
+  }
+  return fallback;
+}
+
+/**
+ * File download through the BFF with the same step-up retry adminFetch gives
+ * write calls. A plain <a href> navigation can never send X-Step-Up-Token,
+ * so a ?format=csv|xlsx export answered every passkey-enrolled admin with
+ * 403 step_up_required and no file (the reports page's export links were
+ * dead for exactly the admins step-up protects). Fetching the bytes here
+ * lets the 403 run the passkey ceremony once and retry with the token; the
+ * caller then triggers the browser download from the blob.
+ */
+export async function downloadAdminFile(path: string, fallbackFilename: string): Promise<DownloadedFile> {
+  const headers = new Headers();
+  const send = () => fetch(bffPath(path), { method: 'GET', headers, credentials: 'same-origin' });
+  let response = await send();
+  if (response.status === 403) {
+    const payload = await response.clone().json().catch(() => null);
+    if (isStepUpRefusal(response.status, payload)) {
+      headers.set(STEP_UP_HEADER, await passkeyStepUpToken('GET', path));
+      response = await send();
+    }
+  }
+  if (!response.ok) {
+    const payload = await response.clone().json().catch(() => null);
+    throw new AdminApiError(response.status, payload);
+  }
+  const blob = await response.blob();
+  return { blob, filename: filenameFromDisposition(response.headers.get('content-disposition'), fallbackFilename) };
+}
+
 let cachedEmail: string | null = null;
 
-async function passkeyStepUpToken(method: string, path: string): Promise<string> {
+async function passkeyStepUpToken(method: string, path: string, body?: string): Promise<string> {
   const { startAuthentication } = await import('@simplewebauthn/browser');
   try {
-    return await requestStepUpToken(stepUpAction(method, bffPath(path)), {
+    return await requestStepUpToken(await stepUpActionWithBody(method, bffPath(path), body), {
       post: (to, body) => adminFetch<any>(to, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
       email: async () => {
         if (!cachedEmail) {

@@ -28,9 +28,9 @@ import { SK, Vault } from '../../../security/Security';
 import { tokens, withAlpha } from '../../../theme/tokens';
 import { MyContractRow } from '../../../components/MyContract';
 
-export function GlobalSystemSettings() {
+export function GlobalSystemSettings({ hideAppearance }: { hideAppearance?: boolean } = {}) {
   const { theme, toggle: toggleTheme, mode } = useTheme();
-  const { lang, toggle: toggleLang } = useLang();
+  const { lang, toggle: toggleLang, t: tt } = useLang();
   const { show } = useToast();
   const AR = lang === 'ar';
   
@@ -43,20 +43,24 @@ export function GlobalSystemSettings() {
   const handleBioToggle = async (val: boolean) => {
     setBioEnabled(val);
     await Vault.set(SK.BIOENABLED, val ? '1' : '0');
-    show(val ? (AR ? 'تم تفعيل الدخول بالبصمة' : 'Face ID Enabled') : (AR ? 'تم إيقاف الدخول بالبصمة' : 'Face ID Disabled'), 'success');
+    show(val ? (tt('rrdk.d5237953')) : (tt('rrdk.78604d40')), 'success');
   };
 
   return (
     <NCard style={{ marginBottom: SP.xl, gap: SP.md }}>
-      <NSecHeader title={AR ? 'إعدادات النظام' : 'System Settings'} />
-      
-      {/* Theme Toggle */}
+      <NSecHeader title={tt('rrdk.575a939f')} />
+
+      {/* Theme + language toggles. DoctorSettingsTab renders its own Appearance & Language card,
+          so it passes hideAppearance to avoid showing the same two toggles twice on one screen
+          (DOC-11). The other dashboards mount this component WITHOUT the prop: for lab, nursing
+          and pharmacy these rows are their ONLY theme/language controls, so they stay. */}
+      {!hideAppearance && (<>
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
           <Text style={{ fontSize: 20 }}>{mode ==='dark'?'':''}</Text>
-          <Text style={{ color: theme.text, fontSize: FS.md }}>{AR ? 'الوضع الليلي' : 'Dark Mode'}</Text>
+          <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.7c667c79')}</Text>
         </View>
-        <Switch value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-theme-toggle" value={mode === 'dark'} onValueChange={toggleTheme} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />
@@ -65,20 +69,21 @@ export function GlobalSystemSettings() {
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
           <I name="globe" size={20} color={theme.primary} />
-          <Text style={{ color: theme.text, fontSize: FS.md }}>{AR ? 'اللغة الإنجليزية' : 'Arabic Language'}</Text>
+          <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.46aba317')}</Text>
         </View>
-        <Switch value={lang === 'en'} onValueChange={toggleLang} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-language-toggle" value={lang === 'en'} onValueChange={toggleLang} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />
+      </>)}
 
       {/* Face ID Toggle */}
       <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', gap: SP.sm }}>
           <I name="user" size={20} color={theme.textSub} />
-          <Text style={{ color: theme.text, fontSize: FS.md }}>{AR ? 'الدخول بالبصمة / Face ID' : 'Face ID Login'}</Text>
+          <Text style={{ color: theme.text, fontSize: FS.md }}>{tt('rrdk.a1053990')}</Text>
         </View>
-        <Switch value={bioEnabled} onValueChange={handleBioToggle} trackColor={{ true: theme.primary }} />
+        <Switch testID="settings-biometrics-toggle" value={bioEnabled} onValueChange={handleBioToggle} trackColor={{ true: theme.primary }} />
       </View>
 
       <NDivider style={{ marginVertical: SP.xs }} />

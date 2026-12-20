@@ -34,7 +34,7 @@ class FeatureRegistryCore {
    */
   public register(feature: FeatureModule) {
     if (this.features.has(feature.name)) {
-      console.warn(`[FeatureRegistry] Feature ${feature.name} is already registered.`);
+      if (__DEV__) console.warn(`[FeatureRegistry] Feature ${feature.name} is already registered.`);
       return;
     }
     

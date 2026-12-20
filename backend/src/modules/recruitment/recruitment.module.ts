@@ -10,6 +10,8 @@ import { Audited } from '../../common/audit-log.interceptor';
 import { NotificationType, UserRole } from '../../common/enums';
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { CandidateProfile, CandidateProfileSchema, JobPosting, JobPostingSchema, JobApplication, JobApplicationSchema } from '../../schemas/job-board.schema';
+import { currentMarketContext } from '../markets/market-context';
+import { applyStampedMarketFilter } from '../markets/catalogue/catalogue-market-scope';
 import { UpsertCandidateProfileDto, CreateJobDto, UpdateJobDto, GuestPostDto, GuestApplyDto, GuestJobReviewDto, ApplyForJobDto, UpdateApplicationStatusDto} from './recruitment.dto';
 
 @Injectable()
@@ -22,6 +24,22 @@ export class RecruitmentService {
   ) {}
 
   private readonly logger = new Logger('RecruitmentService');
+
+  /**
+   * Market restriction for the public job reads: `job_postings` is a
+   * market-stamped collection, so a published-jobs read answers inside
+   * the request market only (non-launch matches its stamp exactly —
+   * an unstamped row is never Egypt's; launch SA keeps unstamped
+   * legacy rows so correct-market jobs never vanish). No request
+   * context (jobs/scripts/bare specs) keeps the global read, as the
+   * other scoped public families do. Owner/admin reads never pass
+   * through here: an owner must not lose their own post to a
+   * mismatched request market.
+   */
+  private scopedPublic<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
 
   // --- Candidate Profile ---
   async getOrCreateCandidateProfile(userId: string): Promise<any> {
@@ -118,6 +136,9 @@ export class RecruitmentService {
     // Status logic: general users can only see 'published'
     // R4-2: status is allowlisted (schema: draft|published|closed) and pinned.
     const safeStatus = query.status && ['draft', 'published', 'closed'].includes(query.status) ? query.status : undefined;
+    // Only the public published browsing below is market-scoped; the
+    // admin list and a facility's own-jobs list stay unscoped.
+    let publicBrowsing = false;
     if (requester && [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(requester.role as UserRole)) {
       if (safeStatus) filter.status = { $eq: safeStatus };
       if (query.facility_id) filter.facility_id = { $eq: query.facility_id };
@@ -128,18 +149,30 @@ export class RecruitmentService {
         if (safeStatus) filter.status = { $eq: safeStatus };
       } else {
         filter.status = 'published';
+        publicBrowsing = true;
       }
     } else {
       filter.status = 'published';
+      publicBrowsing = true;
     }
 
-    return this.jobModel.find(filter).sort({ createdAt: -1 }).lean();
+    return this.jobModel.find(publicBrowsing ? this.scopedPublic(filter) : filter).sort({ createdAt: -1 }).lean();
   }
 
-  async getJob(id: string): Promise<any> {
-    const job = await this.jobModel.findOne({ id, is_deleted: false }).lean();
-    if (!job) throw new NotFoundException('Job posting not found');
-    return job;
+  async getJob(id: string, requester?: any): Promise<any> {
+    // Public detail: published posts inside the request market only.
+    // A draft/closed post (a guest draft carries contact details
+    // awaiting admin review) is not readable by id, and another
+    // market's post answers not-found, never its contents.
+    const job = await this.jobModel.findOne(this.scopedPublic({ id, is_deleted: false, status: 'published' })).lean();
+    if (job) return job;
+    // The owner and admins keep their read of their own / moderated
+    // post in any status and market.
+    if (requester?.id) {
+      const own: any = await this.jobModel.findOne({ id, is_deleted: false }).lean();
+      if (own && (own.facility_id === requester.id || [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(requester.role as UserRole))) return own;
+    }
+    throw new NotFoundException('Job posting not found');
   }
 
   async softDeleteJob(jobId: string, userId: string, userRole: string): Promise<any> {
@@ -222,7 +255,7 @@ export class RecruitmentService {
 
   async guestApply(deviceId: string, jobId: string, dto: any): Promise<any> {
     if (!deviceId || deviceId.length < 8) throw new BadRequestException('device_id required');
-    const job = await this.jobModel.findOne({ id: jobId, status: 'published', is_deleted: false }).lean();
+    const job = await this.jobModel.findOne(this.scopedPublic({ id: jobId, status: 'published', is_deleted: false })).lean();
     if (!job) throw new NotFoundException('Job posting not found or not open for applications');
     if (!dto.name || !dto.phone) throw new BadRequestException('name and phone are required');
     const existing = await this.appModel.findOne({ job_id: jobId, guest_device_id: deviceId, is_deleted: false }).lean();
@@ -255,7 +288,7 @@ export class RecruitmentService {
     }
 
     // 2. Verify job is published
-    const job = await this.jobModel.findOne({ id: jobId, status: 'published', is_deleted: false }).lean();
+    const job = await this.jobModel.findOne(this.scopedPublic({ id: jobId, status: 'published', is_deleted: false })).lean();
     if (!job) throw new NotFoundException('Job posting not found or not open for applications');
 
     // 3. Verify not already applied
@@ -435,8 +468,8 @@ export class RecruitmentController {
 
   @Public()
   @Get('jobs/:id')
-  getJob(@Param('id') id: string) {
-    return this.svc.getJob(id);
+  getJob(@CurrentUser() u: any, @Param('id') id: string) {
+    return this.svc.getJob(id, u);
   }
 
   @SelfService()

@@ -20,11 +20,16 @@ import { ScfhsLicenseModule, ScfhsLicenseService } from '../provider/services/sc
 import * as bcrypt from '../../common/password-hash';
 import { v4 as uuidv4 } from 'uuid';
 import { escapeRegex } from '../../common/slug.util';
-import { StartDto, SubmitDto } from './provider-onboarding.dto';
+import { StartDto, SubmitDto, FieldSetQueryDto } from './provider-onboarding.dto';
 import { PROVIDER_PUBLIC_PROJECTION } from './provider-private-fields';
+import { currentMarketContext } from '../markets/market-context';
+import { creationMarketStamp, preservedOrCreationStamp } from '../markets/account-market-stamp';
+import { onboardingFieldSet } from '../markets/licences/onboarding-field-sets';
+import { licenceTypesFor } from '../markets/licences/licence-types';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { insuranceDisplayFilter, insuranceDisplayOf } from '../../common/insurance-display';
 /**
  * Unified Provider Onboarding Wizard.
  * 3 sequential steps to register/upgrade any provider type:
@@ -34,6 +39,10 @@ import { enforcePasswordPolicy } from '../../common/password-security.service';
  *
  * Then admin review queue (existing /providers admin endpoints) approves.
  */
+/** Live = approved and working (active) or hidden by a lapse/suspension: not a wizard in progress (pending) and not a rejected one that is being corrected. */
+const isLiveProfile = (status: unknown): boolean => status === ProviderStatus.ACTIVE || status === ProviderStatus.SUSPENDED;
+const sameLicenceDay = (a: unknown, b: Date): boolean => !!a && new Date(a as any).toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+
 @Injectable()
 export class ProviderOnboardingService {
   constructor(
@@ -65,7 +74,16 @@ export class ProviderOnboardingService {
     if (!String(body.full_name || '').trim()) throw new BadRequestException('full_name_required');
     const email = String(body.email || '').trim();
     if (email.length > 254 || !isEmail(email)) throw new BadRequestException('verified_contact_email_required');
+    // A11 (2026-12-13): five core verticals only at launch (doctor, lab,
+    // radiology, pharmacy, nursing incl. its home_care company form).
+    const LAUNCH_OPEN = [ProviderType.DOCTOR, ProviderType.LAB, ProviderType.RADIOLOGY, ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE];
     let user = await this.userModel.findOne({ phone: { $eq: body.phone } });
+    // A closed type with no existing wizard identity is refused BEFORE the
+    // identity is created: the refusal must not leave an orphan guest login
+    // behind or burn the email/phone for a later open-type registration.
+    if (!user && !LAUNCH_OPEN.includes(body.type)) {
+      throw new BadRequestException('provider_type_not_open');
+    }
     if (user) {
       // Resuming a wizard is allowed only with that account's password: this endpoint is public,
       // and without the check anyone knowing a phone number could re-type or reset its provider profile.
@@ -78,6 +96,7 @@ export class ProviderOnboardingService {
       const hash = await bcrypt.hash(body.password, 12);
       try {
         user = await this.userModel.create({
+          ...creationMarketStamp(), // EG-8: wizard identity born in its resolved market
           phone: body.phone, full_name: String(body.full_name).trim(),
           email: String(body.email).trim().toLowerCase(), password_hash: hash,
           // A wizard identity may authenticate only to complete onboarding. It
@@ -92,6 +111,12 @@ export class ProviderOnboardingService {
       }
     }
     let profile = await this.providerModel.findOne({ user_id: { $eq: user.id } });
+    // Hospital/clinic stay closed for NEW wizard registrations and for
+    // switching an unfinished wizard into them; an existing profile of a
+    // closed type may still resume/finish — it is not deleted or re-typed.
+    if (!LAUNCH_OPEN.includes(body.type) && (!profile || profile.type !== body.type)) {
+      throw new BadRequestException('provider_type_not_open');
+    }
     if (!profile) {
       profile = await this.providerModel.create({
         user_id: user.id, account_id: user.id, type: body.type, provider_type: body.type, status: ProviderStatus.PENDING,
@@ -133,9 +158,9 @@ export class ProviderOnboardingService {
   async step2(user: any, body: any) {
     const profile = await this.providerModel.findOne({ user_id: user.id });
     if (!profile) throw new NotFoundException('profile_not_started');
-    const fields = ['name_ar', 'name_en', 'city', 'district', 'address', 'location', 'license_number', 'license_documents', 'coverage_radius_km', 'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'bio', 'languages', 'iban', 'bank_account_name', 'pharmacy_type', 'cr_number', 'moh_license_number', 'sfda_license_number', 'tax_number',
+    const fields = ['name_ar', 'name_en', 'city', 'district', 'address', 'location', 'license_number', 'license_documents', 'license_documents_typed', 'coverage_radius_km', 'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'bio', 'languages', 'iban', 'bank_account_name', 'pharmacy_type', 'cr_number', 'moh_license_number', 'sfda_license_number', 'tax_number',
       // widened: fields the apps already sent but that were silently dropped
-      'clinic_images', 'scfhs_license_number', 'national_id', 'gender', 'clinic_name',
+      'clinic_images', 'scfhs_license_number', 'national_id', 'gender', 'clinic_name', 'vat_registration_status', 'vat_number',
       'display_name_ar', 'display_name_en', 'profile_photo', 'logo',
       // official full name (contracts/verification) — patients see display_name_* instead
       'legal_name', 'insurance_plans',
@@ -156,9 +181,18 @@ export class ProviderOnboardingService {
       // LR-10: the clinic address and point typed at registration are what patients see on the doctor page.
       Object.assign(profile as any, clinicFromRegistration(profile, body));
     }
+    // C5: the Saudi VAT-registration declaration is a closed vocabulary;
+    // anything else is refused rather than stored for the approval gate.
+    if (body.vat_registration_status !== undefined
+      && !['registered', 'not_registered'].includes(String(body.vat_registration_status))) {
+      throw new BadRequestException('invalid_vat_registration_status');
+    }
     if (body.license_expiry_date !== undefined) {
       const d = new Date(body.license_expiry_date);
       if (Number.isNaN(d.getTime())) throw new BadRequestException('invalid_license_expiry_date');
+      // C2 (owner 2026-11-17): the licence date of a provider who is already live (approved, restricted or suspended) moves only after an admin approved the renewed document: through PATCH /provider/profile (a
+      // reviewed credential change with its proof), never by this wizard step. The same date again is accepted (an app that re-sends the whole step).
+      if (isLiveProfile(profile.status) && !sameLicenceDay((profile as any).license_expiry_date, d)) throw new ConflictException('license_expiry_change_requires_review');
       (profile as any).license_expiry_date = d;
     }
     const lat = Number(body?.location?.lat), lng = Number(body?.location?.lng);
@@ -211,6 +245,10 @@ export class ProviderOnboardingService {
         'accepts_insurance', 'accepted_insurance', 'insurance_plans', 'accepts_cash', 'test_categories', 'consultation_modes', 'price_clinic', 'price_home',
         'radiation_safety_license', 'available_equipment_text', 'schedule_home',
         'scan_insurance_map', 'vacation_date',
+        // R-1 (audit4): the shared lab/radiology wizard collects these for radiology too
+        // (per-scan turnaround + home collectors) and the DTO + profile schema carry them —
+        // they were silently dropped for RADIOLOGY only because this whitelist omitted them.
+        'test_turnaround_map', 'home_collector_count', 'home_collector_gender',
         'test_prices', 'scan_prices', 'home_collection_fee', 'target_genders', 'tech_officer_name', 'tech_officer_scfhs',
       ],
       [ProviderType.PHARMACY]: [
@@ -310,6 +348,9 @@ export class ProviderOnboardingService {
       this.snapshotStep(profile, 'submit', { signer_name: body.signer_name, signer_role: body.signer_role, lat: body.lat, lng: body.lng });
     }
     await profile.save();
+    // A2-3/U-32: typed registration uploads become per-document KYC rows, so each submitted
+    // file carries its own review status from the moment of submission.
+    await this.createKycDocumentRows(user, profile);
     // These are required review artifacts. Fail visibly rather than leaving a
     // pending profile that cannot be found by moderation or contract review.
     await this.mirrorToModerationQueue(user, profile);
@@ -318,6 +359,52 @@ export class ProviderOnboardingService {
     await this.scfhs.recordAtSubmission(profile.toObject()).catch(() => null);
     this.bus.emit({ type: 'provider.submitted_for_review', entity_type: 'provider', entity_id: profile.id, actor_account_id: user.id, actor_role: 'provider', meta: { type: profile.type } }).catch(() => null);
     return profile.toObject();
+  }
+
+  /**
+   * A2-3/U-32: create provider_documents rows from the profile's TYPED registration uploads.
+   * Registration documents used to persist only as the untyped license_documents URL array on
+   * the onboarding profile, so per-document review status did not exist for submitted files
+   * and the KYC `missing` list kept showing every required document as missing until the
+   * provider re-uploaded it in Certificates. Positional typing of the untyped array was
+   * rejected as unsound (wizards compact it with filter(Boolean); wizard order ≠ required
+   * order) — only entries the wizard explicitly typed become rows. Legacy profiles without
+   * the typed array get no rows here; they gain rows on resubmission or via Certificates.
+   * Idempotent: a live (non-rejected/superseded) row for (account, doc_type) is kept; a
+   * pending/needs-replacement row pointing at a different storage object is re-pointed,
+   * mirroring uploadDocument's replace semantics. Entries whose doc_type is not a real
+   * ProviderDocumentType, or whose storage object does not exist / is not the user's, are
+   * skipped — a row is never fabricated.
+   */
+  private async createKycDocumentRows(user: any, profile: any): Promise<void> {
+    const typed: Array<{ doc_type?: unknown; storage_id?: unknown }> =
+      Array.isArray((profile as any).license_documents_typed) ? (profile as any).license_documents_typed : [];
+    if (!typed.length) return;
+    const { ProviderDocumentType } = await import('../provider/provider.enums');
+    const validTypes = new Set<string>(Object.values(ProviderDocumentType));
+    const db = this.providerModel.db;
+    const docsCol = db.collection('provider_documents');
+    const storageCol = db.collection('storage_objects');
+    const now = new Date();
+    for (const entry of typed) {
+      const docType = String(entry?.doc_type || '');
+      const storageId = String(entry?.storage_id || '');
+      if (!validTypes.has(docType) || !storageId) continue;
+      const stored = await storageCol.findOne({ id: storageId } as any).catch(() => null);
+      if (!stored || (stored.owner_id && stored.owner_id !== user.id)) continue;
+      const existing = await docsCol.find({ account_id: user.id, doc_type: docType } as any).sort({ createdAt: -1 }).limit(1).toArray();
+      const row = existing[0];
+      if (row && !['rejected', 'superseded'].includes(String(row.review_status))) {
+        if (row.storage_object_id !== storageId && ['pending', 'needs_replacement'].includes(String(row.review_status))) {
+          await docsCol.updateOne({ id: row.id } as any, { $set: { storage_object_id: storageId, updatedAt: now } });
+        }
+        continue;
+      }
+      await docsCol.insertOne({
+        id: uuidv4(), account_id: user.id, doc_type: docType, storage_object_id: storageId,
+        review_status: 'pending', createdAt: now, updatedAt: now,
+      } as any);
+    }
   }
 
   /** The agreement text and acceptance, and the clean signature, a contract is made from (typed errors when either is missing). */
@@ -490,6 +577,10 @@ export class ProviderOnboardingService {
       // copied — /provider/auth/login verifies against users.password_hash.
       const accountId = user.id;
       await accounts.insertOne({
+        // EG-8: raw insert bypasses the plugin. The provider binds to the
+        // wizard identity's stamp when it has one, else this request's
+        // resolution — never a draft market (see account-market-stamp.ts).
+        ...preservedOrCreationStamp(fullUser as any),
         id: accountId,
         user_id: user.id,
         email,
@@ -513,6 +604,12 @@ export class ProviderOnboardingService {
       if (current !== 'approved' && current !== 'suspended') {
         await accounts.updateOne({ id: existing.id }, {
           $set: {
+            // EG-8: fill a missing market stamp on resubmit (identity stamp
+            // first, then this resolution); an existing binding is preserved.
+            ...preservedOrCreationStamp({
+              market_id: existing.market_id ?? (fullUser as any)?.market_id,
+              operator_id: existing.operator_id ?? (fullUser as any)?.operator_id,
+            }),
             // Backfill the 1:1 link for pre-P2.1 mirrored rows (credential stays on users, P3.0b).
             user_id: user.id,
             provider_type: ptype,
@@ -556,12 +653,25 @@ export class ProviderOnboardingService {
    * UNIFIED SEARCH: query providers by service intent, not by name.
    * Searches across providers + their catalog services + capability blocks.
    */
-  async unifiedSearch(q: { service?: string; type?: ProviderType; city?: string; home_visit?: boolean; insurance?: string }) {
-    const filter: any = { status: ProviderStatus.ACTIVE };
+  async unifiedSearch(q: { service?: string; type?: ProviderType; city?: string; home_visit?: boolean; insurance?: string; insurance_class?: string }) {
+    // Owner model 2026-12-11 (platform-only): a provider is shown to
+    // patients only after admin licence review — active alone was never
+    // enough (an unreviewed or lapsed profile with status active leaked
+    // into this public search). Same public gate as care discovery.
+    const filter: any = {
+      status: ProviderStatus.ACTIVE,
+      public_eligibility: true,
+      medical_review_status: 'approved',
+      license_verified: true,
+      license_expiry_date: { $not: { $lte: new Date() } },
+    };
     if (q.type) filter.type = q.type;
     if (q.city) filter.city = q.city;
     if (q.home_visit === true) filter.home_visit_supported = true;
-    if (q.insurance) filter.accepted_insurance = q.insurance;
+    // Insurance is display-only: match the insurers/plan families the
+    // provider says they contract with; never an eligibility promise.
+    const insuranceFilter = insuranceDisplayFilter(q.insurance, q.insurance_class);
+    if (insuranceFilter) filter.$and = [insuranceFilter];
     if (q.service) {
       const re = new RegExp(escapeRegex(String(q.service)), 'i');
       filter.$or = [
@@ -580,6 +690,7 @@ export class ProviderOnboardingService {
     const list = await this.providerModel.find(filter, PROVIDER_PUBLIC_PROJECTION).sort({ rating: -1 }).limit(80).lean();
     return list.map((p: any) => ({
       ...p,
+      insurance_display: insuranceDisplayOf(p),
       matched_capabilities: this.summarizeCaps(p, q.service),
     }));
   }
@@ -602,6 +713,16 @@ export class ProviderOnboardingController {
 
   @Public() @Post('start')
   start(@Body() b: StartDto) { return this.svc.start(b); }
+
+  /** The registration form for this market and provider type, as data (the market comes from the server-resolved MarketContext; SA when none). */
+  @Public() @Get('field-set')
+  fieldSet(@Query() q: FieldSetQueryDto) {
+    const ctx = currentMarketContext();
+    const market = ctx?.market_id ?? 'SA';
+    const set = onboardingFieldSet(market, q.type);
+    if (!set) throw new NotFoundException('onboarding_field_set_not_found');
+    return { market_id: market, provider_type: q.type, fields: set.fields, licence_types: licenceTypesFor(market, q.type) };
+  }
 
   @UseGuards(JwtAuthGuard) @Get('my-profile')
   myProfile(@CurrentUser() u: any) { return this.svc.getMyProfile(u); }
@@ -632,6 +753,7 @@ export class ProviderOnboardingController {
   }
 
   /** Admin: the stored signed contract (newest version) for a moderation account or profile, with the version list. */
+  @RequirePermissions(Permission.FACILITY_READ)
   @UseGuards(JwtAuthGuard) @Get('admin/contracts/:id')
   @Roles(UserRole.ADMIN)
   async adminContract(@CurrentUser() u: any, @Param('id') id: string, @Query('lang') lang?: string) {
@@ -645,6 +767,7 @@ export class ProviderOnboardingController {
   }
 
   /** Admin: the same facts without the PDF (the provider page shows them as soon as it opens). */
+  @RequirePermissions(Permission.FACILITY_READ)
   @UseGuards(JwtAuthGuard) @Get('admin/contracts/:id/meta')
   @Roles(UserRole.ADMIN)
   async adminContractMeta(@CurrentUser() u: any, @Param('id') id: string) {
@@ -665,6 +788,7 @@ export class UnifiedSearchController {
       city: q.city,
       home_visit: q.home_visit === 'true' || q.home_visit === '1',
       insurance: q.insurance,
+      insurance_class: q.insurance_class,
     });
   }
 }

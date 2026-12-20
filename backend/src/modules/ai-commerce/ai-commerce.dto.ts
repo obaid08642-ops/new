@@ -1,4 +1,4 @@
-import { IsArray, IsDefined, IsIn, IsNumber, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsDefined, IsIn, IsNumber, IsOptional, IsString, ValidateNested, ArrayMaxSize, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CheckoutSessionItemDto {
@@ -12,6 +12,9 @@ export class CheckoutSessionItemDto {
 
   @IsOptional()
   @IsNumber()
+  // F-3b: a public, unauthenticated checkout must not accept unbounded quantities.
+  @Min(1)
+  @Max(100)
   quantity?: number;
 
   @IsOptional()
@@ -22,6 +25,8 @@ export class CheckoutSessionItemDto {
 export class CreateCheckoutSessionDto {
   @IsDefined()
   @IsArray()
+  // F-3b: cap the cart size on this public endpoint.
+  @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => CheckoutSessionItemDto)
   items: CheckoutSessionItemDto[];

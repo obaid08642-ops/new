@@ -6,7 +6,7 @@ import { AiCard, CuratedSections, DoctorsSection, HeroCard, ServiceGrid } from "
 import { HomeQuickTiles } from "@/components-next/pharmacy/home-quick-tiles";
 import styles from "@/components-next/home/home.module.css";
 import { isLocale, locales } from "@/lib/i18n";
-import { localizedUrl, siteOrigin } from "@/lib/seo";
+import { defaultOgImage, localizedUrl, siteOrigin } from "@/lib/seo";
 import { getPublicDoctors } from "@/lib/api/doctors-server";
 import { extractDoctors } from "@/lib/api/doctors";
 import { isOutage } from "@/lib/api/outage";
@@ -14,6 +14,8 @@ import { readHomeContent, readPublicConfig, isWebMaintenance, selectHomeSections
 import { PublicDataUnavailableError } from "@/lib/api/public-unavailable";
 import { getDisabledModules } from "@/lib/api/public-config-server";
 import { isPathHidden } from "@/lib/modules";
+import { getSharedMarketConfig } from "@/lib/market/market-shared";
+import { catalogueDataset } from "@/lib/seo/structured-data";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -43,8 +45,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         "x-default": localizedUrl("ar"),
       },
     },
-    openGraph: { type: "website", url: canonical, title, description, siteName: t("siteTitle") },
-    twitter: { card: "summary", title, description },
+    openGraph: { type: "website", url: canonical, title, description, siteName: t("siteTitle"), images: [{ url: defaultOgImage(), width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [defaultOgImage()] },
     robots: { index: true, follow: true },
   };
 }
@@ -61,15 +63,20 @@ export default async function LandingPage({ params }: Props) {
   const url = localizedUrl(locale);
   const specialties = await getTranslations({ locale, namespace: "SpecialtyNames" });
 
-  // Doctors and the public config are the page's data. A FAILURE of either (no answer, or a 5xx) throws: Next then keeps the
+  // Doctors, the public config and the market are the page's data. The market read is the shared,
+  // credential-free one (lib/market/market-shared.ts): this page is cached HTML for everyone, so a
+  // visitor's country choice/account must never be resolved into it - personal resolution is for the
+  // dynamic pages (dashboard, settings) via lib/market/market-config.ts. A FAILURE of the doctors read or the config (no answer, or a 5xx) throws: Next then keeps the
   // last good copy of this page (stale-if-error, #302), and with no copy the nonce server answers with the unavailable page
-  // (503, with a retry; owner decision 2026-10-06). Caching an error or an empty page would replace the good copy. An empty
+  // (503, with a retry; owner decision 2026-10-06). The market read never throws (it falls back to the launch-market defaults),
+  // so it cannot put the page into the error state. Caching an error or an empty page would replace the good copy. An empty
   // answer or a missing optional part (the curated sections) still just hides.
   const disabled = await getDisabledModules();
-  const [doctorsResponse, config, content] = await Promise.all([
+  const [doctorsResponse, config, content, market] = await Promise.all([
     getPublicDoctors().catch(() => null),
     readPublicConfig(),
     readHomeContent(),
+    getSharedMarketConfig(),
   ]);
   if (isOutage(doctorsResponse) || config.failed) throw new PublicDataUnavailableError("home");
   const doctors = extractDoctors(await doctorsResponse?.json().catch(() => null)).slice(0, 4);
@@ -111,6 +118,7 @@ export default async function LandingPage({ params }: Props) {
             "@type": "MedicalOrganization",
             name: metadata("siteTitle"),
             url: siteOrigin(),
+            logo: `${siteOrigin()}/icon.png`,
           },
           {
             "@context": "https://schema.org",
@@ -120,6 +128,18 @@ export default async function LandingPage({ params }: Props) {
             inLanguage: locale,
             isPartOf: { "@type": "WebSite", url: siteOrigin() },
           },
+          // seo.md 6.3: the public catalogue is a genuine dataset — it is really distributed
+          // (merchant feed + the public AI-catalog API named in /.well-known/ai-catalog.json).
+          catalogueDataset({
+            name: metadata("catalogueDatasetName"),
+            description: metadata("catalogueDatasetDescription"),
+            locale,
+            path: "/c",
+            distributions: [
+              { format: "application/xml", url: `${siteOrigin()}/feeds/google-merchant/${locale}` },
+              { format: "application/json", url: `${(process.env.NEXT_PUBLIC_API_URL || "https://api.nabd.plus").replace(/\/$/, "")}/api/v1/public/ai-catalog/products` },
+            ],
+          }),
         ]}
       />
       <div className={styles.page}>
@@ -130,7 +150,7 @@ export default async function LandingPage({ params }: Props) {
         <HomeQuickTiles locale={locale} disabled={disabled} labels={{ shortcuts: browse("hubShortcuts"), reminders: browse("hubReminders"), orders: browse("hubOrders") }} />
         <AiCard locale={locale} t={t} disabled={disabled} />
         <CuratedSections sections={homeSections} locale={locale} t={t} disabled={disabled} />
-        <DoctorsSection doctors={isPathHidden(`/${locale}/consultations`, disabled) ? [] : doctors} locale={locale} t={t} specialties={specialties} />
+        <DoctorsSection doctors={isPathHidden(`/${locale}/consultations`, disabled) ? [] : doctors} locale={locale} t={t} specialties={specialties} timezone={market.timezone} />
       </div>
     </HomeShell>
   );

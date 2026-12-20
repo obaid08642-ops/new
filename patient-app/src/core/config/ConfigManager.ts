@@ -155,9 +155,16 @@ export interface AppConfig extends EnvConfig {
 
   // Supported countries
   supportedCountries: string[];
+  /** EG-4: explicit country choice (ISO2) or null = automatic (account/IP/default). Only this is sent as x-market. */
+  marketChoice:       string | null;
+  /** EG-4: served markets the picker may offer, from /config/market available_markets. */
+  availableMarkets:   string[];
+  /** EG-4: locales the resolved market serves (Egypt: ar/en). */
+  marketLocales:      string[];
   defaultCountry:     string;
   defaultCurrency:    string;
   defaultPhoneCode:   string;
+  defaultTimezone:    string;
 
   // Roles
   roles:              Record<string, string>;
@@ -219,10 +226,18 @@ export const config: AppConfig = {
   rtlLocales:         ['ar', 'ur'],
 
   // ── Countries ────────────────────────────────────────────────────────────
-  supportedCountries: ['SA', 'AE', 'KW', 'BH', 'QA', 'OM', 'EG', 'PK', 'IN', 'BD', 'PH'],
+  // M-08 (F-2): only markets the backend actually serves are named here. The list used
+  // to advertise 11 countries with no market behind 10 of them; the shipped default is
+  // the launch market, and core/config/market.ts widens the list with the one market
+  // the server resolves for this device — never an unserved country.
+  supportedCountries: ['SA'],
+  marketChoice:       null,
+  availableMarkets:   ['SA'],
+  marketLocales:      ['ar', 'en', 'ur', 'hi', 'bn', 'fil'],
   defaultCountry:     'SA',
   defaultCurrency:    'SAR',
   defaultPhoneCode:   '+966',
+  defaultTimezone:    'Asia/Riyadh',
 
   // ── Roles ────────────────────────────────────────────────────────────────
   roles: {
@@ -240,6 +255,11 @@ export const config: AppConfig = {
 type RemoteConfigPatch = Partial<Pick<AppConfig,
   | 'apiTimeout' | 'apiRetries' | 'tourCooldownMs' | 'tourMaxCrashCount'
   | 'maxFileUploadMb' | 'defaultPageSize' | 'maxLoginAttempts' | 'lockoutDuration'
+  // Step 9: the server-resolved market (core/config/market.ts) patches these four at startup.
+  | 'defaultCountry' | 'defaultCurrency' | 'defaultPhoneCode' | 'defaultTimezone'
+  | 'marketChoice' | 'availableMarkets' | 'marketLocales'
+  // M-08: the same application also keeps supportedCountries to served markets only.
+  | 'supportedCountries'
 >>;
 
 export function applyRemoteConfig(patch: RemoteConfigPatch): void {

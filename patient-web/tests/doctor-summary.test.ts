@@ -9,11 +9,11 @@ const waitText = (time: string) => `Wait ~${time}`;
 
 describe("doctor summary line", () => {
   it("has specialty, stars with count, fee and wait when all are sent", () => {
-    expect(summaryItems({ locale: "en", specialty: "Cardiology", rating: 4.8, reviews: 120, feeText: "150 SAR", waitMinutes: 15, waitText })).toEqual(["Cardiology", "★ 4.8 (120)", "150 SAR", "Wait ~15 min"]);
+    expect(summaryItems({ locale: "en", specialty: "Cardiology", rating: 4.8, reviews: 120, feeText: "150 SAR", waitMinutes: 15, waitText })).toEqual(["Cardiology", "4.8 (120)", "150 SAR", "Wait ~15 min"]);
   });
   it("leaves out what the server did not send, never inventing a value", () => {
     expect(summaryItems({ locale: "en", specialty: "Cardiology", waitText })).toEqual(["Cardiology"]);
-    expect(summaryItems({ locale: "en", rating: 4, waitText })).toEqual(["★ 4"]);
+    expect(summaryItems({ locale: "en", rating: 4, waitText })).toEqual(["4"]);
     expect(summaryItems({ locale: "en", reviews: 5, waitMinutes: 0, waitText })).toEqual([]);
   });
   it("formats numbers in the active locale", () => {

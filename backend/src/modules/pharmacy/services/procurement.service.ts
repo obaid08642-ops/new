@@ -11,6 +11,7 @@ import { AdminCreateQuotationDto } from '../dto/admin-create-quotation.dto';
 import { PharmacyQuotationFeedbackDto } from '../dto/pharmacy-quotation-feedback.dto';
 import { ProcurementRequestRepository } from "./repositories/procurementrequest.repository";
 import { QuotationRepository } from "./repositories/quotation.repository";
+import { sanitizeExportCell } from '../../admin/enterprise/report-export.helpers';
 
 @Injectable()
 export class ProcurementService {
@@ -50,6 +51,9 @@ export class ProcurementService {
   // ─── PHARMACY: Get single request ─────────────────────────────────────────
   async getPharmacyRequest(pharmacyId: string, requestId: string): Promise<any> {
     // requestId is always the Mongo `_id` (see ID CONTRACT above).
+    // F-B2-1: a malformed id threw a BSON cast error (500); it is simply a
+    // request that cannot exist, so it takes the same 404 as a missing one.
+    if (!Types.ObjectId.isValid(requestId)) throw new NotFoundException('Procurement request not found');
     const req = await this.procurementModel
       .findOne({ _id: new Types.ObjectId(requestId), pharmacy_id: String(pharmacyId) })
       .lean() as any;
@@ -64,6 +68,8 @@ export class ProcurementService {
     dto: PharmacyQuotationFeedbackDto,
   ): Promise<any> {
     // requestId is always the Mongo `_id` (see ID CONTRACT above).
+    // F-B2-1: same malformed-id guard as getPharmacyRequest (404, not a BSON 500).
+    if (!Types.ObjectId.isValid(requestId)) throw new NotFoundException('Procurement request not found');
     const req = await this.procurementModel.findOne({ _id: new Types.ObjectId(requestId), pharmacy_id: String(pharmacyId) });
     if (!req) throw new NotFoundException('Procurement request not found');
 
@@ -122,7 +128,8 @@ export class ProcurementService {
   // ─── ADMIN: export request items as CSV (Excel-compatible, Arabic-safe) ───
   async adminExportCsv(requestId: string): Promise<string> {
     const req = await this.adminGetRequest(requestId);
-    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // SEC-5 (F3): pharmacist-supplied name/notes must not execute as a spreadsheet formula in the admin's Excel.
+    const esc = (v: any) => `"${String(sanitizeExportCell(v) ?? '').replace(/"/g, '""')}"`;
     const header = ['اسم الصنف', 'الكمية المطلوبة', 'الفئة', 'مطابق للكتالوج', 'ملاحظات'];
     const lines = (req.items || []).map((it: any) => [
       esc(it.raw_name_string || it.medicine_name || ''),

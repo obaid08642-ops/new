@@ -1,5 +1,6 @@
 import { CHI_INQUIRY_URL, chiInquiryUrl, ConfigService } from './config.service';
 import { ClamavService } from '../storage/clamav.service';
+import { runWithMarketContext } from '../markets/market-context';
 
 describe('CHI inquiry link in /config', () => {
   it('defaults to the official beneficiary inquiry page on chi.gov.sa', () => {
@@ -22,6 +23,15 @@ describe('CHI inquiry link in /config', () => {
     const conn = { collection: () => ({ find: () => ({ project: () => ({ toArray: async () => [] }) }), findOne: async () => null }) };
     const cfg = await new ConfigService(conn as never, new ClamavService()).getClientConfig();
     expect(cfg.links).toEqual({ chi_inquiry: CHI_INQUIRY_URL });
+  });
+
+  it('is launch-market only: Egypt gets no Saudi CHI link, Saudi and context-less reads keep it', async () => {
+    const conn = { collection: () => ({ find: () => ({ project: () => ({ toArray: async () => [] }) }), findOne: async () => null }) };
+    const svc = new ConfigService(conn as never, new ClamavService());
+    const eg = await runWithMarketContext({ market_id: 'EG' } as any, () => svc.getClientConfig());
+    expect(eg.links).toEqual({});
+    const sa = await runWithMarketContext({ market_id: 'SA' } as any, () => svc.getClientConfig());
+    expect(sa.links).toEqual({ chi_inquiry: CHI_INQUIRY_URL });
   });
 
   it('carries uploads_enabled from the scanner signal, and the admin flag row can still override it', async () => {

@@ -9,6 +9,7 @@ import { Stepper } from "@/components-next/ui-generated/components/Inputs";
 import { useCart } from "@/lib/context/CartContext";
 import { ButtonLink } from "./button-link";
 import { formatNumber, formatPrice } from "@/lib/format-price";
+import { useMarketCurrency } from "@/lib/market/market-currency";
 import styles from "./product-detail.module.css";
 
 /** What the cart needs to know about the product on the page. */
@@ -183,6 +184,7 @@ export function BuyActions({ locale }: { locale: string }) {
 
 /** The sticky bar below 1024 (canvas/ProductFull): the total, "add to cart", "buy now". The card shows them from 1024. */
 export function BuyBar({ locale }: { locale: string }) {
+  const currency = useMarketCurrency();
   const t = useTranslations("PharmacyBrowse");
   const { product, qty, inCart, addToCart, buyNow } = useBuy();
   return (
@@ -190,7 +192,7 @@ export function BuyBar({ locale }: { locale: string }) {
       <div className={styles.barTotal}>
         <span className={styles.barLabel}>{t("referencePrice")}</span>
         <span className={styles.barAmount}>
-          {formatPrice(locale, product.price * qty).text}
+          {formatPrice(locale, product.price * qty, currency).text}
         </span>
       </div>
       {inCart > 0 ? (
@@ -205,8 +207,9 @@ export function BuyBar({ locale }: { locale: string }) {
 
 /** Decision D: the reference price of the chosen variant (the buy card's price row, drawn on the client when the product has variants). */
 export function BuyPrice({ locale, className, amountClassName, currencyClassName }: { locale: string; className: string; amountClassName: string; currencyClassName: string }) {
+  const currency = useMarketCurrency();
   const { product } = useBuy();
-  const money = formatPrice(locale, product.price);
+  const money = formatPrice(locale, product.price, currency);
   return (
     <div className={className} aria-live="polite" data-testid="variant-price">
       <strong className={amountClassName}>{money.amount}</strong>

@@ -136,6 +136,12 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
   // token, so the backend can prove the session and move its data.
   // R12: which app and build is asking (server-side minimum version, traffic per build)
   for (const [k, v] of Object.entries(APP_HEADERS)) if (!headers.has(k)) headers.set(k, v);
+  // EG-4 (supersedes M-07 always-hint): only an EXPLICIT country choice rides as
+  // the x-market hint, so choice beats account/IP and, with no choice, the server
+  // resolves account > trusted IP > Egypt default itself. Hinting the resolved
+  // market (M-07) pinned every device to its first resolution and defeated
+  // account/IP. Read at the call site from ConfigManager (bundle rule, see M-07).
+  if (!headers.has('x-market') && config.marketChoice) headers.set('x-market', config.marketChoice);
   if (SESSION_ESTABLISHING.test(endpoint) && !headers.has('x-guest-token')) {
     const guestToken = await currentGuestToken();
     if (guestToken) headers.set('x-guest-token', guestToken);
@@ -190,7 +196,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiFetchOptio
         if (wasPatient && !afterRefresh && (await refreshStoredSession())) {
           return await apiFetch<T>(endpoint, { ...options, timeoutMs }, true);
         }
-        console.warn(`[apiFetch] Auth error for endpoint: ${endpoint}`);
+        if (__DEV__) console.warn(`[apiFetch] Auth error for endpoint: ${endpoint}`);
         await clearStoredSession();
         await clearLegacyTokenMirror();
         // The session is over (it cannot be renewed): the app signs out and opens the login screen. A guest token is simply dropped.

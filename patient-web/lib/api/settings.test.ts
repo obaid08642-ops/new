@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parsePrivacySettings, parseSecuritySettings, parseSessions, parseStorageSummary } from "./settings";
+import { parseSecuritySettings, parseSessions, parseStorageSummary } from "./settings";
 
 describe("settings response guards", () => {
-  it("keeps safe privacy/security booleans only", () => {
-    expect(parsePrivacySettings({ data: { profile_visible: true, share_data: false, patient_id: "private" } })).toEqual({ profileVisible: true, shareData: false });
-    expect(parseSecuritySettings({ biometric: true, two_factor: false, secret: "private" })).toEqual({ biometric: true, twoFactor: false });
+  it("keeps the biometric boolean only; a legacy two_factor is dropped, never surfaced", () => {
+    expect(parseSecuritySettings({ biometric: true, two_factor: true, secret: "private" })).toEqual({ biometric: true });
   });
   it("drops session ids while keeping device and expiry metadata", () => {
     expect(parseSessions([{ id: "private-jti", device: "web", expires_in_seconds: 86400, access_token: "private" }])).toEqual([{ device: "web", expiresInSeconds: 86400 }]);

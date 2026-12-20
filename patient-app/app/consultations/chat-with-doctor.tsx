@@ -7,11 +7,13 @@ import { AppHeader, Avatar, Button, Screen, StickyFooter } from '../../../packag
 import { goBack, visitMode, type VisitMode } from '../../src/components/consult/ConsultKit';
 import { openFollowUp } from '../../src/components/consult/AppointmentSections';
 import { composerRules, followUpTarget, parseThreadPermissions, windowBanner, type ThreadPermissions } from '../../src/components/consult/chatPermissions';
+import { currentEmergencyNumbers } from '../../src/core/config/market';
 import { COLUMN, step as scale, useScreenUi } from '../../src/components/screen/ScreenKit';
 import { showLocalizedAlert } from '../../src/components/LocalizedAlert';
 import { useSocket } from '../../src/context/SocketContext';
 import { apiFetch } from '../../src/utils/api';
 import { logError } from '../../src/utils/logger';
+import { isHttpsCheckout } from '../../src/utils/consultation-payment';
 import { addIncoming, applyState, chronological, confirmSent, fromServer, serverMessages, type ChatMsg, type ServerMsg, type StateEvent } from '../../src/chat/chatState';
 import { newestFromOther, sendThreadReceipts } from '../../src/chat/receipts';
 import { enqueue, forThread, isDead, resetAttempts, type OutboxItem } from '../../src/chat/outbox';
@@ -127,7 +129,7 @@ export default function ChatWithDoctorScreen() {
         joinThread(tid);
         apiFetch<unknown>(`/chat/threads/${encodeURIComponent(tid)}/permissions`)
           .then((p) => {
-            const parsed = parseThreadPermissions(p);
+            const parsed = parseThreadPermissions(p, currentEmergencyNumbers().ambulance);
             if (!cancelled && parsed) setPerms(parsed);
           })
           .catch((e) => logError('consultations:chat:permissions', e));
@@ -194,7 +196,7 @@ export default function ChatWithDoctorScreen() {
     setReadOnly(true);
     if (threadId) {
       apiFetch<unknown>(`/chat/threads/${encodeURIComponent(threadId)}/permissions`)
-        .then((p) => setPerms(parseThreadPermissions(p)))
+        .then((p) => setPerms(parseThreadPermissions(p, currentEmergencyNumbers().ambulance)))
         .catch((e) => logError('consultations:chat:permissions', e));
     }
     setBlocked(text.replace(/^AUTH_ERROR_403:\s*/, ''));
@@ -312,7 +314,7 @@ export default function ChatWithDoctorScreen() {
   const openMedia = async (mediaId: string) => {
     try {
       const res = await apiFetch<{ url?: string }>(`/media/${encodeURIComponent(mediaId)}/url`);
-      if (res?.url) await Linking.openURL(res.url);
+      if (isHttpsCheckout(res?.url)) await Linking.openURL(res.url);
       else throw new Error('no_url');
     } catch (e) {
       // a file still being scanned (423) or one the scan refused is a state of the attachment, not an error
@@ -330,7 +332,7 @@ export default function ChatWithDoctorScreen() {
   const isReadOnly = readOnly || rules.readOnly;
   const followUp = followUpTarget(perms, doctorRef, apptRef);
   const banner = windowBanner(perms);
-  const emergencyHref = `tel:${perms?.emergencyLine ?? '997'}`;
+  const emergencyHref = `tel:${perms?.emergencyLine ?? currentEmergencyNumbers().ambulance}`;
 
   const header = (
     <View style={COLUMN}>

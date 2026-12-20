@@ -32,7 +32,7 @@ describe('GET /medicines/stream serves a few full catalogue reads at a time', ()
     let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
     const cursor = { [Symbol.asyncIterator]: async function* () { await gate; yield { id: 'm1' }; } };
     const query: any = { lean: () => query, batchSize: () => query, cursor: () => cursor };
-    const svc: any = { publicStreamFilter: () => ({}), model: { find: () => query } };
+    const svc: any = { publicStreamFilter: () => ({}), publicStreamFilterScoped: async () => ({}), model: { find: () => query } };
     const controller = new MedicinesController(svc);
     const mkRes = () => { const chunks: string[] = []; const raw: any = { headersSent: false, write: (c: string) => { chunks.push(c); }, end: jest.fn(), writeHead: jest.fn() }; return { raw, chunks }; };
     const open = Array.from({ length: MAX_CATALOGUE_STREAMS }, () => { const r = mkRes(); return { r, done: controller.streamCatalog(undefined, undefined, undefined, r.raw) }; });

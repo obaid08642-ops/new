@@ -1,8 +1,9 @@
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
 import { Icon } from "@/components-next/ui-generated/src/Icon";
 import rx from "@/components-next/pharmacy/rx.module.css";
 
-/** The one number everyone can dial in an emergency (owner decision 14). The urgent-help number the admin sets is a different, separate one. */
-export const EMERGENCY_NUMBER = "997";
+/** The launch market's emergency number (owner decision 14) — the fallback only; pages pass the resolved market's ambulance number from getMarketConfig(). The urgent-help number the admin sets is a different, separate one. */
+export const EMERGENCY_NUMBER = SA_MARKET_DEFAULTS.emergency_numbers.ambulance;
 
 /**
  * A real `tel:` link drawn as the design system's large primary button with the phone icon. A plain anchor, so it dials before the

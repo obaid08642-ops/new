@@ -11,7 +11,7 @@ const getSentry = () => {
         Sentry = require('@sentry/react-native');
       }
     } catch (e) {
-      console.warn('[Sentry] Failed to load Sentry native module:', e);
+      if (__DEV__) console.warn('[Sentry] Failed to load Sentry native module:', e);
     }
   }
   return Sentry;
@@ -20,7 +20,7 @@ const getSentry = () => {
 export const initSentry = () => {
   const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN || '';
   if (!dsn) {
-    console.warn('[Sentry] DSN not configured, error monitoring is disabled.');
+    if (__DEV__) console.warn('[Sentry] DSN not configured, error monitoring is disabled.');
     return;
   }
   const sentryInstance = getSentry();
@@ -35,9 +35,9 @@ export const initSentry = () => {
       // R18: 10 % in production (app start, screen load and slow-frame data without paying for every session), everything in development
       tracesSampleRate: __DEV__ ? 1.0 : 0.1,
     });
-    console.log('[Sentry] Initialized successfully');
+    if (__DEV__) console.log('[Sentry] Initialized successfully');
   } catch (e: any) {
-    console.warn('[Sentry] Init failed:', e.message);
+    if (__DEV__) console.warn('[Sentry] Init failed:', e.message);
   }
 };
 

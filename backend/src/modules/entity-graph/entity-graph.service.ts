@@ -9,7 +9,10 @@ import { escapeRegex } from '../../common/slug.util';
 import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { NOT_PROMOTABLE_FILTER } from '../medicines/promotion-rules';
 import { publicDoctorProfile } from '../care/public-doctor-profile';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 import { RatingsService } from '../ratings/ratings.module';
+import { currentMarketContext } from '../markets/market-context';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, resolveCatalogueContextScopeFromDb } from '../markets/catalogue/catalogue-market-scope';
 
 export interface RelatedGraphResponse {
   entity_type: string;
@@ -38,7 +41,8 @@ export const PUBLIC_MEDICINE = { public_eligibility: true, medical_review_status
  * facility likewise; `logo_url` and `logo` are the two spellings of the logo.
  */
 function facilityPlace(source: any) {
-  const loc = source?.location;
+  // A provider profile keeps its pin in `location`; `geo` is the synced mirror some writers set instead.
+  const loc = source?.location?.lat != null ? source.location : source?.geo;
   const lat = Number(loc?.lat), lng = Number(loc?.lng);
   const hours = Array.isArray(source?.working_hours) ? source.working_hours.filter((h: any) => h && typeof h.day === 'string') : [];
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -65,6 +69,45 @@ export class EntityGraphService implements OnModuleInit {
 
   async onModuleInit() {
     await this.seedConditions();
+  }
+
+  /**
+   * Market scope for the STAMPED collections this graph reads
+   * (`provider_profiles`, `facilities` — both in MARKET_BACKFILL_COLLECTIONS):
+   * a non-launch market matches its stamp exactly (unstamped legacy rows are
+   * never Egypt's), launch SA keeps unstamped legacy rows so correct-market
+   * entities the backfill has not reached never vanish, and another market's
+   * stamped entity is excluded (detail answers not-found). No request
+   * context (jobs/scripts/bare specs) keeps today's global read, as the
+   * home/care/doctors/recruitment scope families do.
+   *
+   * Deliberately NOT applied to `conditions` (the global seed) or
+   * `medicines`: neither is a market-stamped collection, so stamping a
+   * `market_id` clause onto them would hide every correct-market row, the
+   * exact defect the reviewer flagged on M-03b. Medicines are scoped by
+   * the catalogue registration layer instead (`catalogueScoped` below).
+   */
+  private stamped<T extends Record<string, any>>(filter: T): T {
+    const ctx = currentMarketContext();
+    return ctx ? applyStampedMarketFilter(filter, ctx.market_id) : filter;
+  }
+
+  /**
+   * Catalogue-registration scope for the public medicine reads in this
+   * graph (related-medicine detail + alternatives, condition relevant
+   * medicines): concepts are global rows, what a market offers is the
+   * registration layer — the same scope the medicines detail family
+   * applies (#3121). Without it this public graph answered another
+   * market's medicine (with its launch price) by direct slug/id and
+   * listed launch alternatives on a non-launch surface whose own
+   * catalogue is still empty. Same empty rules as every catalogue read:
+   * empty SA registrations = not configured (legacy read kept, correct-
+   * market rows never hidden), empty non-SA = offers nothing (detail
+   * 404, lists empty), no request context keeps the global read.
+   */
+  private async catalogueScoped<T extends Record<string, any>>(filter: T): Promise<T> {
+    const scope = await resolveCatalogueContextScopeFromDb(this.connection as never, 'medicine');
+    return applyCatalogueMarketScope(filter, scope);
   }
 
   async seedConditions(): Promise<void> {
@@ -110,10 +153,10 @@ export class EntityGraphService implements OnModuleInit {
 
   private async getRelatedMedicine(identifier: string): Promise<RelatedGraphResponse> {
     const medCol = this.connection.collection(CATALOG_COLLECTIONS.medicines);
-    const medicine = await medCol.findOne({
+    const medicine = await medCol.findOne(await this.catalogueScoped({
       ...PUBLIC_MEDICINE,
       $or: [{ slug: identifier }, { sku: Number(identifier) || -1 }, { id: identifier }],
-    });
+    }));
 
     if (!medicine) {
       throw new NotFoundException(`Medicine '${identifier}' not found`);
@@ -123,12 +166,12 @@ export class EntityGraphService implements OnModuleInit {
     let alternatives: any[] = [];
     if (activeIng) {
       alternatives = await medCol
-        .find({
+        .find(await this.catalogueScoped({
           ...PUBLIC_MEDICINE,
           ...NOT_PROMOTABLE_FILTER,
           active_ingredient: activeIng,
           _id: { $ne: medicine._id },
-        })
+        }))
         .project({ _id: 0, name_ar: 1, name_en: 1, slug: 1, price: 1, form: 1, strength: 1, sku: 1, image: 1 })
         .limit(6)
         .toArray();
@@ -175,10 +218,10 @@ export class EntityGraphService implements OnModuleInit {
 
   private async getRelatedDoctor(identifier: string): Promise<RelatedGraphResponse> {
     const docCol = this.connection.collection('provider_profiles');
-    const doctor = await docCol.findOne({
+    const doctor = await docCol.findOne(this.stamped({
       ...PUBLIC_DOCTOR,
       $or: [{ id: identifier }, { slug: identifier }],
-    });
+    }));
 
     if (!doctor) {
       throw new NotFoundException(`Doctor '${identifier}' not found`);
@@ -189,8 +232,8 @@ export class EntityGraphService implements OnModuleInit {
     if (doctor.facility_id) {
       const facCol = this.connection.collection('facilities');
       facility = await facCol.findOne(
-        { ...PUBLIC_FACILITY, $or: [{ id: doctor.facility_id }, { slug: doctor.facility_id }] },
-        { projection: { name_ar: 1, name_en: 1, slug: 1, city: 1, district: 1, address: 1, phone: 1, accepted_insurance: 1 } },
+        this.stamped({ ...PUBLIC_FACILITY, $or: [{ id: doctor.facility_id }, { slug: doctor.facility_id }] }),
+        { projection: { name_ar: 1, name_en: 1, slug: 1, city: 1, district: 1, address: 1, phone: 1, accepted_insurance: 1, insurance_class_contracts: 1 } },
       );
     }
 
@@ -203,6 +246,18 @@ export class EntityGraphService implements OnModuleInit {
         .select({ code: 1, name_ar: 1, name_en: 1 })
         .lean();
     }
+
+    // Display-only insurance (owner 2026-12-11, A6/B13): the same block care and the facility
+    // branches below send, so the doctor page and AI readers never list insurers without the
+    // no-coverage-guarantee flag or the plan families. The doctor's own list wins; the
+    // practicing facility's is the fallback only when the doctor carries no insurance data
+    // at all (an explicit empty list stays empty — never filled from the facility).
+    const ownInsurance = Array.isArray(doctor.accepted_insurance)
+      || (Array.isArray(doctor.insurance_class_contracts) && doctor.insurance_class_contracts.length > 0);
+    const insuranceBlock = insuranceDisplayOf(ownInsurance ? doctor : facility);
+    // The facility's raw contracts were projected only to build that block; the public
+    // facility sub-object keeps its previous shape.
+    if (facility) delete facility.insurance_class_contracts;
 
     return {
       entity_type: 'doctor',
@@ -226,10 +281,17 @@ export class EntityGraphService implements OnModuleInit {
         consultation_modes: Array.isArray(doctor.consultation_modes) ? doctor.consultation_modes : [],
         experience_years: doctor.experience_years,
         city: doctor.city,
+        // The fee of each visit type, as the profile stores it (the same fields the booking and
+        // the doctors list price from): a positive number or null — never a default fee. The
+        // public doctor page turns these into its priceRange structured data.
+        price_clinic: typeof doctor.price_clinic === 'number' && doctor.price_clinic > 0 ? doctor.price_clinic : null,
+        price_online: typeof doctor.price_online === 'number' && doctor.price_online > 0 ? doctor.price_online : null,
+        price_home: typeof doctor.price_home === 'number' && doctor.price_home > 0 ? doctor.price_home : null,
       },
       relationships: {
         facility,
-        accepted_insurance: doctor.accepted_insurance || facility?.accepted_insurance || [],
+        accepted_insurance: insuranceBlock.accepted_insurance,
+        insurance_display: insuranceBlock,
         treated_conditions: treatedConditions,
       },
     };
@@ -244,10 +306,10 @@ export class EntityGraphService implements OnModuleInit {
     // Find doctors in relevant specialties
     const docCol = this.connection.collection('provider_profiles');
     const doctors = await docCol
-      .find({
+      .find(this.stamped({
         ...PUBLIC_DOCTOR,
         specialty: { $in: condition.specialties },
-      })
+      }))
       .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, city: 1 })
       .limit(6)
       .toArray();
@@ -258,7 +320,7 @@ export class EntityGraphService implements OnModuleInit {
     if (condition.relevant_ingredients?.length) {
       const ingRegexes = condition.relevant_ingredients.map(ing => new RegExp(escapeRegex(String(ing)), 'i'));
       medicines = await medCol
-        .find({ ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER, active_ingredient: { $in: ingRegexes } })
+        .find(await this.catalogueScoped({ ...PUBLIC_MEDICINE, ...NOT_PROMOTABLE_FILTER, active_ingredient: { $in: ingRegexes } }))
         .project({ _id: 0, id: 1, sku: 1, slug: 1, name_ar: 1, name_en: 1, price: 1, form: 1, strength: 1, active_ingredient: 1 })
         .limit(6)
         .toArray();
@@ -279,10 +341,10 @@ export class EntityGraphService implements OnModuleInit {
 
   /** A pharmacy is a provider profile of type pharmacy (reviewed and active). */
   private async getRelatedPharmacy(identifier: string): Promise<RelatedGraphResponse> {
-    const pharmacy: any = await this.connection.collection('provider_profiles').findOne({
+    const pharmacy: any = await this.connection.collection('provider_profiles').findOne(this.stamped({
       ...PUBLIC_PHARMACY,
       $or: [{ id: identifier }, { slug: identifier }],
-    });
+    }));
     if (!pharmacy) throw new NotFoundException(`Pharmacy '${identifier}' not found`);
     return {
       entity_type: 'pharmacy',
@@ -297,8 +359,17 @@ export class EntityGraphService implements OnModuleInit {
         district: pharmacy.district,
         address: pharmacy.address || pharmacy.clinic_address,
         phone: pharmacy.phone,
+        // The pharmacy's own map pin, when the record carries one (never invented): the page's
+        // Pharmacy JSON-LD geo reads lat/lng exactly like the facility page does.
+        lat: facilityPlace(pharmacy).lat,
+        lng: facilityPlace(pharmacy).lng,
         working_hours: pharmacy.working_hours || [],
-        accepted_insurance: pharmacy.accepted_insurance || [],
+        // Display-only insurance block, as on the facility branches: insurers + plan families
+        // with the no-coverage-guarantee flag; the flat list is the block's own.
+        ...(() => {
+          const block = insuranceDisplayOf(pharmacy);
+          return { accepted_insurance: block.accepted_insurance, insurance_display: block };
+        })(),
       },
       relationships: { doctors: [], departments: [] },
     };
@@ -306,20 +377,20 @@ export class EntityGraphService implements OnModuleInit {
 
   private async getRelatedFacility(identifier: string): Promise<RelatedGraphResponse> {
     const facCol = this.connection.collection('facilities');
-    const facility = await facCol.findOne({
+    const facility = await facCol.findOne(this.stamped({
       ...PUBLIC_FACILITY,
       $or: [{ id: identifier }, { slug: identifier }],
-    });
+    }));
 
     if (!facility) {
       // 12-web#12: a hospital or clinic registered through the provider app is a provider profile, not a seeded facility;
       // the map links it by its profile id, so its page is answered from the public profile (same entity shape).
-      const profile: any = await this.connection.collection('provider_profiles').findOne({
+      const profile: any = await this.connection.collection('provider_profiles').findOne(this.stamped({
         ...PUBLIC_TYPED_PROVIDER, type: { $in: ['hospital', 'clinic'] }, $or: [{ id: identifier }, { slug: identifier }],
-      });
+      }));
       if (!profile) throw new NotFoundException(`Facility '${identifier}' not found`);
       const doctors = await this.connection.collection('provider_profiles')
-        .find({ ...PUBLIC_DOCTOR, facility_id: profile.id })
+        .find(this.stamped({ ...PUBLIC_DOCTOR, facility_id: profile.id }))
         .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1 })
         .limit(10)
         .toArray();
@@ -337,6 +408,9 @@ export class EntityGraphService implements OnModuleInit {
           phone: null, // a provider profile publishes no phone number
           ...facilityPlace(profile),
           accepted_insurance: Array.isArray(profile.accepted_insurance) ? profile.accepted_insurance : [],
+          // Display-only insurance (owner 2026-12-11): insurers + plan families with the no-coverage-guarantee flag,
+          // the same block care/facilities sends, so the facility page never lists insurers without the disclaimer data.
+          insurance_display: insuranceDisplayOf(profile),
         },
         relationships: { doctors, departments: Array.isArray(profile.departments) ? profile.departments : [] },
       };
@@ -345,7 +419,7 @@ export class EntityGraphService implements OnModuleInit {
     // Find doctors practicing at this facility
     const docCol = this.connection.collection('provider_profiles');
     const doctors = await docCol
-      .find({ ...PUBLIC_DOCTOR, facility_id: facility.id })
+      .find(this.stamped({ ...PUBLIC_DOCTOR, facility_id: facility.id }))
       .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1 })
       .limit(10)
       .toArray();
@@ -364,6 +438,7 @@ export class EntityGraphService implements OnModuleInit {
         phone: facility.phone,
         ...facilityPlace(facility),
         accepted_insurance: facility.accepted_insurance || [],
+        insurance_display: insuranceDisplayOf(facility),
       },
       relationships: {
         doctors,
@@ -387,12 +462,25 @@ export class EntityGraphService implements OnModuleInit {
     const docCol = this.connection.collection('provider_profiles');
     const query: any = { ...PUBLIC_DOCTOR };
 
+    // F-EH-10: filter semantics are per-branch BY DESIGN and documented here
+    // so the echoed `filters` stop implying otherwise — `type` never narrows
+    // this doctors branch (PUBLIC_DOCTOR fixes type:'doctor'; `type` drives
+    // the typed-providers branch below), and `service` has no doctor-profile
+    // field to match (it narrows facilities' departments; doctors narrow by
+    // `specialty`).
     if (filters.specialty) {
       query.specialty = new RegExp(`^${escapeRegex(String(filters.specialty))}$`, 'i');
     }
 
     if (filters.city) {
       query.city = new RegExp(escapeRegex(String(filters.city)), 'i');
+    }
+
+    // W-10: the district narrows the doctors too (provider profiles carry it, as the facility query below
+    // already assumes) — without this the neighborhood page listed the whole city's doctors under a
+    // neighborhood title.
+    if (filters.district) {
+      query.district = new RegExp(escapeRegex(String(filters.district)), 'i');
     }
 
     if (filters.insurance) {
@@ -404,8 +492,8 @@ export class EntityGraphService implements OnModuleInit {
     }
 
     const doctors = await docCol
-      .find(query)
-      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, facility_id: 1, experience_years: 1 })
+      .find(this.stamped(query))
+      .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, specialty: 1, rating: 1, reviews_count: 1, city: 1, district: 1, facility_id: 1, experience_years: 1 })
       .limit(20)
       .toArray();
 
@@ -415,13 +503,24 @@ export class EntityGraphService implements OnModuleInit {
     if (filters.city) facQuery.city = new RegExp(escapeRegex(String(filters.city)), 'i');
     if (filters.district) facQuery.district = new RegExp(escapeRegex(String(filters.district)), 'i');
     if (filters.insurance) facQuery.accepted_insurance = new RegExp(escapeRegex(String(filters.insurance)), 'i');
-    if (filters.specialty) facQuery.departments = new RegExp(escapeRegex(String(filters.specialty)), 'i');
+    // F-EH-10: specialty and service both matched `departments`, so when a
+    // caller passed both, the service regex silently overwrote the specialty
+    // one. Both conditions now apply ($and) — a facility must match each.
+    if (filters.specialty && filters.service) {
+      facQuery.$and = [
+        { departments: new RegExp(escapeRegex(String(filters.specialty)), 'i') },
+        { departments: new RegExp(escapeRegex(String(filters.service)), 'i') },
+      ];
+    } else if (filters.specialty) {
+      facQuery.departments = new RegExp(escapeRegex(String(filters.specialty)), 'i');
+    } else if (filters.service) {
+      facQuery.departments = new RegExp(escapeRegex(String(filters.service)), 'i');
+    }
     // 785/786: facility type (pharmacy/lab/…) and test-or-service slug narrow the list.
     if (filters.type) facQuery.type = new RegExp(`^${escapeRegex(String(filters.type))}$`, 'i');
-    if (filters.service) facQuery.departments = new RegExp(escapeRegex(String(filters.service)), 'i');
 
     const facilities = await facCol
-      .find(facQuery)
+      .find(this.stamped(facQuery))
       .project({ id: 1, slug: 1, name_ar: 1, name_en: 1, type: 1, city: 1, district: 1, phone: 1, rating: 1 })
       .limit(10)
       .toArray();
@@ -433,7 +532,7 @@ export class EntityGraphService implements OnModuleInit {
       const pq: any = { ...PUBLIC_TYPED_PROVIDER, type: new RegExp(`^${escapeRegex(String(filters.type))}$`, 'i') };
       if (filters.city) pq.city = new RegExp(escapeRegex(String(filters.city)), 'i');
       providers = await docCol
-        .find(pq)
+        .find(this.stamped(pq))
         .project({ id: 1, name_ar: 1, name_en: 1, type: 1, city: 1, district: 1, rating: 1, reviews_count: 1 })
         .limit(20)
         .toArray();

@@ -1,4 +1,4 @@
-import { webauthnOrigins, webauthnRpId } from '../../common/webauthn-config';
+import { storedPublicKeyBytes, webauthnOrigins, webauthnRpId } from '../../common/webauthn-config';
 import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -11,7 +11,7 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
+  AuthenticatorTransport,
 } from '@simplewebauthn/server';
 import { PasskeyCredential } from './schemas/passkey-credential.schema';
 import { User } from '../../schemas/user.schema';
@@ -50,9 +50,9 @@ export class PasskeyService {
   private get origin() {
     return webauthnOrigins();
   }
-  /** The single admin email subject to mandatory Passkey 2FA. */
+  /** The single admin email subject to mandatory Passkey 2FA. Empty when ADMIN_PASSKEY_EMAIL is unset: no designated account (fail closed). */
   get designatedEmail() {
-    return (process.env.ADMIN_PASSKEY_EMAIL || 'Obaid08642@gmail.com').trim().toLowerCase();
+    return (process.env.ADMIN_PASSKEY_EMAIL || '').trim().toLowerCase();
   }
 
   /**
@@ -65,7 +65,10 @@ export class PasskeyService {
    */
   async assertEnrollmentAllowed(user: any, requireExisting = false) {
     const dbUser: any = await this.userModel.findOne({ id: user?.id }).lean();
-    const role = dbUser?.role || user?.role;
+    // SEC-1: fail closed on the fresh record — a deleted/disabled admin must
+    // not enrol on the JWT's stale role claim.
+    if (!dbUser || dbUser.active === false) throw new ForbiddenException('admin_only');
+    const role = dbUser.role;
     if (role !== 'admin' && role !== 'super_admin') throw new ForbiddenException('admin_only');
     if (requireExisting) {
       const count = await this.countCredentials(user.id);
@@ -78,7 +81,8 @@ export class PasskeyService {
   async isEligible(user: any): Promise<{ eligible: boolean }> {
     try {
       const dbUser: any = await this.userModel.findOne({ id: user?.id }).lean();
-      const role = dbUser?.role || user?.role;
+      if (!dbUser || dbUser.active === false) return { eligible: false };
+      const role = dbUser.role;
       if (role !== 'admin' && role !== 'super_admin') return { eligible: false };
       return { eligible: true };
     } catch {
@@ -127,7 +131,7 @@ export class PasskeyService {
       // 'hybrid' enables cross-device QR (enroll from an old Mac via iPhone camera)
       excludeCredentials: existing.map((c: any) => ({
         id: c.credential_id,
-        transports: (c.transports || []) as AuthenticatorTransportFuture[],
+        transports: (c.transports || []) as AuthenticatorTransport[],
       })),
       supportedAlgorithmIDs: [-7, -257],
     });
@@ -214,7 +218,7 @@ export class PasskeyService {
       userVerification: 'required',
       allowCredentials: creds.map((c: any) => ({
         id: c.credential_id,
-        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransportFuture[],
+        transports: (c.transports?.length ? c.transports : ['internal', 'hybrid']) as AuthenticatorTransport[],
       })),
     });
     await this.setChallenge(`webauthn_login:${user.id}`, options.challenge, LOGIN_CHAL_TTL);
@@ -267,9 +271,9 @@ export class PasskeyService {
         requireUserVerification: true,
         credential: {
           id: cred.credential_id,
-          publicKey: new Uint8Array(cred.public_key),
+          publicKey: storedPublicKeyBytes(cred.public_key),
           counter: storedCounter,
-          transports: (cred.transports || []) as AuthenticatorTransportFuture[],
+          transports: (cred.transports || []) as AuthenticatorTransport[],
         },
       });
     } catch (e: any) {

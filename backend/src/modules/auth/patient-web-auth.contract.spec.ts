@@ -134,6 +134,8 @@ describe('patient web auth contract', () => {
     const { service, userModel, redis, data } = build();
     const codeHash = await bcrypt.hash('123456', 4);
     data.set('auth:otp:patient:patient@example.test', { code_hash: codeHash, user_id: 'patient-1', attempts: 0 });
+    // SEC-1: verify re-checks the account is a patient before minting the exchange token.
+    userModel.findOne.mockResolvedValue({ id: 'patient-1', role: 'patient', active: true });
 
     const result = await service.verifyPatientOtp('patient@example.test', '123456', 'device-1');
 
@@ -144,7 +146,7 @@ describe('patient web auth contract', () => {
       { user_id: 'patient-1', device_id: 'device-1' },
       60,
     );
-    expect(userModel.findOne).not.toHaveBeenCalled();
+    expect(userModel.findOne).toHaveBeenCalledWith({ id: 'patient-1' });
   });
 
   it('returns otp_expired when no live OTP exists', async () => {

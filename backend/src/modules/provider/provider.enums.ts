@@ -5,7 +5,34 @@ export enum ProviderType {
   MEDICAL_SUPPLIER = 'medical_supplier', NUTRITION = 'nutrition',
   MENTAL_HEALTH = 'mental_health', TELEMEDICINE = 'telemedicine',
 }
+/** A11 (owner+lawyer decisions 2026-12-13): only the five core provider
+ * verticals open at launch — doctor, laboratory, radiology, pharmacy and
+ * nursing (home_care is the nursing-company form of the nursing vertical).
+ * Every other type stays closed for NEW registrations until it has its own
+ * licence path, admin review and role screens; existing accounts of a
+ * closed type are untouched. */
+export const LAUNCH_OPEN_PROVIDER_TYPES: readonly ProviderType[] = [
+  ProviderType.DOCTOR, ProviderType.LABORATORY, ProviderType.RADIOLOGY,
+  ProviderType.PHARMACY, ProviderType.NURSING, ProviderType.HOME_CARE,
+];
+export function isLaunchOpenProviderType(raw: unknown): boolean {
+  const t = normalizeProviderType(raw);
+  return !!t && LAUNCH_OPEN_PROVIDER_TYPES.includes(t);
+}
 export const HOSPITAL_SUB_MODULES = ['doctors', 'pharmacy', 'laboratory', 'radiology', 'home_care', 'emergency'] as const;
+
+/**
+ * X-2/U-32c: legacy rows written before the ProviderType enum was enforced can carry the
+ * spelling 'lab' (the onboarding mirror's typeMap still translates it). Every creation path
+ * today validates against the enum, so no new 'lab' row can be created — but a pre-enum row
+ * must not crash the REQUIRED_DOCS readers (`undefined.filter`). Normalize at read time.
+ */
+const PROVIDER_TYPE_ALIASES: Record<string, ProviderType> = { lab: ProviderType.LABORATORY };
+export function normalizeProviderType(raw: unknown): ProviderType | undefined {
+  if (typeof raw !== 'string') return undefined;
+  if ((Object.values(ProviderType) as string[]).includes(raw)) return raw as ProviderType;
+  return PROVIDER_TYPE_ALIASES[raw];
+}
 
 export enum ProviderDocumentType {
   NATIONAL_ID = 'national_id', COMMERCIAL_REGISTRATION = 'commercial_registration',
@@ -38,6 +65,8 @@ export enum ProviderAccountStatus {
   ONBOARDING = 'onboarding', PENDING_ADMIN_APPROVAL = 'pending_admin_approval',
   UNDER_REVIEW = 'under_review', NEEDS_CHANGES = 'needs_changes',
   APPROVED = 'approved', SUSPENDED = 'suspended', REJECTED = 'rejected',
+  /** B2 (owner 2026-11-17): a lapsed licence. Hidden and not bookable, but the login works to finish existing work and upload the renewed licence. */
+  RESTRICTED = 'restricted',
 }
 
 export const PROVIDER_STATUS_TRANSITIONS: Record<ProviderAccountStatus, ProviderAccountStatus[]> = {
@@ -47,7 +76,8 @@ export const PROVIDER_STATUS_TRANSITIONS: Record<ProviderAccountStatus, Provider
   [ProviderAccountStatus.PENDING_ADMIN_APPROVAL]: [ProviderAccountStatus.UNDER_REVIEW, ProviderAccountStatus.APPROVED, ProviderAccountStatus.REJECTED, ProviderAccountStatus.NEEDS_CHANGES],
   [ProviderAccountStatus.UNDER_REVIEW]: [ProviderAccountStatus.APPROVED, ProviderAccountStatus.REJECTED, ProviderAccountStatus.NEEDS_CHANGES],
   [ProviderAccountStatus.NEEDS_CHANGES]: [ProviderAccountStatus.PENDING_ADMIN_APPROVAL],
-  [ProviderAccountStatus.APPROVED]: [ProviderAccountStatus.SUSPENDED],
+  [ProviderAccountStatus.APPROVED]: [ProviderAccountStatus.SUSPENDED, ProviderAccountStatus.RESTRICTED],
+  [ProviderAccountStatus.RESTRICTED]: [ProviderAccountStatus.APPROVED, ProviderAccountStatus.SUSPENDED],
   [ProviderAccountStatus.SUSPENDED]: [ProviderAccountStatus.APPROVED, ProviderAccountStatus.REJECTED],
   [ProviderAccountStatus.REJECTED]: [ProviderAccountStatus.PENDING_ADMIN_APPROVAL],
 };

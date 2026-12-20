@@ -5,7 +5,7 @@ describe('AI gateway fallback chain', () => {
   const OLD_ENV = { ...process.env };
   const row = (key: string, priority: number, extra: Record<string, unknown> = {}) => ({
     key, enabled: true, api_key: `k-${key}`, model: `${key}-m`, priority, daily_quota: 0, used_today: 0, usage_date: '',
-    base_url: `https://${key}.example.test/v1`, requests_per_minute: 0, ...extra,
+    base_url: ({ groq: 'https://api.groq.com/openai/v1', openai: 'https://api.openai.com/v1', deepseek: 'https://api.deepseek.com/v1', openrouter: 'https://openrouter.ai/api/v1', cerebras: 'https://api.cerebras.ai/v1', qwen: 'https://dashscope.aliyuncs.com/compatible-mode/v1', opencode: 'https://opencode.ai/inference/openai/v1' } as Record<string, string>)[key] || 'https://api.openai.com/v1', requests_per_minute: 0, ...extra,
   });
 
   function setup(rows: Array<Record<string, any>>) {
@@ -33,7 +33,8 @@ describe('AI gateway fallback chain', () => {
   const mockFetch = (byHost: Record<string, () => unknown>) => {
     calls = [];
     (global as any).fetch = jest.fn(async (url: string) => {
-      const host = new URL(url).host.split('.')[0];
+      // SEC-5: catalogue base_urls share the 'api.' prefix, so map the full host back to the provider key.
+      const host = ({ 'api.groq.com': 'groq', 'api.openai.com': 'openai', 'api.deepseek.com': 'deepseek', 'openrouter.ai': 'openrouter', 'api.cerebras.ai': 'cerebras', 'dashscope.aliyuncs.com': 'qwen', 'opencode.ai': 'opencode' } as Record<string, string>)[new URL(url).host] ?? new URL(url).host.split('.')[0];
       calls.push(host);
       return (byHost[host] ?? (() => okBody(`from-${host}`)))();
     });

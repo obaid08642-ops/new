@@ -7,13 +7,12 @@ import { LabsController } from '../modules/labs/labs.controller';
 import { RadiologyController } from '../modules/radiology/radiology.controller';
 import { RadiologyProviderController } from '../modules/radiology/controllers/radiology-provider.controller';
 import { NursingController, HomeCareContractController } from '../modules/home-care/home-care.controller';
-import { HomeCarePackagesController } from '../modules/home-care/home-care-packages.controller';
 import { PatientNurseProfileController } from '../modules/home-care/nurse-profile.controller';
 import { NursingCompatController } from '../modules/home-care/nursing-compat.controller';
 import { PatientHomeCareController } from '../modules/home-care/patient-home-care.controller';
 import { CatalogsController } from '../modules/catalogs/catalogs.controller';
 import { CapabilitiesCatalogController } from '../modules/service-catalog/service-catalog-compat.controller';
-import { SeoController } from '../modules/articles/seo.controller';
+import { SeoController } from '../modules/seo-search/seo.controller'; // SEC-6 DS-03: the surviving seo/resolve handler
 import { CatalogueInterestController } from '../modules/catalogue-interest/catalogue-interest.controller';
 import { HomeController } from '../modules/home/home.controller';
 import { HomeCareCompatController, NursingOpsController } from '../modules/home-care/home-care-compat.module';
@@ -89,23 +88,29 @@ describe('the admin console still sees the review state it edits', () => {
     const ctx: any = { switchToHttp: () => ({ getRequest: () => req }) };
     return lastValueFrom(new StripInternalReviewFieldsInterceptor().intercept(ctx, { handle: () => of(body) } as any) as any);
   };
-  it('an admin caller and an /admin/ route get the whole row; a patient, a provider and a guest get it stripped', async () => {
+  it('an admin caller gets the whole row; a patient, a provider and a guest get it stripped — even on an /admin/ path', async () => {
     expect(await run({ user: { role: 'admin' }, originalUrl: '/api/v1/labs/services' }, labRow)).toEqual(labRow);
     expect(await run({ user: { role: 'super_admin' }, originalUrl: '/api/v1/nursing/services' }, nurseRow)).toEqual(nurseRow);
-    expect(await run({ user: { role: 'lab' }, originalUrl: '/api/v1/labs/admin/catalog/x?y=1' }, labRow)).toEqual(labRow);   // the editors live on the vertical's controller
+    // The catalogue editors live on the vertical's controller under /admin/ paths, but the console's
+    // caller is an admin account. A non-admin role on the same path is stripped: the URL alone must
+    // never open the pass-through (audit5 F-B7 — a route or rewrite adding an `admin` segment to a
+    // patient/provider surface silently stopped stripping for everyone).
+    const viaAdminPath = await run({ user: { role: 'lab' }, originalUrl: '/api/v1/labs/admin/catalog/x?y=1' }, labRow);
+    expect(keysDeep(viaAdminPath).filter((k) => FORBIDDEN.test(k))).toEqual([]);
     for (const role of ['patient', 'lab', 'radiology', 'nurse', 'doctor', 'pharmacy', undefined]) {
       const out = await run({ user: role ? { role } : undefined, originalUrl: '/api/v1/labs/services' }, labRow);
       expect(keysDeep(out).filter((k) => FORBIDDEN.test(k))).toEqual([]);
     }
     expect(seesReviewState(undefined)).toBe(false);
-    expect(seesReviewState({ originalUrl: '/api/v1/labs/administration' })).toBe(false);   // only a real /admin/ segment
+    expect(seesReviewState({ originalUrl: '/api/v1/labs/admin/catalog/x' })).toBe(false);   // no caller -> no pass-through, whatever the path
+    expect(seesReviewState({ user: { role: 'patient' }, originalUrl: '/api/v1/admin/users' })).toBe(false);
   });
 });
 
 describe('the controllers that reach patients and providers carry the interceptor (a removed decorator fails here)', () => {
   const controllers: Array<[string, unknown]> = [
     ['labs', LabsController], ['radiology', RadiologyController], ['radiology/provider', RadiologyProviderController], ['nursing', NursingController],
-    ['home-care (contract)', HomeCareContractController], ['home-care/packages', HomeCarePackagesController], ['nursing profile', PatientNurseProfileController],
+    ['home-care (contract)', HomeCareContractController], ['nursing profile', PatientNurseProfileController],
     ['nursing compat', NursingCompatController], ['home-care (patient)', PatientHomeCareController], ['catalogs', CatalogsController],
     ['provider/capabilities', CapabilitiesCatalogController], ['seo', SeoController], ['catalogue-interest', CatalogueInterestController], ['home', HomeController],
     ['mcp', McpController], ['home-care (compat)', HomeCareCompatController], ['provider/nursing', NursingOpsController], ['service-catalog', ServiceCatalogController], ['public ai-catalog', AiCommerceController], ['search', SearchController], ['ordering', OrderingController], ['provider/ordering', ProviderOrderingController], ['provider/services', ProviderServiceOffersController],

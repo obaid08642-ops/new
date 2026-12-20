@@ -13,6 +13,7 @@ import { minutesText } from "@/components-next/diagnostics/diag-parts";
 import { StatusChip } from "@/components-next/ui-generated/components/Controls";
 import { TrackingRefresh } from "@/components-next/orders/tracking-refresh";
 import { NursingPayButton } from "@/components-next/nursing/nursing-pay";
+import { NursingVisitActions } from "@/components-next/nursing/nursing-visit-actions";
 import styles from "@/components-next/nursing/nursing.module.css";
 
 type Props = { params: Promise<{ locale: string; visitId: string }>; searchParams: Promise<{ pay?: string }> };
@@ -69,6 +70,10 @@ export default async function NursingVisitTrackingPage({ params, searchParams }:
   ];
   // journeys#60: a card visit that is not paid yet can be paid from here (the booking form lands here when the card page did not open).
   const owesCard = visit?.payment_method === "card" && visit?.payment_status !== "paid" && !["CANCELLED", "COMPLETED"].includes(status);
+  // audit5 F-06: while the visit is open and the nurse is not yet travelling, it can be cancelled or moved from here.
+  const travelling = ["IN_TRANSIT", "EN_ROUTE", "ARRIVED", "NURSE_ARRIVED", "IN_PROGRESS", "CARE_IN_PROGRESS", "CARE_STARTED", "ESCALATED_EMERGENCY"].includes(status);
+  const canManageVisit = open && !travelling;
+  const providerId = typeof visit?.provider_id === "string" && visit.provider_id ? visit.provider_id : null;
   // N1: result files the nurse attached at the end of the visit ({storage_id, name, mime, at}); each opens through the signed-URL route.
   type VisitFile = { storage_id: string; name?: string; at?: string };
   const attachments: unknown[] = Array.isArray(visit?.attachments) ? visit.attachments : [];
@@ -112,6 +117,11 @@ export default async function NursingVisitTrackingPage({ params, searchParams }:
       {owesCard ? (
         <SectionCard id="visit-pay" title={t("payTitle")}>
           <NursingPayButton bookingId={visitId} failedBefore={pay === "failed"} />
+        </SectionCard>
+      ) : null}
+      {canManageVisit ? (
+        <SectionCard id="visit-actions" title={t("actionsTitle")}>
+          <NursingVisitActions bookingId={visitId} providerId={providerId} locale={locale} canCancel={canManageVisit} canReschedule={canManageVisit} />
         </SectionCard>
       ) : null}
       {reportRows.length > 0 ? (

@@ -1,5 +1,5 @@
 {
- "commit": "97f09139f",
+ "commit": "9504f4710",
  "routes": [
   {
    "app": "provider-app",
@@ -112,7 +112,7 @@
      "line": 87,
      "file": "provider-app/src/screens/shared/blueprint/AiMedicalCopilot.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:854"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:871"
     }
    ],
    "files": 11,
@@ -593,7 +593,7 @@
      "line": 30,
      "file": "provider-app/src/screens/shared/blueprint/ReputationHub.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1009"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1026"
     }
    ],
    "files": 13,
@@ -606,7 +606,7 @@
    "component": "RevenueInsights",
    "area": "admin-ish",
    "file": "provider-app/src/screens/shared/blueprint/RevenueInsights.tsx",
-   "line": 33,
+   "line": 35,
    "registrations": [
     {
      "role": "doctor",
@@ -661,20 +661,20 @@
      "path": "/provider/ops/wallet/ledger",
      "target": "backend",
      "query": "",
-     "line": 48,
+     "line": 52,
      "file": "provider-app/src/screens/shared/blueprint/RevenueInsights.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:892"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:909"
     },
     {
      "method": "GET",
      "path": "/provider/stats/revenue",
      "target": "backend",
      "query": "",
-     "line": 45,
+     "line": 49,
      "file": "provider-app/src/screens/shared/blueprint/RevenueInsights.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:971"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:988"
     }
    ],
    "files": 13,
@@ -1225,7 +1225,7 @@
    "component": "ForgotPasswordScreen",
    "area": "auth-onboarding",
    "file": "provider-app/src/screens/auth/AuthScreens.tsx",
-   "line": 572,
+   "line": 570,
    "registrations": [
     {
      "role": "app",
@@ -1244,7 +1244,7 @@
      "path": "/provider/auth/forgot-password",
      "target": "backend",
      "query": "",
-     "line": 607,
+     "line": 605,
      "file": "provider-app/src/screens/auth/AuthScreens.tsx",
      "status": "OK",
      "backend": "backend/src/modules/provider/provider.controllers.ts:64"
@@ -1265,7 +1265,7 @@
      "path": "/provider/auth/reset-password",
      "target": "backend",
      "query": "",
-     "line": 665,
+     "line": 663,
      "file": "provider-app/src/screens/auth/AuthScreens.tsx",
      "status": "OK",
      "backend": "backend/src/modules/provider/provider.controllers.ts:68"
@@ -1275,7 +1275,7 @@
      "path": "/provider/auth/verify-reset-code",
      "target": "backend",
      "query": "",
-     "line": 643,
+     "line": 641,
      "file": "provider-app/src/screens/auth/AuthScreens.tsx",
      "status": "OK",
      "backend": "backend/src/modules/provider/provider.controllers.ts:66"
@@ -1496,7 +1496,7 @@
    "component": "LoginScreen",
    "area": "auth-onboarding",
    "file": "provider-app/src/screens/auth/AuthScreens.tsx",
-   "line": 343,
+   "line": 341,
    "registrations": [
     {
      "role": "app",
@@ -2366,7 +2366,7 @@
      "path": "/care/appointments/:param/position",
      "target": "backend",
      "query": "",
-     "line": 192,
+     "line": 193,
      "file": "provider-app/src/screens/doctor/doctor/AppointmentDetailScreen.tsx",
      "status": "OK",
      "backend": "backend/src/modules/care/appointments.controller.ts:102"
@@ -2434,7 +2434,7 @@
      "line": 191,
      "file": "provider-app/src/screens/doctor/doctor/StatisticsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:557"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:558"
     },
     {
      "method": "POST",
@@ -2444,7 +2444,7 @@
      "line": 207,
      "file": "provider-app/src/screens/doctor/doctor/StatisticsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:558"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:559"
     },
     {
      "method": "DELETE",
@@ -2454,7 +2454,7 @@
      "line": 219,
      "file": "provider-app/src/screens/doctor/doctor/StatisticsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:559"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:560"
     }
    ],
    "files": 15,
@@ -2489,7 +2489,7 @@
      "line": 297,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:864"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:881"
     },
     {
      "method": "DELETE",
@@ -2499,7 +2499,7 @@
      "line": 305,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:862"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:879"
     }
    ],
    "files": 12,
@@ -2575,7 +2575,7 @@
      "file": "provider-app/src/context/index.tsx",
      "via": "useAuth().toggleOnline",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:921"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:938"
     },
     {
      "method": "GET",
@@ -2585,7 +2585,7 @@
      "line": 150,
      "file": "provider-app/src/screens/doctor/doctor/DoctorHomeTab.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:958"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:975"
     }
    ],
    "files": 13,
@@ -2620,7 +2620,7 @@
      "line": 40,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:840"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:857"
     },
     {
      "method": "POST",
@@ -2630,7 +2630,7 @@
      "line": 50,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:838"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:855"
     },
     {
      "method": "DELETE",
@@ -2640,7 +2640,7 @@
      "line": 64,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:842"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:859"
     }
    ],
    "files": 12,
@@ -2710,7 +2710,7 @@
      "line": 63,
      "file": "provider-app/src/screens/doctor/doctor/DoctorServiceManagementScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:508"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:509"
     },
     {
      "method": "POST",
@@ -2720,7 +2720,7 @@
      "line": 112,
      "file": "provider-app/src/screens/doctor/doctor/DoctorServiceManagementScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:509"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:510"
     },
     {
      "method": "DELETE",
@@ -2730,7 +2730,7 @@
      "line": 167,
      "file": "provider-app/src/screens/doctor/doctor/DoctorServiceManagementScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:510"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:511"
     },
     {
      "method": "GET",
@@ -2805,7 +2805,7 @@
      "line": 111,
      "file": "provider-app/src/screens/doctor/doctor/DoctorSettingsTab.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     },
     {
      "method": "GET",
@@ -2815,7 +2815,7 @@
      "line": 75,
      "file": "provider-app/src/screens/doctor/doctor/DoctorSettingsTab.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:977"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:994"
     },
     {
      "method": "PUT",
@@ -2825,7 +2825,7 @@
      "line": 112,
      "file": "provider-app/src/screens/doctor/doctor/DoctorSettingsTab.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:981"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:998"
     }
    ],
    "files": 16,
@@ -2896,7 +2896,7 @@
      "line": 64,
      "file": "provider-app/src/screens/doctor/doctor/EPrescriptionScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:848"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:865"
     },
     {
      "method": "POST",
@@ -2906,7 +2906,7 @@
      "line": 346,
      "file": "provider-app/src/screens/doctor/doctor/EPrescriptionScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:846"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:863"
     },
     {
      "method": "DELETE",
@@ -2916,7 +2916,7 @@
      "line": 326,
      "file": "provider-app/src/screens/doctor/doctor/EPrescriptionScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:852"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:869"
     },
     {
      "method": "POST",
@@ -2926,7 +2926,7 @@
      "line": 83,
      "file": "provider-app/src/screens/doctor/doctor/EPrescriptionScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:850"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:867"
     }
    ],
    "files": 14,
@@ -3207,10 +3207,10 @@
      "path": "/provider/requests/:param/medical-report",
      "target": "backend",
      "query": "",
-     "line": 125,
+     "line": 123,
      "file": "provider-app/src/screens/doctor/doctor/MedicalReportScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:379"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:380"
     }
    ],
    "files": 15,
@@ -3290,7 +3290,7 @@
      "line": 68,
      "file": "provider-app/src/screens/doctor/doctor/PatientFileScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:864"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:881"
     },
     {
      "method": "DELETE",
@@ -3300,7 +3300,7 @@
      "line": 138,
      "file": "provider-app/src/screens/doctor/doctor/PatientFileScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:862"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:879"
     },
     {
      "method": "POST",
@@ -3310,7 +3310,7 @@
      "line": 137,
      "file": "provider-app/src/screens/doctor/doctor/PatientFileScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:860"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:877"
     },
     {
      "method": "GET",
@@ -3320,7 +3320,7 @@
      "line": 61,
      "file": "provider-app/src/screens/doctor/doctor/PatientFileScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:866"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:883"
     },
     {
      "method": "PUT",
@@ -3330,7 +3330,7 @@
      "line": 86,
      "file": "provider-app/src/screens/doctor/doctor/PatientFileScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:868"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:885"
     }
    ],
    "files": 13,
@@ -3365,7 +3365,7 @@
      "line": 144,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:848"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:865"
     },
     {
      "method": "POST",
@@ -3375,7 +3375,7 @@
      "line": 158,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:846"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:863"
     },
     {
      "method": "DELETE",
@@ -3385,7 +3385,7 @@
      "line": 169,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:852"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:869"
     }
    ],
    "files": 12,
@@ -3585,7 +3585,7 @@
      "line": 231,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:858"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:875"
     },
     {
      "method": "POST",
@@ -3595,7 +3595,7 @@
      "line": 241,
      "file": "provider-app/src/screens/doctor/DoctorOpsScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:856"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:873"
     }
    ],
    "files": 12,
@@ -3630,7 +3630,7 @@
      "line": 44,
      "file": "provider-app/src/screens/doctor/doctor/SickLeaveScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:373"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:374"
     },
     {
      "method": "PUT",
@@ -4000,7 +4000,7 @@
      "line": 74,
      "file": "provider-app/src/screens/facility/facility/FacilityHomeTab.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:958"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:975"
     }
    ],
    "files": 13,
@@ -4435,7 +4435,7 @@
      "line": 117,
      "file": "provider-app/src/screens/facility/facility/FacilitySettingsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     },
     {
      "method": "GET",
@@ -4445,7 +4445,7 @@
      "line": 70,
      "file": "provider-app/src/screens/facility/facility/FacilitySettingsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:991"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1008"
     },
     {
      "method": "PUT",
@@ -4455,7 +4455,7 @@
      "line": 101,
      "file": "provider-app/src/screens/facility/facility/FacilitySettingsScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:999"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1016"
     }
    ],
    "files": 15,
@@ -4787,7 +4787,7 @@
      "path": "/facility/surgeries/book",
      "target": "backend",
      "query": "",
-     "line": 90,
+     "line": 88,
      "file": "provider-app/src/screens/facility/facility/SurgeryScheduleScreen.tsx",
      "status": "OK",
      "backend": "backend/src/modules/facility-ops/facility-ops.module.ts:472"
@@ -4803,7 +4803,7 @@
    "component": "AddCustomTest",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 974,
+   "line": 973,
    "registrations": [
     {
      "role": "lab",
@@ -4822,7 +4822,7 @@
      "path": "/approval-workflow/requests",
      "target": "backend",
      "query": "",
-     "line": 1008,
+     "line": 1006,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/approval-workflow/approval-workflow.module.ts:358"
@@ -4858,7 +4858,7 @@
    "component": "HomeCollection",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1039,
+   "line": 1037,
    "registrations": [
     {
      "role": "lab",
@@ -4897,7 +4897,7 @@
      "path": "/labs/bookings/:param/assign-technician",
      "target": "backend",
      "query": "",
-     "line": 1206,
+     "line": 1204,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:131"
@@ -4907,7 +4907,7 @@
      "path": "/labs/bookings/:param/emergency",
      "target": "backend",
      "query": "",
-     "line": 1157,
+     "line": 1155,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:168"
@@ -4917,7 +4917,7 @@
      "path": "/labs/bookings/:param/gps",
      "target": "backend",
      "query": "",
-     "line": 1082,
+     "line": 1080,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:157"
@@ -4927,7 +4927,7 @@
      "path": "/labs/bookings/:param/reassign",
      "target": "backend",
      "query": "",
-     "line": 1167,
+     "line": 1165,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:174"
@@ -4937,7 +4937,7 @@
      "path": "/labs/bookings/:param/state",
      "target": "backend",
      "query": "",
-     "line": 1134,
+     "line": 1132,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:89"
@@ -4947,7 +4947,7 @@
      "path": "/labs/team/technicians",
      "target": "backend",
      "query": "",
-     "line": 1046,
+     "line": 1044,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:138"
@@ -5026,7 +5026,7 @@
      "file": "provider-app/src/context/index.tsx",
      "via": "useAuth().toggleOnline",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:921"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:938"
     }
    ],
    "files": 13,
@@ -5039,7 +5039,7 @@
    "component": "LabInsurance",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1300,
+   "line": 1298,
    "registrations": [
     {
      "role": "lab",
@@ -5078,7 +5078,7 @@
      "path": "/labs/bookings/:param/insurance",
      "target": "backend",
      "query": "",
-     "line": 1334,
+     "line": 1332,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:101"
@@ -5088,7 +5088,7 @@
      "path": "/labs/provider/inbox",
      "target": "backend",
      "query": "",
-     "line": 1312,
+     "line": 1310,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:125"
@@ -5163,7 +5163,7 @@
      "path": "/labs/bookings/:param/emergency",
      "target": "backend",
      "query": "",
-     "line": 616,
+     "line": 615,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:168"
@@ -5236,7 +5236,7 @@
      "line": 27,
      "file": "provider-app/src/screens/lab/LabQcActions.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:872"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:889"
     }
    ],
    "files": 15,
@@ -5304,7 +5304,7 @@
    "component": "LabSettings",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1451,
+   "line": 1449,
    "registrations": [
     {
      "role": "lab",
@@ -5359,7 +5359,7 @@
    "component": "LabTestMenuScreen",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1584,
+   "line": 1582,
    "registrations": [
     {
      "role": "lab",
@@ -5378,7 +5378,7 @@
      "path": "/approval-workflow/requests",
      "target": "backend",
      "query": "",
-     "line": 1599,
+     "line": 1597,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/approval-workflow/approval-workflow.module.ts:358"
@@ -5411,7 +5411,7 @@
      "line": 48,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:526"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:527"
     },
     {
      "method": "PUT",
@@ -5421,7 +5421,7 @@
      "line": 72,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:529"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:530"
     }
    ],
    "files": 15,
@@ -5434,7 +5434,7 @@
    "component": "QRSampleLabel",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1224,
+   "line": 1222,
    "registrations": [
     {
      "role": "lab",
@@ -5479,7 +5479,7 @@
    "component": "ResultReview",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 834,
+   "line": 833,
    "registrations": [
     {
      "role": "lab",
@@ -5528,7 +5528,7 @@
      "path": "/labs/bookings/:param/upload-report",
      "target": "backend",
      "query": "",
-     "line": 868,
+     "line": 867,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:144"
@@ -5538,7 +5538,7 @@
      "path": "/labs/samples/:param/stage",
      "target": "backend",
      "query": "",
-     "line": 866,
+     "line": 865,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:201"
@@ -5624,7 +5624,7 @@
    "component": "SampleTracking",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 732,
+   "line": 731,
    "registrations": [
     {
      "role": "lab",
@@ -5663,7 +5663,7 @@
      "path": "/labs/samples",
      "target": "backend",
      "query": "",
-     "line": 741,
+     "line": 740,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:207"
@@ -5673,7 +5673,7 @@
      "path": "/labs/samples/:param/stage",
      "target": "backend",
      "query": "",
-     "line": 757,
+     "line": 756,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:201"
@@ -5689,7 +5689,7 @@
    "component": "TATTracker",
    "area": "lab",
    "file": "provider-app/src/screens/lab/LabDashboard.tsx",
-   "line": 1250,
+   "line": 1248,
    "registrations": [
     {
      "role": "lab",
@@ -5728,7 +5728,7 @@
      "path": "/labs/samples",
      "target": "backend",
      "query": "",
-     "line": 1255,
+     "line": 1253,
      "file": "provider-app/src/screens/lab/LabDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/labs/labs.controller.ts:207"
@@ -5844,7 +5844,7 @@
    "component": "NursingChatScreen",
    "area": "nursing",
    "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
-   "line": 970,
+   "line": 968,
    "registrations": [
     {
      "role": "nursing",
@@ -5863,7 +5863,7 @@
      "path": "/chats/threads/:param/messages",
      "target": "backend",
      "query": "",
-     "line": 998,
+     "line": 996,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:118"
@@ -5873,7 +5873,7 @@
      "path": "/chats/threads/:param/messages",
      "target": "backend",
      "query": "",
-     "line": 1013,
+     "line": 1011,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:129"
@@ -5883,7 +5883,7 @@
      "path": "/chats/threads/booking",
      "target": "backend",
      "query": "",
-     "line": 985,
+     "line": 983,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/chat/chat.module.ts:108"
@@ -5899,7 +5899,7 @@
    "component": "NursingCoverageSettings",
    "area": "nursing",
    "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
-   "line": 863,
+   "line": 862,
    "registrations": [
     {
      "role": "nursing",
@@ -5918,7 +5918,7 @@
      "path": "/nursing/coverage/verify-gps",
      "target": "backend",
      "query": "",
-     "line": 878,
+     "line": 877,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
      "backend": "backend/src/modules/home-care/nursing-compat.controller.ts:78"
@@ -5928,10 +5928,10 @@
      "path": "/provider/settings/delta",
      "target": "backend",
      "query": "",
-     "line": 947,
+     "line": 945,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     }
    ],
    "files": 12,
@@ -6072,7 +6072,7 @@
      "file": "provider-app/src/context/index.tsx",
      "via": "useAuth().toggleOnline",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:921"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:938"
     }
    ],
    "files": 16,
@@ -6120,7 +6120,7 @@
    "component": "NursingScheduleScreen",
    "area": "nursing",
    "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
-   "line": 1054,
+   "line": 1052,
    "registrations": [
     {
      "role": "nursing",
@@ -6139,20 +6139,20 @@
      "path": "/provider/schedule/settings",
      "target": "backend",
      "query": "",
-     "line": 1062,
+     "line": 1060,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1030"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1047"
     },
     {
      "method": "POST",
      "path": "/provider/schedule/settings",
      "target": "backend",
      "query": "",
-     "line": 1075,
+     "line": 1073,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1034"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1051"
     }
    ],
    "files": 12,
@@ -6165,7 +6165,7 @@
    "component": "NursingSettings",
    "area": "nursing",
    "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
-   "line": 761,
+   "line": 760,
    "registrations": [
     {
      "role": "nursing",
@@ -6194,20 +6194,20 @@
      "path": "/provider/me",
      "target": "backend",
      "query": "",
-     "line": 768,
+     "line": 767,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:465"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:466"
     },
     {
      "method": "POST",
      "path": "/provider/settings/delta",
      "target": "backend",
      "query": "",
-     "line": 775,
+     "line": 774,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     }
    ],
    "files": 17,
@@ -6297,7 +6297,7 @@
      "line": 465,
      "file": "provider-app/src/screens/nursing/NursingDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:876"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:893"
     }
    ],
    "files": 13,
@@ -6882,7 +6882,7 @@
      "line": 1077,
      "file": "provider-app/src/screens/pharmacy/PharmacyDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:496"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:497"
     },
     {
      "method": "POST",
@@ -6892,7 +6892,7 @@
      "line": 1133,
      "file": "provider-app/src/screens/pharmacy/PharmacyDashboard.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:497"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:498"
     },
     {
      "method": "POST",
@@ -7175,7 +7175,7 @@
      "file": "provider-app/src/context/index.tsx",
      "via": "useAuth().toggleOnline",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:921"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:938"
     },
     {
      "method": "GET",
@@ -7673,7 +7673,7 @@
      "line": 48,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:526"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:527"
     },
     {
      "method": "PUT",
@@ -7683,7 +7683,7 @@
      "line": 72,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:529"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:530"
     },
     {
      "method": "POST",
@@ -8389,7 +8389,7 @@
      "line": 97,
      "file": "provider-app/src/screens/shared/shared/InsuranceConfigScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     }
    ],
    "files": 13,
@@ -8499,7 +8499,7 @@
      "line": 365,
      "file": "provider-app/src/screens/shared/RealScreensExtended.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:500"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:501"
     }
    ],
    "files": 12,
@@ -8534,7 +8534,7 @@
      "line": 433,
      "file": "provider-app/src/screens/shared/RealScreensExtended.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:548"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:549"
     }
    ],
    "files": 12,
@@ -8613,7 +8613,7 @@
      "line": 74,
      "file": "provider-app/src/screens/shared/shared/MediaConfigScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:139"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:140"
     },
     {
      "method": "GET",
@@ -8922,7 +8922,7 @@
      "path": "/recruitment/candidate/profile",
      "target": "backend",
      "query": "",
-     "line": 91,
+     "line": 92,
      "file": "provider-app/src/screens/shared/shared/MedicalJobsApplicant.tsx",
      "status": "OK",
      "backend": "backend/src/modules/recruitment/recruitment.module.ts:381"
@@ -9002,7 +9002,7 @@
      "path": "/storage/upload",
      "target": "backend",
      "query": "",
-     "line": 88,
+     "line": 89,
      "file": "provider-app/src/screens/shared/shared/MedicalJobsApplicant.tsx",
      "status": "OK",
      "backend": "backend/src/modules/storage/storage.module.ts:545"
@@ -9040,7 +9040,7 @@
      "line": 48,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:526"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:527"
     },
     {
      "method": "PUT",
@@ -9050,7 +9050,7 @@
      "line": 72,
      "file": "provider-app/src/screens/shared/MyServicesScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:529"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:530"
     }
    ],
    "files": 13,
@@ -9063,7 +9063,7 @@
    "component": "NotificationsCenterScreen",
    "area": "shared",
    "file": "provider-app/src/screens/shared/RealScreens.tsx",
-   "line": 287,
+   "line": 288,
    "registrations": [
     {
      "role": "doctor",
@@ -9112,20 +9112,20 @@
      "path": "/provider/notifications",
      "target": "backend",
      "query": "",
-     "line": 310,
+     "line": 311,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:448"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:449"
     },
     {
      "method": "POST",
      "path": "/provider/notifications/:param/read",
      "target": "backend",
      "query": "",
-     "line": 329,
+     "line": 330,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:449"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:450"
     }
    ],
    "files": 12,
@@ -9251,7 +9251,7 @@
      "line": 32,
      "file": "provider-app/src/screens/shared/ProviderHome.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:466"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:467"
     },
     {
      "method": "POST",
@@ -9262,7 +9262,7 @@
      "file": "provider-app/src/context/index.tsx",
      "via": "useAuth().toggleOnline",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:921"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:938"
     },
     {
      "method": "GET",
@@ -9379,7 +9379,7 @@
      "line": 892,
      "file": "provider-app/src/components/ui.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:130"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:131"
     },
     {
      "method": "POST",
@@ -9389,7 +9389,7 @@
      "line": 976,
      "file": "provider-app/src/components/ui.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:119"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:120"
     }
    ],
    "files": 18,
@@ -9454,7 +9454,7 @@
      "line": 55,
      "file": "provider-app/src/screens/shared/shared/ProviderWalletScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:465"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:466"
     },
     {
      "method": "GET",
@@ -9474,7 +9474,7 @@
      "line": 52,
      "file": "provider-app/src/screens/shared/shared/ProviderWalletScreen.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:944"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:961"
     }
    ],
    "files": 12,
@@ -9509,7 +9509,7 @@
      "line": 22,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1009"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1026"
     },
     {
      "method": "POST",
@@ -9519,7 +9519,7 @@
      "line": 30,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1014"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1031"
     }
    ],
    "files": 12,
@@ -9532,7 +9532,7 @@
    "component": "SecurityManagementScreen",
    "area": "shared",
    "file": "provider-app/src/screens/shared/RealScreens.tsx",
-   "line": 238,
+   "line": 239,
    "registrations": [
     {
      "role": "facility",
@@ -9718,7 +9718,7 @@
    "component": "TechnicalSupportTicketsScreen",
    "area": "shared",
    "file": "provider-app/src/screens/shared/RealScreens.tsx",
-   "line": 362,
+   "line": 363,
    "registrations": [
     {
      "role": "facility",
@@ -9743,7 +9743,7 @@
      "path": "/support/tickets",
      "target": "backend",
      "query": "",
-     "line": 379,
+     "line": 380,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
      "backend": "backend/src/modules/support/support.controller.ts:15"
@@ -9778,7 +9778,7 @@
      "path": "/calls/:param/end",
      "target": "backend",
      "query": "",
-     "line": 270,
+     "line": 268,
      "file": "provider-app/src/screens/shared/VideoCallRoom.tsx",
      "status": "OK",
      "backend": "backend/src/modules/livekit/livekit.controller.ts:59"
@@ -9788,7 +9788,7 @@
      "path": "/calls/:param/join",
      "target": "backend",
      "query": "",
-     "line": 149,
+     "line": 147,
      "file": "provider-app/src/screens/shared/VideoCallRoom.tsx",
      "status": "OK",
      "backend": "backend/src/modules/livekit/livekit.controller.ts:53"
@@ -9808,7 +9808,7 @@
      "path": "/calls/initiate",
      "target": "backend",
      "query": "",
-     "line": 141,
+     "line": 139,
      "file": "provider-app/src/screens/shared/VideoCallRoom.tsx",
      "status": "OK",
      "backend": "backend/src/modules/livekit/livekit.controller.ts:43"
@@ -9876,7 +9876,7 @@
      "line": 55,
      "file": "provider-app/src/screens/shared/shared/WithdrawalWorkflow.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:114"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:115"
     },
     {
      "method": "POST",
@@ -9886,7 +9886,7 @@
      "line": 94,
      "file": "provider-app/src/screens/shared/shared/WithdrawalWorkflow.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:112"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:113"
     },
     {
      "method": "GET",
@@ -9896,7 +9896,7 @@
      "line": 64,
      "file": "provider-app/src/screens/shared/shared/WithdrawalWorkflow.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider/provider.controllers.ts:115"
+     "backend": "backend/src/modules/provider/provider.controllers.ts:116"
     },
     {
      "method": "GET",
@@ -9967,7 +9967,7 @@
      "line": 126,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1020"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1037"
     },
     {
      "method": "PUT",
@@ -9977,7 +9977,7 @@
      "line": 171,
      "file": "provider-app/src/screens/shared/RealScreens.tsx",
      "status": "OK",
-     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1024"
+     "backend": "backend/src/modules/provider-ops/provider-ops.module.ts:1041"
     }
    ],
    "files": 14,

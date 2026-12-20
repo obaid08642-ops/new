@@ -6,7 +6,7 @@ describe('AI gateway free-tier routing', () => {
   const OLD_ENV = { ...process.env };
   const row = (key: string, priority: number, extra: Record<string, unknown> = {}) => ({
     key, enabled: true, api_key: `k-${key}`, model: `${key}-m`, priority, daily_quota: 0, used_today: 0, usage_date: '',
-    base_url: `https://${key}.example.test/v1`, requests_per_minute: 0, reset_tz: 'UTC', ...extra,
+    base_url: ({ groq: 'https://api.groq.com/openai/v1', openai: 'https://api.openai.com/v1', deepseek: 'https://api.deepseek.com/v1', openrouter: 'https://openrouter.ai/api/v1', cerebras: 'https://api.cerebras.ai/v1', qwen: 'https://dashscope.aliyuncs.com/compatible-mode/v1', opencode: 'https://opencode.ai/inference/openai/v1' } as Record<string, string>)[key] || 'https://api.openai.com/v1', requests_per_minute: 0, reset_tz: 'UTC', ...extra,
   });
 
   function setup(rows: Array<Record<string, any>>) {
@@ -40,7 +40,8 @@ describe('AI gateway free-tier routing', () => {
   const mockFetch = (byHost: Record<string, () => unknown> = {}) => {
     calls = [];
     (global as any).fetch = jest.fn(async (url: string) => {
-      const host = new URL(url).host.split('.')[0];
+      // SEC-5: catalogue base_urls share the 'api.' prefix, so map the full host back to the provider key.
+      const host = ({ 'api.groq.com': 'groq', 'api.openai.com': 'openai', 'api.deepseek.com': 'deepseek', 'openrouter.ai': 'openrouter', 'api.cerebras.ai': 'cerebras', 'dashscope.aliyuncs.com': 'qwen', 'opencode.ai': 'opencode' } as Record<string, string>)[new URL(url).host] ?? new URL(url).host.split('.')[0];
       calls.push(host);
       return (byHost[host] ?? (() => ok(`from-${host}`)))();
     });
@@ -186,7 +187,7 @@ describe('AI usage recording is never silent when it fails', () => {
     (global as any).fetch = jest.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: 'x' } }] }) }));
     const providers = {
       countDocuments: jest.fn(async () => 1),
-      find: jest.fn(() => ({ sort: () => ({ toArray: async () => [{ key: 'groq', enabled: true, api_key: 'k', model: 'm', priority: 1, daily_quota: 0, used_today: 0, usage_date: '', base_url: 'https://groq.example.test/v1', requests_per_minute: 0, reset_tz: 'UTC' }] }), toArray: async () => [] })),
+      find: jest.fn(() => ({ sort: () => ({ toArray: async () => [{ key: 'groq', enabled: true, api_key: 'k', model: 'm', priority: 1, daily_quota: 0, used_today: 0, usage_date: '', base_url: 'https://api.groq.com/openai/v1', requests_per_minute: 0, reset_tz: 'UTC' }] }), toArray: async () => [] })),
       updateOne: jest.fn(async () => ({ modifiedCount: 0 })),
     };
     const conn: any = { collection: jest.fn((n: string) => n === 'ai_providers' ? providers : n === 'ai_usage' ? { insertOne: jest.fn(async () => { throw new Error('disk full'); }) } : n === 'featureflags' ? { findOne: async () => ({ key: 'ai_mode', value: 'auto' }), updateOne: jest.fn() } : { findOne: async () => null, find: () => ({ toArray: async () => [] }) }) };

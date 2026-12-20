@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { callPatientApi } from "@/lib/api/upstream";
+import { boundedUpstreamError } from "@/lib/api/error-response";
 
 /** F71: public intent parsing proxy (no auth needed — backend route is @Public). */
 export async function POST(req: Request) {
@@ -17,6 +18,6 @@ export async function POST(req: Request) {
     body: JSON.stringify({ query: query.trim(), locale, client_type: "web" }),
   });
   const data = await upstream.json().catch(() => null);
-  if (!upstream.ok) return NextResponse.json({ message: "intent_failed" }, { status: 502 });
+  if (!upstream.ok) return boundedUpstreamError(data, "intent_failed", upstream.status);
   return NextResponse.json(data, { headers: { "cache-control": "no-store" } });
 }

@@ -1,4 +1,7 @@
 import { RadiologyOpsService, radiologyWindows } from './radiology.service';
+import { runWithMarketContext, MarketContext } from '../markets/market-context';
+import { SA_CONFIG_V1 } from '../markets/sa-market.seed';
+import { BH_CONFIG_V1, BH_OPERATOR } from '../markets/test-markets/bh-internal-test';
 
 /** Gap 17: the availability schedule a centre saves (and the admin approves) is what its booking slots follow. */
 describe('radiologyWindows', () => {
@@ -49,5 +52,23 @@ describe('slotsForProvider follows the approved schedule', () => {
   });
   it('neither a saved schedule nor profile hours: no schedule', async () => {
     expect(await build(null, undefined).slotsForProvider('rad-1', nextDow(0), 30)).toMatchObject({ slots: [], reason: 'no_schedule' });
+  });
+
+  describe('a market holiday closes the day (F-17)', () => {
+    const saCtx: MarketContext = { market_id: 'SA', country: 'SA', operator_id: 'op-sa-default', currency: 'SAR', timezone: 'Asia/Riyadh', config_version: 1, source: 'header', config: SA_CONFIG_V1 };
+    const bhCtx: MarketContext = { market_id: 'BH', country: 'BH', operator_id: BH_OPERATOR.id, currency: 'BHD', timezone: 'Asia/Bahrain', config_version: 1, source: 'header', config: BH_CONFIG_V1 };
+    const openAll = [{ day: 'all', open: '10:00', close: '11:00' }];
+    it('National Day 2026 (a Wednesday) answers holiday under an SA context, though the centre opens Wednesdays', async () => {
+      const out = await runWithMarketContext(saCtx, () => build(null, openAll).slotsForProvider('rad-1', '2026-09-23', 30));
+      expect(out).toMatchObject({ slots: [], reason: 'holiday' });
+    });
+    it('the same date under a BH context is not a holiday (no BH list recorded)', async () => {
+      const out = await runWithMarketContext(bhCtx, () => build(null, openAll).slotsForProvider('rad-1', '2026-09-23', 30));
+      expect(out).not.toMatchObject({ reason: 'holiday' });
+    });
+    it('with no market context the day is untouched (jobs and internal reads)', async () => {
+      const out = await build(null, openAll).slotsForProvider('rad-1', '2026-09-23', 30);
+      expect(out).not.toMatchObject({ reason: 'holiday' });
+    });
   });
 });

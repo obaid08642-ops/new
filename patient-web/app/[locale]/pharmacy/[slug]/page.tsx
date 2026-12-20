@@ -1,10 +1,12 @@
 import { JsonLd } from "@/components-next/json-ld";
-import { patientApiUrl } from "@/lib/api/upstream";
+import { patientApiUrl } from "@/lib/api/patient-api-url";
 import { PROVIDER_PAGES_TAG } from "@/lib/api/doctors-server";
 import { pharmacy, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
+import { FaqList } from "@/components-next/landing/landing-kit";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { contentLanguageAlternates, localizedUrl } from "@/lib/seo";
 import { isLocale, locales, type Locale } from "@/lib/i18n";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,10 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: desc,
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/pharmacy/${encodeURIComponent(slug)}`)])),
-        "x-default": localizedUrl("ar", `/pharmacy/${encodeURIComponent(slug)}`),
-      },
+      languages: contentLanguageAlternates(`/pharmacy/${encodeURIComponent(slug)}`),
     },
     openGraph: { title: name, description: desc, url: canonical, type: "website" },
     robots: { index: true, follow: true },
@@ -72,6 +71,7 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
   const t = await getTranslations("PharmacyBrowse");
   const shared = await getTranslations("Shared");
   const seo = await getTranslations("SeoAnswer");
+  const faqT = await getTranslations("SeoFaq");
 
   const data = await fetchPharmacy(slug);
   if (!data?.entity) notFound();
@@ -89,6 +89,13 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
       locale: locale as Locale,
       // no invented city: the entity's own, or none
       city: text(ph.city),
+      district: text(ph.district),
+      streetAddress: text(ph.address),
+      // the entity's own phone and working hours, when the record carries them
+      telephone: text(ph.phone),
+      // the record's own pin only; the builder drops absent/invalid/0,0 coordinates
+      geo: typeof ph.lat === "number" && typeof ph.lng === "number" ? { lat: ph.lat, lng: ph.lng } : null,
+      openingHours: Array.isArray(ph.working_hours) ? ph.working_hours : null,
     }),
     breadcrumbList([
       { name: shared("navHome"), locale: locale as Locale, path: "" },
@@ -106,10 +113,18 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
   const license = text(ph.sfda_license_number) || text(ph.license_number);
   if (license) facts.push({ icon: "shield-check", tone: "blue", label: t("pharmacyLicense"), value: license });
   const rxHref = ph.id ? `/${locale}/pharmacy/rx-order?via=photo&pharmacyId=${encodeURIComponent(String(ph.id))}` : `/${locale}/pharmacy/rx-order?via=photo`;
+  // AEO (Phase 8.3): FAQPage + visible FAQ from this page's own facts only — the place the record
+  // carries, its delivery time when stated, and how ordering works. A pharmacy with no delivery
+  // time in its record gets no delivery question.
+  const faqs: Array<{ q: string; a: string }> = [
+    ...(place ? [{ q: faqT("pharmacyWhereQ", { name }), a: faqT("pharmacyWhereA", { name, place }) }] : []),
+    ...(delivery ? [{ q: faqT("pharmacyDeliveryQ", { name }), a: faqT("pharmacyDeliveryA", { time: delivery }) }] : []),
+    { q: faqT("pharmacyOrderQ", { name }), a: seo("pharmacyHow") },
+  ];
 
   return (
     <CoreShell locale={locale as Locale} title={name} backHref={`/${locale}/pharmacies`} width="narrow">
-      <JsonLd data={jsonLd} />
+      <JsonLd data={[...jsonLd, faqJsonLd(faqs)]} />
       <div className={styles.page}>
         <div className={styles.pharmacyHead}>
           <FIcon icon="pill" tone={PHARMACY_TONE} size={56} />
@@ -134,6 +149,10 @@ export default async function PharmacyCanonicalPage({ params }: Props) {
             </dl>
           </Card>
         ) : null}
+        <Card elevation="card" padding="md">
+          <h2>{faqT("title")}</h2>
+          <FaqList label={faqT("title")} items={faqs} />
+        </Card>
         <Link href={rxHref} className={`nabd-button nabd-button--primary nabd-button--lg nabd-button--full ${styles.linkButton}`}>
           <span className="nabd-button__label">{t("pharmacyUpload")}</span>
         </Link>

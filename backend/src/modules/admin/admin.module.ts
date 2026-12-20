@@ -5,6 +5,9 @@ import { AdminController } from './admin.controller';
 import { ProviderErasureService } from './provider-erasure.service';
 import { SearchModule } from '../search/search.controller';
 import { User, UserSchema } from '../../schemas/user.schema';
+import { PasskeyCredential, PasskeyCredentialSchema } from '../auth/schemas/passkey-credential.schema';
+import { StepUpService } from '../../common/step-up.guard';
+import { ReportsExportGuard } from './enterprise/reports-export.guard';
 import { ProviderDelta, ProviderDeltaSchema } from '../provider/schemas/provider-delta.schema';
 import { AppointmentSchema } from '../../schemas/appointment.schema';
 // P5.3: merged from AdminAuthorityModule (authority/ → admin/)
@@ -47,6 +50,7 @@ import { AdminCommandCenterV2Controller } from './enterprise/command-center-v2.c
 import { AdminGovernanceControlsController, PublicContentController } from './enterprise/admin-governance-controls.controller';
 import { AdminImpersonationController } from './enterprise/admin-impersonation.controller';
 import { AdminAuditService } from './enterprise/audit.service';
+import { AdminAuditChainVerifier } from './enterprise/audit-chain.verifier';
 // P5.3: merged from AdminGovernanceModule (governance/ → admin/)
 import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module';
 import { SystemConfig, SystemConfigSchema } from '../../schemas/system-config.schema';
@@ -122,6 +126,8 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
       { name: Provider.name, schema: ProviderSchema },
       { name: SystemConfigExtended.name, schema: SystemConfigExtendedSchema },
       { name: 'ProviderWithdrawal', schema: ProviderWithdrawalSchema },
+      // S4-3: ReportsExportGuard needs the passkey model (step-up factor check).
+      { name: PasskeyCredential.name, schema: PasskeyCredentialSchema },
     ]),
   ],
   controllers: [
@@ -180,6 +186,10 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
     AdminCommandCenterService,
     // P5.3: merged from AdminEnterpriseModule
     AdminAuditService,
+    // The nightly audit-chain verifier was left behind in the orphaned
+    // AdminEnterpriseModule (imported nowhere) when P5.3 merged the rest —
+    // its @Cron never fired. Registered here it runs in the worker role.
+    AdminAuditChainVerifier,
     OrdersConsoleService,
     FinanceSuiteService,
     AnalyticsSuiteService,
@@ -189,6 +199,9 @@ import { AdminUrgentAlertsService } from './alerts/admin-urgent-alerts.service';
     // P5.3: merged from AdminNotificationCenterModule
     AdminNotificationCenterService,
     AdminUrgentAlertsService,
+    // S4-3: export gate for AdminReportsController (?format=csv|xlsx).
+    StepUpService,
+    ReportsExportGuard,
   ],
   exports: [
     AdminAuthorityService,

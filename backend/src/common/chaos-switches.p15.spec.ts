@@ -51,6 +51,7 @@ describe('15.11 chaos failure switches (mocked)', () => {
       REDIS_URL: 'redis://x',
       JWT_SECRET: 'a'.repeat(32),
       ALLOWED_ORIGINS: 'https://nabd.plus',
+      ADMIN_PASSKEY_EMAIL: 'owner@example.test',
     };
 
     it('accepts a clean production environment', () => {

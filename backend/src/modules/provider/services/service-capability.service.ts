@@ -10,11 +10,35 @@ import { RadiologyServiceCatalogItemRepository } from "./repositories/radiologys
 import { DoctorSessionTypeRepository } from "./repositories/doctorsessiontype.repository";
 import { HomeCareServiceCatalogItemRepository } from "./repositories/homecareservicecatalogitem.repository";
 import { ProviderDeliveryZoneRepository } from "./repositories/providerdeliveryzone.repository";
-import { isProviderRole } from '../../../common/enums';
+import { isProviderRole, UserRole } from '../../../common/enums';
+import { getEffectiveRoles } from '../../../common/auth.guard';
 import { ProviderProfileService } from './provider-profile.service';
 
 function assertProvider(user: any) {
   if (!user || !isProviderRole(user.role)) throw new ForbiddenException('provider scope required');
+  return user;
+}
+
+/**
+ * Owner rule 2026-12-11: a provider manages ONLY its own catalogue — a doctor must not build a
+ * pharmacy inventory, a lab must not define doctor sessions, and so on. A hospital/clinic runs
+ * these departments itself, so it may manage each of them. Enforced here as well as on the
+ * controller routes, so no caller can reach another role's catalogue through this service.
+ */
+const CAPABILITY_ROLES: Record<string, string[]> = {
+  pharmacy: [UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.ADMIN, UserRole.SUPER_ADMIN],
+  lab: [UserRole.LAB, UserRole.HOSPITAL, UserRole.ADMIN, UserRole.SUPER_ADMIN],
+  radiology: [UserRole.RADIOLOGY, UserRole.HOSPITAL, UserRole.ADMIN, UserRole.SUPER_ADMIN],
+  doctor: [UserRole.DOCTOR, UserRole.HOSPITAL, UserRole.ADMIN, UserRole.SUPER_ADMIN],
+  home_care: [UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.ADMIN, UserRole.SUPER_ADMIN],
+};
+
+function assertCapability(user: any, vertical: keyof typeof CAPABILITY_ROLES) {
+  assertProvider(user);
+  const roles = getEffectiveRoles(user);
+  if (!roles.some((r) => CAPABILITY_ROLES[vertical].includes(r))) {
+    throw new ForbiddenException('provider_type_cannot_manage_this_catalogue');
+  }
   return user;
 }
 
@@ -52,11 +76,11 @@ export class ServiceCapabilityService {
 
   // ---------- PHARMACY INVENTORY ----------
   async listPharmacy(user: any) {
-    assertProvider(user);
+    assertCapability(user, 'pharmacy');
     return this.pharma.find({ provider_account_id: user.id }).sort({ name_ar: 1 }).lean();
   }
   async upsertPharmacy(user: any, body: any) {
-    assertProvider(user);
+    assertCapability(user, 'pharmacy');
     if (!body?.sku || !body?.name_ar) throw new BadRequestException('sku and name_ar are required');
     const filter = { provider_account_id: user.id, sku: body.sku };
     const existing = await this.pharma.findOne(filter).lean();
@@ -69,7 +93,7 @@ export class ServiceCapabilityService {
     return this.gateCapabilityChange(user, 'pharmacy', existing ? 'update' : 'create', filter, { ...payload, provider_account_id: user.id });
   }
   async deletePharmacy(user: any, id: string) {
-    assertProvider(user);
+    assertCapability(user, 'pharmacy');
     const r = await this.pharma.findOne({ id, provider_account_id: user.id }).lean();
     if (!r) throw new NotFoundException();
     return this.gateCapabilityChange(user, 'pharmacy', 'delete', { id, provider_account_id: user.id }, null);
@@ -77,18 +101,18 @@ export class ServiceCapabilityService {
 
   // ---------- LAB CATALOG ----------
   async listLab(user: any) {
-    assertProvider(user);
+    assertCapability(user, 'lab');
     return this.lab.find({ provider_account_id: user.id }).sort({ name_ar: 1 }).lean();
   }
   async upsertLab(user: any, body: any) {
-    assertProvider(user);
+    assertCapability(user, 'lab');
     if (!body?.code || !body?.name_ar) throw new BadRequestException('code and name_ar are required');
     const filter = { provider_account_id: user.id, code: body.code };
     const existing = await this.lab.findOne(filter).lean();
     return this.gateCapabilityChange(user, 'lab', existing ? 'update' : 'create', filter, { ...body, provider_account_id: user.id });
   }
   async deleteLab(user: any, id: string) {
-    assertProvider(user);
+    assertCapability(user, 'lab');
     const r = await this.lab.findOne({ id, provider_account_id: user.id }).lean();
     if (!r) throw new NotFoundException();
     return this.gateCapabilityChange(user, 'lab', 'delete', { id, provider_account_id: user.id }, null);
@@ -96,18 +120,18 @@ export class ServiceCapabilityService {
 
   // ---------- RADIOLOGY CATALOG ----------
   async listRadiology(user: any) {
-    assertProvider(user);
+    assertCapability(user, 'radiology');
     return this.rad.find({ provider_account_id: user.id }).sort({ scan_type: 1 }).lean();
   }
   async upsertRadiology(user: any, body: any) {
-    assertProvider(user);
+    assertCapability(user, 'radiology');
     if (!body?.scan_type || !body?.body_part) throw new BadRequestException('scan_type and body_part are required');
     const filter = { provider_account_id: user.id, scan_type: body.scan_type, body_part: body.body_part };
     const existing = await this.rad.findOne(filter).lean();
     return this.gateCapabilityChange(user, 'radiology', existing ? 'update' : 'create', filter, { ...body, provider_account_id: user.id });
   }
   async deleteRadiology(user: any, id: string) {
-    assertProvider(user);
+    assertCapability(user, 'radiology');
     const r = await this.rad.findOne({ id, provider_account_id: user.id }).lean();
     if (!r) throw new NotFoundException();
     return this.gateCapabilityChange(user, 'radiology', 'delete', { id, provider_account_id: user.id }, null);
@@ -115,18 +139,18 @@ export class ServiceCapabilityService {
 
   // ---------- DOCTOR SESSION TYPES ----------
   async listDoctorSessions(user: any) {
-    assertProvider(user);
+    assertCapability(user, 'doctor');
     return this.doc.find({ provider_account_id: user.id }).sort({ specialty: 1 }).lean();
   }
   async upsertDoctorSession(user: any, body: any) {
-    assertProvider(user);
+    assertCapability(user, 'doctor');
     if (!body?.consultation_type || !body?.specialty) throw new BadRequestException('consultation_type and specialty are required');
     const filter = { provider_account_id: user.id, consultation_type: body.consultation_type, specialty: body.specialty };
     const existing = await this.doc.findOne(filter).lean();
     return this.gateCapabilityChange(user, 'doctor_sessions', existing ? 'update' : 'create', filter, { ...body, provider_account_id: user.id });
   }
   async deleteDoctorSession(user: any, id: string) {
-    assertProvider(user);
+    assertCapability(user, 'doctor');
     const r = await this.doc.findOne({ id, provider_account_id: user.id }).lean();
     if (!r) throw new NotFoundException();
     return this.gateCapabilityChange(user, 'doctor_sessions', 'delete', { id, provider_account_id: user.id }, null);
@@ -134,18 +158,18 @@ export class ServiceCapabilityService {
 
   // ---------- HOME CARE CATALOG ----------
   async listHomeCare(user: any) {
-    assertProvider(user);
+    assertCapability(user, 'home_care');
     return this.hc.find({ provider_account_id: user.id }).sort({ service_type: 1 }).lean();
   }
   async upsertHomeCare(user: any, body: any) {
-    assertProvider(user);
+    assertCapability(user, 'home_care');
     if (!body?.service_type) throw new BadRequestException('service_type is required');
     const filter = { provider_account_id: user.id, service_type: body.service_type };
     const existing = await this.hc.findOne(filter).lean();
     return this.gateCapabilityChange(user, 'home_care', existing ? 'update' : 'create', filter, { ...body, provider_account_id: user.id });
   }
   async deleteHomeCare(user: any, id: string) {
-    assertProvider(user);
+    assertCapability(user, 'home_care');
     const r = await this.hc.findOne({ id, provider_account_id: user.id }).lean();
     if (!r) throw new NotFoundException();
     return this.gateCapabilityChange(user, 'home_care', 'delete', { id, provider_account_id: user.id }, null);

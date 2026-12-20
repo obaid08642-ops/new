@@ -1,4 +1,7 @@
+import { headers as requestHeaders } from "next/headers";
 import { MAX_RETRIES, pause, planRetries, retryAfterTooLong, retryDelayMs, shouldRetryStatus, timeoutFor } from "./request-policy";
+import { clientIpHeaders } from "./client-ip";
+import { MARKET_CHOICE_COOKIE, parseMarketChoice } from "@/lib/market/market-choice";
 
 const API_BASE_URL = (
   process.env.NABD_API_BASE_URL ||
@@ -25,7 +28,31 @@ export async function callPatientApi(path: string, init: PatientApiInit = {}, ac
   const { timeoutMs, signal: callerSignal, ...options } = init;
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
+  // SEC-5 (F6): forward the proven client address (trusted-hop window only, lib/api/client-ip.ts) so the
+  // backend's per-IP buckets are per visitor. Any caller-supplied forwarding header is dropped first:
+  // only the value proven here may reach the backend. Outside a request scope (tests, build) there is
+  // no visitor to forward; a Next dynamic-rendering bailout must still propagate.
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  headers.delete("cf-connecting-ip");
+  try {
+    for (const [name, value] of Object.entries(clientIpHeaders((await requestHeaders()).get("x-forwarded-for")))) headers.set(name, value);
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("DYNAMIC_SERVER_USAGE")) throw e;
+  }
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  // EG-4: the explicit country choice (cookie) rides as the x-market hint so choice
+  // beats account/IP on every call. No choice stored -> no hint -> the backend
+  // resolves account > trusted IP > Egypt default itself. A caller-set hint wins.
+  if (!headers.has("x-market")) {
+    try {
+      const { cookies } = await import("next/headers");
+      const choice = parseMarketChoice((await cookies()).get(MARKET_CHOICE_COOKIE)?.value);
+      if (choice) headers.set("x-market", choice);
+    } catch {
+      // Outside a request scope there is no visitor choice to forward.
+    }
+  }
   // fetch() labels a string body text/plain, which the API's JSON parser ignores (the handler then sees {}).
   if (typeof options.body === "string" && !headers.has("content-type")) headers.set("content-type", "application/json");
 

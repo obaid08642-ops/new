@@ -5,7 +5,7 @@ function svc(pending: number) {
   const inserted: unknown[] = [];
   const s: any = Object.create(MedicinesService.prototype);
   s.notifyAdmin = async () => undefined; s.audit = () => undefined;
-  s.getById = async () => ({ id: 'm1', name_ar: 'x', description_ar: 'old' });
+  s.getPublicById = async () => ({ id: 'm1', name_ar: 'x', description_ar: 'old' });
   Object.defineProperty(s, 'changeRequests', { value: { countDocuments: async () => pending, findOne: async () => null, insertOne: async (d: unknown) => { inserted.push(d); } } });
   return { s: s as MedicinesService, inserted };
 }

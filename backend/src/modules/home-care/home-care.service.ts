@@ -1,13 +1,17 @@
 import { stampAcceptance } from '../../common/refund-policy-stamp';
 import { refundPolicyAcceptance, type RefundPolicyAcceptance } from '../../common/refund-policy-acceptance';
 import { resolveFamilyMemberId } from '../../common/family-member';
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, Optional } from '@nestjs/common';
+import { applyBookingsMarketScope, resolveBookingsMarketScope } from '../markets/bookings-market-scope';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Inject, Optional, Logger } from '@nestjs/common';
 import { assertPaymentMethod, PAYMENT_METHODS_BY_CONTEXT } from '../../common/payment-policy';
 import { buildQuote, readQuoteVatRate } from '../../common/quote';
 import { catalogueSortSpec } from '../catalogue-ranking/catalogue-ranking';
 import { ownPrices } from '../../common/service-offers';
 import { SearchService } from '../search/search.service';
 import { NURSING_TYPES, byRelevance, matchedIds } from '../search/catalogue-search';
+import { CatalogueRegistrationService } from '../markets/catalogue/catalogue-registration.service';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, resolveCatalogueMarketScope, resolveCatalogueSelectorScope } from '../markets/catalogue/catalogue-market-scope';
+import { currentMarketContext } from '../markets/market-context';
 import { KillSwitchesService } from '../kill-switches/kill-switches.service';
 import { Model } from 'mongoose';
 import { HomeCareService, HomeCareBooking, NursingBookingState, HomeCareBookingState, NursingVisitReport, CarePlan, MedicalSupplyRequest } from '../../schemas/home-care.schema';
@@ -19,7 +23,7 @@ import { pickAttribution } from '../../common/attribution';
 export const HOMECARE_CATALOG_FIELDS = [
   'name_ar', 'name_en', 'description_ar', 'description_en', 'category', 'icon', 'price', 'duration', 'duration_value', 'requires_patient_medication', 'requires_companion', 'cash_availability', 'insurance_availability', 'image_url', 'active', 'popularity', 'booking_mode', 'booking_options',
 ] as const;
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { EventBusService } from '../events/event-bus.service';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.module';
 import { HomeCareServiceRepository } from "./repositories/homecareservice.repository";
@@ -33,6 +37,9 @@ import { billableUnits, effectiveBookingOptions, resolveBookingChoice } from './
 import { reviewUpdate, invalidateCatalogCache } from '../../common/catalog-review';
 import { isAdminUser } from '../../common/enums';
 import { InsuranceFlowService } from '../insurance-engine/insurance-engine.module';
+import { slotClockLabel, slotDayStart } from '../../common/market-slots';
+import { assertProviderLicenceCurrent } from '../../common/provider-licence';
+import { LICENCE_LAPSE_CANCEL_EVENT, LICENCE_LAPSE_CANCEL_REASON, type LicenceLapseCancelEvent } from '../../common/licence-lapse-cancel';
 
 /**
  * The catalogue rows as the apps see them: `booking_options` is what the service really offers (booking-mode.ts: the admin's own lists, else the current defaults), so the booking
@@ -60,9 +67,10 @@ export class HomeCareSvc {
     @Optional() private readonly killSwitches?: KillSwitchesService,
     @Optional() private readonly insurance?: InsuranceFlowService,
     @Optional() private readonly searchEngine?: SearchService,
+    @Optional() private readonly catalogueRegs?: CatalogueRegistrationService,
   ) {}
 
-  async list(opts: { category?: string; search?: string; duration?: string; sort?: string }) {
+  async list(opts: { category?: string; search?: string; duration?: string; sort?: string; market?: string }) {
     const q: any = { active: true };
     if (opts.category && opts.category !== 'all') q.category = opts.category;
     if (opts.duration && opts.duration !== 'all') q.duration = opts.duration;
@@ -75,14 +83,30 @@ export class HomeCareSvc {
         q.$or = [{ name_ar: re }, { name_en: re }, { tags: re }];
       }
     }
+    // M-02: the public catalogue list is scoped to the request's market (the registrations decide what a market
+    // offers); the scope merges with any search match set above by intersection, and joins the cache key.
+    const gate = await catalogueListGate(this.svcModel.db as never, opts.market);
+    if (gate.state === 'closed') return [];
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'nursing_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service');
+    applyCatalogueMarketScope(q, marketScope);
     if (!this.redis?.getWithSWR) return withEffectiveOptions(await this.svcModel.find(q, { _id: 0, __v: 0 }).sort(catalogueSortSpec(opts.sort)).limit(120));
-    const cacheKey = `cache:home-care-services:public:v1:${JSON.stringify(opts)}`;
+    const cacheKey = `cache:home-care-services:public:v1:${JSON.stringify(opts)}${marketScope ? ':' + marketScope.market_id : ''}`;
     return withEffectiveOptions(await this.redis.getWithSWR(cacheKey, 900, async () => this.svcModel.find(q, { _id: 0, __v: 0 }).sort(catalogueSortSpec(opts.sort)).limit(120)));
   }
 
-  async categoryCounts() {
+  async categoryCounts(market?: string) {
+    // M-02: the counts are a catalogue total read — the same selector/scope as the list.
+    const gate = await catalogueListGate(this.svcModel.db as never, market);
+    if (gate.state === 'closed') return [];
+    const marketScope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScope(this.catalogueRegs, 'nursing_service', gate.market_id)
+      : await resolveCatalogueMarketScope(this.catalogueRegs, 'nursing_service');
+    const match: Record<string, unknown> = { active: true };
+    if (marketScope) match.id = { $in: [...marketScope.concept_ids] };
     return this.svcModel.aggregate([
-      { $match: { active: true } },
+      { $match: match },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $project: { _id: 0, slug: '$_id', count: 1 } },
       { $sort: { count: -1 } },
@@ -130,7 +154,7 @@ export class HomeCareSvc {
     if (!data.service_id) throw new BadRequestException('service_id required');
     if (!data.scheduled_at) throw new BadRequestException('scheduled_at required');
     // owner decision 2026-11-09: the refund policy is agreed before the booking exists
-    const policyAcceptance = await stampAcceptance(this.svcModel.db, refundPolicyAcceptance(user, data.refund_policy_accepted), 'nursing');
+    const policyAcceptance = await stampAcceptance(this.svcModel.db, refundPolicyAcceptance(user, data.refund_policy_accepted), 'nursing', data.refund_policy_hash);
     // owner decision 1: a booking for a family member (the caller stays the booker; checked to be the caller's own member)
     const familyMemberId = await resolveFamilyMemberId(this.svcModel.db, user.id, data.family_member_id);
     const svc = await this.svcModel.findOne({ id: data.service_id, active: true, is_deleted: { $ne: true }, public_eligibility: true, medical_review_status: 'approved' });
@@ -141,6 +165,7 @@ export class HomeCareSvc {
     const providerId = typeof data.provider_id === 'string' ? data.provider_id : '';
     if (!providerId && !isAdmin) throw new BadRequestException('provider_id_required');
     if (providerId) {
+      await assertProviderLicenceCurrent(this.svcModel.db, providerId);   // A2: no new booking for a lapsed licence (all provider types)
       const nurse = await this.svcModel.db.collection('provider_profiles').findOne({
         account_id: providerId, type: { $in: ['home_care', 'nursing', 'nurse'] }, status: 'active', public_eligibility: true, medical_review_status: 'approved',
         'nursing_services.key': svc.id,
@@ -157,7 +182,7 @@ export class HomeCareSvc {
       patient_id: user.id,
       service_id: data.service_id,
       createdAt: { $gte: new Date(Date.now() - 3 * 60_000) },
-      state: { $nin: ['CANCELLED', NursingBookingState.COMPLETED] },
+      state: { $nin: ['CANCELLED', NursingBookingState.COMPLETED] as never },
     }).lean();
     if (dupe) return dupe;
     // booking mode (visit | continuous | programme): the service decides, the choice must be one it offers (booking-mode.ts)
@@ -210,7 +235,9 @@ export class HomeCareSvc {
   }
 
   async mineFor(user: any) {
-    const rows = await this.bkgModel.find({ patient_id: user.id }, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
+    const mineFilter: any = { patient_id: user.id };
+    applyBookingsMarketScope(mineFilter, resolveBookingsMarketScope());
+    const rows = await this.bkgModel.find(mineFilter, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(80).lean();
     return this.withServiceNames(rows as any[]);
   }
 
@@ -227,18 +254,18 @@ export class HomeCareSvc {
     return named;
   }
 
-  async cancel(id: string, user: any) {
+  async cancel(id: string, user: any, reason?: string) {
     const b = await this.bkgModel.findOne({ id });
     if (!b) throw new NotFoundException();
     if (b.patient_id !== user.id && user.role !== 'admin') throw new NotFoundException();
     if ([NursingBookingState.COMPLETED, NursingBookingState.ESCALATED_EMERGENCY].includes(b.state as any)) return b.toObject();
     return await this.engine.apply({
       kind: 'nursing', entity_id: b.id, from_domain: b.state, to_domain: 'CANCELLED',
-      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: 'user_cancelled',
+      actor_account_id: user.id, actor_role: user.role, patient_account_id: b.patient_id, reason: reason ?? 'user_cancelled',
       mutate: async () => {
         const priorState = String(b.state);
         const total = Number((b as any).total ?? (b as any).total_price ?? 0);
-        b.state_history.push({ from: b.state, to: 'CANCELLED', by_user_id: user.id, at: new Date() });
+        b.state_history.push({ from: b.state, to: 'CANCELLED', by_user_id: user.id, at: new Date(), ...(reason ? { note: reason } : {}) });
         b.state = 'CANCELLED' as any;
         await b.save();
         this.events.emit('homecare.booking_cancelled', {
@@ -249,6 +276,23 @@ export class HomeCareSvc {
         return b.toObject();
       },
     });
+  }
+
+  /**
+   * D2 (owner 2026-11-17): the nurse's licence lapsed and the legal module's hourly sweep names a confirmed future booking. Cancelled through the normal `cancel` as the platform (admin role): it emits
+   * `homecare.booking_cancelled` with `cancelled_by: 'admin'`, which the existing NursingRefundListener refunds in full (the trip fee is kept only after IN_TRANSIT, and only CONFIRMED / PROVIDER_ASSIGNED
+   * bookings are cancelled here). Nothing is refunded here. A booking in any other state (the nurse set off, it finished, it was cancelled) is left alone.
+   */
+  @OnEvent(LICENCE_LAPSE_CANCEL_EVENT)
+  async onLicenceLapseCancel(e: LicenceLapseCancelEvent): Promise<void> {
+    if (e?.kind !== 'home_care' || !e.booking_id) return;
+    try {
+      const b: any = await this.bkgModel.findOne({ id: String(e.booking_id) }, { state: 1 }).lean();
+      if (!b || ![NursingBookingState.CONFIRMED, NursingBookingState.PROVIDER_ASSIGNED].includes(b.state)) return;
+      await this.cancel(String(e.booking_id), { id: 'system', role: 'admin' }, LICENCE_LAPSE_CANCEL_REASON);
+    } catch (err: any) {
+      new Logger('LicenceLapse').error(`licence lapse cancel failed for home care booking ${e.booking_id}: ${err?.message || err}`);
+    }
   }
 
   /** Provider/Admin transition. */
@@ -297,13 +341,18 @@ export class HomeCareSvc {
       throw new BadRequestException('duration must be an integer between 10 and 120 minutes');
     }
 
-    const profile = await this.svcModel.db.collection('provider_profiles').findOne({
+    // Public slots read the stamped profile: another market's nurse answers
+    // provider_not_found here (no request context keeps the global read).
+    const profileFilter: any = {
       account_id: providerAccountId,
       type: { $in: ['home_care', 'nursing', 'nurse'] },
       status: 'active',
       public_eligibility: true,
       medical_review_status: 'approved',
-    });
+    };
+    const marketId = currentMarketContext()?.market_id;
+    if (marketId) applyStampedMarketFilter(profileFilter, marketId);
+    const profile = await this.svcModel.db.collection('provider_profiles').findOne(profileFilter);
     if (!profile) throw new NotFoundException('provider_not_found');
     // journeys#60: a nurse only works at the patient's home, so the hours given at registration (provider-app
     // NursingRegistration sends them as working_hours) are the home-visit hours; schedule_home wins when it is set.
@@ -333,7 +382,8 @@ export class HomeCareSvc {
 
     if (!windows.length) return { date: dateStr, slots: [], reason: 'closed' };
 
-    const baseDate = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    // the day starts at the request market's midnight, see common/market-slots.ts; `dow` above is the weekday of that same calendar day
+    const baseDate = slotDayStart(dateStr);
     const slots: { id: string; start: string; end: string; label: string; available: boolean }[] = [];
     const seen = new Set<string>();
     const now = Date.now();
@@ -351,7 +401,7 @@ export class HomeCareSvc {
         const slotId = start.toISOString();
         if (seen.has(slotId)) continue;
         seen.add(slotId);
-        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotId.substring(11, 16), available: true });
+        slots.push({ id: slotId, start: slotId, end: end.toISOString(), label: slotClockLabel(start), available: true });
       }
     }
     slots.sort((x, y) => x.start.localeCompare(y.start));
@@ -363,7 +413,7 @@ export class HomeCareSvc {
     const booked = await this.bkgModel.find({
       provider_id: providerAccountId,
       scheduled_at: { $gte: startOfDay, $lt: endOfDay },
-      state: { $nin: ['CANCELLED', 'COMPLETED'] },
+      state: { $nin: ['CANCELLED', 'COMPLETED'] as never },
     }).select({ scheduled_at: 1 }).lean();
     const bookedSet = new Set(booked.map((b: any) => new Date(b.scheduled_at).toISOString()));
     for (const s of slots) {

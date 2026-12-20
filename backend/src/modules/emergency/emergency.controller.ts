@@ -5,8 +5,9 @@ import { ShareLocationDto } from './emergency.dto';
 
 /**
  * Owner decision 14 (answer O-2): no ambulance request, dispatch or tracking from our side. The emergency
- * button dials 997 on the device; the one server action left is sharing the patient's location with their
- * own emergency contacts.
+ * button dials the market's ambulance number on the device (997 in the launch market — the number itself
+ * is market config, `emergency_numbers.ambulance`); the one server action left is sharing the patient's
+ * location with their own emergency contacts.
  */
 @Controller('emergency')
 @UseGuards(JwtAuthGuard)

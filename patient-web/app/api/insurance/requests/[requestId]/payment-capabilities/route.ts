@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
+import { marketCurrencySchema } from "@/lib/api/payment-capabilities";
 import { boundedUpstreamError } from "@/lib/api/error-response";
 
 type Context = { params: Promise<{ requestId: string }> };
 const idSchema = z.string().uuid();
 const modeSchema = z.enum(["copay", "self-pay"]);
-const capabilitySchema = z.object({ booking_id: z.string().uuid(), amount: z.number().finite().positive(), currency: z.literal("SAR"), purpose: z.enum(["insurance_copay", "insurance_self_pay"]), methods: z.array(z.object({ id: z.enum(["card", "apple-pay", "google-pay"]), kind: z.literal("online") }).strict()) });
+const capabilitySchema = z.object({ booking_id: z.string().uuid(), amount: z.number().finite().positive(), currency: marketCurrencySchema, purpose: z.enum(["insurance_copay", "insurance_self_pay"]), methods: z.array(z.object({ id: z.enum(["card", "apple-pay", "google-pay"]), kind: z.literal("online") }).strict()) });
 
 export async function GET(request: Request, context: Context) {
   const { requestId } = await context.params;

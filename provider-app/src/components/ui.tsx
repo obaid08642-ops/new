@@ -3,6 +3,7 @@
  * RTL · Dark/Light · Accessible · Animated
  */
 import React, { useRef, useEffect, useState, ReactNode } from 'react';
+import { currentMarketView } from '../api/market';
 import {
  View, Text, TextInput, type TextInputInstance, TouchableOpacity, ScrollView,
  StyleSheet, Animated, Modal, ActivityIndicator, Image,
@@ -12,12 +13,22 @@ import {
 import { useTheme, useLang, useToast } from '../context';
 import { tokens } from '../theme/tokens';
 import { SP, R, FS, FW, SH_MD, C } from '../constants';
-import { I, hasIcon } from './icons';
+import { I, hasIcon, type IconName } from './icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import client from '../api/client';
 import { useUploadsEnabled } from '../hooks/useUploadsEnabled';
 import { UploadsUnavailable } from './UploadsUnavailable';
+
+// An icon name either resolves through the vector set (icons.tsx) or it does not render at all:
+// an unknown name must never be drawn as text (it printed the word itself on buttons, inputs and
+// cards). Empty = a layout-preserving spacer; unknown = a neutral placeholder + a dev warning.
+function SafeIcon({ name, size, color }: { name: string; size: number; color: string }) {
+  if (!name) return <View style={{ width: size, height: size }} />;
+  if (hasIcon(name)) return <I name={name} size={size} color={color} />;
+  if (__DEV__) console.warn(`[ui] unknown icon name "${name}" — rendering placeholder`);
+  return <I name="alert-circle" size={size} color={color} />;
+}
 
 // DEVICE_STANDARD §3: layout reads the live window (rotation, split-screen, foldables) through
 // useWindowDimensions inside each component, never a module-level Dimensions.get snapshot.
@@ -30,30 +41,29 @@ export const BOTTOM_NAV_MIN = 56;
 export function NLogo({ size = 56 }: { size?: number }) {
  const { theme } = useTheme();
  return (
- <View style={{ width:size, height:size, borderRadius:size*0.26,
- backgroundColor:theme.primaryLight, alignItems:'center', justifyContent:'center', ...SH_MD }}>
- <I name="heart" size={size*0.52} color={theme.primary} />
+ <View style={{ width:size, height:size, borderRadius:size*0.24, backgroundColor:theme.primary, alignItems:'center', justifyContent:'center' }}>
+ <I name="heart" size={size*0.56} color={theme.textInv} />
  </View>
  );
 }
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
-export function NCard({ children, style, onPress, noPad, accent }:
- { children:ReactNode; style?:object; onPress?:()=>void; noPad?:boolean; accent?:string }) {
+export function NCard({ children, style, onPress, noPad, accent, testID }:
+ { children:ReactNode; style?:object; onPress?:()=>void; noPad?:boolean; accent?:string; testID?:string }) {
  const { theme } = useTheme();
  const inner = (
  <View style={[{
  backgroundColor:theme.card, borderRadius:R.xl,
  padding: noPad ? 0 : SP.xl,
  borderWidth:1, borderColor:theme.border,
- borderStartWidth: accent ? 4 : 1,
+ borderStartWidth: accent ? 3 : 1,
  borderStartColor: accent ?? theme.border,
  overflow:'hidden', ...SH_MD,
  }, style]}>
  {children}
  </View>
  );
- if (onPress) return <TouchableOpacity onPress={onPress} activeOpacity={0.85}>{inner}</TouchableOpacity>;
+ if (onPress) return <TouchableOpacity testID={testID} onPress={onPress} activeOpacity={0.85}>{inner}</TouchableOpacity>;
  return inner;
 }
 
@@ -63,11 +73,11 @@ type BtnSize = 'xs'|'sm'|'md'|'lg';
 
 export function NBtn({
  label, onPress, variant='primary', size='md',
- icon, iconRight, loading, disabled, style, labelStyle, full=true
+ icon, iconRight, loading, disabled, style, labelStyle, full=true, testID
 }: {
  label:string; onPress:()=>void; variant?:BtnVariant; size?:BtnSize;
  icon?:string; iconRight?:string; loading?:boolean; disabled?:boolean;
- style?:object; labelStyle?:object; full?:boolean;
+ style?:object; labelStyle?:object; full?:boolean; testID?:string;
 }) {
  const { theme } = useTheme();
  const sc = useRef(new Animated.Value(1)).current;
@@ -85,9 +95,25 @@ export function NBtn({
  const fs = { xs:FS.xs, sm:FS.sm, md:FS.base, lg:FS.lg }[size];
  const px = { xs:SP.md, sm:SP.lg, md:SP.xl, lg:SP.xxl }[size];
 
- const bg = disabled ? theme.surface2 : { primary:theme.primary, secondary:theme.surface2, danger:theme.danger, outline:'transparent', ghost:'transparent' }[variant];
- const fg = disabled ? theme.textOff : { primary:'#FFF', secondary:theme.text, danger:'#FFF', outline:theme.primary, ghost:theme.primary }[variant];
- const bd = disabled ? theme.border : { primary:'transparent', secondary:theme.border, danger:'transparent', outline:theme.primary, ghost:'transparent' }[variant];
+ // Serious clinical button language (owner-approved v2, 2026-12-11): flat
+ // solid fills, no gradient, moderate radius. Coral is reserved for the one
+ // primary action; secondary/outline are white with a hairline border.
+ // API/layout unchanged.
+ const bg = disabled ? theme.surface2 : {
+  primary: theme.primary,
+  secondary: theme.card,
+  danger: theme.danger,
+  outline: 'transparent',
+  ghost: 'transparent',
+ }[variant];
+ const bd = disabled ? theme.border : {
+  primary: 'transparent',
+  secondary: theme.border,
+  danger: 'transparent',
+  outline: theme.border,
+  ghost: 'transparent',
+ }[variant];
+ const fg = disabled ? theme.textOff : { primary:tokens.primaryFg, secondary:theme.text, danger:tokens.primaryFg, outline:theme.primary, ghost:theme.primary }[variant];
 
  // A caller that passes `flex` (two buttons sharing a row) means the button's box, which is this wrapper: with the
  // flex on the inner touchable and the wrapper at width 100%, every button of the row was as wide as the whole row and
@@ -97,17 +123,17 @@ export function NBtn({
  const innerStyle = wrapperFlex ? { ...(StyleSheet.flatten(style) as object), flex: undefined } : style;
  return (
  <Animated.View style={[{ transform:[{scale:sc}] }, wrapperFlex ?? (full ? {width:'100%'} : {})]}>
- <TouchableOpacity onPress={press} activeOpacity={0.9} disabled={disabled||loading}
+ <TouchableOpacity testID={testID} onPress={press} activeOpacity={0.9} disabled={disabled||loading}
  hitSlop={size==='xs' ? { top:5, bottom:5 } : undefined}
- style={[{ minHeight:h, backgroundColor:bg, borderRadius:R.lg, borderWidth:1.5, borderColor:bd,
+ style={[{ minHeight:h, borderRadius:R.lg, overflow:'hidden', backgroundColor:bg, borderWidth:1, borderColor:bd,
  flexDirection:'row', alignItems:'center', justifyContent:'center', paddingHorizontal:px, gap:SP.sm,
  }, innerStyle]}>
  {loading
  ? <ActivityIndicator color={fg} size="small" />
  : <>
- {icon && (hasIcon(icon) ? <I name={icon} size={fs+2} color={fg} /> : <Text style={{ fontSize:fs+2 }}>{icon}</Text>)}
+ {icon && <SafeIcon name={icon} size={fs+2} color={fg} />}
  <Text style={[{ color:fg, fontSize:fs, fontWeight:FW.semi, textAlign:'center' }, labelStyle]}>{label}</Text>
- {iconRight && (hasIcon(iconRight) ? <I name={iconRight} size={fs+2} color={fg} /> : <Text style={{ fontSize:fs+2 }}>{iconRight}</Text>)}
+ {iconRight && <SafeIcon name={iconRight} size={fs+2} color={fg} />}
  </>}
  </TouchableOpacity>
  </Animated.View>
@@ -118,18 +144,18 @@ export function NBtn({
 export function NInput({
   label, placeholder, value, onChange, secure, kbType, error, hint,
   icon, iconRight, onIconRight, multi, multiline, lines=4, maxLen, editable=true,
-  caps='none', required, style, returnKey, onSubmit, autoFocus, innerRef,
+  caps='none', required, style, returnKey, onSubmit, autoFocus, innerRef, testID,
 }: {
   label?:string; placeholder?:string; value:string; onChange:(v:string)=>void;
   secure?:boolean; kbType?:any; error?:string; hint?:string;
   icon?:string; iconRight?:string; onIconRight?:()=>void;
   multi?:boolean; multiline?:boolean; lines?:number; maxLen?:number; editable?:boolean;
   caps?:any; required?:boolean; style?:object;
-  returnKey?:any; onSubmit?:()=>void; autoFocus?:boolean; innerRef?:any;
+  returnKey?:any; onSubmit?:()=>void; autoFocus?:boolean; innerRef?:any; testID?:string;
 }) {
   multi = multi ?? multiline;
   const { theme } = useTheme();
-  const { isRTL } = useLang();
+  const { isRTL, t: tt } = useLang();
   const [focused, setFocused] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const localRef = useRef<any>(null);
@@ -161,10 +187,9 @@ export function NInput({
             alignItems:multi?'flex-start':'center',
             opacity:editable?1:0.6,
           }]}>
-            {icon && (hasIcon(icon)
-              ? <View style={{ paddingTop:multi?SP.xs:0, justifyContent:'center' }}><I name={icon} size={20} color={focused?theme.primary:theme.textHint} /></View>
-              : <Text style={[s.inputIcon, { color:focused?theme.primary:theme.textHint, paddingTop:multi?SP.xs:0 }]}>{icon}</Text>)}
+            {icon && <View style={{ paddingTop:multi?SP.xs:0, justifyContent:'center' }}><SafeIcon name={icon} size={20} color={focused?theme.primary:theme.textHint} /></View>}
             <TextInput
+              testID={testID}
               ref={inputRef}
               value={value} onChangeText={onChange}
               placeholder={placeholder} placeholderTextColor={theme.textHint}
@@ -201,10 +226,10 @@ export function NInput({
 }
 
 // ─── Phone Input ──────────────────────────────────────────────────────────────
-export function NPhoneInput({ value, onChange, error, label, required, innerRef }:
-  { value:string; onChange:(v:string)=>void; error?:string; label?:string; required?:boolean; innerRef?:any }) {
+export function NPhoneInput({ value, onChange, error, label, required, innerRef, testID }:
+  { value:string; onChange:(v:string)=>void; error?:string; label?:string; required?:boolean; innerRef?:any; testID?:string }) {
   const { theme } = useTheme();
-  const { isRTL, t } = useLang();
+  const { isRTL, t, t: tt } = useLang();
   const [focused, setFocused] = useState(false);
   const localRef = useRef<any>(null);
   const inputRef = innerRef || localRef;
@@ -220,9 +245,9 @@ export function NPhoneInput({ value, onChange, error, label, required, innerRef 
           <View style={[s.inputWrap, { flexDirection:isRTL?'row-reverse':'row', backgroundColor:theme.inputBg,
             borderColor:error?theme.borderErr:focused?theme.borderFocus:theme.border, minHeight:52, paddingVertical:0 }]}>
             <View style={[s.phonePrefix, { borderRightWidth:isRTL?0:1, borderLeftWidth:isRTL?1:0, borderColor:theme.border }]}>
-              <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.semi }}> +966</Text>
+              <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.semi }}>{currentMarketView().phone_dial}</Text>
             </View>
-            <TextInput ref={inputRef} value={value} onChangeText={onChange} placeholder="5X XXX XXXX"
+            <TextInput testID={testID} ref={inputRef} value={value} onChangeText={onChange} placeholder={tt('phx.b556866c')}
               placeholderTextColor={theme.textHint} keyboardType="phone-pad" maxLength={10}
               onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
               style={[s.textInput, { color:theme.text, paddingHorizontal:SP.lg, flex:1 }]} />
@@ -237,10 +262,10 @@ export function NPhoneInput({ value, onChange, error, label, required, innerRef 
 // ─── Password Strength ────────────────────────────────────────────────────────
 export function NPassStrength({ password }: { password: string }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  if (!password) return null;
  const score = [/.{8,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(r=>r.test(password)).length;
- const cols = [C.red500, '#FF7043', C.yellow500, '#8BC34A', C.green500];
+ const cols = [theme.danger, theme.warn, theme.warn, theme.success, theme.success];
  const labAr = ['ضعيفة جداً','ضعيفة','متوسطة','جيدة','قوية'];
  const labEn = ['Very Weak','Weak','Fair','Good','Strong'];
  const col = cols[Math.min(score-1,4)] ?? cols[0];
@@ -259,10 +284,10 @@ export function NPassStrength({ password }: { password: string }) {
 }
 
 // ─── Checkbox ─────────────────────────────────────────────────────────────────
-export function NCheckbox({ label, value, onChange, style }:
- { label?:string; value:boolean; onChange:(v:boolean)=>void; style?:object }) {
+export function NCheckbox({ label, value, onChange, style, testID }:
+ { label?:string; value:boolean; onChange:(v:boolean)=>void; style?:object; testID?:string }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const sc = useRef(new Animated.Value(1)).current;
  const press = () => {
  Animated.sequence([
@@ -272,14 +297,14 @@ export function NCheckbox({ label, value, onChange, style }:
  onChange(!value);
  };
  return (
- <TouchableOpacity onPress={press}
+ <TouchableOpacity testID={testID} onPress={press}
  style={[{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', gap:SP.md, marginVertical:SP.xs }, style]}>
  <Animated.View style={[s.checkbox, {
  borderColor:value?theme.primary:theme.border,
  backgroundColor:value?theme.primary:'transparent',
  transform:[{scale:sc}],
  }]}>
- {value && <I name="check" size={11} color="#FFF" />}
+ {value && <I name="check" size={11} color={C.white} />}
  </Animated.View>
  {label && <Text style={{ flex:1, fontSize:FS.md, color:theme.text, textAlign:isRTL?'right':'left' }}>{label}</Text>}
  </TouchableOpacity>
@@ -287,14 +312,14 @@ export function NCheckbox({ label, value, onChange, style }:
 }
 
 // ─── Radio ────────────────────────────────────────────────────────────────────
-export function NRadio({ opts, value, onSelect, style }:
- { opts:{value:string;label:string}[]; value:string; onSelect:(v:string)=>void; style?:object }) {
+export function NRadio({ opts, value, onSelect, style, testID }:
+ { opts:{value:string;label:string}[]; value:string; onSelect:(v:string)=>void; style?:object; testID?:string }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
  <View style={style}>
  {opts.map(o => (
- <TouchableOpacity key={o.value} onPress={() => onSelect(o.value)}
+ <TouchableOpacity key={o.value} testID={testID ? `${testID}-${o.value}` : undefined} onPress={() => onSelect(o.value)}
  style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', gap:SP.md, paddingVertical:SP.sm }}>
  <View style={[s.radioOuter, { borderColor:value===o.value?theme.primary:theme.border }]}>
  {value===o.value && <View style={[s.radioInner, { backgroundColor:theme.primary }]} />}
@@ -307,10 +332,10 @@ export function NRadio({ opts, value, onSelect, style }:
 }
 
 // ─── Toggle ───────────────────────────────────────────────────────────────────
-export function NToggle({ label, sub, value, onChange, style }:
- { label:string; sub?:string; value:boolean; onChange:(v:boolean)=>void; style?:object }) {
+export function NToggle({ label, sub, value, onChange, style, testID }:
+ { label:string; sub?:string; value:boolean; onChange:(v:boolean)=>void; style?:object; testID?:string }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
  <View style={[{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center',
  justifyContent:'space-between', paddingVertical:SP.md,
@@ -319,7 +344,7 @@ export function NToggle({ label, sub, value, onChange, style }:
  <Text style={{ fontSize:FS.md, color:theme.text, fontWeight:FW.med, textAlign:isRTL?'right':'left' }}>{label}</Text>
  {sub && <Text style={{ fontSize:FS.sm, color:theme.textSub, marginTop:2, textAlign:isRTL?'right':'left' }}>{sub}</Text>}
  </View>
- <Switch value={value} onValueChange={onChange} trackColor={{ false:theme.border, true:theme.primary }} thumbColor="#FFF" />
+ <Switch testID={testID} value={value} onValueChange={onChange} trackColor={{ false:theme.border, true:theme.success }} thumbColor="#FFF" />
  </View>
  );
 }
@@ -351,7 +376,7 @@ export function NAvatar({ name, size=44, uri, online, style }:
  return (
  <View style={[{ width:size, height:size, position:'relative' }, style]}>
  <View style={{ width:size, height:size, borderRadius:size/2, backgroundColor:theme.primaryLight,
- alignItems:'center', justifyContent:'center', overflow:'hidden', borderWidth:2, borderColor:theme.border }}>
+ alignItems:'center', justifyContent:'center', overflow:'hidden', borderWidth:1, borderColor:theme.border }}>
  {uri
  ? <Image source={{ uri }} style={{ width:size, height:size, borderRadius:size/2 }} />
  : <Text style={{ fontSize:size*0.36, color:theme.primary, fontWeight:FW.bold }}>{initials}</Text>}
@@ -381,7 +406,7 @@ export function NDivider({ label, style }:{ label?:string; style?:object }) {
 // child step keeps its own fields but drops its private header/scroll/footer.
 export function WizardSection({ title, sub, children }:{ title?:string; sub?:string; children:ReactNode }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
  <View style={{ marginBottom:SP.lg }}>
  {title ? <Text style={{ fontSize:FS.lg, fontWeight:FW.bold, color:theme.text, textAlign:isRTL?'right':'left', marginBottom:sub?4:SP.md }}>{title}</Text> : null}
@@ -408,7 +433,7 @@ export function NStepBar({ total, current, style }:{ total:number; current:numbe
 export function NHeader({ title, sub, step, total, onBack, right, style }:
  { title?:string; sub?:string; step?:number; total?:number; onBack?:()=>void; right?:ReactNode; style?:object }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  // Content starts below the notch / Dynamic Island / Android status bar. insets.left/right are physical
  // (landscape cut-outs), so they are the one place where left/right is correct.
@@ -417,7 +442,7 @@ export function NHeader({ title, sub, step, total, onBack, right, style }:
  {(onBack||step) && (
  <View testID="nheader-bar" style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', justifyContent:'space-between', marginBottom:SP.xs, minHeight:HEADER_BAR_MIN }}>
  {onBack
- ? <TouchableOpacity onPress={onBack} hitSlop={{ top:2, bottom:2, left:2, right:2 }} style={[s.backBtn, { backgroundColor:theme.surface2 }]}>
+ ? <TouchableOpacity onPress={onBack} hitSlop={{ top:2, bottom:2, left:2, right:2 }} style={[s.backBtn]}>
  <Text style={{ fontSize:FS.md, color:theme.text }}>{isRTL?'→':'←'}</Text>
  </TouchableOpacity>
  : <View style={{ width:40 }} />}
@@ -438,7 +463,7 @@ export function NHeader({ title, sub, step, total, onBack, right, style }:
 export function NSheet({ visible, onClose, title, children, height }:
  { visible:boolean; onClose:()=>void; title?:string; children:ReactNode; height?:number }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  const { height: H } = useWindowDimensions();
  const ty = useRef(new Animated.Value(H)).current;
@@ -455,7 +480,7 @@ export function NSheet({ visible, onClose, title, children, height }:
  </TouchableWithoutFeedback>
  <KeyboardAvoidingView pointerEvents="box-none" style={s.sheetHost} behavior={Platform.OS==='ios'?'padding':'height'}>
  <Animated.View testID="nsheet" style={[s.sheet, {
- height: Math.min(height ?? H*0.65, maxH), maxHeight: maxH, backgroundColor:theme.surface2,
+ height: Math.min(height ?? H*0.65, maxH), maxHeight: maxH, backgroundColor:theme.card,
  borderTopLeftRadius:R.xxxl, borderTopRightRadius:R.xxxl,
  paddingBottom: SP.xl + insets.bottom, paddingStart: SP.xl + insets.left, paddingEnd: SP.xl + insets.right,
  transform:[{translateY:ty}],
@@ -473,14 +498,15 @@ export function NSheet({ visible, onClose, title, children, height }:
 export function NConfirm({ visible, title, msg, onOk, onCancel, okLabel, cancelLabel, variant='danger' }:
  { visible:boolean; title:string; msg:string; onOk:()=>void; onCancel:()=>void;
  okLabel?:string; cancelLabel?:string; variant?:'danger'|'primary' }) {
- const { t } = useLang();
+ const { theme } = useTheme();
+ const { t, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  const { width: W, height: H } = useWindowDimensions();
  const cardMaxH = Math.max(H - insets.top - insets.bottom - SP.xxl * 2, 0);
  return (
  <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel}>
  <TouchableWithoutFeedback onPress={onCancel}>
- <View style={[StyleSheet.absoluteFill, { backgroundColor:'rgba(0,0,0,0.55)' }]} />
+ <View style={[StyleSheet.absoluteFill, { backgroundColor:theme.overlay }]} />
  </TouchableWithoutFeedback>
  <View testID="nconfirm-host" pointerEvents="box-none" style={[s.confirmCenter, { paddingTop:SP.xxl + insets.top, paddingBottom:SP.xxl + insets.bottom, paddingStart:SP.xxl + insets.left, paddingEnd:SP.xxl + insets.right }]}>
  <NCard style={{ width:Math.min(W - 48, 480), maxHeight:cardMaxH, padding:SP.xxl }}>
@@ -501,7 +527,7 @@ export function NConfirm({ visible, title, msg, onOk, onCancel, okLabel, cancelL
 // ─── Loading Overlay ──────────────────────────────────────────────────────────
 export function NLoading({ visible, msg }:{ visible:boolean; msg?:string }) {
  const { theme } = useTheme();
- const { t } = useLang();
+ const { t, t: tt } = useLang();
  if (!visible) return null;
  return (
  <Modal transparent visible animationType="fade">
@@ -529,14 +555,14 @@ export function NSkeleton({ w, h, br=R.md, style }:{ w:number|string; h:number; 
 }
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
-// An `icon` prop is either the name of a vector icon ("calendar") or a ready glyph ("◔", an emoji). Drawing a name as
-// text printed the word itself on empty states, stat cards and success screens.
+// An `icon` prop is the name of a vector icon ("calendar") — typed as IconName so an
+// unresolvable name is a compile error, and SafeIcon guarantees it is never drawn as text.
 function NIcon({ icon, size, color }: { icon: string; size: number; color: string }) {
-  return hasIcon(icon) ? <I name={icon} size={size} color={color} /> : <Text style={{ fontSize:size }}>{icon}</Text>;
+  return <SafeIcon name={icon} size={size} color={color} />;
 }
 
 export function NEmpty({ icon='', title, sub, subtitle, actionLabel, onAction }:
- { icon?:string; title:string; sub?:string; subtitle?:string; actionLabel?:string; onAction?:()=>void }) {
+ { icon?:IconName|''; title:string; sub?:string; subtitle?:string; actionLabel?:string; onAction?:()=>void }) {
  sub = sub ?? subtitle;
  const { theme } = useTheme();
  return (
@@ -552,9 +578,9 @@ export function NEmpty({ icon='', title, sub, subtitle, actionLabel, onAction }:
 
 // ─── Success Screen ───────────────────────────────────────────────────────────
 export function NSuccess({ icon='', title, sub, primaryLabel, onPrimary, secLabel, onSec }:
- { icon?:string; title:string; sub?:string; primaryLabel?:string; onPrimary?:()=>void; secLabel?:string; onSec?:()=>void }) {
+ { icon?:IconName|''; title:string; sub?:string; primaryLabel?:string; onPrimary?:()=>void; secLabel?:string; onSec?:()=>void }) {
  const { theme } = useTheme();
- const { t } = useLang();
+ const { t, t: tt } = useLang();
  const sc = useRef(new Animated.Value(0)).current;
  useEffect(() => { Animated.spring(sc, { toValue:1, tension:50, friction:5, useNativeDriver:true }).start(); }, []);
  return (
@@ -576,7 +602,7 @@ export function NSuccess({ icon='', title, sub, primaryLabel, onPrimary, secLabe
 export function NOTP({ target, otp, setOtp, onVerify, loading, onResend, error }:
  { target:string; otp:string[]; setOtp:(v:string[])=>void; onVerify:()=>void; loading?:boolean; onResend?:()=>void; error?:string }) {
  const { theme } = useTheme();
- const { isRTL, t } = useLang();
+ const { isRTL, t, t: tt } = useLang();
  const refs = useRef<(TextInputInstance|null)[]>([]);
  const [cd, setCd] = useState(60);
  useEffect(() => {
@@ -608,7 +634,7 @@ export function NOTP({ target, otp, setOtp, onVerify, loading, onResend, error }
  <TouchableOpacity onPress={cd<=0?()=>{setCd(60);onResend?.()}:undefined}
  style={{ alignItems:'center', padding:SP.md, marginTop:SP.sm }}>
  <Text style={{ color:cd>0?theme.textSub:theme.primary, fontSize:FS.md }}>
- {cd>0 ? `${t('otpResend')} (${cd}s)` : t('otpResend')}
+ {cd>0 ? t('otp.resendCountdown', { p1: cd }) : t('otpResend')}
  </Text>
  </TouchableOpacity>
  </View>
@@ -617,14 +643,14 @@ export function NOTP({ target, otp, setOtp, onVerify, loading, onResend, error }
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 export function NStatCard({ icon, label, value, color, unit, style }:
- { icon:string; label:string; value:string; color?:string; unit?:string; style?:object }) {
+ { icon:IconName|''; label:string; value:string; color?:string; unit?:string; style?:object }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
  <NCard style={[{ padding:SP.lg }, style]}>
  <View style={{ marginBottom:SP.xs }}><NIcon icon={icon} size={24} color={color??theme.primary} /></View>
  <View style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'baseline', gap:4 }}>
- <Text style={{ fontSize:FS['2xl'], fontWeight:FW.xbold, color:color??theme.primary }}>{value}</Text>
+ <Text style={{ fontSize:FS['2xl'], fontWeight:FW.xbold, color:color??theme.text }}>{value}</Text>
  {unit && <Text style={{ fontSize:FS.sm, color:theme.textSub }}>{unit}</Text>}
  </View>
  <Text style={{ fontSize:FS.xs, color:theme.textSub, marginTop:2, textAlign:isRTL?'right':'left' }}>{label}</Text>
@@ -635,11 +661,11 @@ export function NStatCard({ icon, label, value, color, unit, style }:
 // ─── Section Header ───────────────────────────────────────────────────────────
 export function NSecHeader({ title, action, onAction }:{ title:string; action?:string; onAction?:()=>void }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
  <View style={{ flexDirection:isRTL?'row-reverse':'row', justifyContent:'space-between',
  alignItems:'center', marginBottom:SP.md, marginTop:SP.md }}>
- <Text style={{ fontSize:FS.sm, fontWeight:FW.bold, color:theme.textSub, textTransform:'uppercase', letterSpacing:isRTL?undefined:0.5 }}>{title}</Text>
+ <Text style={{ fontSize:FS.md, fontWeight:FW.bold, color:theme.text }}>{title}</Text>
  {action && onAction && (
  <TouchableOpacity onPress={onAction}><Text style={{ fontSize:FS.sm, color:theme.primary, fontWeight:FW.semi }}>{action}</Text></TouchableOpacity>
  )}
@@ -648,12 +674,12 @@ export function NSecHeader({ title, action, onAction }:{ title:string; action?:s
 }
 
 // ─── Settings Row ─────────────────────────────────────────────────────────────
-export function NSettingsRow({ icon, label, sub, onPress, right, danger }:
- { icon:string; label:string; sub?:string; onPress?:()=>void; right?:ReactNode; danger?:boolean }) {
+export function NSettingsRow({ icon, label, sub, onPress, right, danger, testID }:
+ { icon:string; label:string; sub?:string; onPress?:()=>void; right?:ReactNode; danger?:boolean; testID?:string }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  return (
- <TouchableOpacity onPress={onPress} activeOpacity={0.7}
+ <TouchableOpacity testID={testID} onPress={onPress} activeOpacity={0.7}
  style={{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', gap:SP.lg,
  paddingVertical:SP.md, borderBottomWidth:StyleSheet.hairlineWidth, borderBottomColor:theme.border }}>
  <View style={{ width:40, height:40, borderRadius:R.md,
@@ -672,7 +698,7 @@ export function NSettingsRow({ icon, label, sub, onPress, right, danger }:
 // ─── Online Toggle ────────────────────────────────────────────────────────────
 export function NOnlineToggle({ value, onToggle }:{ value:boolean; onToggle:()=>void }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const pulse = useRef(new Animated.Value(1)).current;
  useEffect(() => {
  if (!value) return;
@@ -690,7 +716,7 @@ export function NOnlineToggle({ value, onToggle }:{ value:boolean; onToggle:()=>
  <Animated.View style={[s.onlineDot, { backgroundColor:value?theme.success:theme.textSub, transform:[{scale:value?pulse:1}] }]} />
  </View>
  <Text style={{ fontSize:FS.sm, color:value?theme.success:theme.textSub, fontWeight:FW.semi }}>
- {value ? (isRTL?'متاح الآن':'Online') : (isRTL?'غير متاح':'Offline')}
+ {value ? (tt('mma.31b0b426')) : (tt('mma.b2a7fe2e'))}
  </Text>
  </TouchableOpacity>
  );
@@ -700,7 +726,7 @@ export function NOnlineToggle({ value, onToggle }:{ value:boolean; onToggle:()=>
 export function NSearch({ value, onChange, placeholder, style }:
  { value:string; onChange:(v:string)=>void; placeholder?:string; style?:object }) {
  const { theme } = useTheme();
- const { isRTL, t } = useLang();
+ const { isRTL, t, t: tt } = useLang();
  return (
  <View style={[{ flexDirection:isRTL?'row-reverse':'row', alignItems:'center', gap:SP.md,
  backgroundColor:theme.inputBg, borderRadius:R.xl, paddingHorizontal:SP.lg, minHeight:48,
@@ -732,10 +758,10 @@ export function NScroll({ children, style, pad=true, refreshControl }:{ children
 }
 
 // ─── Price Input ──────────────────────────────────────────────────────────────
-export function NPriceInput({ label, value, onChange, error, required, innerRef }:
-  { label:string; value:string; onChange:(v:string)=>void; error?:string; required?:boolean; innerRef?:any }) {
+export function NPriceInput({ label, value, onChange, error, required, innerRef, testID }:
+  { label:string; value:string; onChange:(v:string)=>void; error?:string; required?:boolean; innerRef?:any; testID?:string }) {
   const { theme } = useTheme();
-  const { isRTL } = useLang();
+  const { isRTL, t: tt } = useLang();
   const localRef = useRef<any>(null);
   const inputRef = innerRef || localRef;
   return (
@@ -747,11 +773,11 @@ export function NPriceInput({ label, value, onChange, error, required, innerRef 
           </Text>
           <View style={[s.inputWrap, { backgroundColor:theme.inputBg, borderColor:error?theme.borderErr:theme.border,
             flexDirection:isRTL?'row-reverse':'row', minHeight:52, paddingVertical:0 }]}>
-            <TextInput ref={inputRef} value={value} onChangeText={v=>onChange(v.replace(/[^0-9.]/g,''))}
+            <TextInput testID={testID} ref={inputRef} value={value} onChangeText={v=>onChange(v.replace(/[^0-9.]/g,''))}
               placeholder="0" placeholderTextColor={theme.textHint} keyboardType="numeric"
               style={[s.textInput, { flex:1, color:theme.text, paddingHorizontal:SP.lg }]} />
             <View style={[s.priceSuffix, { borderColor:theme.border, borderLeftWidth:isRTL?0:1, borderRightWidth:isRTL?1:0 }]}>
-              <Text style={{ color:theme.textSub, fontSize:FS.sm, fontWeight:FW.semi }}>{isRTL ? 'ريال' : 'SAR'}</Text>
+              <Text style={{ color:theme.textSub, fontSize:FS.sm, fontWeight:FW.semi }}>{tt('mma.0e39e6ca')}</Text>
             </View>
           </View>
           {error && <Text style={[s.hint, { color:theme.danger }]}>{error}</Text>}
@@ -765,7 +791,7 @@ export function NPriceInput({ label, value, onChange, error, required, innerRef 
 export function NBottomNav({ tabs, active, onPress }:
  { tabs:{key:string;icon:string;label:string;badge?:number}[]; active:string; onPress:(k:string)=>void }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  // Bar = 56 content + the bottom inset (iOS home indicator / Android gesture or 3-button bar).
  // insets.left/right are physical landscape cut-outs.
@@ -775,11 +801,12 @@ export function NBottomNav({ tabs, active, onPress }:
  {tabs.map(tab => {
  const isActive = active===tab.key;
  return (
- <TouchableOpacity key={tab.key} onPress={()=>onPress(tab.key)} style={s.navTab}>
- <View style={[s.navIconWrap, { backgroundColor:isActive?theme.primaryLight:'transparent' }]}>
+ <TouchableOpacity key={tab.key} testID={`nbottomnav-tab-${tab.key}`} onPress={()=>onPress(tab.key)} style={s.navTab}>
+ <View style={[s.navIconWrap, { backgroundColor:'transparent' }]}>
+ {isActive ? <View style={{ position:'absolute', top:-6, width:24, height:2, borderRadius:1, backgroundColor:theme.primary }} /> : null}
  <I name={tab.icon} size={20} color={isActive ? theme.primary : theme.navOff} />
  {tab.badge && tab.badge>0
- ? <View style={[s.navBadge, { backgroundColor:theme.danger }]}>
+ ? <View style={[s.navBadge, { backgroundColor:theme.primary }]}>
  <Text style={s.navBadgeTxt}>{tab.badge>9?'9+':tab.badge}</Text>
  </View>
  : null}
@@ -796,12 +823,12 @@ export function NBottomNav({ tabs, active, onPress }:
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
  label: { fontSize:FS.sm, fontWeight:FW.semi, marginBottom:SP.xs },
- inputWrap: { borderRadius:R.lg, borderWidth:1.5, paddingHorizontal:SP.lg, gap:SP.sm },
+ inputWrap: { borderRadius:R.lg, borderWidth:1, paddingHorizontal:SP.lg, gap:SP.sm },
  textInput: { flex:1, fontSize:FS.base, paddingVertical:0 },
  inputIcon: { fontSize:FS.lg },
  hint: { fontSize:FS.xs, marginTop:SP.xs },
  phonePrefix: { paddingHorizontal:SP.md, alignSelf:'stretch', justifyContent:'center', alignItems:'center' },
- checkbox: { width:22, height:22, borderRadius:R.sm, borderWidth:2, alignItems:'center', justifyContent:'center' },
+ checkbox: { width:22, height:22, borderRadius:R.sm, borderWidth:1.5, alignItems:'center', justifyContent:'center' },
  radioOuter: { width:22, height:22, borderRadius:11, borderWidth:2, alignItems:'center', justifyContent:'center' },
  radioInner: { width:10, height:10, borderRadius:5 },
  backBtn: { width:40, height:40, borderRadius:R.md, alignItems:'center', justifyContent:'center' },
@@ -812,7 +839,7 @@ const s = StyleSheet.create({
  confirmCenter: { ...StyleSheet.absoluteFill, justifyContent:'center', alignItems:'center' },
  confirmTitle: { fontSize:FS.xl, fontWeight:FW.bold, textAlign:'center', marginBottom:SP.md },
  confirmMsg: { fontSize:FS.md, textAlign:'center', lineHeight:22, marginBottom:SP.xxl },
- successIcon: { width:100, height:100, borderRadius:50, alignItems:'center', justifyContent:'center', marginBottom:SP.xxl, shadowColor:tokens.success, shadowOffset:{width:0,height:0}, shadowOpacity:0.3, shadowRadius:20, elevation:10 },
+ successIcon: { width:88, height:88, borderRadius:44, alignItems:'center', justifyContent:'center', marginBottom:SP.xxl },
  otpBox: { width:52, height:60, borderRadius:R.lg, borderWidth:2, textAlign:'center', fontSize:FS.xl, fontWeight:FW.bold },
  onlineTrack: { width:52, height:28, borderRadius:14, borderWidth:1.5, justifyContent:'center', paddingHorizontal:3, alignItems:'flex-start' },
  onlineDot: { width:20, height:20, borderRadius:10 },
@@ -828,19 +855,19 @@ const s = StyleSheet.create({
 import { WebView } from 'react-native-webview';
 
 export function NImageOptimizerWebView({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { lang } = useLang();
+  const { lang, t: tt } = useLang();
   const AR = lang === 'ar';
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#000', paddingTop: insets.top }}>
-        <View style={{ minHeight: 60, backgroundColor: '#111', flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
-          <Text style={{ color: '#FFF', fontSize: 16, fontWeight: 'bold' }}>
-            {AR ? ' تحسين وتفريغ الصورة' : ' Remove Background'}
+      <View style={{ flex: 1, backgroundColor: tokens.navy, paddingTop: insets.top }}>
+        <View style={{ minHeight: 60, backgroundColor: tokens.navy, flexDirection: AR ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+          <Text style={{ color: C.white, fontSize: 16, fontWeight: 'bold' }}>
+            {tt('rrk.47fbe87b')}
           </Text>
           <TouchableOpacity onPress={onClose} style={{ padding: 8 }}>
-            <Text style={{ color: '#FF3B30', fontSize: 16, fontWeight: 'bold' }}>
-              {AR ? 'إغلاق' : 'Close'}
+            <Text style={{ color: tokens.primary, fontSize: 16, fontWeight: 'bold' }}>
+              {tt('rrk.e6d3a19e')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -851,7 +878,7 @@ export function NImageOptimizerWebView({ visible, onClose }: { visible: boolean;
           domStorageEnabled={true}
           startInLoadingState={true}
           renderLoading={() => (
-            <ActivityIndicator size="large" color="#EC4899" style={{ position: 'absolute', top: '50%', left: '50%', transform: [{ translateX: -15 }, { translateY: -15 }] }} />
+            <ActivityIndicator size="large" color={tokens.primary} style={{ position: 'absolute', top: '50%', left: '50%', transform: [{ translateX: -15 }, { translateY: -15 }] }} />
           )}
         />
       </View>
@@ -871,7 +898,7 @@ export function NProfileImageUploader({
  ownerType: 'doctor' | 'nurse' | 'pharmacy';
 }) {
  const { theme } = useTheme();
- const { lang } = useLang();
+ const { lang, t: tt } = useLang();
  const { show } = useToast();
  const AR = lang === 'ar';
  const uploadsOn = useUploadsEnabled();
@@ -917,7 +944,7 @@ export function NProfileImageUploader({
  setStatus(s);
  if (s === 'completed') {
  stopPolling();
- show(AR ? 'تم تحسين وتحديث الصورة بنجاح! ' : 'Profile photo optimized successfully! ', 'success');
+ show(tt('rrk.76db7e20'), 'success');
  if (onProcessComplete) {
  onProcessComplete({
  original: res.data.originalImageUrl,
@@ -928,7 +955,7 @@ export function NProfileImageUploader({
  } else if (s === 'failed') {
  stopPolling();
  setErrorMsg(res.data.error || 'Processing failed');
- show(AR ? 'فشلت معالجة الصورة' : 'Image processing failed', 'error');
+ show(tt('rrk.5f0cfa15'), 'error');
  }
  } catch (e: any) {
  stopPolling();
@@ -948,7 +975,7 @@ export function NProfileImageUploader({
  const pickImage = async () => {
  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
  if (!permission.granted) {
- show(AR ? 'مطلوب إذن الوصول للاستوديو' : 'Permission to access gallery is required', 'warning');
+ show(tt('rrk.7b66b47d'), 'warning');
  return;
  }
 
@@ -983,7 +1010,7 @@ export function NProfileImageUploader({
  } catch (e: any) {
  setStatus('failed');
  setErrorMsg(e.message || 'Upload failed');
- show(AR ? 'فشل رفع الصورة' : 'Photo upload failed', 'error');
+ show(tt('rrk.141b9b03'), 'error');
  }
  };
 
@@ -993,7 +1020,7 @@ export function NProfileImageUploader({
  <View style={st.statusRow}>
  <ActivityIndicator size="small" color={theme.primary} />
  <Text style={[st.statusTxt, { color: theme.textSub }]}>
- {AR ? 'جاري تهيئة الصورة...' : 'Preparing photo...'}
+ {tt('rrk.96ae7575')}
  </Text>
  </View>
  );
@@ -1003,7 +1030,7 @@ export function NProfileImageUploader({
  <View style={st.statusRow}>
  <ActivityIndicator size="small" color={theme.primary} />
  <Text style={[st.statusTxt, { color: theme.textSub }]}>
- {AR ? 'جاري معالجة إزالة الخلفية والضغط...' : 'Removing background & optimizing...'}
+ {tt('rrk.bae1db48')}
  </Text>
  </View>
  );
@@ -1012,7 +1039,7 @@ export function NProfileImageUploader({
  return (
  <View style={st.statusRow}>
  <Text style={[st.statusTxt, { color: theme.danger }]}>
- {AR ? 'فشلت المعالجة: ' : 'Failed: '} {errorMsg}
+ {tt('rrk.a44d74cf')} {errorMsg}
  </Text>
  </View>
  );
@@ -1021,7 +1048,7 @@ export function NProfileImageUploader({
  return (
  <View style={st.statusRow}>
  <Text style={[st.statusTxt, { color: theme.success }]}>
- {AR ? 'تم التحسين والجاهزية' : 'Optimized & Ready'}
+ {tt('rrk.f589aa4b')}
  </Text>
  </View>
  );
@@ -1032,20 +1059,18 @@ export function NProfileImageUploader({
  return (
  <View style={st.container}>
  <Text style={[st.helperTxt, { color: theme.textSub, textAlign: AR ? 'right' : 'left' }]}>
- {AR
- ? ' لتحسين مظهر البروفايل وزيادة ثقة المرضى، يفضل استخدام صورة بخلفية شفافة.'
- : ' For a professional look and patient trust, it is recommended to use a photo with a transparent background.'}
+ {tt('rrk.aa96b12d')}
  </Text>
  
  <View style={{ flexDirection: AR ? 'row-reverse' : 'row', gap: SP.md, marginTop: SP.md, alignItems: 'center' }}>
  {uploadsOn ? (
 <TouchableOpacity onPress={pickImage} style={[st.actionBtn, { backgroundColor: theme.primary }]}>
- <Text style={st.actionBtnTxt}> {AR ? 'تحميل صورة' : 'Upload Photo'}</Text>
+ <Text style={st.actionBtnTxt}> {tt('rrk.7fa2a02a')}</Text>
  </TouchableOpacity>
 ) : <UploadsUnavailable />}
  
  <TouchableOpacity onPress={() => setShowWebView(true)} style={[st.actionBtn, { backgroundColor: theme.surface2, borderColor: theme.border, borderWidth: 1 }]}>
- <Text style={[st.actionBtnTxt, { color: theme.text }]}> {AR ? 'تحسين الصورة' : 'Improve Photo'}</Text>
+ <Text style={[st.actionBtnTxt, { color: theme.text }]}> {tt('rrk.ce0994be')}</Text>
  </TouchableOpacity>
  </View>
 
@@ -1058,16 +1083,17 @@ export function NProfileImageUploader({
 
 // ─── Dropdown Picker ──────────────────────────────────────────────────────────
 export function NDropdown({
- label, value, options, onChange, placeholder = 'Select...'
+ label, value, options, onChange, placeholder = 'Select...', testID
 }: {
  label?: string;
  value: string;
  options: { val: string; label: string }[];
  onChange: (v: string) => void;
  placeholder?: string;
+ testID?: string;
 }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const [open, setOpen] = useState(false);
 
  const selectedOpt = options.find(o => o.val === value);
@@ -1080,6 +1106,7 @@ export function NDropdown({
  </Text>
  )}
  <TouchableOpacity
+ testID={testID}
  onPress={() => setOpen(true)}
  style={{
  minHeight: 48,
@@ -1118,6 +1145,7 @@ export function NDropdown({
  {options.map(item => (
  <TouchableOpacity
  key={item.val}
+ testID={testID ? `${testID}-opt-${item.val}` : undefined}
  onPress={() => {
  onChange(item.val);
  setOpen(false);
@@ -1204,7 +1232,7 @@ export function NThemeSlider() {
  <I
  name={mode === 'dark' ? 'sun' : 'moon'}
  size={14}
- color={mode === 'dark' ? '#FFB300' : '#7E57C2'}
+ color={mode === 'dark' ? tokens.warning : tokens.info}
  />
  </Animated.View>
  </TouchableOpacity>
@@ -1215,7 +1243,7 @@ const st = StyleSheet.create({
  container: { marginTop: SP.sm, width: '100%' },
  helperTxt: { fontSize: FS.sm, lineHeight: 20 },
  actionBtn: { paddingVertical: SP.sm, paddingHorizontal: SP.lg, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
- actionBtnTxt: { color: '#FFF', fontWeight: FW.bold, fontSize: FS.sm },
+ actionBtnTxt: { color: C.white, fontWeight: FW.bold, fontSize: FS.sm },
  statusRow: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, marginTop: SP.md },
  statusTxt: { fontSize: FS.xs, fontWeight: FW.semi },
 });
@@ -1231,7 +1259,7 @@ export function NDatePickerSheet({
  title?: string;
 }) {
  const { theme } = useTheme();
- const { isRTL } = useLang();
+ const { isRTL, t: tt } = useLang();
  const insets = useSafeAreaInsets();
  
  // Initial date parse or fallback to today
@@ -1301,22 +1329,22 @@ export function NDatePickerSheet({
  {/* Header */}
  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.lg }}>
  <Text style={{ fontSize: FS.lg, fontWeight: FW.bold, color: theme.text }}>
- {title || (isRTL ? 'اختر التاريخ' : 'Select Date')}
+ {title || (tt('mma.78a33538'))}
  </Text>
- <TouchableOpacity onPress={onClose}>
+ <TouchableOpacity testID="date-picker-close" onPress={onClose}>
  <I name="close" size={24} color={theme.textSub} />
  </TouchableOpacity>
  </View>
 
  {/* Month Selector */}
  <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SP.md }}>
- <TouchableOpacity onPress={handlePrevMonth} style={{ padding: SP.sm }}>
+ <TouchableOpacity testID="date-picker-prev-month" onPress={handlePrevMonth} style={{ padding: SP.sm }}>
  <Text style={{ fontSize: FS.lg, color: theme.primary }}>◀</Text>
  </TouchableOpacity>
  <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text }}>
  {isRTL ? MONTHS_AR[month] : MONTHS_EN[month]} {year}
  </Text>
- <TouchableOpacity onPress={handleNextMonth} style={{ padding: SP.sm }}>
+ <TouchableOpacity testID="date-picker-next-month" onPress={handleNextMonth} style={{ padding: SP.sm }}>
  <Text style={{ fontSize: FS.lg, color: theme.primary }}>▶</Text>
  </TouchableOpacity>
  </View>
@@ -1344,6 +1372,7 @@ export function NDatePickerSheet({
 
  return (
  <TouchableOpacity
+ testID={`date-picker-day-${day}`}
  key={index}
  onPress={() => selectDay(day)}
  style={{

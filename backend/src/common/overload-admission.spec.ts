@@ -104,16 +104,22 @@ describe('under real concurrency over HTTP', () => {
     app.get('/api/v1/search', async (_req, res) => { inside++; maxInside = Math.max(maxInside, inside); await new Promise((r) => setTimeout(r, 300)); inside--; res.json({ ok: true }); });
     app.post('/api/v1/payments/pay', async (_req, res) => { await new Promise((r) => setTimeout(r, 20)); res.json({ paid: true }); });
     const server = app.listen(0); const base = request(server);
+    const pay40 = async () => Promise.all(Array.from({ length: 40 }, async () => { const t0 = Date.now(); const r = await base.post('/api/v1/payments/pay'); return { status: r.status, ms: Date.now() - t0 }; }));
+    const p95 = (ps: Array<{ ms: number }>) => { const ms = ps.map((p) => p.ms).sort((a, b) => a - b); return ms[Math.floor(ms.length * 0.95)]; };
     try {
+      // Baseline first: the same 40 payments with no flood, on this machine, in this chunk.
+      const baseline = await pay40();
+      expect(baseline.every((p) => p.status === 200)).toBe(true);
       const searches = Array.from({ length: 250 }, () => base.get('/api/v1/search').then((r) => r));
       await new Promise((r) => setTimeout(r, 50));                                      // the searches are in flight
-      const payments = await Promise.all(Array.from({ length: 40 }, async () => { const t0 = Date.now(); const r = await base.post('/api/v1/payments/pay'); return { status: r.status, ms: Date.now() - t0 }; }));
+      const payments = await pay40();
       const results = await Promise.all(searches);
       expect(payments.every((p) => p.status === 200)).toBe(true);
-      const ms = payments.map((p) => p.ms).sort((a, b) => a - b);
-      // The client and server share one event loop here (290 sockets), so absolute latency is inflated (~250 ms even for a plain express app with no admission);
-      // this bound only proves payments are not stuck behind the search backlog. The guarantees are the status, the cap and the release checked below.
-      expect(ms[Math.floor(ms.length * 0.95)]).toBeLessThan(1000);
+      // The client and server share one event loop here (290 sockets), so absolute latency is inflated (~250 ms even for a plain express app with no admission,
+      // and far more on a loaded shared runner); an absolute bound therefore measures the runner, not admission. The claim under test is relative:
+      // the flood may not add a second to payments over their own unflooded latency — stuck behind the search backlog would add far more.
+      // The guarantees are the status, the cap and the release checked below.
+      expect(p95(payments)).toBeLessThan(p95(baseline) + 1000);
       const ok = results.filter((r) => r.status === 200).length; const busy = results.filter((r) => r.status === 503);
       expect(maxInside).toBeLessThanOrEqual(ADMISSION.totalLow);
       expect(ok).toBeGreaterThan(0); expect(busy.length).toBeGreaterThan(100);

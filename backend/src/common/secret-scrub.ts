@@ -8,7 +8,10 @@ const PATTERNS: RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{20,}/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g,
   /\b(?:api[_-]?key|token|secret|password|authorization)(["']?\s*[:=]\s*["']?)[^\s"',;&]{4,}/gi,
-  /\b[A-Za-z0-9]{32,}\b/g,
+  // F-B9: there is deliberately NO trailing catch-all for "any 32+ char alphanumeric
+  // run" — it redacted UUIDs, request ids and hashes, destroying the error-id
+  // correlation the Sentry filter relies on. Tokens are caught by the key-context
+  // and known-prefix patterns above.
 ];
 
 export const REDACTED = '[redacted]';

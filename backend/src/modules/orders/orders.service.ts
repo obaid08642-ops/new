@@ -25,6 +25,7 @@ import { CouponService, LoyaltyRedeemService, RefundExecutor, CancellationPolicy
 import { ProductRankingEventService } from '../product-ranking/product-ranking-event.service';
 import { DurableEventsService, emitDurable } from '../durable-events/durable-events.service';
 import { roundSar } from '../../common/money';
+import { applyOrdersMarketScope, resolveOrdersMarketScope } from '../markets/orders-market-scope';
 
 const round2 = (n: number) => roundSar(Number(n));
 
@@ -372,6 +373,7 @@ export class OrdersService {
     if (type) {
       q.type = type;
     }
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const query = this.orderModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(100);
     const rows: any[] = typeof (query as any)?.lean === 'function' ? await (query as any).lean() : await query;
     try {
@@ -386,6 +388,7 @@ export class OrdersService {
   async listForPharmacy(pharmacy_id: string, state?: OrderState) {
     const q: any = { pharmacy_id };
     if (state) q.state = state;
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const query = this.orderModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(200);
     return typeof (query as any)?.lean === 'function' ? (query as any).lean() : query;
   }
@@ -393,11 +396,14 @@ export class OrdersService {
     const q: any = {};
     if (state) q.state = state;
     if (search) q.$or = [{ id: search }, { patient_phone: { $regex: escapeRegex(String(search)), $options: 'i' } }];
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
     const query = this.orderModel.find(q, { _id: 0, __v: 0 }).sort({ createdAt: -1 }).limit(500);
     return typeof (query as any)?.lean === 'function' ? (query as any).lean() : query;
   }
   async listEscalated() {
-    const query = this.orderModel.find({ escalated: true, state: { $ne: OrderState.DELIVERED } }, { _id: 0, __v: 0 });
+    const q: any = { escalated: true, state: { $ne: OrderState.DELIVERED } };
+    applyOrdersMarketScope(q, resolveOrdersMarketScope());
+    const query = this.orderModel.find(q, { _id: 0, __v: 0 });
     return typeof (query as any)?.lean === 'function' ? (query as any).lean() : query;
   }
 
@@ -610,10 +616,18 @@ export class OrdersService {
     return this.transition(orderId, OrderState.ASSIGNED_TO_DELIVERY, by);
   }
 
-  async updateDelivery(orderId: string, state: DeliveryState, location?: any) {
+  async updateDelivery(orderId: string, state: DeliveryState, location?: any, user?: any) {
     const order = await this.orderModel.findOne({ id: orderId });
     if (!order) throw new NotFoundException();
     await this.assertNotCanonicalPharmacyOrder(order);
+    // B5-M7: the route is DELIVERY/ADMIN-gated, but the assigned driver was never checked —
+    // any driver could re-state and re-locate another driver's delivery (the controller did
+    // not even receive the user). Only the delivery's own driver, or an admin, may update it.
+    const role = String(user?.role || '').toLowerCase();
+    if (role !== 'admin' && role !== 'super_admin') {
+      const assigned = await this.delModel.findOne({ order_id: orderId });
+      if (!user || !assigned || assigned.driver_id !== user.id) throw new ForbiddenException('delivery_not_assigned');
+    }
     const del = await this.delModel.findOneAndUpdate(
       { order_id: orderId },
       { $set: { state, ...(location ? { current_location: location } : {}) } },

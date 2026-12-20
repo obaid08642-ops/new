@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /**
  * D-38: the signed-in patient accepts a policy the site asks for (`POST /legal/accept/:key`). Only the telehealth consent
@@ -16,6 +17,8 @@ const keySchema = z.enum(ACCEPTABLE);
 const resultSchema = z.object({ ok: z.literal(true), version: z.union([z.string(), z.number()]).optional() }).passthrough();
 
 export async function POST(request: Request, { params }: { params: Promise<{ key: string }> }) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const key = keySchema.safeParse((await params).key);
   if (!key.success) return NextResponse.json({ message: "policy_not_acceptable" }, { status: 404 });
   const store = await cookies();

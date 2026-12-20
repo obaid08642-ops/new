@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 type Lang = 'ar' | 'en' | 'ur';
 
@@ -33,6 +34,27 @@ export function resolveLang(input?: string | null): Lang {
 }
 
 /**
+ * EG-10 follow-up: a `{currency}` placeholder is filled at RENDER time from the
+ * ISO code stored in the notification params (stamped from the booking's market
+ * on the `payment.completed` event — never from the request/IP), so one stored
+ * row reads correctly in each reader's language: Arabic names the money
+ * (ر.س / جنيه, matching the push wording for the same event), English and any
+ * unknown code print the code verbatim. A missing or malformed code means a
+ * legacy row/event and falls back to the launch-market currency, so Saudi text
+ * stays byte-identical and another market is never guessed.
+ */
+const CURRENCY_LABELS: Record<string, Partial<Record<Lang, string>>> = {
+  [DEFAULT_CURRENCY]: { ar: 'ر.س', ur: 'ر.س' },
+  EGP: { ar: 'جنيه', ur: 'جنيه' },
+};
+
+export function currencyLabel(code: unknown, lang?: string | null): string {
+  const normalized = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  const valid = /^[A-Z]{3}$/.test(normalized) ? normalized : DEFAULT_CURRENCY;
+  return CURRENCY_LABELS[valid]?.[resolveLang(lang)] ?? valid;
+}
+
+/**
  * Centralized i18n dictionary. Backend keys here are mirrored on each client.
  * RULE: every user-facing string must come from a key here.
  */
@@ -55,7 +77,7 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'common.empty': { ar: 'لا توجد بيانات', en: 'No data', ur: 'کوئی ڈیٹا نہیں' },
   'common.error': { ar: 'حدث خطأ', en: 'An error occurred', ur: 'خرابی ہوئی' },
   'common.error_network': { ar: 'تعذّر الاتصال بالخادم', en: 'Cannot reach server', ur: 'سرور سے رابطہ نہیں' },
-  'common.currency': { ar: 'ر.س', en: 'SAR', ur: 'ر.س' },
+  'common.currency': { ar: 'ر.س', en: DEFAULT_CURRENCY, ur: 'ر.س' },
   'common.total': { ar: 'الإجمالي', en: 'Total', ur: 'ٹوٹل' },
   'common.subtotal': { ar: 'المجموع', en: 'Subtotal', ur: 'سب ٹوٹل' },
   'common.delivery_fee': { ar: 'رسوم التوصيل', en: 'Delivery fee', ur: 'ڈلیوری فیس' },
@@ -475,6 +497,12 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'notif.referral_converted.body': { ar: 'صديقك أكمل أول حجز — أضفنا نقاط المكافأة لحسابك', en: 'Your friend completed their first booking — reward points added', ur: 'انعام مل گیا' },
   'notif.referral_welcome.title': { ar: 'مكافأة الترحيب +50 نقطة', en: 'Welcome bonus +50 pts', ur: 'خوش آمدید انعام' },
   'notif.referral_welcome.body': { ar: 'شكراً لانضمامك عبر دعوة صديق — نقاطك في محفظة الولاء', en: 'Thanks for joining via a friend invite — points are in your loyalty wallet', ur: 'انعام کی رقم' },
+  'notif.doctor_referral.issued.title': { ar: 'إحالة جديدة من طبيبك', en: 'New referral from your doctor', ur: 'آپ کے ڈاکٹر کی جانب سے نیا ریفرل' },
+  'notif.doctor_referral.issued.body': { ar: 'أصدر طبيبك إحالة/روشتة جديدة — راجع التفاصيل في ملفك الطبي', en: 'Your doctor issued a new referral/prescription — see the details in your medical record', ur: 'آپ کے ڈاکٹر نے نیا ریفرل/نسخہ جاری کیا ہے — تفصیلات اپنے میڈیکل ریکارڈ میں دیکھیں' },
+  'notif.doctor_referral.results.title': { ar: 'وصلت نتائج فحوصات الإحالة', en: 'Referral test results are in', ur: 'ریفرل ٹیسٹ کے نتائج موصول ہو گئے' },
+  'notif.doctor_referral.results.body': { ar: 'تم ربط نتائج التحاليل/الأشعة بملف الإحالة — راجعها في تطبيق الطبيب', en: 'Lab/imaging results were linked to the referral file', ur: 'لیب/امیجنگ نتائج ریفرل فائل سے منسلک کر دیے گئے ہیں' },
+  'notif.waitlist.slot_available.title': { ar: 'تفرّغ موعد عند طبيبك', en: 'A slot opened with your doctor', ur: 'آپ کے ڈاکٹر کے پاس وقت خالی ہو گیا' },
+  'notif.waitlist.slot_available.body': { ar: 'أصبح متاحاً موعد في {date} — احجز قبل أن يُشغل', en: 'An appointment slot opened on {date} — book before it fills', ur: '{date} کو اپائنٹمنٹ کا وقت خالی ہے — بھرنے سے پہلے بک کریں' },
 
   // ============ EPIC4/S20: POINTS / LOYALTY NOTIFICATIONS ============
   'notif.tier_upgraded.title': { ar: 'ترقية المستوى!', en: 'Tier upgraded!', ur: 'درجہ بڑھ گیا!' },
@@ -493,7 +521,7 @@ export const DICTIONARY: Record<string, Record<Lang, string>> = {
   'notif.refund_rejected.title': { ar: 'تم رفض طلب الاسترداد', en: 'Refund request rejected', ur: 'رقم واپسی مسترد' },
   'notif.refund_rejected.body': { ar: 'تمت مراجعة طلب الاسترداد ورفضه — راجع التفاصيل أو تواصل مع الدعم', en: 'Your refund request was reviewed and rejected — see details or contact support', ur: 'مسترد' },
   'notif.payment_received.title': { ar: 'تم استلام الدفع', en: 'Payment received', ur: 'ادائیگی موصول' },
-  'notif.payment_received.body': { ar: 'تم تأكيد دفعتك بقيمة {amount} ر.س بنجاح', en: 'Your payment of {amount} SAR was confirmed', ur: 'موصول' },
+  'notif.payment_received.body': { ar: 'تم تأكيد دفعتك بقيمة {amount} {currency} بنجاح', en: 'Your payment of {amount} {currency} was confirmed', ur: 'موصول' },
 
   // ============ EPIC4/S20: AI NOTIFICATIONS ============
   'notif.ai_triage_urgent.title': { ar: 'تنبيه من التقييم الذكي', en: 'Smart triage alert', ur: 'ذہین تشخیص' },
@@ -921,7 +949,10 @@ export class I18nService {
     if (!entry) return key;
     const resolved = resolveLang(lang);
     let v = entry[resolved] || entry[DEFAULT] || key;
-    if (params) for (const [k, val] of Object.entries(params)) v = v.replace(`{${k}}`, String(val));
+    // `{currency}` is a code in params, a localized label in text; fill it even
+    // when params carry none (legacy rows) so the placeholder never leaks.
+    if (v.includes('{currency}')) v = v.replace('{currency}', currencyLabel(params?.currency, resolved));
+    if (params) for (const [k, val] of Object.entries(params)) if (k !== 'currency') v = v.replace(`{${k}}`, String(val));
     return v;
   }
   all(lang: Lang = DEFAULT) {

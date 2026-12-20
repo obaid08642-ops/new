@@ -1,0 +1,9 @@
+# provider_chat_qr — provider QR/offline surfaces (qr-value is test-mock only and chat-send is a patient-app id; both removed at re-gate on main 41450fbffb)
+# Generated stage-e-1216 from source testIDs only; device run still required.
+appId: com.nabd.provider
+---
+- launchApp
+- assertVisible:
+    id: "offline-screen"
+- assertVisible:
+    id: "pharmacy-public-qr"

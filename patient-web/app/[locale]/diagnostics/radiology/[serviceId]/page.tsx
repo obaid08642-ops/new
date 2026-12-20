@@ -1,9 +1,12 @@
 import { JsonLd } from "@/components-next/json-ld";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { CatalogueViewBeacon } from "@/components-next/diagnostics/catalogue-view-beacon";
-import { service as serviceLd, breadcrumbList, medicalWebPage } from "@/lib/seo/structured-data";
+import { service as serviceLd, breadcrumbList, medicalWebPage, offerRange } from "@/lib/seo/structured-data";
+import { faqJsonLd } from "@/lib/seo/json-ld";
+import styles from "@/components-next/consult/consult.module.css";
 import { DirectAnswer } from "@/components-next/seo/direct-answer";
 import type { Metadata } from "next";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { isLocale, locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -39,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ serviceId
     description,
     alternates: {
       canonical,
-      languages: { ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, path)])), "x-default": localizedUrl("ar", path) },
+      languages: contentLanguageAlternates(path),
     },
     openGraph: { type: "website", url: canonical, title: name, description },
     robots: { index: true, follow: true },
@@ -51,12 +54,14 @@ const IMAGING: Record<string, string> = { ct: "CT", mri: "MRI", ultrasound: "Ult
 
 /** A radiology service (canvas/ServiceHub, the detail): the tile, the name, the facts the catalogue sent, the preparation, and the one action the web has for it, adding it to the diagnostics order. */
 export default async function RadiologyServiceDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, serviceId } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
   const t = await getTranslations("RadiologyServices");
   const w = await getTranslations("DiagWeb");
   const seo = await getTranslations("SeoAnswer");
+  const faqT = await getTranslations("SeoFaq");
 
   let service = null;
   let response;
@@ -90,13 +95,25 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
   ];
   const rows: FactRow[] = [
     // with the offer summary the price is what the centres below charge; the catalogue's base price is the fallback of an older answer
-    ...(service.price !== undefined && service.offer === undefined ? [{ label: w("factPrice"), value: <bdi>{money(locale, service.price)}</bdi>, icon: "tag", tone: RADIOLOGY.tone } as FactRow] : []),
+    ...(service.price !== undefined && service.offer === undefined ? [{ label: w("factPrice"), value: <bdi>{money(locale, service.price, currency)}</bdi>, icon: "tag", tone: RADIOLOGY.tone } as FactRow] : []),
     ...(service.modality ? [{ label: w("factModality"), value: service.modality.toUpperCase(), icon: "scan", tone: RADIOLOGY.tone } as FactRow] : []),
     ...(service.bodyPart ? [{ label: w("factBodyPart"), value: service.bodyPart, icon: "heartbeat", tone: DIAG_TONES.health } as FactRow] : []),
     ...(service.durationMinutes !== undefined ? [{ label: w("factDuration"), value: minutesText(locale, service.durationMinutes), icon: "clock-counter-clockwise", tone: DIAG_TONES.facility } as FactRow] : []),
     ...(service.turnaroundHours !== undefined ? [{ label: w("factResult"), value: hoursText(locale, service.turnaroundHours), icon: "file-text", tone: DIAG_TONES.info } as FactRow] : []),
   ];
   const addHref = `/${locale}/labs/${encodeURIComponent(service.id)}?kind=radiology`;
+  // AEO (Phase 8.3): FAQPage + visible FAQ from the facts this page itself renders — the service
+  // description, its preparation list, duration, result time and the "from" price the offers
+  // section shows. A fact the catalogue record lacks produces no question.
+  const displayName = name ?? t("title");
+  const faqPrice = service.offer?.fromPrice ?? (service.offer === undefined ? service.price : undefined);
+  const faqs: Array<{ q: string; a: string }> = [
+    { q: faqT("radiologyWhatQ", { name: displayName }), a: description ?? seo("radiologyWho", { name: displayName }) },
+    ...(preparation.items.length ? [{ q: faqT("radiologyPrepQ", { name: displayName }), a: preparation.items.join(" ") }] : []),
+    ...(service.durationMinutes !== undefined ? [{ q: faqT("radiologyDurationQ", { name: displayName }), a: minutesText(locale, service.durationMinutes) }] : []),
+    ...(service.turnaroundHours !== undefined ? [{ q: faqT("radiologyResultQ", { name: displayName }), a: hoursText(locale, service.turnaroundHours) }] : []),
+    ...(faqPrice !== undefined ? [{ q: faqT("radiologyPriceQ", { name: displayName }), a: w("fromPrice", { price: money(locale, faqPrice, currency) }) }] : []),
+  ];
 
   return (
     <ConsultPage locale={locale} title={name ?? t("title")} backHref={backHref}>
@@ -113,14 +130,24 @@ export default async function RadiologyServiceDetailPage({ params }: Props) {
           url: localizedUrl(locale, `/diagnostics/radiology/${encodeURIComponent(serviceId)}`),
           inLanguage: locale,
         },
-        serviceLd({ name: name ?? t("title"), path: `/diagnostics/radiology/${serviceId}`, locale, description: description ?? null }), breadcrumbList([{ name: t("title"), locale, path: "/diagnostics/radiology" }, { name: name ?? t("title"), locale, path: `/diagnostics/radiology/${serviceId}` }])]} />
+        serviceLd({ name: name ?? t("title"), path: `/diagnostics/radiology/${serviceId}`, locale, description: description ?? null, serviceType: "Diagnostic imaging", offers: offerRange(service.offers) ?? (service.price !== undefined && service.offer === undefined ? { low: service.price, high: service.price, currency: "SAR", count: 1 } : null) }), breadcrumbList([{ name: t("title"), locale, path: "/diagnostics/radiology" }, { name: name ?? t("title"), locale, path: `/diagnostics/radiology/${serviceId}` }]), faqJsonLd(faqs)]} />
       <Hero icon={RADIOLOGY.icon} tone={RADIOLOGY.tone} title={name ? <LocalizedField locale={locale} ar={service.names.ar} en={service.names.en} /> : t("title")} sub={description ? <LocalizedField locale={locale} ar={service.descriptions.ar} en={service.descriptions.en} perLocale={perLocaleOf(service.descriptions)} /> : t("detailDescriptionUnavailable")}>
         <TagRow tags={tags} />
       </Hero>
       <DirectAnswer sentences={[seo("radiologyWho", { name: name ?? t("title") })]} />
       {rows.length > 0 ? <SectionCard id="rad-facts" title={t("detailTitle")}><Facts rows={rows} label={t("detailTitle")} /></SectionCard> : null}
       {preparation.items.length > 0 ? <SectionCard id="rad-prep" title={t("preparationTitle")}><LocalizedList locale={locale} field={preparation}>{(items) => <BulletList items={items} />}</LocalizedList></SectionCard> : null}
-      <OffersSection locale={locale} t={w} kind="radiology" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={w("addToOrderCta")} />
+      <SectionCard id="rad-faq" title={faqT("title")}>
+        <div>
+          {faqs.map((f, i) => (
+            <details key={i} className={styles.faq}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </SectionCard>
+      <OffersSection currency={currency} locale={locale} t={w} kind="radiology" serviceId={service.id} offer={service.offer} offers={service.offers} price={service.price} bookLabel={w("addToOrderCta")} />
       {/* a scan no centre offers yet shows the order button disabled inside the section above, with the line and "Notify me" */}
       {service.offer?.providersCount === 0 ? null : <ActionLinks actions={[{ href: addHref, label: w("addToOrderCta") }]} />}
     </ConsultPage>

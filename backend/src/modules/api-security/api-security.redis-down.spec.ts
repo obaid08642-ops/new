@@ -59,6 +59,27 @@ describe('api security with Redis failing', () => {
       await expect(sec.checkRate(other)).resolves.toMatchObject({ allowed: true });
     });
 
+    // H-3: the canonical patient routes must land in the same classes as the legacy names they replaced.
+    const canonicalCases: Array<[string, string, number]> = [
+      ['OTP request (canonical)', '/api/v1/auth/otp/request', 3],
+      ['OTP verify (canonical)', '/api/v1/auth/otp/verify', 3],
+      ['password forgot (canonical)', '/api/v1/auth/password/forgot', 3],
+      ['verify-2fa (canonical)', '/api/v1/auth/login/verify-2fa', 3],
+      ['change-password (canonical)', '/api/v1/users/me/change-password', 5],
+    ];
+    it.each(canonicalCases)('%s: blocked after its per-minute budget, per instance', async (_n, url, budget) => {
+      const sec = serviceWith(failing('Connection is closed.'));
+      for (let i = 0; i < budget; i++) await expect(sec.checkRate(reqOf(url))).resolves.toMatchObject({ allowed: true });
+      await expect(sec.checkRate(reqOf(url))).resolves.toMatchObject({ allowed: false, retryAfter: 60 });
+    });
+
+    it('password reset (canonical) is covered while Redis is down', async () => {
+      const sec = serviceWith(failing('Connection is closed.'));
+      // covered by the otp class (3/min) via /auth/password/ — the point is it is not let through unlimited
+      for (let i = 0; i < 3; i++) await expect(sec.checkRate(reqOf('/api/v1/auth/password/reset'))).resolves.toMatchObject({ allowed: true });
+      await expect(sec.checkRate(reqOf('/api/v1/auth/password/reset'))).resolves.toMatchObject({ allowed: false, retryAfter: 60 });
+    });
+
     it('payment webhooks and general routes stay open', async () => {
       const sec = serviceWith(failing('Command timed out'));
       for (let i = 0; i < 200; i++) {
@@ -75,6 +96,33 @@ describe('api security with Redis failing', () => {
       expect(next).toHaveBeenCalledTimes(5); // the login budget is 5 a minute
       expect(res.status).toHaveBeenCalledWith(429);
       expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '60');
+    });
+  });
+
+  describe('route classes with Redis up (LIMITS)', () => {
+    const working = () => {
+      const counts = new Map<string, number>();
+      return {
+        get: jest.fn(async () => null),
+        set: jest.fn(async () => 'OK'),
+        incr: jest.fn(async (k: string) => { const n = (counts.get(k) ?? 0) + 1; counts.set(k, n); return n; }),
+        expire: jest.fn(async () => 1),
+        del: jest.fn(async () => 1),
+      };
+    };
+    it.each([
+      ['/api/v1/auth/otp/request', 'otp'],
+      ['/api/v1/auth/otp/verify', 'otp'],
+      ['/api/v1/auth/password/forgot', 'otp'],
+      ['/api/v1/auth/password/reset', 'otp'],
+      ['/api/v1/auth/login/verify-2fa', 'otp'],
+      ['/api/v1/auth/login', 'login'],
+      ['/api/v1/auth/register', 'login'],
+      ['/api/v1/users/me/change-password', 'reset'],
+      ['/api/v1/public/product/ar/x', 'general'],
+    ])('%s is in the %s class', async (url, className) => {
+      const sec = serviceWith(working());
+      await expect(sec.checkRate(reqOf(url))).resolves.toMatchObject({ allowed: true, className });
     });
   });
 

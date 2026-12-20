@@ -107,6 +107,15 @@ const nextConfig: NextConfig = {
       { source: "/:locale/maternity/baby-development", destination: "/:locale/maternity", permanent: false },
       { source: "/:locale/maternity/baby-growth", destination: "/:locale/maternity?tab=baby", permanent: false },
       { source: "/:locale/consultations", destination: "/:locale/consultations/doctors", permanent: false },
+      // audit6 W-35/W-50: index routes that 404 by construction (their directories hold only
+      // parameterised children, no index page) get the same config-redirect treatment.
+      { source: "/:locale/consultations/book", destination: "/:locale/consultations/doctors", permanent: false },
+      { source: "/:locale/consultations/clinics", destination: "/:locale/consultations/doctors", permanent: false },
+      { source: "/:locale/diagnostics/bookings", destination: "/:locale/orders", permanent: false },
+      { source: "/:locale/diagnostics/bookings/:domain", destination: "/:locale/orders", permanent: false },
+      { source: "/:locale/diagnostics/results", destination: "/:locale/orders", permanent: false },
+      { source: "/:locale/chat", destination: "/:locale/appointments", permanent: false },
+      { source: "/:locale/delivery", destination: "/:locale/cart", permanent: false },
       { source: "/:locale/consultations/chat", destination: "/:locale/appointments", permanent: false },
       { source: "/:locale/consultations/appointments", destination: "/:locale/appointments", permanent: false },
       { source: "/:locale/articles/bookmarks", destination: "/:locale/articles?tab=saved", permanent: false },

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Patch, Put, UseGuards, Query, Header, Headers, ForbiddenException, ServiceUnavailableException, Optional, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Patch, Put, UseGuards, Query, Header, Headers, ForbiddenException, ServiceUnavailableException, Optional, BadRequestException } from '@nestjs/common';
 import { recordAudit } from '../../common/audit-record';
 import { CurrentUser, JwtAuthGuard, Roles, Public } from '../../common/auth.guard';
 import { InjectConnection } from '@nestjs/mongoose';
@@ -20,7 +20,7 @@ import { PharmacyOfferService } from './services/pharmacy-offer.service';
 import { PharmacyInsuranceDecisionService } from './services/pharmacy-insurance-decision.service';
 import { PharmacyExpiryCommandService } from './services/pharmacy-expiry-command.service';
 import { PaymentsService } from '../payments/payments.module';
-import { CreateDto, UpdateDto, CancelDto, PaymentIntentDto, CancelRejectedInsuranceDto, SelectOfferDto, AcceptFinalQuoteDto, RegisterCodDto, AcceptInsuranceDto, ItemActionDto, OutDto, DeliveredDto, InsuranceDecisionDto, CancelDto3, SetTrackingDto, RestockDto, SampleOrderDto, PreviewOfferDto, DraftOfferDto, RejectDto, PostDto, OpenChatThreadDto, ReportDto, CreateDto2, MarkShortageDto, RejectDto5, SetCodPolicyDto, PaymentRulesDto, PharmacyCodSettingDto, ResolvePriceReviewDto, BroadcastConfigDto, RefillDto } from './pharmacy.controllers.dto';
+import { CreateDto, UpdateDto, CancelDto, PaymentIntentDto, CancelRejectedInsuranceDto, SelectOfferDto, AcceptFinalQuoteDto, RegisterCodDto, AcceptInsuranceDto, ItemActionDto, OutDto, DeliveredDto, InsuranceDecisionDto, CancelDto3, SetTrackingDto, RestockDto, SampleOrderDto, PreviewOfferDto, DraftOfferDto, RejectDto, PostDto, OpenChatThreadDto, ReportDto, CreateDto2, MarkShortageDto, RejectDto5, SetCodPolicyDto, PaymentRulesDto, PharmacyCodSettingDto, BroadcastConfigDto, RefillDto } from './pharmacy.controllers.dto';
 
 import { Permission, RequirePermissions } from '../../common/permissions';
 // =========================================================================
@@ -41,7 +41,7 @@ export class PatientPharmacyController {
   // 22.5: the lines a chosen pharmacy could not fill become a new draft order of their own
   @Post('orders/:id/split-remaining') @RequireIdempotency() splitRemaining(@CurrentUser() u: any, @Param('id') id: string) { return this.orders.splitRemaining(u, id); }
   @Post('orders/:id/submit') @RequireIdempotency() submit(@CurrentUser() u: any, @Param('id') id: string) { return this.orders.submit(u, id); }
-  @Post('orders/:id/refill') @RequireIdempotency() refill(@CurrentUser() u: any, @Param('id') id: string, @Body() b: RefillDto) { return this.refills.refill(u, id, new Date(), { refund_policy_accepted: b?.refund_policy_accepted }); }
+  @Post('orders/:id/refill') @RequireIdempotency() refill(@CurrentUser() u: any, @Param('id') id: string, @Body() b: RefillDto) { return this.refills.refill(u, id, new Date(), { refund_policy_accepted: b?.refund_policy_accepted, refund_policy_hash: b?.refund_policy_hash }); }
   @Post('orders/:id/cancel') @RequireIdempotency() cancel(@CurrentUser() u: any, @Param('id') id: string, @Body() b: CancelDto) { return this.orders.cancel(u, id, b?.reason || ''); }
   @Post('orders/:id/insurance-rejection/cancel') cancelRejectedInsurance(@CurrentUser() u: any, @Param('id') id: string, @Body() b: CancelRejectedInsuranceDto, @Headers('idempotency-key') idemHeader?: string) { return this.insurance.cancelRejectedByPatient(u, id, b?.idempotency_key || idemHeader); }
   // A-2: ?include=closed also returns the expired, withdrawn and earlier offers, each with its offer_state.
@@ -197,6 +197,7 @@ export class AdminPharmacyController {
   }
   // Master spec: admin audit trail for provider unit-price overrides on offers.
   // P13-R3: CSV export of the same filtered history (the JSON list below stays).
+  @RequirePermissions(Permission.DATA_EXPORT)
   @Get('price-overrides/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="price-overrides.csv"')
@@ -231,6 +232,7 @@ export class AdminPharmacyController {
     ].map(cell).join(','));
     return [header, ...lines].join('\n');
   }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get('price-overrides') async priceOverrides(@Query() q: any) {
     const col = (this.allocs as any).orders.db.collection('pharmacy_price_override_audit');
     const filter: any = {};
@@ -250,80 +252,6 @@ export class AdminPharmacyController {
       col.countDocuments(filter),
     ]);
     return { items, total, page, limit };
-  }
-
-  /** D-12: offers with a line above the catalogue price or a line not mapped to the catalogue. */
-  @Get('price-review') async priceReview(@Query() q: any): Promise<{ items: any[]; total: number; page: number; limit: number }> {
-    const col = this.conn.collection('pharmacy_price_reviews');
-    const filter: any = { status: q?.status === 'closed' ? 'closed' : 'open' };
-    if (typeof q?.order_id === 'string' && q.order_id) filter.order_id = { $eq: q.order_id };
-    if (q?.reason === 'price_above_catalogue' || q?.reason === 'not_verified') filter['lines.reason'] = q.reason;
-    const page = Math.max(1, Number(q?.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(q?.limit) || 25));
-    const [rows, total] = await Promise.all([
-      col.find(filter, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
-      col.countDocuments(filter),
-    ]);
-    // The admin queue (medicines-catalog "items to review") shows which pharmacy priced each line.
-    const ids = [...new Set(rows.map((r: any) => r.pharmacy_account_id).filter((v: unknown): v is string => typeof v === 'string' && v.length > 0))];
-    const profiles: any[] = ids.length
-      ? await this.conn.collection('provider_profiles')
-        .find({ account_id: { $in: ids } }, { projection: { _id: 0, account_id: 1, display_name_ar: 1, display_name_en: 1, name_ar: 1, name_en: 1, business_name: 1, legal_name: 1 } })
-        .toArray()
-      : [];
-    const names = new Map(profiles.map((p) => {
-      const registered = p.business_name || p.legal_name || null;
-      const ar = p.display_name_ar || p.name_ar || registered;
-      const en = p.display_name_en || p.name_en || registered;
-      return [p.account_id, { pharmacy_name_ar: ar || en || null, pharmacy_name_en: en || ar || null }];
-    }));
-    // A `not_verified` line either matches no catalogue item (the admin can create one from it) or matches an item
-    // that has no reference price yet (sfda_price): say which, so the queue offers "create" only for the first.
-    const lineKeys = rows.flatMap((r: any) => (Array.isArray(r.lines) ? r.lines : []).flatMap((l: any) => [l.medicine_id, l.sku]))
-      .filter((v: unknown) => (typeof v === 'string' && v.length > 0) || typeof v === 'number').map((v: unknown) => String(v));
-    const keys = [...new Set(lineKeys)];
-    const meds: any[] = keys.length
-      ? await this.conn.collection('medicines')
-        .find({ is_deleted: { $ne: true }, $or: [{ id: { $in: keys } }, { sku: { $in: [...keys, ...keys.filter((k) => /^\d+$/.test(k)).map(Number)] } }] }, { projection: { _id: 0, id: 1, sku: 1 } })
-        .toArray()
-      : [];
-    const byKey = new Map<string, string>();
-    for (const m of meds) {
-      byKey.set(String(m.id), m.id);
-      if (m.sku !== undefined && m.sku !== null) byKey.set(String(m.sku), m.id);
-    }
-    const items = rows.map((r: any) => ({
-      ...r,
-      ...(names.get(r.pharmacy_account_id) ?? { pharmacy_name_ar: null, pharmacy_name_en: null }),
-      lines: (Array.isArray(r.lines) ? r.lines : []).map((l: any) => ({
-        ...l,
-        catalogue_item_id: (l.medicine_id && byKey.get(String(l.medicine_id))) || (l.sku !== null && l.sku !== undefined ? byKey.get(String(l.sku)) : undefined) || null,
-      })),
-    }));
-    return { items, total, page, limit };
-  }
-
-  /**
-   * D-12 (issue 331): the admin closes an open review once the catalogue price was updated (PATCH
-   * /medicines/admin/catalog/:id { sfda_price }, audit-logged there) or the offered price was confirmed;
-   * who, when, how and the note stay on the row, and the admin notice for the offer is marked read.
-   */
-  @RequirePermissions(Permission.CATALOG_PRICE_WRITE)
-  @Post('price-review/:id/resolve') async resolvePriceReview(@CurrentUser() u: any, @Param('id') id: string, @Body() body: ResolvePriceReviewDto) {
-    const col = this.conn.collection('pharmacy_price_reviews');
-    const now = new Date();
-    const res: any = await col.findOneAndUpdate(
-      { id: { $eq: String(id) }, status: 'open' },
-      { $set: { status: 'closed', resolution: body.resolution, resolution_note: body.note?.trim() || null, resolved_by: u?.id ?? null, resolved_at: now, updatedAt: now } },
-      { returnDocument: 'after', projection: { _id: 0 } },
-    );
-    const row = res?.value ?? res;
-    if (!row?.id) {
-      const exists = await col.countDocuments({ id: { $eq: String(id) } });
-      throw exists ? new BadRequestException('price_review_already_closed') : new NotFoundException('price_review_not_found');
-    }
-    await this.conn.collection('notifications').updateMany({ role: 'admin', type: 'pharmacy_price_review', 'body.review_id': row.id }, { $set: { read: true, read_at: now } });
-    return row;
   }
   @RequirePermissions(Permission.OPS_CRONS_RUN)
   @Post('expire-stale-allocations') expireStale() { return this.allocs.expireStale(); }
@@ -376,6 +304,7 @@ export class ProviderBroadcastController {
 export class AdminFulfillmentPolicyController {
   constructor(@InjectConnection() private readonly conn: Connection) {}
   private get col() { return this.conn.collection('pharmacy_fulfillment_policies'); }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get() list(): Promise<any[]> { return this.col.find({ provider_account_id: null }, { projection: { _id: 0 } }).toArray(); }
   @RequirePermissions(Permission.SETTINGS_EDIT)
   @Put('cod') async setCod(@CurrentUser() u: any, @Body() b: SetCodPolicyDto): Promise<any> {
@@ -420,6 +349,7 @@ export class AdminBroadcastController {
   }
 
   /** Admin monitor list (broadcast-monitor.tsx). */
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get()
   async list(@Query('limit') limit?: string) {
     return this.bc.adminList(Math.min(Math.max(Number(limit) || 50, 1), 200));
@@ -492,7 +422,9 @@ export class AdminShortageController {
   constructor(private svc: PharmacyShortageService) {}
   @RequirePermissions(Permission.CATALOG_SHORTAGE_DECIDE)
   @Post() create(@CurrentUser() u: any, @Body() b: CreateDto2) { return this.svc.createByAdmin(u, b); }
+  @RequirePermissions(Permission.PHARMACY_INVENTORY_READ)
   @Get() list(@CurrentUser() u: any, @Query('status') st?: string) { return this.svc.list(u, st); }
+  @RequirePermissions(Permission.COMMAND_CENTER_VIEW)
   @Get('dashboard') getDashboard(@CurrentUser() u: any) { return this.svc.getShortageDashboard(u); }
   @RequirePermissions(Permission.CATALOG_SHORTAGE_DECIDE)
   @Post(':id/mark') markShortage(@CurrentUser() u: any, @Param('id') medicineId: string, @Body() b: MarkShortageDto) { return this.svc.adminMarkShortage(u, medicineId, b); }

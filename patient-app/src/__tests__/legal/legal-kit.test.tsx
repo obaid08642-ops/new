@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LegalDocument, NoticePage, legalBack, parseLegal } from '../../components/legal/LegalKit';
 import { message } from '../../components/screen/ScreenKit';
+import { applyRemoteConfig } from '../../core/config';
 
 /**
  * Batch 13: the legal and notice template. Every text is a TEST value. What is proved: the policy text is split into
@@ -20,12 +21,14 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-native-localize', () => ({ getLocales: () => [], findBestLanguageTag: () => undefined }));
 jest.mock('../../context/AppContext', () => ({ useApp: () => ({ isDark: false, lang: 'en', isRTL: false }) }));
+jest.mock('../../utils/api', () => ({ BASE_URL: 'http://test', apiFetch: jest.fn() }));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { apiFetch } = require('../../utils/api') as { apiFetch: jest.Mock };
 
 const k = (key: string, vars?: Record<string, string | number>) => message('en', key, vars);
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } };
 const wrap = (ui: React.ReactElement) => <SafeAreaProvider initialMetrics={metrics}>{ui}</SafeAreaProvider>;
 
-const answer = (body: unknown) => Promise.resolve({ json: () => Promise.resolve(body) } as Response);
 
 describe('parseLegal', () => {
   it('splits headings, paragraphs and bullets', () => {
@@ -41,37 +44,62 @@ describe('parseLegal', () => {
 });
 
 describe('LegalDocument', () => {
-  const realFetch = global.fetch;
   afterEach(() => {
-    global.fetch = realFetch;
+    applyRemoteConfig({ marketChoice: null });
     jest.clearAllMocks();
   });
 
   it('asks for its policy in the language and draws the text with its version', async () => {
-    const fetchMock = jest.fn(() => answer({ content: 'Test policy text.\n\n• Test point', version: '2', effective_date: '2026-01-05T00:00:00Z' }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    apiFetch.mockResolvedValue({ content: 'Test policy text.\n\n• Test point', version: '2', effective_date: '2026-01-05T00:00:00Z', market_id: 'SA' });
     await render(wrap(<LegalDocument policyKey="patient_terms" title="Terms" />));
     expect(await screen.findByText('Test policy text.')).toBeTruthy();
     expect(screen.getByText('Test point')).toBeTruthy();
     expect(screen.getByText(/Version 2/)).toBeTruthy();
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toMatch(/\/legal\/policy\/patient_terms\?lang=en$/);
+    // A-48: through apiFetch (the x-market hint carrier), never a raw fetch.
+    expect(apiFetch).toHaveBeenCalledWith('/legal/policy/patient_terms?lang=en');
   });
 
   it('shows the failure state and retries, also when the answer has no text', async () => {
-    const fetchMock = jest.fn().mockImplementationOnce(() => answer({})).mockImplementationOnce(() => answer({ content: 'Back again' }));
-    global.fetch = fetchMock as unknown as typeof fetch;
+    apiFetch.mockResolvedValueOnce({}).mockResolvedValueOnce({ content: 'Back again' });
     await render(wrap(<LegalDocument policyKey="privacy_policy" title="Privacy" />));
     expect(await screen.findByText(k('consult.error.title'))).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByText(k('consult.retry')));
     });
     await waitFor(() => expect(screen.getByText('Back again')).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
   });
 
   it('shows the failure state when the service cannot be reached', async () => {
-    global.fetch = jest.fn(() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+    apiFetch.mockRejectedValue(new Error('offline'));
     await render(wrap(<LegalDocument policyKey="privacy_policy" title="Privacy" />));
+    expect(await screen.findByText(k('consult.error.title'))).toBeTruthy();
+  });
+
+  it('A-48: an explicit Egypt choice never shows the Saudi-stamped text', async () => {
+    applyRemoteConfig({ marketChoice: 'EG' });
+    apiFetch.mockResolvedValue({ content: 'Saudi test terms', version: '1', market_id: 'SA' });
+    await render(wrap(<LegalDocument policyKey="patient_terms" title="Terms" />));
+    expect(await screen.findByText(k('consult.error.title'))).toBeTruthy();
+    expect(screen.queryByText('Saudi test terms')).toBeNull();
+  });
+
+  it('A-48: an explicit choice shows its own market text, and refuses an unstamped answer', async () => {
+    applyRemoteConfig({ marketChoice: 'EG' });
+    apiFetch.mockResolvedValueOnce({ content: 'Egypt test terms', version: '1', market_id: 'EG' });
+    const first = await render(wrap(<LegalDocument policyKey="patient_terms" title="Terms" />));
+    expect(await screen.findByText('Egypt test terms')).toBeTruthy();
+    await first.unmount();
+    apiFetch.mockResolvedValueOnce({ content: 'Unstamped test terms', version: '1' });
+    await render(wrap(<LegalDocument policyKey="patient_terms" title="Terms" />));
+    expect(await screen.findByText(k('consult.error.title'))).toBeTruthy();
+    expect(screen.queryByText('Unstamped test terms')).toBeNull();
+  });
+
+  it('A-48: a draft market refusal (4xx) is the honest failure state, not another market text', async () => {
+    applyRemoteConfig({ marketChoice: 'EG' });
+    apiFetch.mockRejectedValue(new Error('market_not_available'));
+    await render(wrap(<LegalDocument policyKey="patient_terms" title="Terms" />));
     expect(await screen.findByText(k('consult.error.title'))).toBeTruthy();
   });
 });

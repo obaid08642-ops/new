@@ -13,6 +13,7 @@ vi.mock('@/utils/api', () => ({
     calls.push({ path, init });
     if (init?.method === 'POST') return { ...review, status: 'dismissed' };
     if (/price-reviews\/r1$/.test(path)) return { ...review, history: [{ id: 'old', status: 'dismissed', action: 'dismissed', percent_above: 8, offered_price: 10.8, created_at: '2026-10-20T08:00:00.000Z' }] };
+    if (path.includes('offer-reviews')) return { items: [], total: 0, page: 1, limit: 25 };
     return { items: [review], total: 1, page: 1, limit: 25 };
   }),
 }));
@@ -37,7 +38,8 @@ const openDetail = async () => { await act(async () => { root.render(<PriceRevie
 describe('admin Price reviews page', () => {
   it('lists the open reviews with the pharmacy, both prices and the % above', async () => {
     await act(async () => { root.render(<PriceReviewsPage />); }); await flush();
-    expect(calls[0].path).toContain('/admin/admin/pharmacy/price-reviews?status=open');
+    // FP-A-43: the offer-reviews section is a child, so its effect (and call) runs before the parent queue's — find the main queue call, don't assume calls[0].
+    expect(calls.some((c) => c.path.includes('/admin/admin/pharmacy/price-reviews?status=open&page=1&limit=25'))).toBe(true);
     expect(text()).toContain('صيدلية النور');
     expect(text()).toContain('بنادول');
     expect(text()).toContain('10.00 ر.س');
@@ -70,6 +72,13 @@ describe('admin Price reviews page', () => {
     await setNote('سبب كافٍ');
     await act(async () => { button('تحديث سعر الكتالوج إلى').click(); }); await flush();
     expect(calls.filter((c) => c.init?.method === 'POST').map((c) => c.path.split('/').pop())).toEqual(['update-catalogue']);
+  });
+
+  it('FP-A-43: the merged page also loads the offer-level queue section from the same controller', async () => {
+    await act(async () => { root.render(<PriceReviewsPage />); }); await flush();
+    expect(calls.some((c) => c.path.includes('/admin/admin/pharmacy/price-reviews/offer-reviews?status=open'))).toBe(true);
+    expect(text()).toContain('مراجعة عروض الصيدليات (أسطر بلا مطابقة)');
+    expect(text()).toContain('لا توجد عروض تنتظر مراجعة السعر.');
   });
 
   it('shows only the actions the admin may take', async () => {

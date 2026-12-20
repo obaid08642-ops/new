@@ -50,7 +50,7 @@ export class DatabaseManager {
    * Useful to run occasionally for performance.
    */
   public async vacuum(): Promise<void> {
-    console.log('[DatabaseManager] Running VACUUM...');
+    if (__DEV__) console.log('[DatabaseManager] Running VACUUM...');
     await this.driver.executeSql('VACUUM;');
   }
 

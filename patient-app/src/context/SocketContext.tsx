@@ -66,7 +66,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
             });
           await removeOfflineMessage(m.id);
         } catch (err) {
-          console.warn('Syncing offline message failed, halting queue processing', err);
+          if (__DEV__) console.warn('Syncing offline message failed, halting queue processing', err);
           break;
         }
       }
@@ -146,7 +146,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
       // --- V3.0 DOCTOR PLATFORM INTEGRATION ---
       socketInstance.on('copay_required', (payload) => {
-        console.log('[Socket] Copay Required Alert received:', payload);
+        if (__DEV__) console.log('[Socket] Copay Required Alert received:', payload);
         // Dispatching a custom event that the root layout or an active screen can catch
         // because router.push inside this pure context can sometimes miss the navigation tree
         // if the navigation isn't fully mounted.

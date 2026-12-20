@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, Input, ProgressRing } from '../../../../packages/ui-native/src';
-import { Gate, InfoRow, Section, useConsultFormat } from '../consult/ConsultKit';
+import { Gate, InfoRow, RX_TONE, Section, useConsultFormat } from '../consult/ConsultKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { dateLocaleFor } from '../../utils/dates';
 import { apiFetch } from '../../utils/api';
 import { HealthScreen, Notice, Panel, Pill, Row, SheetForm, rowsOf, useRemote } from './HealthKit';
 import { ArticleCard, type ArticleRow } from '../articles/ArticlesViews';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * Sleep (board HealthHub, merge map row "Sleep"): last night's score and hours, the last seven days, the log and the
@@ -25,6 +26,7 @@ const SLEEP_ARTICLES = '/articles?tag=sleep&limit=4';
 
 export function SleepView() {
   const { k, theme, t, c, flow, lang } = useScreenUi();
+  const { isHidden } = useModules();
   const fmt = useConsultFormat();
   const [sheet, setSheet] = useState(false);
   const { status, data, reload } = useRemote(async () => rowsOf<Night>(await apiFetch('/health/sleep?limit=30')), [], 'health:sleep');
@@ -58,12 +60,12 @@ export function SleepView() {
     >
       <Gate status={status} onRetry={() => void reload()}>
         {!last ? (
-          <EmptyState icon="moon" tone="violet" title={k('health.sleep.empty')} body={k('health.sleep.emptyBody')} actionLabel={k('health.sleep.add')} onAction={() => setSheet(true)} theme={theme} />
+          <EmptyState icon="moon" tone={RX_TONE} title={k('health.sleep.empty')} body={k('health.sleep.emptyBody')} actionLabel={k('health.sleep.add')} onAction={() => setSheet(true)} theme={theme} />
         ) : (
           <>
-            <Card theme={theme} tint="violet">
+            <Card theme={theme} tint={RX_TONE}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                {last.sleep_score != null ? <ProgressRing value={Math.min(1, Math.max(0, last.sleep_score / 100))} tone="violet" size={104} label={k('health.sleep.score')} valueText={fmt.num(last.sleep_score)} caption="/100" theme={theme} /> : null}
+                {last.sleep_score != null ? <ProgressRing value={Math.min(1, Math.max(0, last.sleep_score / 100))} tone={RX_TONE} size={104} label={k('health.sleep.score')} valueText={fmt.num(last.sleep_score)} caption="/100" theme={theme} /> : null}
                 <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
                   <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('health.sleep.lastNight')}</Text>
                   {typeof last.duration_hours === 'number' ? (
@@ -88,7 +90,7 @@ export function SleepView() {
                     {week.map((d, i) => (
                       <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
                         <Text style={{ ...scale(t, 'tag', 'bold'), color: c.text.secondary }}>{fmt.num(d.hours, { maximumFractionDigits: 1 })}</Text>
-                        <View accessibilityLabel={`${d.day}: ${fmt.num(d.hours, { maximumFractionDigits: 1 })} ${k('health.sleep.hours')}`} style={{ width: '70%', height: `${Math.max(6, (d.hours / maxHours) * 70)}%`, borderRadius: 6, backgroundColor: c.service.violet.fg }} />
+                        <View accessibilityLabel={`${d.day}: ${fmt.num(d.hours, { maximumFractionDigits: 1 })} ${k('health.sleep.hours')}`} style={{ width: '70%', height: `${Math.max(6, (d.hours / maxHours) * 70)}%`, borderRadius: 6, backgroundColor: c.service.coral.fg }} />
                         <Text style={{ ...scale(t, 'tag', 'regular'), color: c.text.tertiary }}>{d.day}</Text>
                       </View>
                     ))}
@@ -116,7 +118,7 @@ export function SleepView() {
           </>
         )}
 
-        {articles.length > 0 ? (
+        {!isHidden('/articles') && articles.length > 0 ? (
           <Section title={k('health.sleep.tips')}>
             {articles.map((a) => <ArticleCard key={a.id || a.slug} article={a} testID={`sleep-article-${a.slug}`} />)}
           </Section>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { getMarketConfig } from "@/lib/market/market-config";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getPublicLab, extractLab } from "@/lib/api/labs-server";
 import { isLocale, locales } from "@/lib/i18n";
-import { localizedUrl } from "@/lib/seo";
+import { localizedUrl, contentLanguageAlternates } from "@/lib/seo";
 import { allowedImageUrl } from "@/lib/image-hosts";
 import { CatalogImage } from "@/components-next/pharmacy/catalog-image";
 import { ConsultPage } from "@/components-next/consult/consult-page";
@@ -24,10 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: t("subtitle"),
     alternates: {
       canonical,
-      languages: {
-        ...Object.fromEntries(locales.map((l) => [l, localizedUrl(l, `/diagnostics/labs/${encodeURIComponent(labId)}`)])),
-        "x-default": localizedUrl("ar", `/diagnostics/labs/${encodeURIComponent(labId)}`),
-      },
+      languages: contentLanguageAlternates(`/diagnostics/labs/${encodeURIComponent(labId)}`),
     },
     openGraph: { type: "website", url: canonical },
     robots: { index: true, follow: true },
@@ -36,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** A laboratory (canvas/ServiceHub, the lab card opened): the cover, the name, the city, the phone and the tests it offers, each going to its booking. */
 export default async function LabDetailPage({ params }: Props) {
+  const currency = (await getMarketConfig()).currency.code;
   const { locale, labId } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
@@ -90,7 +89,7 @@ export default async function LabDetailPage({ params }: Props) {
                 href={`/${locale}/labs/${encodeURIComponent(svc.id)}?kind=lab`}
                 title={pickText(locale, svc.name_ar ?? svc.name, svc.name_en ?? svc.name) ?? svc.name}
                 sub={svc.sample_type}
-                price={svc.price !== undefined ? money(locale, svc.price) : undefined}
+                price={svc.price !== undefined ? money(locale, svc.price, currency) : undefined}
               />
             ))}
           </ul>

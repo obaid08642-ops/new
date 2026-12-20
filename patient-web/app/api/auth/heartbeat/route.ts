@@ -2,9 +2,12 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 /** F30/Online: web presence heartbeat → backend presence (admin "online" count). */
 export async function POST(req: Request) {
+  const blocked = assertSameOrigin(req);
+  if (blocked) return blocked;
   const token = (await cookies()).get(authCookieNames.access)?.value;
   if (!token) return NextResponse.json({ authenticated: false }, { status: 401 });
   let client = "web";

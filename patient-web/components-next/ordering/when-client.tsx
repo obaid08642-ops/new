@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { noteRefundPolicyChangedError, policyHashField } from "@/lib/refund-policy";
 import { RefundPolicyTick } from "@/components-next/refund-policy/refund-policy-tick";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components-next/ui-generated/components/Feedback";
@@ -14,6 +15,7 @@ import { pickName } from "@/lib/ordering/format";
 import { orderingErrorKey, type OrderMode, type Payer, type ServiceKind } from "@/lib/ordering/quote";
 import { asapOpen, clock, dayKey, dayText, groupByDay, hasChoices, nextDays, parseSchedule, rangeText, SCHEDULE_KEY, slotText, whenSummary, type Asap, type Schedule } from "@/lib/ordering/schedule";
 import type { WindowsAnswer } from "@/lib/ordering/windows";
+import { riyadhNoon } from "@/lib/time/riyadh";
 import { QuoteError, QuoteLoading } from "./quote-parts";
 import styles from "./ordering.module.css";
 
@@ -195,16 +197,17 @@ function AsapCard({ locale, kind, pay, who, point, group, schedule, update }: { 
     return () => window.clearInterval(timer);
   }, [asap]);
 
+  const policyService = kind === "radiology" ? "radiology" : kind === "nursing" ? "nursing" : "lab";
   const ids = group?.itemIds ?? [];
   const begin = async () => {
     if (busyRef.current || !point || ids.length === 0) return;
     busyRef.current = true; setBusy(true); setErrorKey(null);
     try {
-      const a = await startAsap({ service_kind: kind, items: ids, lat: point.lat, lng: point.lng, payer: pay, refund_policy_accepted: true, ...(who ? { family_member_id: who } : {}) });
+      const a = await startAsap({ service_kind: kind, items: ids, lat: point.lat, lng: point.lng, payer: pay, refund_policy_accepted: true, ...policyHashField(policyService), ...(who ? { family_member_id: who } : {}) });
       setAsap(a);
       update((s) => ({ ...s, asapId: a.id }));
     } catch (e) {
-      setErrorKey(keyOf(e));
+      if (!noteRefundPolicyChangedError(policyService, e)) setErrorKey(keyOf(e)); // 409: the policy card shows the new text and asks for the tick again
     } finally { busyRef.current = false; setBusy(false); }
   };
   const cancel = async () => {
@@ -303,7 +306,7 @@ function CentrePicker({ locale, providerId, schedule, update }: { locale: string
       <h2 className={styles.title}>{t("whenCentreTitle")}</h2>
       <div className={styles.chips} role="group" aria-label={t("whenDayAria")}>
         {days.map((d, i) => (
-          <button key={d} type="button" className={styles.chip} aria-pressed={day === d} onClick={() => setDay(d)}>{i === 0 ? t("whenToday") : dayText(locale, `${d}T12:00:00`)}</button>
+          <button key={d} type="button" className={styles.chip} aria-pressed={day === d} onClick={() => setDay(d)}>{i === 0 ? t("whenToday") : dayText(locale, riyadhNoon(d).toISOString())}</button>
         ))}
       </div>
       {a.slots.length === 0 ? (

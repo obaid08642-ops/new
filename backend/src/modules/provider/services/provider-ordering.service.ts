@@ -434,9 +434,16 @@ export class ProviderOrderingService implements OnModuleInit {
     const slots = await this.conn.collection('provider_schedule_slots').countDocuments({ provider_account_id: user.id, active: { $ne: false } });
     const modesHours = (settings.modes.length ? 0.5 : 0) + (!settings.modes.includes('facility') || settings.walk_in || slots > 0 ? 0.5 : 0);
     const profile = await this.conn.collection('provider_profiles').findOne(
-      { id: user.id }, { projection: { medical_license_number: 1, profile_image_id: 1 } },
-    ) as { medical_license_number?: string; profile_image_id?: string } | null;
-    const photoLicence = (profile?.medical_license_number ? 0.5 : 0) + (profile?.profile_image_id ? 0.5 : 0);
+      { id: user.id }, { projection: { medical_license_number: 1, license_number: 1, moh_license_number: 1, scfhs_license_number: 1, sfda_license_number: 1, profile_image_id: 1, profile_photo: 1 } },
+    ) as { medical_license_number?: string; license_number?: string; moh_license_number?: string; scfhs_license_number?: string; sfda_license_number?: string; profile_image_id?: string; profile_photo?: string } | null;
+    // A-2 (second root cause): registration stores the licence under
+    // license_number / moh_/scfhs_/sfda_license_number and the photo under
+    // profile_photo; the credential-delta flow lands them in
+    // medical_license_number / profile_image_id. Count either side so a
+    // fully-registered provider is not stuck at 0 on this part. The licence
+    // fallback chain mirrors provider-onboarding.module.ts's licenseNumber.
+    const licenceNumber = profile?.medical_license_number || profile?.license_number || profile?.moh_license_number || profile?.scfhs_license_number || profile?.sfda_license_number;
+    const photoLicence = (licenceNumber ? 0.5 : 0) + (profile?.profile_image_id || profile?.profile_photo ? 0.5 : 0);
     const parts = {
       prices: share(priced),
       modes_hours: modesHours,

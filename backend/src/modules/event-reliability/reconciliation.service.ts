@@ -9,6 +9,7 @@ import {
   CatalogEntityType,
 } from '../events/catalog-publication.service';
 import { ScheduledOnce } from '../../common/scheduled-once';
+import { projectionStampMatches, resolveProjectionMarketStamp } from '../markets/catalogue/projection-market-stamp';
 
 export interface ReconcileOptions {
   limit?: number;
@@ -42,8 +43,8 @@ export class ReconciliationService {
   ) {}
 
   /** Nightly drift sweep (manual runs via POST events/reconciliation/run). */
-  @Cron('17 4 * * *')
-  @ScheduledOnce()
+  @Cron('30 4 * * *', { timeZone: 'UTC' })   // 2026-11-14: spread out (serial group 'nightly-heavy'), after the dump window
+  @ScheduledOnce({ serial: 'nightly-heavy' })
   async nightly() {
     try {
       await this.reconcile({ limit: 500 });
@@ -58,7 +59,7 @@ export class ReconciliationService {
     const filter: any = options.entityId ? { entity_id: String(options.entityId) } : {};
     const rows: any[] = await this.conn
       .collection('public_catalog_projections')
-      .find(filter)
+      .find(filter, { batchSize: 200, maxTimeMS: 60_000 })
       .sort({ _id: 1 })
       .limit(limit)
       .toArray();
@@ -88,7 +89,10 @@ export class ReconciliationService {
         continue;
       }
       const expected = expectedPublication(entityType, source);
-      if (row.published !== expected.published || row.indexable !== expected.indexable) {
+      // Market-stamp drift (incl. legacy unstamped projections) repairs through
+      // the same refresh, so the nightly sweep backfills market_id/market_ids.
+      const stamp = await resolveProjectionMarketStamp(this.conn as never, entityType, source, entityId);
+      if (row.published !== expected.published || row.indexable !== expected.indexable || !projectionStampMatches(row, stamp)) {
         drifted++;
         try {
           await this.publication.refresh({

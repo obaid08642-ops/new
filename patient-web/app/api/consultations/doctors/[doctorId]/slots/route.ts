@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { boundedUpstreamError } from "@/lib/api/error-response";
 import { getPublicDoctorSlots } from "@/lib/api/doctors-server";
 
 const querySchema = z.object({
@@ -38,7 +39,8 @@ export async function GET(
   const upstream = await getPublicDoctorSlots({ id: doctorId, date: parsed.data.date, serviceType: parsed.data.service_type });
   if (!upstream) return NextResponse.json({ message: "slots_unavailable" }, { status: 502 });
   const data = await upstream.json().catch(() => null);
-  if (!upstream.ok) return NextResponse.json({ message: "slots_unavailable" }, { status: upstream.status });
+  // W-23: the backend's bounded message/code rides along with its status, instead of a generic replacement.
+  if (!upstream.ok) return boundedUpstreamError(data, "slots_unavailable", upstream.status);
   const result = slotsSchema.safeParse(data);
   if (!result.success) return NextResponse.json({ message: "unexpected_slots_response" }, { status: 502 });
   return NextResponse.json(result.data, { headers: { "cache-control": SLOTS_CACHE } });

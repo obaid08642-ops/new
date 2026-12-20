@@ -34,6 +34,42 @@ def upload(c, name, mime='image/png'):
     return ref
 
 
+# Licence-review gate (#3034, owner model 2026-12-11): approval is refused
+# 409 licence_review_incomplete until the required typed documents exist as
+# provider_documents rows. Rows are created at submit from
+# license_documents_typed entries whose storage object really exists, so the
+# journeys must upload a real file per required type (mirrors
+# REQUIRED_DOCS_BY_PROVIDER_TYPE in backend provider.enums.ts) instead of the
+# fabricated storage_id the generic payload builder used to send.
+REQUIRED_DOCS = {
+    'pharmacy': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'hospital': ['commercial_registration', 'facility_license', 'vat_certificate', 'iban_letter'],
+    'clinic': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'doctor': ['national_id', 'medical_license', 'professional_cv', 'iban_letter'],
+    'lab': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'laboratory': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'radiology': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'home_care': ['commercial_registration', 'facility_license', 'iban_letter'],
+    'nursing': ['national_id', 'medical_license', 'iban_letter'],
+}
+
+# C5 (owner+lawyer decisions 2026-12-13): a Saudi provider is approved/listed
+# only with a declared VAT-registration status (deemed-supplier rule);
+# 'registered' needs the 15-digit VAT number. Every journey provider is a
+# Saudi business, so the declaration rides the same step2 that uploads the
+# required licence documents — approval then fails only for the reason a
+# negative journey intends (e.g. SCFHS), never vat_registration_status_missing.
+VAT_DECLARATION = {'vat_registration_status': 'registered', 'vat_number': '300000000000003'}
+
+
+def upload_required_docs(c, ptype):
+    typed = [{'doc_type': t, 'storage_id': upload(c, f'{t}.png')} for t in REQUIRED_DOCS.get(ptype, [])]
+    r = c.post('/provider-onboarding/step2', {'license_number': '1010123456', 'license_documents_typed': typed,
+                                              'license_documents': [d['storage_id'] for d in typed], **VAT_DECLARATION})
+    step(f'required licence documents uploaded ({ptype})', r.ok, r)
+    return typed
+
+
 def register_pharmacy():
     journey('onboarding: pharmacy registers in the provider app')
     email = f'{uniq("pharm")}@nabd.test'
@@ -83,6 +119,7 @@ def register_pharmacy():
     step('verify email', r.ok, r)
     r = c.post('/legal/accept/provider_agreement', {})
     step('the provider reads and accepts the provider agreement', r.ok, r)
+    upload_required_docs(c, 'pharmacy')
     r = c.post('/provider-onboarding/submit', {'signer_name': 'مدير صيدلية اختبار', 'signer_role': 'owner', 'lat': loc['lat'], 'lng': loc['lng'], 'signature_url': sig, 'full_data': {'nameAr': 'صيدلية الاختبار الحي', 'city': 'الرياض'}})
     step('submit for review', r.ok, r)
     r = c.get('/provider-onboarding/progress')
@@ -178,6 +215,10 @@ def _value(key, kind):
             return None
         if 'iban' in k:
             return 'SA0380000000608010167519'
+        if k == 'vat_registration_status':
+            return 'registered'  # C5 closed vocabulary; anything else is refused at step2
+        if k in ('vat_number', 'tax_number'):
+            return '300000000000003'  # a 15-digit Saudi VAT number (format the C5 gate checks)
         if k in ('specialty',):
             return 'cardiology'
         if k == 'academic_degree':
@@ -192,6 +233,15 @@ def _value(key, kind):
     if key == 'nursing_services':
         # NursingRegistration sends one entry per enabled service: {key, name_ar, price}.
         return [{'key': 'wound_care', 'name_ar': 'العناية بالجروح', 'price': 50}]
+    if key == 'license_documents_typed':
+        # Registration screens send one entry per uploaded licence document: {doc_type, storage_id}.
+        # doc_type must be a real ProviderDocumentType (backend enum) and storage_id a string
+        # within the DTO limits (LicenseDocumentTypedDto: doc_type <= 64, storage_id <= 256).
+        # The generic array<object> fabrication below ([{'name': ...}]) is rejected by the
+        # DTO whitelist, which is what failed every live-gate shard on #2958. At submit,
+        # createKycDocumentRows skips entries whose storage object does not exist, so this
+        # fabricated entry never creates a KYC row.
+        return [{'doc_type': 'national_id', 'storage_id': 'test-document-1'}]
     if kind.startswith('array<object>'):
         if 'schedule' in k or 'hours' in k:
             return [{'day': 'sunday', 'open': '09:00', 'close': '17:00', 'closed': False}]
@@ -225,8 +275,37 @@ def screen_payloads(ptype):
     return out
 
 
+def existing_hospital():
+    """A hospital account as it existed before A11 closed hospital/clinic to
+    NEW registrations (owner+lawyer decisions 2026-12-13: only doctor, lab,
+    radiology, pharmacy, nursing/home_care open at launch; existing
+    closed-type accounts are untouched). Asserts the closure first — a new
+    hospital start is refused 400 provider_type_not_open — then seeds the
+    pre-A11 approved account (seed_existing_hospital.js; no admin endpoint
+    creates a facility account) for the facility surfaces. The caller signs
+    in with provider_after_approval; there is no admin_review, it was
+    approved before A11."""
+    journey('onboarding: hospital registration is closed at launch (A11), existing hospital still works')
+    email = f'{uniq("hospital")}@nabd.test'
+    pw = 'Prov-' + uniq('')[-6:] + 'x!'
+    # Throwaway identity for the refusal probe: the seeded account below is a
+    # different (pre-A11) identity, never the refused registration.
+    r = provider_client().post('/provider-onboarding/start',
+                               {'phone': phone(), 'password': pw, 'full_name': 'مسؤول hospital',
+                                'email': f'{uniq("hospital-closed")}@nabd.test', 'type': 'hospital'})
+    step('new hospital registration refused (provider_type_not_open)', r.status == 400 and 'provider_type_not_open' in str(r.body), r)
+    import os as _os2, subprocess as _sp2
+    here = _os2.path.dirname(_os2.path.abspath(__file__))
+    env = {**_os2.environ, 'LIVE_HOSPITAL_EMAIL': email, 'LIVE_HOSPITAL_PASSWORD': pw, 'LIVE_HOSPITAL_PHONE': phone()}
+    out = _sp2.run(['node', _os2.path.join(here, 'seed_existing_hospital.js')], capture_output=True, text=True, timeout=120, env=env)
+    step('existing (pre-A11) approved hospital seeded', out.returncode == 0, out.stderr[-400:] or out.stdout[-200:])
+    return {'email': email, 'password': pw, 'token': None, 'type': 'hospital'}
+
+
 def register_type(ptype, overrides=None):
     """overrides: {field: value} for choices the screen fills from live data (e.g. test_categories = catalog ids)."""
+    if ptype == 'hospital':
+        raise ValueError('hospital registration is closed at launch (A11) — use existing_hospital()')
     journey(f'onboarding: {ptype} registers in the provider app')
     email = f'{uniq(ptype)}@nabd.test'
     pw = 'Prov-' + uniq('')[-6:] + 'x!'
@@ -243,6 +322,7 @@ def register_type(ptype, overrides=None):
         body = {**body, **{k: v for k, v in (overrides or {}).items() if k in body or k in sent}}
         r = c.post(url, body)
         step(f"{url.split('/')[-1]} as sent by {at.split('/')[-1]}", r.ok, f'{r} body_keys={sorted(body)}')
+    upload_required_docs(c, ptype)
     sig = upload(c, 'signature.png', 'image/png')
     t0 = time.time()
     r = c.post('/provider/auth/send-otp', {'email': email, 'purpose': 'email_verification'})
@@ -264,10 +344,15 @@ def onboard_all(admin):
     provider_after_approval(p)
     provs['pharmacy'] = p
     for ptype in SCREENS:
+        if ptype == 'hospital':
+            continue  # A11: closed to new registrations; the existing account below stands in
         p = register_type(ptype)
         admin_review(admin, p)
         provider_after_approval(p)
         provs[ptype] = p
+    p = existing_hospital()
+    provider_after_approval(p)
+    provs['hospital'] = p
     return provs
 
 

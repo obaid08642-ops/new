@@ -4,6 +4,7 @@ import { errorCode, submitErrorKey } from '../../utils/contractEvents';
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLang, useTheme, useToast } from '../../context';
+import type { TKey } from '../../i18n';
 import { NBtn, NCard, NCheckbox, NHeader, NInput } from '../../components/ui';
 import { ContractModal } from '../../components/ContractModal';
 import { OtpModal } from '../../components/OtpModal';
@@ -29,7 +30,7 @@ export interface ReviewConfig<T extends ReviewData> {
   /** Passed to the success screen. */
   providerType: string;
   headerAr: string; headerEn: string;
-  summary?: { titleAr: string; titleEn: string; rows: (data: T, AR: boolean) => { label: string; value: string }[] };
+  summary?: { titleAr: string; titleEn: string; rows: (data: T, AR: boolean, tt: (k: TKey, params?: Record<string, string | number>) => string) => { label: string; value: string }[] };
   notice?: NoticeText;
   /** A warning card shown above the summary when it applies to this data (e.g. cash-only services). */
   banner?: (data: T) => { ar: string; en: string } | null;
@@ -40,7 +41,7 @@ export interface ReviewConfig<T extends ReviewData> {
   agree?: { ar: string; en: string };
   submitLabel: { ar: string; en: string };
   /** An error message to show instead of starting the submit, or null when the data is complete. */
-  precheck?: (data: T, AR: boolean) => string | null;
+  precheck?: (data: T, AR: boolean, tt: (k: TKey, params?: Record<string, string | number>) => string) => string | null;
   contractPricing?: (data: T) => { labelAr: string; labelEn: string; price: string | number }[];
   /** Sends the type's own data (step3, uploads, step2). Runs before the signature and the bank step. */
   run: (data: T, uploads: Uploader) => Promise<void>;
@@ -53,7 +54,7 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
   config: ReviewConfig<T>; data: T; update: (patch: Partial<T>) => void; uploads: Uploader;
   step: number; total: number; onBack: () => void; onDone: () => void;
 }) {
-  const { theme } = useTheme(); const { lang, t } = useLang(); const AR = lang === 'ar';
+  const { theme } = useTheme(); const { lang, t, t: tt } = useLang(); const AR = lang === 'ar';
   const { show } = useToast();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -71,12 +72,12 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
       await config.run(data, uploads);
       const sigUrl = await uploads.signature(data.signatureData);
       await finishApplication(data, sigUrl, config.coords(data), sanitizeWizardData(data));
-      show(AR ? 'تم إرسال الطلب وملحقاته بنجاح!' : 'Registration Submitted!', 'success');
+      show(tt('review.8568c8d2'), 'success');
       setSubmitted(true);
     } catch (e) {
       const key = submitErrorKey(errorCode(e));
       if (key === 'contract.mustAccept') { setAcceptedVersion(null); setShowContract(true); }
-      show(key ? t(key) : apiMessage(e, AR ? 'حدث خطأ' : 'Error submitting'), key === 'contract.signaturePending' ? 'warning' : 'error');
+      show(key ? t(key) : apiMessage(e, tt('review.8694f076')), key === 'contract.signaturePending' ? 'warning' : 'error');
     } finally {
       setLoading(false);
     }
@@ -84,17 +85,17 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
 
   const submit = () => {
     if (loading) return;
-    const problem = config.precheck?.(data, AR);
+    const problem = config.precheck?.(data, AR, tt);
     if (problem) { show(problem, 'error'); return; }
     // the IBAN can be edited on this page after the earlier step checked it: check it again before the application goes out
-    if ((data as { iban?: string }).iban && !Validate.iban((data as { iban?: string }).iban as string)) { show(AR ? 'رقم الآيبان غير صحيح. يبدأ بـ SA ويتكون من 24 خانة.' : 'The IBAN is not valid. It starts with SA and has 24 characters.', 'error'); return; }
-    if (config.agree && !agreed) { show(AR ? 'يرجى الموافقة على الشروط' : 'Please agree to terms', 'warning'); return; }
+    if ((data as { iban?: string }).iban && !Validate.iban((data as { iban?: string }).iban as string)) { show(tt('review.a1b89e9d'), 'error'); return; }
+    if (config.agree && !agreed) { show(tt('review.2ab0fd7d'), 'warning'); return; }
     if (!acceptedVersion) { show(t('contract.mustAccept'), 'warning'); setShowContract(true); return; }
-    if (!data.signatureData) { show(AR ? 'الرجاء توقيع العقد أولاً' : 'Please sign the contract first', 'error'); return; }
+    if (!data.signatureData) { show(tt('review.6e10ecaf'), 'error'); return; }
     // The real e-mail OTP is sent by the backend mailer before the modal opens.
     sendEmailOtp(emailOf(data))
-      .then(() => show(AR ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' : 'Verification code sent to your email', 'success'))
-      .catch(() => show(AR ? 'تعذر إرسال الرمز — تحقق من البريد أو أعد المحاولة' : 'Could not send the code — check the email or retry', 'error'));
+      .then(() => show(tt('review.bc12c856'), 'success'))
+      .catch(() => show(tt('review.1dec16f0'), 'error'));
     setShowOtp(true);
   };
 
@@ -102,7 +103,7 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
 
   const label = (t: { ar: string; en: string }) => (AR ? t.ar : t.en);
   const heading = { fontSize: FS.sm, fontWeight: FW.bold, color: theme.text, textAlign: align, marginBottom: SP.sm } as const;
-  const rows = config.summary?.rows(data, AR) ?? [];
+  const rows = config.summary?.rows(data, AR, tt) ?? [];
   const banner = config.banner?.(data) ?? null;
 
   return (
@@ -141,17 +142,17 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
         {config.notice && <ApprovalNotice text={config.notice} />}
 
         <View style={{ marginVertical: SP.lg }}>
-          <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: align, marginBottom: SP.sm }}>{AR ? 'الحساب البنكي' : 'Bank Account'}</Text>
-          <NInput label={AR ? 'اسم صاحب الحساب' : 'Account Holder Name'} value={data.accountHolderName}
-            onChange={(v) => update({ accountHolderName: v } as Partial<T>)} placeholder={AR ? 'اسم مطابق للهوية/السجل التجاري' : 'Name matching ID/CR'} />
-          <NInput label={AR ? 'رقم الآيبان IBAN' : 'Bank IBAN'} value={data.iban}
-            onChange={(v) => update({ iban: v.toUpperCase().replace(/\s/g, '') } as Partial<T>)} placeholder="SA0000000000000000000000" maxLen={24} />
+          <Text style={{ fontSize: FS.md, fontWeight: FW.bold, color: theme.text, textAlign: align, marginBottom: SP.sm }}>{tt('review.185780b1')}</Text>
+          <NInput testID="reg-field-account-holder-name" label={tt('review.9706b164')} value={data.accountHolderName}
+            onChange={(v) => update({ accountHolderName: v } as Partial<T>)} placeholder={tt('review.d1423f6b')} />
+          <NInput testID="reg-field-iban" label={tt('review.730b8353')} value={data.iban}
+            onChange={(v) => update({ iban: v.toUpperCase().replace(/\s/g, '') } as Partial<T>)} placeholder={tt('phx.8b707323')} maxLen={24} />
           <Text style={{ fontSize: FS.xs, color: theme.textSub, textAlign: align }}>
-            {AR ? 'ملاحظة: سيتم تحويل مستحقاتك إلى هذا الحساب.' : 'Note: Your earnings will be transferred to this account.'}
+            {tt('review.08b2c7a0')}
           </Text>
         </View>
 
-        <TouchableOpacity onPress={() => setShowContract(true)} style={{
+        <TouchableOpacity testID="reg-contract-view" onPress={() => setShowContract(true)} style={{
           backgroundColor: theme.surface, padding: SP.md, borderRadius: R.md, borderWidth: 1, borderColor: theme.primary, alignItems: 'center', marginBottom: SP.lg,
         }}>
           <Text style={{ color: theme.primary, fontWeight: FW.bold, fontSize: FS.md }}>{t('contract.view')}</Text>
@@ -160,13 +161,13 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
           <Text style={{ fontSize: FS.xs, color: theme.success, textAlign: align, marginBottom: SP.md }}>{t('contract.viewAccepted', { version: acceptedVersion })}</Text>
         )}
 
-        <Text style={{ ...heading, marginTop: SP.md }}>{AR ? 'اسم الموقّع' : 'Signatory Name'}</Text>
-        <NInput value={data.signerName} onChange={(v) => update({ signerName: v } as Partial<T>)} placeholder={AR ? 'الاسم الثلاثي' : 'Full Name'} />
-        <Text style={{ ...heading, marginTop: SP.md }}>{AR ? 'صفة الموقّع / المسمى الوظيفي' : 'Signatory Role'}</Text>
-        <NInput value={data.signerRole} onChange={(v) => update({ signerRole: v } as Partial<T>)} placeholder={label(config.signatoryRoleHint)} />
+        <Text style={{ ...heading, marginTop: SP.md }}>{tt('review.493cbd41')}</Text>
+        <NInput testID="reg-field-signer-name" value={data.signerName} onChange={(v) => update({ signerName: v } as Partial<T>)} placeholder={tt('review.321914c8')} />
+        <Text style={{ ...heading, marginTop: SP.md }}>{tt('review.f44f498a')}</Text>
+        <NInput testID="reg-field-signer-role" value={data.signerRole} onChange={(v) => update({ signerRole: v } as Partial<T>)} placeholder={label(config.signatoryRoleHint)} />
         {config.declaration && (
           <>
-            <Text style={{ ...heading, marginTop: SP.xl }}>{AR ? 'إقرار وتوقيع' : 'Declaration & Signature'}</Text>
+            <Text style={{ ...heading, marginTop: SP.xl }}>{tt('review.8e59f44b')}</Text>
             <Text style={{ fontSize: FS.sm, color: theme.textSub, textAlign: align, lineHeight: 22 }}>{label(config.declaration)}</Text>
           </>
         )}
@@ -176,26 +177,26 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
           {data.signatureData ? (
             <View style={{ alignItems: 'center', marginVertical: SP.md }}>
               <Image source={{ uri: data.signatureData }} style={{ width: 200, height: 100, resizeMode: 'contain', backgroundColor: theme.surface }} />
-              <TouchableOpacity onPress={() => setShowSigModal(true)} style={{ marginTop: SP.sm }}>
-                <Text style={{ color: theme.primary }}>{AR ? 'إعادة التوقيع' : 'Re-sign'}</Text>
+              <TouchableOpacity testID="reg-signature-open" onPress={() => setShowSigModal(true)} style={{ marginTop: SP.sm }}>
+                <Text style={{ color: theme.primary }}>{tt('review.d904e855')}</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity onPress={() => setShowSigModal(true)} style={{
+            <TouchableOpacity testID="reg-signature-open" onPress={() => setShowSigModal(true)} style={{
               padding: SP.lg, borderWidth: 1, borderColor: theme.primary, borderRadius: R.md, alignItems: 'center', borderStyle: 'dashed', marginVertical: SP.md,
             }}>
-              <Text style={{ color: theme.primary, fontWeight: FW.bold }}>{AR ? 'اضغط للتوقيع' : 'Tap to Sign'}</Text>
+              <Text style={{ color: theme.primary, fontWeight: FW.bold }}>{tt('review.173e3464')}</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {config.agree && (
           <NCard style={{ marginBottom: SP.lg, backgroundColor: theme.surface2 }}>
-            <NCheckbox label={label(config.agree)} value={agreed} onChange={setAgreed} />
+            <NCheckbox testID="reg-agree" label={label(config.agree)} value={agreed} onChange={setAgreed} />
           </NCard>
         )}
 
-        <NBtn label={label(config.submitLabel)} onPress={submit} loading={loading} disabled={!!config.agree && !agreed}
+        <NBtn testID="reg-submit" label={label(config.submitLabel)} onPress={submit} loading={loading} disabled={!!config.agree && !agreed}
           style={{ marginBottom: 50, backgroundColor: theme.success }} />
       </ScrollView>
 
@@ -208,8 +209,8 @@ export function ReviewStep<T extends ReviewData>({ config, data, update, uploads
           return false;
         }}
         onResend={() => sendEmailOtp(emailOf(data))
-          .then(() => show(AR ? 'أُعيد إرسال الرمز' : 'Code resent', 'success'))
-          .catch(() => show(AR ? 'تعذر الإرسال — انتظر قليلاً' : 'Could not resend — wait a moment', 'error'))} />
+          .then(() => show(tt('review.2970be6f'), 'success'))
+          .catch(() => show(tt('review.fe4e2288'), 'error'))} />
     </View>
   );
 }

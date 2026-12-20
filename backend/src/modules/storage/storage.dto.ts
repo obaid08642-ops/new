@@ -33,6 +33,13 @@ export class UploadDto {
   @IsIn(['r2', 'cloudinary'])
   target?: string;
 
+  // A-05: the upload's purpose drives the inspection (allowed types + size limit
+  // per purpose in upload-security.service). Optional: an absent purpose keeps
+  // the service default, exactly as before this field existed.
+  @IsOptional()
+  @IsIn(['prescription', 'avatar', 'lab_report', 'chat_attachment', 'catalogue'])
+  purpose?: string;
+
   @IsOptional()
   @IsString()
   owner_account_id?: string;

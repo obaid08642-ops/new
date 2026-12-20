@@ -8,12 +8,14 @@ import { withAlpha } from '../../../../packages/ui-native/src/shells/shellTokens
 import { useScreenUi } from '../screen/ScreenKit';
 import { HEADER_ICON, HeaderDot, HeaderRound } from './HeaderRound';
 import { useNewResultsCount } from '../../hooks/useNewResultsCount';
+import { useModules } from '../../context/ModulesContext';
 
 /**
  * The header MENU button (owner decision, reviewer 2026-10-26): the round button that is the LAST item of a header, at the
  * inline-end edge (far left in ar/ur, far right in en/hi/bn/tl, because the header row follows the app's direction). It opens a
  * bottom sheet with the places the phone menu of the web lists (patient-web core-shell): profile, orders, family, articles,
- * notifications, settings, help. The sheet closes on a pick, on the scrim and on back.
+ * notifications, settings, help. The sheet closes on a pick, on the scrim and on back. A destination whose module is
+ * switched off (family, articles) is not drawn — picking it would only land on the route gate's unavailable overlay.
  */
 export const MENU_ITEMS: { key: string; label: string; href: string }[] = [
   { key: 'profile', label: 'menu.profile', href: '/profile' },
@@ -31,6 +33,8 @@ const BARS = 'M4 7h16 M4 12h16 M4 17h16';
 export function HeaderMenuButton({ testID = 'header-menu-button' }: { testID?: string }) {
   const { c, k, num, flow } = useScreenUi();
   const fresh = useNewResultsCount();
+  const { isHidden } = useModules();
+  const items = MENU_ITEMS.filter((item) => !isHidden(item.href));
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
 
@@ -64,7 +68,7 @@ export function HeaderMenuButton({ testID = 'header-menu-button' }: { testID?: s
             style={{ width: '100%', maxWidth: 440, alignSelf: 'center', backgroundColor: c.bg.surface, borderTopStartRadius: 28, borderTopEndRadius: 28, paddingTop: 20, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 4 }}
           >
             <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: '700', color: c.text.primary, marginBottom: 8, paddingHorizontal: 4, ...flow }}>{k('menu.open')}</Text>
-            {MENU_ITEMS.map((item) => (
+            {items.map((item) => (
               <Pressable
                 key={item.key}
                 accessibilityRole="button"

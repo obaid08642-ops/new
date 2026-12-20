@@ -151,6 +151,7 @@ export class AppointmentsController {
 export class AdminAppointmentsController {
   constructor(private svc: AppointmentsService) {}
 
+  @RequirePermissions(Permission.APPOINTMENT_READ)
   @Get()
   list(@Query('limit') limit?: string, @Query('status') status?: ApptState) {
     return this.svc.adminList(Math.min(Math.max(Number(limit) || 50, 1), 200), status);

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useLang } from '../../context';
 import { NEmpty, NBtn } from '../../components/ui';
 import { SP } from '../../constants';
@@ -9,8 +10,9 @@ import { SP } from '../../constants';
  * which told an approved provider the wrong thing and offered no retry. The session is kept; the screen retries by itself.
  */
 export function OfflineScreen({ onRetry, onLogout, autoRetryMs = 15000 }: { onRetry: () => void; onLogout: () => void; autoRetryMs?: number }) {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const { lang } = useLang();
+  const { lang, t: tt } = useLang();
   const AR = lang === 'ar';
   useEffect(() => {
     if (!autoRetryMs) return undefined;
@@ -20,13 +22,13 @@ export function OfflineScreen({ onRetry, onLogout, autoRetryMs = 15000 }: { onRe
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }} testID="offline-screen">
       <NEmpty
-        title={AR ? 'لا يوجد اتصال بالخادم' : 'Cannot reach the server'}
-        sub={AR ? 'حسابك بخير. تحقق من اتصال الإنترنت وسنعيد المحاولة تلقائياً.' : 'Your account is fine. Check your internet connection; we retry automatically.'}
-        actionLabel={AR ? 'إعادة المحاولة' : 'Try again'}
+        title={tt('offline.82750cf4')}
+        sub={tt('offline.bea3eb3a')}
+        actionLabel={tt('offline.96cbdad3')}
         onAction={onRetry}
       />
-      <View style={{ padding: SP.xl }}>
-        <NBtn label={AR ? 'تسجيل الخروج' : 'Log out'} variant="outline" onPress={onLogout} />
+      <View style={{ padding: SP.xl, paddingBottom: SP.xl + insets.bottom }}>
+        <NBtn label={tt('offline.7f6db502')} variant="outline" onPress={onLogout} />
       </View>
     </View>
   );

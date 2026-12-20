@@ -25,9 +25,13 @@ const patientReadRoutes = [
   new RegExp(`^/promotions/offers/${orderId}/providers$`, "i"),
   new RegExp("^/medicines$", "i"),
   new RegExp("^/medicines/by-barcode/[^/]{1,64}$", "i"),
+  // Q59: the patient's own medicine change requests (components-next/pharmacy/my-suggestions).
+  new RegExp("^/medicines/my-change-requests$", "i"),
   new RegExp("^/insurance/requests/my$", "i"),
   new RegExp(`^/insurance/requests/${orderId}$`, "i"),
   new RegExp("^/users/me/addresses$", "i"),
+  // EG-4 country picker: the resolved market + served markets, and the account stamp.
+  new RegExp("^/config/market$"),
   // 19.7 components-next/account/address-book: a Saudi National Address short code looked up at Saudi Post.
   new RegExp("^/national-address/lookup\\?code=[A-Za-z0-9 %-]{1,40}$", "i"),
   // components-next/account/geo-select: regions, cities and districts through the proxy (needs-review issue 780).
@@ -143,6 +147,9 @@ const diagnosticsMutationRoutes: Array<{ method: "POST" | "PATCH"; route: RegExp
   { method: "POST", route: new RegExp("^/medical/programs/complete-session$", "i") },
   { method: "PATCH", route: new RegExp("^/users/me/notification-settings$") },
   { method: "PATCH", route: new RegExp("^/users/me/profile$") },
+  // audit6 W-15: the display profile itself (PATCH /users/me — name and, for the language sync, `locale`)
+  { method: "PATCH", route: new RegExp("^/users/me$") },
+  { method: "PATCH", route: new RegExp("^/config/market/choice$") },
 ];
 
 // The health screens add a night of sleep and add or remove the patient's own emergency contacts (backend health.controller);
@@ -208,6 +215,9 @@ const pharmacyMutationRoutes: Array<{ method: "POST" | "PATCH"; route: RegExp }>
   { method: "POST", route: new RegExp("^/users/me/wishlist/[A-Za-z0-9_-]{1,128}$") },
   // "Suggest an edit" on the product page (components-next/pharmacy/suggest-change): backend POST /medicines/:id/suggest-change, as the app sends it
   { method: "POST", route: new RegExp("^/medicines/[A-Za-z0-9_-]{1,128}/suggest-change$") },
+  // Q59: propose a medicine the catalogue does not carry yet, and answer a reviewer's clarification request (my-suggestions).
+  { method: "POST", route: new RegExp("^/medicines/suggest-new-item$") },
+  { method: "POST", route: new RegExp("^/medicines/change-requests/[A-Za-z0-9_-]{1,128}/respond$") },
 ];
 
 export function isAllowedPatientApiPath(path: string) {

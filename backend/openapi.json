@@ -19075,13 +19075,15 @@
           }
         },
         "responses": {
-          "201": {
-            "description": ""
+          "410": {
+            "description": "ai_checkout_session_not_available_use_mcp_ordering_tools"
           }
         },
         "tags": [
           "AiCommerce"
-        ]
+        ],
+        "deprecated": true,
+        "description": "SEC-6 DS-02: not available (410). No redeem surface exists; use the MCP ordering tools."
       }
     },
     "/api/v1/legal/policies": {

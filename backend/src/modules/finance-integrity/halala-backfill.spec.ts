@@ -1,13 +1,13 @@
 import mongoose, { Connection } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { applyBackfill, planBackfill } from './halala-backfill';
+import { applyBackfill, planBackfill, rollbackBackfill, RUN_LOG_COLLECTION } from './halala-backfill';
 
 jest.setTimeout(120_000);
 describe('halala backfill (expand phase)', () => {
   let mongod: MongoMemoryServer; let conn: Connection; let db: any;
   beforeAll(async () => { mongod = await MongoMemoryServer.create(); conn = await mongoose.createConnection(mongod.getUri()).asPromise(); db = conn.getClient().db(conn.name); });
   afterAll(async () => { await conn.close(); await mongod.stop(); });
-  beforeEach(async () => { for (const c of ['transactions', 'moyasar_payments', 'platformledgerentries', 'einvoices', 'refundrequests', 'wallets', 'wallet_transactions']) await db.collection(c).deleteMany({}); });
+  beforeEach(async () => { for (const c of [RUN_LOG_COLLECTION, 'transactions', 'moyasar_payments', 'platformledgerentries', 'einvoices', 'refundrequests', 'wallets', 'wallet_transactions', 'orders']) await db.collection(c).deleteMany({}); });
 
   const seed = async () => {
     await db.collection('transactions').insertMany([
@@ -79,5 +79,69 @@ describe('halala backfill (expand phase)', () => {
     expect((await db.collection('refundrequests').findOne({ id: 'r1' })).amount_halalas).toBe(4990);
     expect((await db.collection('refundrequests').findOne({ id: 'r2' })).refund_amount_halalas).toBe(10000);
     expect((await db.collection('transactions').findOne({ id: 'neg' })).amount_halalas).toBeUndefined();
+  });
+  describe('one collection per run, and an exact rollback', () => {
+    it('`only` limits the run to the named collections', async () => {
+      await seed();
+      await db.collection('wallets').insertOne({ id: 'w1', balance: 50 });
+      expect(await applyBackfill(db, { only: ['wallets'] })).toEqual({ written: 1, skipped_unclean: 0 });
+      expect(await db.collection('transactions').countDocuments({ amount_halalas: { $exists: true } })).toBe(1);   // only t4, as seeded
+    });
+
+    it('a run logs the ids it filled; the rollback removes exactly those shadows and leaves the others and every double', async () => {
+      await seed();
+      const run = await applyBackfill(db, { runId: 'run-1', only: ['transactions'] });
+      expect(run.written).toBe(4);
+      const logged = (await db.collection(RUN_LOG_COLLECTION).find({ run_id: 'run-1' }).toArray()).flatMap((l: any) => l.ids);
+      expect(logged.length).toBe(4);
+      const dry = await rollbackBackfill(db, 'run-1');
+      expect(dry.reduce((n, r) => n + r.to_unset, 0)).toBe(4);
+      expect(await db.collection('transactions').findOne({ id: 't1' })).toHaveProperty('amount_halalas');            // dry run changed nothing
+      const done = await rollbackBackfill(db, 'run-1', { apply: true });
+      expect(done.reduce((n, r) => n + r.to_unset, 0)).toBe(4);
+      expect(await db.collection('transactions').findOne({ id: 't1' })).toMatchObject({ amount: 12.34 });
+      expect(await db.collection('transactions').findOne({ id: 't1' })).not.toHaveProperty('amount_halalas');
+      expect(await db.collection('transactions').findOne({ id: 't4' })).toMatchObject({ amount_halalas: 1000 });    // filled by the app before the run: not in the log, kept
+    });
+
+    it('a row whose double was already dropped keeps its shadow (the shadow is then the only copy)', async () => {
+      await db.collection('transactions').insertOne({ id: 'p1', amount: 20 });
+      await applyBackfill(db, { runId: 'run-2', only: ['transactions'] });
+      await db.collection('transactions').updateOne({ id: 'p1' }, { $unset: { amount: '' } });                       // P3-D happened to this row
+      const done = await rollbackBackfill(db, 'run-2', { apply: true });
+      expect(done.reduce((n, r) => n + r.to_unset, 0)).toBe(0);
+      expect(await db.collection('transactions').findOne({ id: 'p1' })).toMatchObject({ amount_halalas: 2000 });
+    });
+
+    it('rolling back an unknown run changes nothing', async () => {
+      await seed();
+      expect(await rollbackBackfill(db, 'nope', { apply: true })).toEqual([]);
+    });
+  });
+  it('orders (R11 P3, one collection per run): every money field of the order gets its shadow, unclean values are listed and never written, and the run can be undone exactly', async () => {
+    await db.collection('orders').insertMany([
+      { id: 'o1', subtotal: 100, delivery_fee: 15, total: 115, wallet_applied: 0, coupon_discount: 5.5, insurance_copay: 20, status: 'delivered' },
+      { id: 'o2', subtotal: 0.1 + 0.2, total: 10 },                                   // float drift in subtotal: must not be written; total is clean
+      { id: 'o3', total: 40, total_halalas: 4000 },                                   // already filled
+    ]);
+    await db.collection('transactions').insertOne({ id: 't1', amount: 9 });         // another collection: untouched by an `only: ['orders']` run
+    const plan = (await planBackfill(db)).filter((p) => p.collection === 'orders');
+    expect(plan.find((p) => p.field === 'subtotal')).toMatchObject({ to_fill: 1, unclean: 1 });
+    expect(plan.find((p) => p.field === 'total')).toMatchObject({ to_fill: 2, unclean: 0 });
+    expect(plan.find((p) => p.field === 'coupon_discount')).toMatchObject({ to_fill: 1, unclean: 0 });
+    const res = await applyBackfill(db, { only: ['orders'], runId: 'run-orders' });
+    expect(res).toMatchObject({ skipped_unclean: 1 });
+    expect(await db.collection('orders').findOne({ id: 'o1' })).toMatchObject({ subtotal_halalas: 10000, delivery_fee_halalas: 1500, total_halalas: 11500, wallet_applied_halalas: 0, coupon_discount_halalas: 550, insurance_copay_halalas: 2000, subtotal: 100, total: 115 });
+    const o2 = await db.collection('orders').findOne({ id: 'o2' });
+    expect(o2.subtotal_halalas).toBeUndefined();     // the unclean double is not rounded silently
+    expect(o2.total_halalas).toBe(1000);
+    expect((await db.collection('orders').findOne({ id: 'o3' })).total_halalas).toBe(4000);
+    expect((await db.collection('transactions').findOne({ id: 't1' })).amount_halalas).toBeUndefined();
+    expect((await applyBackfill(db, { only: ['orders'] })).written).toBe(0);     // a re-run changes nothing
+    const rolled = await rollbackBackfill(db, 'run-orders', { apply: true });
+    expect(rolled.reduce((n, r) => n + r.logged, 0)).toBeGreaterThan(0);
+    expect((await db.collection('orders').findOne({ id: 'o1' })).total_halalas).toBeUndefined();
+    expect((await db.collection('orders').findOne({ id: 'o1' })).total).toBe(115);                     // the double is never touched
+    expect((await db.collection('orders').findOne({ id: 'o3' })).total_halalas).toBe(4000);            // a shadow this run did not write stays
   });
 });

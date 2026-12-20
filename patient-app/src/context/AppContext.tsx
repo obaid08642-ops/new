@@ -15,6 +15,7 @@ import { LanguageManager } from '../i18n/LanguageManager';
 import { pickDeviceLanguage } from '../i18n/deviceLanguage';
 import { config as appConfig } from '../core/config';
 import { subscribeDeepLinkLanguage, takeDeepLinkLanguage } from '../navigation/deepLinkLanguage';
+import { apiFetch, hasSession } from '../utils/api';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -144,6 +145,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // Sync the shared i18n engine so pickDbField/currentDbLang render DB
     // content (drug names, descriptions...) in the newly selected language.
     try { LanguageManager.getInstance().setLanguage(l as any, false); } catch {}
+    // The server renders notifications/e-mails from the stored users.locale (audit5 F-09): when a session exists,
+    // mirror the choice there too, via PATCH /users/me — the allowlisted display-profile route whose DTO carries
+    // `locale` (PATCH /users/me/profile writes health fields only; locale is not in its editable set). Fire-and-
+    // forget with the same tolerance as the storage write — never block the switch, never throw; logged out it is
+    // a no-op.
+    void (async () => {
+      try {
+        if (await hasSession()) {
+          await apiFetch('/users/me', { method: 'PATCH', body: JSON.stringify({ locale: l }) });
+        }
+      } catch { /* the local switch already happened; the server copy catches up at the next sign-in */ }
+    })();
   }, []);
 
   // Deep links that arrive while the app runs (or after hydration) switch the language the same way.

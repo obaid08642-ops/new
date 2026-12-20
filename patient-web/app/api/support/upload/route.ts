@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authCookieNames } from "@/lib/auth/cookies";
 import { callPatientApi } from "@/lib/api/upstream";
 import { boundedUpstreamError } from "@/lib/api/error-response";
+import { assertSameOrigin } from "@/lib/api/csrf";
 
 const schema = z.object({
   data_url: z.string().startsWith("data:").max(15_000_000),
@@ -12,6 +13,8 @@ const schema = z.object({
 
 /** Parity with app support attach: JSON data_url forwarded as multipart to /media/upload. */
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ message: "invalid_upload_payload" }, { status: 400 });
   const store = await cookies();

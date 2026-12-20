@@ -34,3 +34,17 @@
 .weekSize { margin: 0; font-size: var(--nabd-font-size-body-lg); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .weekText { margin: 0; font-size: var(--nabd-font-size-label); line-height: 1.7; color: var(--nabd-color-text-secondary); overflow-wrap: anywhere; white-space: pre-line; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* The week image fullscreen viewer (owner order 2026-12-13): the 96 px thumbnail is a button into a fixed
+   fullscreen stage; pinch/wheel/double-click zoom and drag pan are handled in week-image-viewer.tsx. */
+.weekMediaButton { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--nabd-radius-2xl); }
+.weekMediaButton .weekMedia { display: block; }
+.weekViewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--nabd-color-bg-inverse); }
+.weekViewerStage { flex: 1; min-block-size: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; cursor: grab; }
+.weekViewerImage { inline-size: min(100vw, 100dvh); block-size: auto; max-block-size: 100%; object-fit: contain; user-select: none; }
+.weekViewerBar { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.weekViewerButton, .weekViewerClose {
+  min-inline-size: 44px; min-block-size: 44px; padding-inline: 16px; border: 0; border-radius: var(--nabd-radius-pill);
+  background: var(--nabd-color-bg-surface); color: var(--nabd-color-text-primary);
+  font-size: var(--nabd-font-size-body-lg); font-weight: 700; cursor: pointer;
+}

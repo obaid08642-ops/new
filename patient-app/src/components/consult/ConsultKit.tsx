@@ -113,10 +113,10 @@ export function useConsultFormat() {
     if (value === null || value === undefined || Number.isNaN(d.getTime())) return '';
     return d.toLocaleString(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', numberingSystem: numberingFor(lang) });
   };
-  /** A time of day from an ISO instant or a timestamp. */
-  const clock = (value: unknown): string => {
+  /** A time of day from an ISO instant or a timestamp (`timeZone` "UTC" with a `riyadhWall` instant reads Riyadh clock time). */
+  const clock = (value: unknown, timeZone?: string): string => {
     const d = new Date(value as string | number);
-    return value === null || value === undefined || Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', numberingSystem: numberingFor(lang) });
+    return value === null || value === undefined || Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', numberingSystem: numberingFor(lang), ...(timeZone ? { timeZone } : {}) });
   };
   return { date, dayMonth, time, dateTime, clock, num, money };
 }
@@ -299,10 +299,10 @@ export function StatusTag({ label, tone }: { label: string; tone: StatusTone }) 
 }
 
 /** A filled or outlined action of a card (board Appointments: 46 tall, radius 15). `ink` is the dark one. */
-export function CardAction({ label, onPress, tone = 'primary', flex = false, testID }: { label: string; onPress: () => void; tone?: 'primary' | 'ink' | 'outline'; flex?: boolean; testID?: string }) {
+export function CardAction({ label, onPress, tone = 'primary', flex = false, testID }: { label: string; onPress: () => void; tone?: 'primary' | 'outline'; flex?: boolean; testID?: string }) {
   const { t, c } = useScreenUi();
-  const bg = tone === 'primary' ? c.action.primary.bg : tone === 'ink' ? c.action.primary.bg : 'transparent';
-  const fg = tone === 'primary' ? c.action.primary.fg : tone === 'ink' ? c.action.primary.fg : c.action.primary.bg;
+  const bg = tone === 'primary' ? c.action.primary.bg : 'transparent';
+  const fg = tone === 'primary' ? c.action.primary.fg : c.action.primary.bg;
   return (
     <Pressable
       testID={testID}
@@ -340,7 +340,7 @@ export interface ApptCardProps {
   subtitle?: string;
   mode?: VisitMode | null;
   status?: { label: string; tone: StatusTone } | null;
-  actions?: Array<{ label: string; onPress: () => void; tone?: 'primary' | 'ink' | 'outline'; flex?: boolean }>;
+  actions?: Array<{ label: string; onPress: () => void; tone?: 'primary' | 'outline'; flex?: boolean }>;
   onPress?: () => void;
   testID?: string;
 }

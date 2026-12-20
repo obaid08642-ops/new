@@ -58,6 +58,19 @@ export interface SearchDocument {
   old_price?: number | null;
   specialty?: string | null;
   code?: string | null;
+  /**
+   * The market stamp of the source row, carried ONLY for market-bound documents: doctors
+   * (`provider_profiles`) and articles (`articles`) are market-stamped collections — article
+   * writers stamp at insert and the family joined the market backfill set — so each belongs to
+   * exactly one market (null = unstamped legacy row, launch-market by the read rules). Every
+   * other source (medicines, lab/radiology/nursing services, specialties) is NOT market-stamped
+   * — catalogue-registration or global content — so its documents always carry null and are
+   * never stamped-scoped: a `market_id` clause on them would hide every correct-market row
+   * (the M-03b defect class). The query paths scope market-bound documents by this field alone,
+   * and catalogue documents by the request market's registration set (below), resolved at query
+   * time — a registration change answers on the next search, no reindex.
+   */
+  market_id?: string | null;
   requires_prescription: boolean;
   /** Decision 11: a medicine sold online only (the result row says so). */
   online_exclusive: boolean;
@@ -185,6 +198,7 @@ export function toSearchDocument(source: SearchSource, raw: any): SearchDocument
     slug: str(raw?.slug) || null,
     price: Number.isFinite(price) && price > 0 ? price : null,
     old_price: !rx && Number.isFinite(oldPrice) && oldPrice > price && price > 0 ? oldPrice : null,
+    market_id: (source === 'provider_profiles' || source === 'articles') && str(raw?.market_id) ? str(raw.market_id) : null,
     specialty: str(raw?.specialty) || null,
     code: str(raw?.code) || str(raw?.short_code) || null,
     requires_prescription: rx,
@@ -225,4 +239,132 @@ export function escapeRegex(s: string): string {
 /** Typo-tolerant pattern: the query's letters in order inside one word (one missing or doubled letter). */
 export function tolerantPattern(term: string): string {
   return [...term.replace(/\s+/g, '')].map(escapeRegex).join('[^ |]{0,2}?');
+}
+
+/**
+ * The document types whose source collection is market-stamped, so the document itself belongs
+ * to exactly one market. Everything else is catalogue-registration or global content and is
+ * never stamped-scoped.
+ */
+export const MARKET_BOUND_SEARCH_TYPES: readonly SearchType[] = ['doctor', 'article'];
+
+/**
+ * Market visibility of one search document, same rules as the stamped-collection families
+ * (`applyStampedMarketFilter`): only market-bound documents (doctor, article) are scoped. A
+ * non-launch market matches its stamp exactly (an unstamped legacy row is never Egypt's); the
+ * launch market (SA) also keeps unstamped legacy rows so correct-market rows the backfill has
+ * not reached never vanish, while another market's stamped row is excluded. Other documents
+ * pass this check (their collections are not market-stamped; catalogue types are
+ * registration-scoped separately, below), and no market (jobs/scripts/bare specs) keeps the
+ * global read.
+ */
+export function searchDocVisibleInMarket(doc: { type?: unknown; market_id?: unknown }, marketId?: string | null): boolean {
+  if (!marketId || !MARKET_BOUND_SEARCH_TYPES.includes(doc?.type as SearchType)) return true;
+  const stamp = typeof doc.market_id === 'string' && doc.market_id ? doc.market_id : null;
+  return marketId === 'SA' ? stamp === 'SA' || stamp === null : stamp === marketId;
+}
+
+/**
+ * The MongoDB clause for the same rule over a mixed-type index query, merged alongside the caller's
+ * own filter (implicit AND, so it can only narrow): every non-market-bound document passes, a
+ * market-bound document must satisfy the stamped rule. Never a bare `market_id` clause on the
+ * whole index — that would hide every medicine/catalogue row, none of which carry a stamp.
+ */
+export function searchMarketMongoClause(marketId: string): Record<string, unknown> {
+  const bound = marketId === 'SA'
+    ? { type: { $in: [...MARKET_BOUND_SEARCH_TYPES] }, $or: [{ market_id: 'SA' }, { market_id: { $exists: false } }, { market_id: null }] }
+    : { type: { $in: [...MARKET_BOUND_SEARCH_TYPES] }, market_id: marketId };
+  return { $or: [{ type: { $nin: [...MARKET_BOUND_SEARCH_TYPES] } }, bound] };
+}
+
+/**
+ * The Meilisearch filter expression for the same rule (`market_id` is a filterable attribute).
+ * The market id is server-resolved, never client input; anything that is not a two-letter code
+ * fails closed to "no market-bound documents" rather than leaking across markets. Documents
+ * indexed before this field existed have no `market_id`: NOT EXISTS keeps them on the launch
+ * surface only.
+ */
+export function searchMarketMeiliFilter(marketId?: string | null): string | undefined {
+  if (!marketId) return undefined;
+  const unbound = MARKET_BOUND_SEARCH_TYPES.map((t) => `type != "${t}"`).join(' AND ');
+  if (!/^[A-Z]{2}$/.test(marketId)) return unbound;
+  return marketId === 'SA'
+    ? `((${unbound}) OR market_id = "SA" OR market_id IS NULL OR market_id NOT EXISTS)`
+    : `((${unbound}) OR market_id = "${marketId}")`;
+}
+
+/**
+ * The catalogue-registration kind behind each catalogue search type. Medicines, lab tests and
+ * packages, radiology and nursing services are GLOBAL concepts: what a market offers is the
+ * registration layer (`catalogue_registrations`), and every public list/detail read of them is
+ * already restricted to the request market's offered concept ids
+ * (`resolveCatalogueContextScopeFromDb`). Their search documents carry no stamp, so without the
+ * same restriction at query time home search, suggestions and the catalogue lists' own search
+ * box answered with another market's catalogue — rows whose pages then refuse. Specialties are
+ * deliberately absent: the specialty list is the global master registry (only its doctor counts
+ * are market-scoped), so a specialty document answers in every market.
+ */
+export const CATALOGUE_SEARCH_KINDS: Partial<Record<SearchType, string>> = {
+  medicine: 'medicine',
+  lab_test: 'lab_test',
+  lab_package: 'lab_test',
+  radiology: 'radiology_service',
+  nursing: 'nursing_service',
+};
+
+/**
+ * The request market's offered concept ids per catalogue search type, resolved at query time.
+ * A type absent from the map (or mapped to null) is unscoped: no request context, or the launch
+ * market holding no registrations yet ("not configured" — correct-market rows never vanish).
+ * An empty set is a real scope: the market offers nothing of that type yet.
+ */
+export type CatalogueSearchScopes = Partial<Record<SearchType, ReadonlySet<string> | null>>;
+
+/**
+ * The price a search answer may claim for one document in the request market. A catalogue
+ * document's `price`/`old_price` are the GLOBAL concept row's figures — the launch market's
+ * price (the same fact the SEO merchant feed is built on: relabelling it with another
+ * market's currency would publish a Saudi price as an Egyptian one, and the registration's
+ * own reference price is a regulator reference, not a selling price to substitute). So a
+ * non-launch market's catalogue answer carries no price claim at all — absent data, absent
+ * claim, the row itself still answers (a correct-market row is never hidden). Market-bound
+ * documents (doctor, article) carry their own market's row, so their price is that market's
+ * own and stays. The launch market and no request context keep today's figures byte-identical.
+ * A price filter/sort on a non-launch surface therefore matches/sorts on no catalogue price —
+ * fail-closed, never a launch price range relabelled.
+ */
+export function searchDocPrice(
+  doc: { type?: unknown; price?: number | null; old_price?: number | null },
+  marketId?: string | null,
+): { price: number | null; old_price: number | null } {
+  if (marketId && marketId !== 'SA' && CATALOGUE_SEARCH_KINDS[doc?.type as SearchType]) {
+    return { price: null, old_price: null };
+  }
+  return { price: doc?.price ?? null, old_price: doc?.old_price ?? null };
+}
+
+/** Catalogue visibility of one search document under the resolved scopes (the engine-hit belt). */
+export function searchDocCatalogueVisible(doc: { type?: unknown; id?: unknown }, scopes?: CatalogueSearchScopes | null): boolean {
+  if (!scopes) return true;
+  const offered = scopes[doc?.type as SearchType];
+  if (!offered) return true;
+  return offered.has(String(doc?.id ?? ''));
+}
+
+/**
+ * The MongoDB clause for the same rule over a mixed-type index query (suggestions), merged
+ * alongside the caller's own filter via `$and` so it can only narrow: every unscoped type
+ * passes, a scoped catalogue type must be one of the offered concept ids. Null when nothing is
+ * scoped, so the unscoped query stays byte-identical.
+ */
+export function searchCatalogueMongoClause(scopes?: CatalogueSearchScopes | null): Record<string, unknown> | null {
+  if (!scopes) return null;
+  const scoped = (Object.entries(scopes) as Array<[SearchType, ReadonlySet<string> | null]>).filter(([, offered]) => offered);
+  if (!scoped.length) return null;
+  return {
+    $or: [
+      { type: { $nin: scoped.map(([type]) => type) } },
+      ...scoped.map(([type, offered]) => ({ type, id: { $in: [...(offered as ReadonlySet<string>)] } })),
+    ],
+  };
 }

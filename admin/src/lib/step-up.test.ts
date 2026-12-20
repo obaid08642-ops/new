@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isStepUpRefusal, requestStepUpToken, stepUpAction } from './step-up';
+import { createHash } from 'crypto';
+import { canonicalStepUpBody, isStepUpRefusal, requestStepUpToken, stepUpAction, stepUpActionWithBody } from './step-up';
 
 describe('step-up', () => {
   it('recognises the backend refusals only on 403', () => {
@@ -13,6 +14,25 @@ describe('step-up', () => {
   it('binds the token to METHOD:/api/v1/path without the query', () => {
     expect(stepUpAction('post', '/api/admin/admin/users/abc/ban?x=1')).toBe('POST:/api/v1/admin/users/abc/ban');
     expect(stepUpAction('DELETE', '/api/admin/admin/users/a%20b')).toBe('DELETE:/api/v1/admin/users/a%20b');
+  });
+
+  it('binds the action to the canonical JSON body hash', async () => {
+    const body = JSON.stringify({ reason: 'duplicate', amount: 100, meta: { b: 2, a: 1 } });
+    expect(canonicalStepUpBody(JSON.parse(body))).toBe('{"amount":100,"meta":{"a":1,"b":2},"reason":"duplicate"}');
+    const hash = createHash('sha256').update('{"amount":100,"meta":{"a":1,"b":2},"reason":"duplicate"}').digest('hex');
+    await expect(stepUpActionWithBody('post', '/api/admin/admin/refunds', body))
+      .resolves.toBe(`POST:/api/v1/admin/refunds#body=${hash}`);
+    // Key order in the sent JSON does not change the binding…
+    const reordered = JSON.stringify({ meta: { a: 1, b: 2 }, amount: 100, reason: 'duplicate' });
+    await expect(stepUpActionWithBody('post', '/api/admin/admin/refunds', reordered))
+      .resolves.toBe(`POST:/api/v1/admin/refunds#body=${hash}`);
+    // …but a different payload does.
+    const altered = JSON.stringify({ reason: 'duplicate', amount: 99999, meta: { b: 2, a: 1 } });
+    await expect(stepUpActionWithBody('post', '/api/admin/admin/refunds', altered))
+      .resolves.not.toBe(`POST:/api/v1/admin/refunds#body=${hash}`);
+    // No JSON body → the legacy body-less action the backend still accepts.
+    await expect(stepUpActionWithBody('delete', '/api/admin/admin/users/1')).resolves.toBe('DELETE:/api/v1/admin/users/1');
+    await expect(stepUpActionWithBody('post', '/api/admin/admin/refunds', 'not-json')).resolves.toBe('POST:/api/v1/admin/refunds');
   });
 
   it('asks for options, signs, issues for the exact action and returns the token', async () => {

@@ -87,7 +87,27 @@ describe('Moyasar sandbox flow (fixtures)', () => {
   describe('service: redirect callback and webhook settle by the invoice, replays and refunds do not regress', () => {
     const make = (txn: any) => {
       const svc: any = Object.create(PaymentsService.prototype);
-      svc.txns = { findOne: jest.fn(async () => txn) };
+      svc.txns = {
+        findOne: jest.fn(async () => txn),
+        // SEC-4: the refund cap is reserved in one conditional update before the gateway call;
+        // the fake applies that filter+pipeline to the row as MongoDB would (status gate and
+        // cumulative ceiling checked and incremented as one indivisible step), and updateOne
+        // is the rollback that releases the claim when the gateway refuses.
+        findOneAndUpdate: jest.fn(async (filter: any) => {
+          const value = filter.$expr.$lte[0].$add[1];
+          if (!['paid', 'partially_refunded'].includes(txn.status)) return null;
+          if ((txn.refunded_amount || 0) + value > txn.amount + 0.001) return null;
+          txn.refunded_amount = Math.round(((txn.refunded_amount || 0) + value) * 100) / 100;
+          txn.status = txn.refunded_amount >= txn.amount - 0.001 ? 'refunded' : 'partially_refunded';
+          return txn;
+        }),
+        updateOne: jest.fn(async (_f: any, pipeline: any) => {
+          const value = pipeline[0].$set.refunded_amount.$round[0].$max[1].$subtract[1];
+          txn.refunded_amount = Math.max(0, Math.round(((txn.refunded_amount || 0) - value) * 100) / 100);
+          txn.status = txn.refunded_amount <= 0.001 ? 'paid' : 'partially_refunded';
+          return {};
+        }),
+      };
       svc.adapter = new MoyasarAdapter();
       svc.events = { emit: jest.fn() };
       svc.realtime = { emitToUser: jest.fn() };
@@ -146,6 +166,7 @@ describe('Moyasar sandbox flow (fixtures)', () => {
       const out = await svc.refundTransactionAsSystem('tx1', undefined, 'test');
       expect(fetchMock.mock.calls[0][0]).toBe('https://api.moyasar.test/v1/payments/charge-9/refund');
       expect(out.txn.status).toBe('refunded');
+      expect(t.refunded_amount).toBe(150);
     });
   });
 });

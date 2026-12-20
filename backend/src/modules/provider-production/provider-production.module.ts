@@ -14,6 +14,7 @@
  * 12. PATCH  /provider/profile/availability          round-trip كامل
  */
 import { listCrmRecords, mergeCrm, readCrm } from './crm-store';
+import { stampMarketFields } from '../markets/market-scope';
 import { nextClaimStatus } from '../../common/claim-state';
 import {
   Module, Controller, Get, Post, Patch, Put, Delete, Param, Body, Query, UseGuards,
@@ -404,7 +405,7 @@ export class ProviderProductionService {
       createdAt: now,
       updatedAt: now,
     };
-    await this.conn.collection('outbound_referrals').insertOne(row as any);
+    await this.conn.collection('outbound_referrals').insertOne({ ...stampMarketFields(row), ...row } as any);
     return { ...row, _id: undefined };
   }
   async referralNetwork(user: any) {
@@ -448,7 +449,7 @@ export class ProviderProductionService {
       original_price: original, discounted_price: discounted, start_date: start, end_date: end,
       target_parameters: body?.target_parameters || {}, status: 'pending_review', createdAt: now, updatedAt: now,
     };
-    await this.conn.collection('promotioncampaigns').insertOne(row as any);
+    await this.conn.collection('promotioncampaigns').insertOne({ ...stampMarketFields(row), ...row } as any);
     return { ...row, _id: undefined };
   }
   // ═══ 9. Facility shifts — full CRUD handled in facility-ops (PATCH/DELETE added there) ═══
@@ -505,7 +506,7 @@ export class ProviderProductionService {
         state: { $in: ['REPORT_DRAFT', 'UNDER_REVIEW', 'REPORT_READY', 'REPORT_PUBLISHED'] },
       })
       .sort({ updatedAt: -1 }).limit(50)
-      .project({ _id: 0, id: 1, state: 1, patient_name: 1, scan_name_ar: 1, scan_name_en: 1, report_pdf_url: 1, published_at: 1, createdAt: 1 })
+      .project({ _id: 0, id: 1, state: 1, patient_id: 1, patient_name: 1, scan_name_ar: 1, scan_name_en: 1, report_pdf_url: 1, published_at: 1, createdAt: 1 })
       .toArray();
 
     // Lab bookings with uploaded reports referred by me.
@@ -520,6 +521,7 @@ export class ProviderProductionService {
         id: `lab-${b.id}-${lastReport.id || 'r'}`,
         kind: 'LAB' as const,
         booking_id: b.id,
+        patient_id: b.patient_id || null,
         patient_name: b.patient_name || '',
         test_name: (b.items || []).map((i: any) => i.service_name_ar || i.service_name_en || i.name_en || i.name || '').filter(Boolean).join(', ') || (b.test_name || ''),
         status: b.state === 'REPORTED' ? 'REPORTED' : 'RESULT_UPLOADED',
@@ -534,6 +536,7 @@ export class ProviderProductionService {
       id: `rad-${b.id}`,
       kind: 'RADIOLOGY' as const,
       booking_id: b.id,
+      patient_id: b.patient_id || null,
       patient_name: b.patient_name || '',
       test_name: b.scan_name_ar || b.scan_name_en || '',
       status: b.state,

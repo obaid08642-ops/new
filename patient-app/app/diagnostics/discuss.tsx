@@ -12,7 +12,7 @@ import { fetchPublicList } from '../../src/utils/publicCache';
 import { isOffline } from '../../src/utils/isOffline';
 import { logError } from '../../src/utils/logger';
 import { pickLocalized } from '../../src/utils/localize';
-import { cancelInstant, clock, discussErrorKey, getInstant, openDraft, secondsLeft, startInstant, type Draft, type InstantMode, type InstantRequest } from '../../src/utils/orderingDiscuss';
+import { cancelInstant, chooseFallback, clock, discussErrorKey, getInstant, openDraft, secondsLeft, startInstant, type Draft, type InstantMode, type InstantRequest } from '../../src/utils/orderingDiscuss';
 import { useOrderingContext } from '../../src/utils/useOrderingContext';
 
 interface Specialty { slug?: string; name_ar?: string; name_en?: string; count?: number }
@@ -24,7 +24,7 @@ interface Specialty { slug?: string; name_ar?: string; name_en?: string; count?:
  * a doctor accepts (the server sends payment_status); the fallback options of an expired request are the server's.
  */
 export default function DiscussScreen() {
-  const { theme, t, c, k, num, flow } = useScreenUi();
+  const { theme, t, c, k, num, flow, lang } = useScreenUi();
   const { booking } = useLocalSearchParams<{ booking?: string }>();
   const bookingId = booking ? String(booking) : '';
   const ctx = useOrderingContext('home');
@@ -103,6 +103,22 @@ export default function DiscussScreen() {
     }
   }
 
+  /** Answer the expired request's fallback offer: 'earliest_slot' books the offered slot (the request turns accepted). */
+  async function answerFallback() {
+    const id = reqId.current;
+    if (busy || !id) return;
+    setBusy(true);
+    setErrorKey('');
+    try {
+      setReq(await chooseFallback(id, 'earliest_slot'));
+    } catch (e) {
+      logError('ordering:discuss-fallback', e);
+      setErrorKey(discussErrorKey(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const title = k('ordering.res.discussTitle');
   const body = (text: string) => <Text style={{ ...scale(t, 'small', 'regular'), lineHeight: 22, color: c.text.secondary, ...flow }}>{text}</Text>;
   const problem = errorKey ? <Text accessibilityRole="alert" style={{ ...scale(t, 'small', 'bold'), color: c.status.danger.fg, ...flow }}>{k(errorKey)}</Text> : null;
@@ -150,6 +166,8 @@ export default function DiscussScreen() {
     );
   } else if (req?.status === 'expired' || req?.status === 'cancelled') {
     const expired = req.status === 'expired';
+    const slot = expired ? req.fallback?.earliestSlot ?? null : null;
+    const slotWhen = slot ? new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(slot.startsAt)) : null;
     content = (
       <>
         <Block>
@@ -157,10 +175,12 @@ export default function DiscussScreen() {
             <FIcon icon="warning" tone={LAB_TONE} size={56} theme={theme} />
             <Text accessibilityRole="header" style={{ ...scale(t, 'h3'), color: c.text.primary, textAlign: 'center' }}>{expired ? k('ordering.res.expiredTitle') : k('ordering.res.cancelledTitle')}</Text>
             {req.paymentStatus === 'not_charged' ? body(k('ordering.res.notCharged')) : null}
+            {slotWhen ? body(k('ordering.res.earliestAt', { when: slotWhen })) : null}
           </View>
         </Block>
+        {problem}
         {expired && req.fallback?.options.includes('earliest_slot') ? (
-          <Button theme={theme} size="lg" fullWidth label={k('ordering.res.bookSlot')} onPress={() => router.push('/consultations/specialty-select' as Href)} testID="ordering-discuss-slot" />
+          <Button theme={theme} size="lg" fullWidth label={k('ordering.res.bookSlot')} loading={busy} onPress={slot ? () => void answerFallback() : () => router.push('/consultations/specialty-select' as Href)} testID="ordering-discuss-slot" />
         ) : null}
         <Button theme={theme} size="lg" fullWidth variant="outline" label={k('ordering.res.tryAgain')} onPress={() => { setReq(null); reqId.current = null; }} testID="ordering-discuss-again" />
       </>

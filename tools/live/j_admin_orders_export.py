@@ -5,11 +5,12 @@ Before the fix the link pointed at /api/admin/orders/export (404) and dropped th
 import os
 import re
 import time
+from urllib.parse import urlparse
 
-from lib import journey, step, mail_code
+from lib import journey, step, mail_code, browser_passkey_authenticator
 
-ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://127.0.0.1:3001')
-EMAIL, PASSWORD = 'admin@nabd.test', os.environ.get('NABD_ADMIN_PASSWORD', 'Adm1n!Live-Pass')
+ADMIN_WEB = os.environ.get('NABD_ADMIN_WEB', 'http://localhost:3001')
+EMAIL, PASSWORD = 'admin@nabd.test', os.environ['LIVE_ADMIN_PASSWORD']
 EXPORT = 'a:has-text("تصدير CSV")'
 
 
@@ -39,9 +40,15 @@ def run():
     except OSError:
         dev = ''
     if len(dev) >= 16:
-        ctx.add_cookies([{'name': 'admin_device', 'value': dev, 'domain': '127.0.0.1', 'path': '/'}])
+        ctx.add_cookies([{'name': 'admin_device', 'value': dev, 'domain': urlparse(ADMIN_WEB).hostname, 'path': '/'}])
     page = ctx.new_page()
     journey('admin orders: the export link downloads the CSV of the filtered table')
+    # The gate admin's login is a passkey ceremony now (seed_passkey_db.js seeded the credential
+    # at gate setup): give this browser the same credential as a virtual authenticator before the
+    # form is driven, as j_admin_clicks/j_admin_locations_states do — an OTP-only wait never
+    # completes for a passkey-enrolled account (no OTP fallback is offered).
+    if not browser_passkey_authenticator(ctx, page, EMAIL):
+        return
     page.goto(f'{ADMIN_WEB}/login', wait_until='load', timeout=45000)
     t0 = time.time()
     page.locator('form input:not([type])').first.fill(EMAIL)
@@ -55,9 +62,15 @@ def run():
         t0 = time.time()
         with page.expect_response(lambda r: r.request.method == 'POST' and 'login' in r.url, timeout=20000) as sent:
             page.click('button[type="submit"]')
-    page.wait_for_selector('input[inputmode="numeric"]', timeout=20000)
-    page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))
-    page.click('button[type="submit"]')
+    if sent.value.status >= 400:
+        step('admin browser login accepted', False, f'login answered {sent.value.status}')
+        browser.close(); pw.stop(); return
+    page.wait_for_selector('input[inputmode="numeric"], button:has-text("تأكيد بمفتاح الأمان")', timeout=20000)
+    if page.locator('input[inputmode="numeric"]').count():
+        page.fill('input[inputmode="numeric"]', mail_code(EMAIL, t0))
+        page.click('button[type="submit"]')
+    else:
+        page.locator('button:has-text("تأكيد بمفتاح الأمان")').first.click()
     page.wait_for_url('**/admin**', timeout=20000)
     page.goto(f'{ADMIN_WEB}/admin/orders', wait_until='load', timeout=45000)
     page.wait_for_selector(EXPORT, timeout=15000)
@@ -99,5 +112,11 @@ def run():
 
 if __name__ == '__main__':
     from lib import summary
-    run()
+    try:
+        run()
+    except Exception as e:
+        # A Playwright timeout / login refusal must read as a named FAIL step with a summary,
+        # never a bare traceback crash whose annotation names no cause (run_gate.sh truncates
+        # it to the Traceback header). j_admin_clicks already guards its login this way.
+        step('admin orders export: journey completed without an exception', False, f'{type(e).__name__}: {e}'[:400])
     summary()

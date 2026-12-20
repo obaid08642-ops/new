@@ -15,7 +15,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
     const request = context.switchToHttp().getRequest();
     const idempotencyKey = request.headers['idempotency-key'];
-    const isMutation = ['POST', 'PATCH', 'DELETE'].includes(request.method);
+    const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
     const required = this.reflector.get<boolean>(REQUIRE_IDEMPOTENCY, context.getHandler()) === true;
     // This interceptor is registered BOTH globally and explicitly via
     // @UseInterceptors on some controllers (payments, moyasar, health,

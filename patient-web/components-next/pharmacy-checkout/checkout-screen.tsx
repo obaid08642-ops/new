@@ -20,6 +20,7 @@ import { useCart } from "@/lib/context/CartContext";
 import { formatNumber } from "@/lib/format-price";
 import type { Locale } from "@/lib/i18n";
 import { createBroadcastAttempt, type BroadcastRequest } from "@/lib/pharmacy/broadcast";
+import { extractFamilyMembers, type FamilyMember } from "@/lib/api/family";
 import { sendCartRequest, type SendFailure } from "@/lib/pharmacy/send-cart";
 import { parseInsurancePolicy, type InsurancePolicyView } from "@/lib/pharmacy/checkout-support";
 import { RxMedicineList } from "@/components-next/pharmacy/rx-medicines";
@@ -54,6 +55,7 @@ export type CheckoutPrescription = { id: string; names: string[] };
 
 export function CheckoutScreen({ locale, prescription = null }: { locale: Locale; prescription?: CheckoutPrescription | null }) {
   const t = useTranslations("PharmacyCheckout");
+  const oc = useTranslations("OrderContext");
   const flow = useTranslations("PharmacyFlow");
   const legal = useTranslations("LegalLinks");
   const router = useRouter();
@@ -63,6 +65,16 @@ export function CheckoutScreen({ locale, prescription = null }: { locale: Locale
   const address = useDeliveryAddress(active);
 
   const [fulfillment, setFulfillment] = useState<Fulfillment>("delivery");
+  // audit5 F-05: who the order is FOR — the diagnostics ordering member list (GET /family/members); "" is the patient themself
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [memberId, setMemberId] = useState("");
+  useEffect(() => {
+    let live = true;
+    void fetch("/api/patient/family/members", { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => { if (live) setMembers(response.ok ? extractFamilyMembers(await response.json().catch(() => null)).filter((m) => m.role !== "owner") : []); })
+      .catch(() => { if (live) setMembers([]); });
+    return () => { live = false; };
+  }, []);
   const [mode, setMode] = useState<PaymentMode>("cash");
   const [policy, setPolicy] = useState<PolicyState>({ status: "idle" });
   const [sending, setSending] = useState(false);
@@ -108,6 +120,7 @@ export function CheckoutScreen({ locale, prescription = null }: { locale: Locale
       paymentMode: payMode,
       fulfillment,
       ...(prescription ? { prescriptionId: prescription.id, rxNames } : {}),
+      ...(memberId ? { familyMemberId: memberId } : {}),
     };
     setSending(true);
     setFailure(null);
@@ -193,6 +206,21 @@ export function CheckoutScreen({ locale, prescription = null }: { locale: Locale
           {fulfillment === "pickup" ? <p className={rx.note}>{t("pickupNote")}</p> : null}
           <AddressCard locale={locale} state={address} />
         </section>
+
+        {members.length > 0 ? (
+          <section className={styles.group} aria-labelledby="checkout-who">
+            <h2 className={styles.legend} id="checkout-who">{oc("forLabel")}</h2>
+            <div className={styles.segmented}>
+              <Segmented
+                label={oc("forLabel")}
+                value={memberId}
+                onChange={setMemberId}
+                options={[{ value: "", label: oc("forMe") }, ...members.map((m) => ({ value: m.id, label: m.displayName ?? m.relation ?? oc("forLabel") }))]}
+                disabled={sending}
+              />
+            </div>
+          </section>
+        ) : null}
 
         <section className={styles.group} aria-labelledby="checkout-pay">
           <h2 className={styles.legend} id="checkout-pay">{t("payLegend")}</h2>

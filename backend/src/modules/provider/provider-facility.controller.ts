@@ -1,4 +1,3 @@
-import { PROVIDER_ROLES } from '../../common/enums';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
@@ -39,20 +38,34 @@ export class ProviderFacilityController {
     return out;
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('audit-logs')
   async auditLogs(@CurrentUser() user: any, @Query('limit') limit = '100') {
     const fid = await facilityIdOf(this.conn, uid(user));
-    const rows = await this.conn.collection('facility_audit_logs')
-      .find({ facility_id: fid } as any).sort({ createdAt: -1 })
+    const ids = await this.staffIds(fid);
+    // FAC-04: the audit trail is written to `auditlogs` (AuditService.write / recordAudit) — nothing
+    // ever wrote the `facility_audit_logs` collection this endpoint used to read, so the facility's
+    // Audit Log screen was permanently empty. Facility scope = rows acted by the facility's own
+    // staff, plus rows whose target is the facility itself or one of its staff accounts (e.g. an
+    // admin suspending a sub-account). Audit rows carry user_id / resource_id / details.
+    const scope = [...new Set([fid, ...ids])];
+    const rows = await this.conn.collection('auditlogs')
+      .find({ $or: [{ user_id: { $in: scope } }, { resource_id: { $in: scope } }] } as any)
+      .sort({ createdAt: -1 })
       .limit(Math.min(+limit || 100, 300)).toArray();
     return rows.map((r: any) => ({
-      id: String(r._id), actor: r.actor_id, action: r.action, target: r.target,
-      meta: r.meta || {}, created_at: r.createdAt,
+      id: String(r.id || r._id), actor: r.user_id, action: r.action, target: r.resource_id,
+      meta: r.details || {}, created_at: r.createdAt,
     }));
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('calendar')
   async calendar(@CurrentUser() user: any, @Query('days') days = '30') {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -85,7 +98,10 @@ export class ProviderFacilityController {
     });
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('patients/active')
   async activePatients(@CurrentUser() user: any) {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -142,7 +158,10 @@ export class ProviderFacilityController {
     });
   }
 
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  // Owner rule 2026-12-11: facility management (audit log, calendar, patient tracker, sub-accounts)
+  // is the facility's own scope — a doctor/lab/pharmacy/nursing account, even one on the facility's
+  // staff, must not read the facility's audit trail or staff list.
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('subaccounts')
   async subaccounts(@CurrentUser() user: any) {
     const fid = await facilityIdOf(this.conn, uid(user));
@@ -156,6 +175,7 @@ export class ProviderFacilityController {
     }));
   }
 
+  @Roles(UserRole.HOSPITAL, UserRole.HOSPITAL_ADMIN, UserRole.BRANCH_ADMIN, UserRole.ADMIN)
   @Get('shifts')
   async shifts(@CurrentUser() user: any, @Query('days') days = '14') {
     const fid = await facilityIdOf(this.conn, uid(user));

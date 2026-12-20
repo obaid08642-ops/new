@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { escapeRegex } from '../../common/slug.util';
+import { insuranceDisplayOf } from '../../common/insurance-display';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { randomBytes } from 'crypto';
@@ -7,6 +8,9 @@ import { CATALOG_COLLECTIONS } from '../catalogs/catalog-collections';
 import { publicMedicineFilter } from '../medicines/public-medicine-filter';
 import { readQuoteVatRate } from '../../common/quote';
 import { platformVatOf } from '../../common/tax-registration';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
+import { currentMarketContext } from '../markets/market-context';
+import { applyCatalogueMarketScope, applyStampedMarketFilter, catalogueListGate, catalogueListMarketId, resolveCatalogueContextScopeFromDb, resolveCatalogueSelectorScopeFromDb, CATALOGUE_LAUNCH_MARKET } from '../markets/catalogue/catalogue-market-scope';
 
 export interface ProductFeedQuery {
   page?: number;
@@ -15,6 +19,8 @@ export interface ProductFeedQuery {
   search?: string;
   requires_prescription?: boolean;
   locale?: string;
+  /** Explicit market selector (?market=EG): served markets only, else an empty feed. */
+  market?: string;
 }
 
 export interface ServiceFeedQuery {
@@ -23,6 +29,8 @@ export interface ServiceFeedQuery {
   city?: string;
   insurance?: string;
   locale?: string;
+  /** Explicit market selector (?market=EG): served markets only, else an empty feed. */
+  market?: string;
 }
 
 export interface CheckoutSessionItem {
@@ -52,8 +60,26 @@ export class AiCommerceService {
     const skip = (page - 1) * limit;
     const locale = query.locale || 'ar';
 
+    // Market selector (was unscoped: the Saudi catalogue answered every
+    // market, priced in SAR on the launch origin): explicit ?market=, else
+    // the request market; an unserved or unknown selector closes the feed
+    // empty — never the launch catalogue. Same gate as the service feed.
+    const gate = await catalogueListGate(this.connection as never, query.market);
+    if (gate.state === 'closed') {
+      return { feed_type: 'ai_product_catalog', spec_version: '1.0.0', total_items: 0, page, limit, total_pages: 0, items: [] };
+    }
+    const listMarket = catalogueListMarketId(gate);
+    // Medicines are global concepts; what a market offers is the
+    // registration layer. Scope the read to the list market's registered
+    // medicines (empty non-launch set = offers nothing, never inherits the
+    // Saudi catalogue; empty launch set = not configured, legacy unscoped
+    // so correct-market rows never vanish).
+    const scope = gate.state === 'market'
+      ? await resolveCatalogueSelectorScopeFromDb(this.connection as never, 'medicine', listMarket)
+      : await resolveCatalogueContextScopeFromDb(this.connection as never, 'medicine');
+
     // A public feed for AI agents: medically approved, public items only.
-    const filter: Record<string, any> = { ...publicMedicineFilter() };
+    const filter: Record<string, any> = applyCatalogueMarketScope({ ...publicMedicineFilter() }, scope);
 
     if (query.category) {
       filter.category = query.category;
@@ -91,8 +117,11 @@ export class AiCommerceService {
         isPrescriptionRequired: Boolean(item.requires_prescription),
         offers: {
           '@type': 'Offer',
-          price,
-          priceCurrency: 'SAR',
+          // The catalogue price is denominated in the launch market's
+          // currency; it is only claimed there. Another market's feed never
+          // relabels a SAR price as its own — no price claim until that
+          // market has its own priced registrations.
+          ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { price, priceCurrency: DEFAULT_CURRENCY } : {}),
           availability: 'https://schema.org/InStock',
           priceValidUntil: new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0],
           seller: {
@@ -100,7 +129,9 @@ export class AiCommerceService {
             name: 'Nabd Plus Pharmacy Network',
           },
         },
-        url: `https://nabd.plus/${locale}/p/${slug}`,
+        // The launch origin is only advertised on the launch market's feed
+        // (same rule as the service feed's doctor/facility urls).
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/p/${slug}` } : {}),
         deepLink: `nabdplus://p/${slug}`,
       };
     });
@@ -122,6 +153,21 @@ export class AiCommerceService {
   async getServiceFeed(query: ServiceFeedQuery) {
     const locale = query.locale || 'ar';
     const city = query.city || 'الرياض';
+    // Market selector (was unscoped: Saudi doctors/facilities answered every
+    // market): explicit ?market=, else the request market; an unserved or
+    // unknown selector closes the feed empty — never the launch catalogue.
+    const gate = await catalogueListGate(this.connection as never, query.market);
+    if (gate.state === 'closed') {
+      return { feed_type: 'ai_service_catalog', spec_version: '1.0.0', total_items: 0, city, items: [] };
+    }
+    const listMarket = catalogueListMarketId(gate);
+    const ctx = currentMarketContext();
+    // Price currency is only claimed when it is known: the launch market's
+    // SAR, or the request context's currency when the selector names the
+    // context market. A SAR price is never relabelled for another market.
+    const priceCurrency = listMarket === CATALOGUE_LAUNCH_MARKET
+      ? DEFAULT_CURRENCY
+      : ctx && ctx.market_id === listMarket ? ctx.currency : null;
 
     const [docCol, facCol] = [
       this.connection.collection('provider_profiles'),
@@ -130,11 +176,11 @@ export class AiCommerceService {
 
     // Only providers the public pages show (entity-graph PUBLIC_DOCTOR / PUBLIC_FACILITY): an unreviewed,
     // suspended or hidden provider is never listed (13-web#6, issue 791).
-    const docFilter: Record<string, any> = { type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } };
+    const docFilter: Record<string, any> = applyStampedMarketFilter({ type: 'doctor', status: 'active', public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } }, listMarket);
     if (query.specialty) docFilter.specialty = { $eq: String(query.specialty) };
     if (query.city) docFilter.city = { $regex: escapeRegex(String(query.city)), $options: 'i' };
 
-    const facFilter: Record<string, any> = { is_active: true, public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } };
+    const facFilter: Record<string, any> = applyStampedMarketFilter({ is_active: true, public_eligibility: true, medical_review_status: 'approved', is_deleted: { $ne: true } }, listMarket);
     if (query.city) facFilter.city = { $regex: escapeRegex(String(query.city)), $options: 'i' };
 
     const [doctors, facilities] = await Promise.all([
@@ -143,7 +189,6 @@ export class AiCommerceService {
     ]);
 
     const formattedServices: any[] = [];
-    const insurance = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 
     for (const doc of doctors) {
       const slug = doc.slug || doc.id;
@@ -159,9 +204,15 @@ export class AiCommerceService {
         name: locale === 'en' ? (doc.name_en || doc.name_ar) : (doc.name_ar || doc.name_en),
         specialty: doc.specialty,
         city: doc.city,
-        ...(price !== undefined ? { priceRange: `${price} SAR`, price_sar: price } : {}),
-        acceptedInsurance: insurance(doc.accepted_insurance),
-        url: `https://nabd.plus/${locale}/doctor/${slug}`,
+        ...(price !== undefined && priceCurrency ? { priceRange: `${price} ${priceCurrency}`, ...(priceCurrency === DEFAULT_CURRENCY ? { price_sar: price } : { price_amount: price, price_currency: priceCurrency }) } : {}),
+        // Display-only insurance (owner 2026-12-11, A6/B13): bare insurer ids in an AI feed read
+        // as a coverage promise, so the block travels with them — display_only,
+        // coverage_guaranteed: false, plan families; the flat list is the block's own.
+        ...(() => {
+          const block = insuranceDisplayOf(doc);
+          return { acceptedInsurance: block.accepted_insurance, insurance_display: block };
+        })(),
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/doctor/${slug}` } : {}),
         deepLink: `nabdplus://doctor/${slug}`,
       });
     }
@@ -179,8 +230,11 @@ export class AiCommerceService {
         facilityType: fac.type,
         city: fac.city,
         district: fac.district,
-        acceptedInsurance: insurance(fac.accepted_insurance),
-        url: `https://nabd.plus/${locale}/facility/${slug}`,
+        ...(() => {
+          const block = insuranceDisplayOf(fac);
+          return { acceptedInsurance: block.accepted_insurance, insurance_display: block };
+        })(),
+        ...(listMarket === CATALOGUE_LAUNCH_MARKET ? { url: `https://nabd.plus/${locale}/facility/${slug}` } : {}),
         deepLink: `nabdplus://facility/${slug}`,
       });
     }
@@ -211,20 +265,46 @@ export class AiCommerceService {
     const medCol = this.connection.collection(CATALOG_COLLECTIONS.medicines);
     const docCol = this.connection.collection('provider_profiles');
 
-    for (const item of dto.items) {
-      if (item.type === 'medicine') {
-        // item.id is DTO-validated as a string; pin each branch with $eq so
-        // query operators can never be injected into the filter.
-        // Only public, medically reviewed medicines can be sold here.
-        const med = await medCol.findOne({
-          $or: [{ id: { $eq: item.id } }, { slug: { $eq: item.id } }, { sku: Number(item.id) || -1 }],
+    // A-29 (D-8): every referenced medicine and doctor is read in ONE query per
+    // collection before the loop — validation used to run a findOne per item.
+    // The eligibility filters are the per-item reads' own, and the per-item
+    // match keeps their branch order (id, then slug, then sku), so the row an
+    // item resolves to — and the item that 404s — is unchanged.
+    const medIds = [...new Set(dto.items.filter((i: any) => i.type === 'medicine').map((i: any) => i.id))];
+    const docIds = [...new Set(dto.items.filter((i: any) => i.type === 'consultation').map((i: any) => i.id))];
+    const meds: any[] = medIds.length
+      ? await medCol.find({
+          $or: [{ id: { $in: medIds } }, { slug: { $in: medIds } }, { sku: { $in: medIds.map((x: any) => Number(x) || -1) } }],
           is_deleted: { $ne: true },
           public_eligibility: true,
           medical_review_status: 'approved',
-        });
+        }).toArray()
+      : [];
+    const doctors: any[] = docIds.length
+      ? await docCol.find({
+          $or: [{ id: { $in: docIds } }, { slug: { $in: docIds } }],
+          type: 'doctor',
+          status: 'active',
+          public_eligibility: true,
+          medical_review_status: 'approved',
+        }).toArray()
+      : [];
+    const medFor = (id: string) =>
+      meds.find((m: any) => m.id === id) || meds.find((m: any) => m.slug === id) || meds.find((m: any) => m.sku === (Number(id) || -1));
+    const docFor = (id: string) =>
+      doctors.find((d: any) => d.id === id) || doctors.find((d: any) => d.slug === id);
+
+    for (const item of dto.items) {
+      if (item.type === 'medicine') {
+        // item.id is DTO-validated as a string; the batched read above pins the
+        // same branches, so query operators can never be injected into the filter.
+        // Only public, medically reviewed medicines can be sold here.
+        const med = medFor(item.id);
         if (!med) throw new NotFoundException(`Medicine '${item.id}' not found`);
 
-        const qty = Math.max(1, Number(item.quantity) || 1);
+        // F-3b: clamp both ways — the DTO caps quantity at 100, and the service
+        // enforces the same bound for any caller that bypasses DTO validation.
+        const qty = Math.min(100, Math.max(1, Number(item.quantity) || 1));
         // The record's own price; never an invented default.
         const unitPrice = Number(med.price);
         if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new UnprocessableEntityException(`price_unavailable: medicine '${item.id}'`);
@@ -246,13 +326,7 @@ export class AiCommerceService {
           requires_prescription: Boolean(med.requires_prescription),
         });
       } else if (item.type === 'consultation') {
-        const doc = await docCol.findOne({
-          $or: [{ id: { $eq: item.id } }, { slug: { $eq: item.id } }],
-          type: 'doctor',
-          status: 'active',
-          public_eligibility: true,
-          medical_review_status: 'approved',
-        });
+        const doc = docFor(item.id);
         if (!doc) throw new NotFoundException(`Doctor '${item.id}' not found`);
 
         // The doctor's own clinic consultation price; never a flat default.
@@ -289,7 +363,7 @@ export class AiCommerceService {
       patient_phone: dto.patient_phone || null,
       items: validatedItems,
       pricing: {
-        currency: 'SAR',
+        currency: DEFAULT_CURRENCY,
         subtotal: subtotalFormatted,
         vat_amount: vatAmount,
         vat_rate: vatRate,
@@ -307,14 +381,14 @@ export class AiCommerceService {
 
     return {
       session_id: sessionId,
-      status: 'ready_for_patient_handoff',
+      status: 'pending_patient_approval',
       expires_at: expiresAt.toISOString(),
       requires_prescription: hasPrescriptionItem,
       prescription_notice: hasPrescriptionItem
         ? 'One or more items require an SFDA-verified prescription. The patient must upload a valid prescription before order dispatch.'
         : null,
       pricing: {
-        currency: 'SAR',
+        currency: DEFAULT_CURRENCY,
         subtotal: subtotalFormatted,
         vat_amount: vatAmount,
         vat_rate: vatRate,
@@ -323,8 +397,10 @@ export class AiCommerceService {
       },
       items_count: validatedItems.length,
       items: validatedItems,
-      checkout_url: `https://nabd.plus/${locale}/checkout/session/${sessionId}`,
-      deep_link: `nabdplus://checkout/session/${sessionId}`,
+      // SEC-6 (DS-02): no checkout_url/deep_link — those targets never existed. The controller
+      // tombstones this flow with 410 until a redeem surface is built.
+      checkout_url: null,
+      deep_link: null,
       governance: {
         human_approval_required: true,
         prescription_enforcement: 'strict_sfda_compliant',

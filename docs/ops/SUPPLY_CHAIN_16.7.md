@@ -16,5 +16,6 @@
 - The admin Dockerfile no longer falls back to `npm install` when `npm ci` fails; `Dockerfile.perf` and four lines of `patient-production-ci.yml` use `npm ci`.
 
 ## Still open (baseline, owner / mobile team)
-- backend: fastify and nodemailer (need a MAJOR upgrade).
-- patient-app (20 packages) and provider-app (30): Expo SDK 57 / React Native / Metro / Firebase transitive packages; `npm audit fix` cannot clear them without an Expo SDK major upgrade. `axios` and `node-forge` in these lists are runtime packages and come first when the SDK is upgraded.
+- backend: `mongodb`/`mongoose` (critical) and `nodemailer` (high), held on MAJOR upgrades — driver 7.x requires mongoose 9, and nodemailer (9.1.1 in the lockfile) is still flagged high; both are reviewer/owner decisions, recorded with reasons in `tools/audit/audit-baseline.json`. Fastify was cleared in range by deps-n1 (5.12.8, PR #2945) and is no longer in the baseline.
+- patient-app (2 packages: `@expo/cli`, `zod`) and provider-app (7 packages: Expo/Firebase/grpc/zod): Expo SDK 58 / React Native / Metro / Firebase transitive packages; `npm audit fix` cannot clear them without an Expo SDK / Firebase major upgrade.
+- The gate fails closed: a registry audit that does not return a well-formed report (e.g. a proxy policy 403, whose JSON error payload has no `vulnerabilities` section) is an error, never a clean verdict (`tools/audit/audit_gate.mjs`, tests in `tools/audit/audit_gate.test.mjs`).

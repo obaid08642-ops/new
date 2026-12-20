@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-const privacySchema = z.object({ profile_visible: z.boolean().optional(), share_data: z.boolean().optional() }).passthrough();
-const securitySchema = z.object({ biometric: z.boolean().optional(), two_factor: z.boolean().optional() }).passthrough();
+const securitySchema = z.object({ biometric: z.boolean().optional() }).passthrough();
 // issue 1585: the server sends a stable item key; the page translates it from the locale files.
 export const STORAGE_ITEM_KEYS = ["uploaded_prescriptions", "medical_reports"] as const;
 export type StorageItemKey = (typeof STORAGE_ITEM_KEYS)[number];
@@ -15,19 +14,13 @@ function record(payload: unknown): Record<string, unknown> | null {
   return root.data && typeof root.data === "object" && !Array.isArray(root.data) ? root.data as Record<string, unknown> : root;
 }
 
-export type PrivacySettings = { profileVisible?: boolean; shareData?: boolean };
-export type SecuritySettings = { biometric?: boolean; twoFactor?: boolean };
+export type SecuritySettings = { biometric?: boolean };
 export type StorageSummary = { used?: string; total?: string; items: { key: StorageItemKey; value: string; percent: number }[] };
 export type SessionSummary = { device?: string | null; expiresInSeconds?: number };
 
-export function parsePrivacySettings(payload: unknown): PrivacySettings {
-  const parsed = privacySchema.safeParse(record(payload));
-  return parsed.success ? { profileVisible: parsed.data.profile_visible, shareData: parsed.data.share_data } : {};
-}
-
 export function parseSecuritySettings(payload: unknown): SecuritySettings {
   const parsed = securitySchema.safeParse(record(payload));
-  return parsed.success ? { biometric: parsed.data.biometric, twoFactor: parsed.data.two_factor } : {};
+  return parsed.success ? { biometric: parsed.data.biometric } : {};
 }
 
 export function parseSessions(payload: unknown): SessionSummary[] {

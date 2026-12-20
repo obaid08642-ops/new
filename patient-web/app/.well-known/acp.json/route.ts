@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { saudiCommerceDocumentClosedForHost } from "@/lib/seo/commerce-discovery-gate";
 
 /**
  * Agentic Commerce Protocol (ACP) Discovery Document (agenticcommerce.dev)
  */
-export function GET() {
+export function GET(req?: Request) {
+  const closed = saudiCommerceDocumentClosedForHost(req);
+  if (closed) return closed;
   return NextResponse.json({
     protocol: {
       name: "acp",

@@ -9,6 +9,7 @@ const makeController = (collections: Record<string, any[]>) => {
       findOne: jest.fn().mockImplementation((f: any) => Promise.resolve(rows.find((r: any) => Object.entries(f || {}).every(([k, v]) => (r as any)[k] === v)) || null)),
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
       updateMany: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+      bulkWrite: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     };
   }
   const db = { collection: jest.fn((n: string) => cols[n] || cols.users) };
@@ -46,6 +47,7 @@ describe('AdminController user/profile sync', () => {
     expect(out.dry_run).toBe(true);
     expect(out.ghost_fixed).toBe(1);
     expect(cols.provider_profiles.updateOne).not.toHaveBeenCalled();
+    expect(cols.provider_profiles.bulkWrite).not.toHaveBeenCalled();
   });
 
   it('cleanup-orphans live run suspends ghosts', async () => {
@@ -55,6 +57,15 @@ describe('AdminController user/profile sync', () => {
     });
     const out: any = await ctl.cleanupOrphans({ dry_run: false });
     expect(out.ghost_fixed).toBe(1);
-    expect(cols.provider_profiles.updateOne).toHaveBeenCalled();
+    // A-28 (D-8): owners are read in ONE batched query for the whole scan and
+    // the suspensions land in ONE bulkWrite — no per-profile findOne/updateOne.
+    expect(cols.users.find).toHaveBeenCalledTimes(1);
+    expect(cols.users.findOne).not.toHaveBeenCalled();
+    expect(cols.provider_profiles.updateOne).not.toHaveBeenCalled();
+    expect(cols.provider_profiles.bulkWrite).toHaveBeenCalledTimes(1);
+    const ops = (cols.provider_profiles.bulkWrite as jest.Mock).mock.calls[0][0];
+    expect(ops).toEqual([
+      { updateOne: { filter: { user_id: 'gone1' }, update: { $set: { status: 'SUSPENDED', public_eligibility: false } } } },
+    ]);
   });
 });

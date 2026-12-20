@@ -24,6 +24,7 @@ export class PublicFeatureFlagsController {
 export class FeatureFlagsController {
   constructor(private readonly svc: FeatureFlagsService) {}
 
+  @RequirePermissions(Permission.ADMIN_CONSOLE_READ)
   @Get()
   @Roles(UserRole.ADMIN)
   async getAll() {

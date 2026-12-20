@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components-next/ui-generated/components/Button";
 import { authErrorKind } from "@/lib/auth/auth-errors";
+import { safeNextPath } from "@/lib/auth/safe-next";
 import { announceSignedIn } from "@/lib/auth/session-identity";
 import { codeRequestFailure, usableIdentifier, type CodeRequestFailure } from "@/lib/auth/otp-flow";
 import type { Locale } from "@/lib/i18n";
@@ -167,7 +168,13 @@ export function OtpScreen({ locale, identifier: initialIdentifier = "", codeNotS
     setError(null); setNotice(null); setSending(true);
     try {
       const response = await fetch("/api/auth/otp/request", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier: target }) });
-      if (response.ok) { setSeconds(300); setNotice(t("resent")); return true; }
+      if (response.ok) {
+        // The wait is the lifetime the server actually gave this code (the BFF returns {ok, expires_in});
+        // 300 is only the fallback for an answer without one, never a second hard-coded TTL.
+        const body = await response.json().catch(() => null) as { expires_in?: unknown } | null;
+        setSeconds(typeof body?.expires_in === "number" && body.expires_in > 0 ? Math.floor(body.expires_in) : 300);
+        setNotice(t("resent")); return true;
+      }
       const body = await response.json().catch(() => null);
       setError(requestFailureMessage(t, codeRequestFailure(response.status, body)));
     } catch { setError(t("resendUnavailable")); }
@@ -198,7 +205,10 @@ export function OtpScreen({ locale, identifier: initialIdentifier = "", codeNotS
       const exchanged = await fetch("/api/auth/session/exchange", { method: "POST" });
       if (!exchanged.ok) { setError(t("failed")); return; }
       announceSignedIn();
-      router.replace(`/${locale}/dashboard`); router.refresh();
+      // Back to the page that asked for a sign-in (the password form honours ?next= the same way);
+      // a code sign-in used to drop it and always land on the dashboard.
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      router.replace(next ?? `/${locale}/dashboard`); router.refresh();
     } catch { setError(t("failed")); }
     finally { setBusy(false); }
   }

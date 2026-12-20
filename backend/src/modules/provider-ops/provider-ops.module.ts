@@ -1,4 +1,6 @@
-import { shadowFields } from '../../common/halala-shadow';
+import { moneyShadows } from '../../common/halala-shadow';
+import { stampMarketFields } from '../markets/market-scope';
+import { resolveWriteCurrency } from '../../common/minor-shadow';
 import { mergeCrm, readCrm } from '../provider-production/crm-store';
 import { protectHealthDoc } from '../../common/health-fields';
 import { PROVIDER_ROLES } from '../../common/enums';
@@ -15,7 +17,7 @@ import { recordAudit } from '../../common/audit-record';
  *             completion, GPS track points, emergency escalation.
  *  FINANCE:   invoice PDF per order, wallet ledger transactions for providers.
  */
-import { Module, Injectable, Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, NotFoundException, StreamableFile, Logger, Optional } from '@nestjs/common';
+import { Module, Injectable, Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, StreamableFile, Logger, Optional } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, Schema } from 'mongoose';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
@@ -25,9 +27,12 @@ import { UserRole } from '../../common/enums';
 import { AddLeaveDto, SaveTemplateDto, SaveDxDto, BlockDto, PutCrmDto, QcDto, ChecklistDto, SignDto, TrackDto, EscalateDto, PutPricingDto, PutTariffsDto, ReplyReviewDto, PutHoursDto, EndConsultationDto, ScheduleSettingsDto, ToggleInstantDto, SaveDoctorNoteDto } from './provider-ops.dto';
 import { clampMonths, earningsByRefTypePipeline, foldRevenue, foldSlices, foldWalletTotals, movementsByTypePipeline, rangeStart, revenuePipeline, walletTotalsPipeline } from './revenue-by-month';
 import { ensureEarningUniqueIndex } from '../finance-engine/earning-key';
+import { CareModule } from '../care/care.module';
+import { AppointmentsService } from '../care/appointments.service';
 import { CommissionResolver, LedgerService } from '../finance-engine/finance-engine.module';
 import { settlementDelayDefault, DEFAULT_VAT_PERCENT } from '../../common/commission-defaults';
 import { roundSar } from '../../common/money';
+import { DEFAULT_CURRENCY } from '../../common/market-defaults';
 
 /** Provider withdrawal requests (consumed by admin-web-core finance controller). */
 export const ProviderWithdrawalSchema = new Schema(
@@ -69,7 +74,7 @@ export class ProviderOpsService {
   /** Built once per process, the first time an earning is credited (earning-key.ts); a database with duplicate earnings keeps its old behaviour until finance resolves them. */
   private earningIndex?: Promise<string>;
 
-  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2) {}
+  constructor(@InjectConnection() private readonly conn: Connection, @Optional() private readonly events?: EventEmitter2, @Optional() private readonly appointments?: AppointmentsService) {}
 
   /**
    * LJ-09: one place credits earnings — on the governed `service.completed`
@@ -349,7 +354,7 @@ export class ProviderOpsService {
 
   private async notifyUser(userId: string, title: string, body: string, data: any) {
     if (!userId) return;
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       user_id: userId, title_key: title, body_key: body,
       type: 'alert', priority: 'critical', is_read: false, data,
@@ -358,8 +363,34 @@ export class ProviderOpsService {
   }
 
   // ═══ NURSING: checklists + signature + GPS + escalation ══════════════════
+  /**
+   * Ownership for every nursing op below (B5-H1): the booking must be assigned to the caller.
+   * Mirrors home-care's assertProviderMutation and the nursing-compat bind: the caller's ids are
+   * their account id plus their provider_accounts row (id and user_id); a booking that names an
+   * assignee (provider_id / nurse_id / provider_account_id) may be touched only by that assignee
+   * or an admin. A booking with no assignee yet is the unassigned pool any nursing-role caller
+   * may work (the routes already gate the role). A missing booking is a 404, not a silent no-op.
+   */
+  private async assertNursingBookingAccess(user: any, bookingId: string): Promise<any> {
+    const b: any = await this.conn.collection('homecarebookings').findOne({ id: bookingId });
+    if (!b) throw new NotFoundException('booking not found');
+    if (user?.role === 'admin' || user?.role === 'super_admin') return b;
+    const callerIds = new Set<string>([String(user?.id ?? '')]);
+    const account: any = await this.conn.collection('provider_accounts').findOne({
+      $or: [{ id: String(user?.id ?? '') }, { user_id: String(user?.id ?? '') }],
+    }).catch(() => null);
+    if (account?.id) callerIds.add(String(account.id));
+    if (account?.user_id) callerIds.add(String(account.user_id));
+    const assigned = [b.provider_id, b.nurse_id, b.provider_account_id].filter(Boolean).map(String);
+    if (assigned.length && !assigned.some((a) => callerIds.has(a))) {
+      throw new ForbiddenException('booking_not_assigned_to_provider');
+    }
+    return b;
+  }
+
   async nursingChecklist(user: any, bookingId: string, phase: 'before' | 'supplies' | 'after', items: Record<string, boolean>) {
     if (!['before', 'supplies', 'after'].includes(phase)) throw new BadRequestException('phase must be before|supplies|after');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $set: { [`checklists.${phase}`]: { items, completed_at: new Date(), by: user.id }, updatedAt: new Date() } },
@@ -370,6 +401,7 @@ export class ProviderOpsService {
   async nursingSign(user: any, bookingId: string, signatureBase64: string, signerName: string) {
     if (!signatureBase64 || signatureBase64.length < 100) throw new BadRequestException('signature required');
     if (!signerName?.trim()) throw new BadRequestException('signer name required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       {
@@ -387,6 +419,7 @@ export class ProviderOpsService {
 
   async nursingTrack(user: any, bookingId: string, lat: number, lng: number) {
     if (typeof lat !== 'number' || typeof lng !== 'number') throw new BadRequestException('lat/lng required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $push: { track_points: { lat, lng, at: new Date(), by: user.id } } as any, $set: { updatedAt: new Date() } },
@@ -396,11 +429,12 @@ export class ProviderOpsService {
 
   async nursingEscalate(user: any, bookingId: string, reason: string) {
     if (!reason?.trim()) throw new BadRequestException('reason required');
+    await this.assertNursingBookingAccess(user, bookingId);
     await this.conn.collection('homecarebookings').updateOne(
       { id: bookingId } as any,
       { $set: { emergency_escalation: { reason, by: user.id, at: new Date() }, state: 'ESCALATED', updatedAt: new Date() } },
     );
-    await this.conn.collection('notifications').insertOne({
+    await this.conn.collection('notifications').insertOne({ ...stampMarketFields({}),
       id: `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       role: 'admin', title_key: 'تصعيد طارئ من زيارة تمريض',
       body_key: `الزيارة ${bookingId}: ${reason}`, type: 'alert', priority: 'critical', is_read: false,
@@ -569,7 +603,7 @@ export class ProviderOpsService {
       new_patients: newPatients,
       top_service: topService && topService[1] > 0 ? topService[0] : null,
       series,
-      currency: 'SAR',
+      currency: DEFAULT_CURRENCY,
     };
   }
 
@@ -668,7 +702,7 @@ export class ProviderOpsService {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    await this.conn.collection('provider_deltas').insertOne(delta);
+    await this.conn.collection('provider_deltas').insertOne({ ...stampMarketFields(delta), ...delta } as any);
     return { ok: true, message: 'delta_submitted', pending_review: true, data: { id: delta.id, status: 'pending', target: 'settings' } };
   }
 
@@ -707,31 +741,25 @@ export class ProviderOpsService {
     return { ok: true };
   }
 
+  /**
+   * B5-H2: ending a consultation is the care module's governed path, not a local write. This
+   * endpoint used to update `doctor_appointments` — a collection nothing reads or writes (see
+   * statsPeriod's own note) — with no ownership check, for every provider role: the end state
+   * landed in a void and anyone could "end" anyone's visit. It now delegates to
+   * AppointmentsService.finish (POST /appointments/:id/finish): the appointment is loaded from
+   * the canonical `appointments` store, access is asserted (the owning doctor / the patient /
+   * the facility / an admin), a finished or cancelled visit is never rewritten, the SOAP
+   * summary (notes / diagnosis / prescription lines) is persisted on the appointment, and the
+   * completion goes through the state machine + workflow engine, so the service.completed
+   * listener (LJ-09 earnings) and every downstream reader see it. The doctor's separate EMR
+   * note path (saveDoctorNote → consultationnotes) is unchanged.
+   */
   async endConsultation(user: any, body: any) {
     const appointmentId = body.appointment_id || body.id;
     if (!appointmentId) throw new BadRequestException('appointment_id required');
-    const now = new Date();
-    const r = await this.conn.collection('doctor_appointments').updateOne(
-      { id: appointmentId },
-      {
-        $set: { state: 'completed', ended_at: now, updatedAt: now },
-        $push: { state_history: { from: 'in_consultation', to: 'completed', by: user.id, at: now } } as any,
-      },
-    );
-    if (!r.matchedCount) throw new NotFoundException('appointment not found');
-    // Store consultation notes if provided
-    if (body.notes || body.diagnosis) await this.storeConsultationNote(user.id, appointmentId, body.notes, body.diagnosis, now);
-    // Store e-prescription if provided
-    const appt: any = await this.conn.collection('doctor_appointments').findOne({ id: appointmentId });
-    if (Array.isArray(body.prescription) && body.prescription.length) {
-      await this.conn.collection('prescriptions').insertOne(protectHealthDoc('prescriptions', {
-        id: `rx_${Date.now()}`, appointment_id: appointmentId, doctor_id: user.id,
-        patient_id: appt?.patient_id || body.patient_id || null,
-        items: body.prescription.map((i: any) => ({ ...i })), state: 'CREATED_BY_DOCTOR', createdAt: now,
-      }));   // 16.9: raw write, so the health fields are encrypted here
-    }
-    // LJ-09: earnings are credited by the unified service.completed listener.
-    return { ok: true, state: 'completed' };
+    if (!this.appointments) throw new InternalServerErrorException('consultation_end_unavailable');
+    const done: any = await this.appointments.finish(String(appointmentId), body, user);
+    return { ok: true, state: 'completed', ...(done?.already_completed ? { already_completed: true } : {}) };
   }
 
   /** Credit provider earnings on service completion: gross − commission − VAT(15% on commission only).
@@ -763,12 +791,12 @@ export class ProviderOpsService {
       ref_type: refType, ref_id: refId, createdAt: new Date(),
     };
     // R11 P1: a raw insert adds its own integer shadows (LedgerService.append does the same for the rows it writes)
-    const withShadows = { ...row, ...shadowFields(row, ['amount', 'gross', 'commission', 'vat']) };
+    const withShadows = { ...row, ...moneyShadows(row, ['amount', 'gross', 'commission', 'vat'], resolveWriteCurrency()) };
     // The read above is not atomic: two parallel service.completed events both pass it. The unique partial index (earning-key.ts) makes the database refuse the second row;
     // that refusal means "already credited", and an order the loser claimed on a limited promotion is given back.
     await (this.earningIndex ??= ensureEarningUniqueIndex(this.conn, (m) => this.logger.warn(m)));
     try {
-      await this.conn.collection('platformledgerentries').insertOne(withShadows as any);
+      await this.conn.collection('platformledgerentries').insertOne({ ...stampMarketFields(withShadows), ...withShadows } as any);
     } catch (e: any) {
       if (e?.code !== 11000) throw e;
       if (promoId) await new CommissionResolver(this.conn).releasePromoOrder(promoId).catch(() => undefined);
@@ -802,6 +830,7 @@ export class ProviderOpsService {
   }
 
   /** Revenue per month for the last `months` months, refunds netted (revenue-by-month.ts). The earnings are filed under the provider ACCOUNT id, so both ids are read. */
+  private revenueIndex?: Promise<boolean>;
   async revenueByMonth(providerId: string, monthsRaw?: unknown): Promise<any> {
     const months = clampMonths(monthsRaw);
     const account: any = await this.conn.collection('provider_accounts').findOne({ $or: [{ id: providerId }, { user_id: providerId }] }).catch(() => null);
@@ -809,12 +838,15 @@ export class ProviderOpsService {
     const now = new Date();
     const from = rangeStart(now, months);
     const led = this.conn.collection('platformledgerentries');
+    // No index on provider_account_id existed: each of the four aggregates below scanned the whole ledger on every call (the app calls this twice per open). Built once per process, in the background.
+    this.revenueIndex ??= led.createIndex({ provider_account_id: 1, type: 1, createdAt: 1 }, { name: 'ledger_provider_type_created' }).then(() => true, () => false);
+    const opts = { maxTimeMS: 20_000, allowDiskUse: true, batchSize: 200 };
     // The widgets of the revenue screen are aggregated here too, over the whole range, instead of on the phone from its newest rows.
     const [rows, byService, byType, wallet] = await Promise.all([
-      led.aggregate(revenuePipeline(ids, from) as any[]).toArray(),
-      led.aggregate(earningsByRefTypePipeline(ids, from) as any[]).toArray(),
-      led.aggregate(movementsByTypePipeline(ids, from) as any[]).toArray(),
-      led.aggregate(walletTotalsPipeline(ids) as any[]).toArray(),
+      led.aggregate(revenuePipeline(ids, from) as any[], opts).toArray(),
+      led.aggregate(earningsByRefTypePipeline(ids, from) as any[], opts).toArray(),
+      led.aggregate(movementsByTypePipeline(ids, from) as any[], opts).toArray(),
+      led.aggregate(walletTotalsPipeline(ids) as any[], opts).toArray(),
     ]);
     return {
       ...foldRevenue(rows as any[], now, months),
@@ -849,7 +881,7 @@ export class ProviderOpsController {
   // Doctor: leave/vacation
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('doctor/leave') addLeave(@CurrentUser() u: any, @Body() b: AddLeaveDto) { return this.svc.addLeave(u.id, b); }
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN) // doctor scope only (owner rule 2026-12-11)
   @Get('doctor/leave') leaves(@CurrentUser() u: any): Promise<any[]> { return this.svc.myLeaves(u.id); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Delete('doctor/leave/:id') cancelLeave(@CurrentUser() u: any, @Param('id') id: string) { return this.svc.cancelLeave(u.id, id); }
@@ -857,7 +889,7 @@ export class ProviderOpsController {
   // Doctor: templates/diagnoses/blacklist
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('doctor/templates') saveTemplate(@CurrentUser() u: any, @Body() b: SaveTemplateDto) { return this.svc.saveTemplate(u.id, b); }
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN) // doctor scope only (owner rule 2026-12-11)
   @Get('doctor/templates') templates(@CurrentUser() u: any): Promise<any[]> { return this.svc.myTemplates(u.id); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('doctor/templates/:id/use') useTemplate(@CurrentUser() u: any, @Param('id') id: string): Promise<any> { return this.svc.useTemplate(u.id, id); }
@@ -867,15 +899,15 @@ export class ProviderOpsController {
   @Post('doctor/notes') saveNote(@CurrentUser() u: any, @Body() b: SaveDoctorNoteDto) { return this.svc.saveDoctorNote(u, b); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('doctor/diagnoses') saveDx(@CurrentUser() u: any, @Body() b: SaveDxDto) { return this.svc.saveDiagnosis(u.id, b); }
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN) // doctor scope only (owner rule 2026-12-11)
   @Get('doctor/diagnoses') diagnoses(@CurrentUser() u: any, @Query('search') s?: string): Promise<any[]> { return this.svc.myDiagnoses(u.id, s); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('doctor/blacklist/:patientId') block(@CurrentUser() u: any, @Param('patientId') p: string, @Body() b: BlockDto) { return this.svc.blacklistPatient(u.id, p, b?.reason); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Delete('doctor/blacklist/:patientId') unblock(@CurrentUser() u: any, @Param('patientId') p: string) { return this.svc.unblacklistPatient(u.id, p); }
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN) // doctor scope only (owner rule 2026-12-11)
   @Get('doctor/blacklist') blacklist(@CurrentUser() u: any): Promise<any[]> { return this.svc.myBlacklist(u.id); }
-  @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN) // doctor scope only (owner rule 2026-12-11)
   @Get('doctor/patient-crm/:patientId') getCrm(@CurrentUser() u: any, @Param('patientId') p: string) { return this.svc.getPatientCrm(u.id, p); }
   @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Put('doctor/patient-crm/:patientId') putCrm(@CurrentUser() u: any, @Param('patientId') p: string, @Body() b: PutCrmDto) { return this.svc.putPatientCrm(u.id, p, b || {}); }
@@ -985,10 +1017,16 @@ export class ProviderCompatController {
     return this.svc.revenueByMonth(u.id, months);
   }
 
-  /** Doctor pricing settings (clinic/online/home) — persisted server-side. */
+  /** Doctor pricing settings (clinic/online/home) — persisted server-side. GET returns the approved
+   * pricing and, like tariffs, the change still waiting for admin review (`pending`), so the settings
+   * screen can show the submitted values instead of silently reverting to the approved ones (DOC-06). */
   @Roles(...PROVIDER_ROLES, 'provider', UserRole.ADMIN) // provider screens only: a patient gets 403 (provider-app audit)
-  @Get('settings/pricing') async getPricing(@CurrentUser() u: any) {
-    return { pricing: await this.svc.getProviderSetting(u.id, 'pricing', null) };
+  @Get('settings/pricing') async getPricing(@CurrentUser() u: any): Promise<any> {
+    const [pricing, pending] = await Promise.all([
+      this.svc.getProviderSetting(u.id, 'pricing', null),
+      this.svc.pendingSettingChange(u.id, 'pricing'),
+    ]);
+    return { pricing, pending };
   }
   @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
   @Put('settings/pricing') async putPricing(@CurrentUser() u: any, @Body() b: PutPricingDto) {
@@ -1048,14 +1086,15 @@ export class ProviderCompatController {
     return this.svc.requestSettingChange(u.id, 'schedule_settings', b || {});
   }
 
-  /** End a consultation: complete appointment + store notes/prescription */
-  @Roles(UserRole.DOCTOR, UserRole.PHARMACY, UserRole.LAB, UserRole.RADIOLOGY, UserRole.NURSE, UserRole.NURSING, UserRole.HOME_CARE, UserRole.HOSPITAL, UserRole.DELIVERY, UserRole.ADMIN)
+  /** End a consultation: delegates to the canonical appointments finish path (B5-H2). Doctor/admin only — a consultation is the doctor's to end. */
+  @Roles(UserRole.DOCTOR, UserRole.ADMIN)
   @Post('consultation/end') endConsultation(@CurrentUser() u: any, @Body() b: EndConsultationDto) {
     return this.svc.endConsultation(u, b || {});
   }
 }
 
 @Module({
+  imports: [CareModule],
   controllers: [ProviderOpsController, ProviderCompatController],
   providers: [ProviderOpsService],
   exports: [ProviderOpsService],

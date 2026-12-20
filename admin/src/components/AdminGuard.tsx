@@ -7,6 +7,8 @@ import { useMediaQuery } from './useMediaQuery';
 import { useLegacyTableCards } from './useLegacyTableCards';
 import { AlertsBell } from './AlertsBell';
 import { getAdminCalendar, setAdminCalendar, type AdminCalendar } from '../utils/dates';
+import { getMarketSelection, pruneMarketSelection, setMarketSelection } from '../lib/market-switch';
+import { parseAdminMarkets, servedMarkets, type AdminMarket } from '../utils/markets';
 
 type NavItem = { href: string; label: string; permission?: string };
 type NavSection = { title: string; items: NavItem[] };
@@ -39,6 +41,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'المزودون والاعتمادات',
     items: [
       { href: '/admin/provider-moderation', label: 'تدقيق واعتماد المزودين' },
+      { href: '/admin/provider-360', label: 'ملف المزود 360', permission: 'crm.read' },
       { href: '/admin/license-expiry', label: 'تراخيص قاربت على الانتهاء' },
       { href: '/admin/seha-missing', label: 'تقارير طبية بلا رقم صحة' },
       { href: '/admin/facility-members', label: 'دعوات المنشآت وأعضاؤها' },
@@ -80,10 +83,10 @@ const NAV_SECTIONS: NavSection[] = [
       { href: '/admin/catalog-manager', label: 'كتالوج الأشعة والتحاليل والتمريض' },
       { href: '/admin/service-proposals', label: 'اقتراحات المزودين', permission: 'catalog.read' },
       { href: '/admin/price-override-audit', label: 'تدقيق أسعار الأدوية' },
-      { href: '/admin/pharmacy-price-review', label: 'مراجعة أسعار عروض الصيدليات', permission: 'catalog.read' },
-      { href: '/admin/price-reviews', label: 'مراجعات الأسعار (فوق الكتالوج)', permission: 'catalog.read' },
+      { href: '/admin/price-reviews', label: 'مراجعات الأسعار', permission: 'catalog.read' },
       { href: '/admin/guest-jobs', label: 'إعلانات وظائف الزوار', permission: 'facility.edit' },
       { href: '/admin/article-review', label: 'مراجعة مقالات الأطباء', permission: 'cms.edit' },
+      { href: '/admin/reviews-moderation', label: 'مراجعة تقييمات المرضى', permission: 'reviews.moderate' },
       { href: '/admin/pregnancy-weeks', label: 'أسابيع الحمل', permission: 'cms.edit' },
       { href: '/admin/loyalty-config', label: 'إعدادات الولاء' },
       { href: '/admin/live-chat-console', label: 'الشات الحي' },
@@ -98,11 +101,14 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'النظام',
     items: [
       { href: '/admin/rbac', label: 'الأدوار والصلاحيات', permission: 'rbac.manage' },
+      { href: '/admin/sub-admins', label: 'المسؤولون الفرعيون', permission: 'rbac.manage' },
       { href: '/admin/system-ops', label: 'تشغيل النظام', permission: 'ops.queues.manage' },
       // D-16 / #953 (owner 2026-10-10): module switches are super-admin only: the new permission modules.manage (the reviewer adds it on the backend route).
       { href: '/admin/module-switches', label: 'مفاتيح الخدمات', permission: 'modules.manage' },
       // Issues 955 / 995: emergency maintenance + kill switches; the backend routes require modules.manage too.
       { href: '/admin/kill-switches', label: 'مفاتيح الطوارئ', permission: 'modules.manage' },
+      // M-06: the markets console (read-only) — visibility for the markets M-01..M-05 scope.
+      { href: '/admin/markets', label: 'الأسواق وإعداداتها', permission: 'markets.read' },
       { href: '/admin/notification-center', label: 'مركز الإشعارات والحملات', permission: 'notifications.send' },
       // #994: AI controls were reachable only by URL.
       { href: '/admin/ai-control', label: 'التحكم في الذكاء الاصطناعي', permission: 'settings.edit' },
@@ -153,6 +159,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/appointments-oversight': 'appointment.read',
   '/admin/analytics-suite': 'analytics.read',
   '/admin/analytics': 'analytics.read',
+  '/admin/reports': 'analytics.read', // the nav already declared analytics.read for this page; the route map missed it (re-audit A3 NEW-1)
   '/admin/search-intelligence': 'analytics.read',
   '/admin/finance-suite': 'finance.read',
   '/admin/financial-ledger': 'finance.read',
@@ -176,21 +183,23 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/catalog-manager': 'catalog.read',
   '/admin/service-proposals': 'catalog.read',
   '/admin/price-override-audit': 'catalog.read',
-  '/admin/pharmacy-price-review': 'catalog.read',
   '/admin/price-reviews': 'catalog.read',
   '/admin/guest-jobs': 'facility.edit',
   '/admin/shortage-reports': 'catalog.read',
   '/admin/image-suggestions': 'catalog.read',
   '/admin/crm': 'crm.read',
+  '/admin/provider-360': 'crm.read',
   '/admin/segments': 'crm.read',
   '/admin/support-tickets': 'crm.read',
   '/admin/live-chat-console': 'crm.read',
   '/admin/users-management': 'user.read',
+  '/admin/search': 'user.read', // global search reads users first (nav already declared user.read); the route map missed it (re-audit A3 NEW-1)
   '/admin/gdpr': 'gdpr.manage',
   '/admin/legal-policies': 'gdpr.manage',
   '/admin/content-growth': 'cms.edit',
   '/admin/home-curation': 'cms.edit',
   '/admin/article-review': 'cms.edit',
+  '/admin/reviews-moderation': 'reviews.moderate',
   '/admin/pregnancy-weeks': 'cms.edit',
   '/admin/loyalty-config': 'coupons.manage',
   // Owner decision 29: these pages' writes need the permission the backend names on them.
@@ -198,17 +207,26 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/admin/system-ops': 'ops.queues.manage',
   '/admin/module-switches': 'modules.manage',
   '/admin/kill-switches': 'modules.manage',
+  '/admin/markets': 'markets.read',
   '/admin/config-portal': 'settings.edit',
+  // POST / PUT / DELETE /admin/locations all need settings.edit (backend admin-location.controller.ts)
+  '/admin/locations': 'settings.edit',
   '/admin/ai-control': 'settings.edit',
   '/admin/audit-logs': 'data.export',
   '/admin/logs': 'system.logs.view',
   '/admin/rbac': 'rbac.manage',
+  '/admin/sub-admins': 'rbac.manage',
   '/admin/scheduled-reports': 'reports.schedule.manage',
   '/admin/impersonation': 'user.impersonate',
+  // The page's only admin API (GET security/tunables) requires security.manage on the backend
+  // (admin-security.controller.ts), so the page is gated on it (re-audit A3 NEW-1). The page also hosts the
+  // admin's OWN passkey enrollment: a role that needs step-up actions must be granted security.manage
+  // so its holder can enroll — role templates own that pairing.
+  '/admin/security': 'security.manage',
   // /admin/approvals has no single permission: each row needs its own list permission and the page shows only the
-  // rows the role can read (useCan inside the page), so every admin can open it.
-  // NOTE: /admin/security manages the admin's OWN passkeys — intentionally
-  // unlisted so every authenticated admin keeps access to personal security.
+  // rows the role can read (useCan inside the page), so every admin can open it. It is the one deliberate
+  // exemption in the page-coverage test (route-permissions.test.ts) — no catalog permission fits an
+  // aggregator whose rows span facility.edit / finance.read / catalog.read / reviews.moderate.
 };
 
 // Exact match first, then longest-prefix (covers dynamic routes such as
@@ -283,6 +301,36 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
   }, [router]);
 
   const permissionSet = useMemo(() => new Set(session?.permissions || []), [session]);
+  // M-06b: the market switcher's options are the markets the backend SERVES (from
+  // GET /admin/markets, markets.read only — an admin without it never sees the picker).
+  const [market, setMarket] = useState<string | null>(null);
+  const [served, setServed] = useState<AdminMarket[]>([]);
+  const canReadMarkets = permissionSet.has('markets.read');
+  useEffect(() => {
+    if (!session || !canReadMarkets) return;
+    let mounted = true;
+    adminFetch<unknown>('/api/admin/admin/markets')
+      .then((raw) => {
+        if (!mounted) return;
+        const options = servedMarkets(parseAdminMarkets(raw));
+        setServed(options);
+        // A stored selection the backend no longer serves would make the middleware
+        // refuse every request (400 market_not_available): drop it and reload once so
+        // the shell restarts on the default market.
+        const before = getMarketSelection();
+        const after = pruneMarketSelection(new Set(options.map((m) => m.id)));
+        if (before && !after) { router.reload(); return; }
+        setMarket(after);
+        if (after) setMarketSelection(after, options.find((m) => m.id === after)?.currencyCode);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        // With a selection stored, the likeliest cause of this read failing is the
+        // selection itself (an unserved hint is refused before routing): clear + reload.
+        if (getMarketSelection()) { setMarketSelection(null); router.reload(); }
+      });
+    return () => { mounted = false; };
+  }, [session, canReadMarkets, router]);
   const sections = useMemo(
     () => NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => permitted(item, permissionSet)) })).filter((section) => section.items.length),
     [permissionSet],
@@ -328,7 +376,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
         >
           <span aria-hidden="true" className="flex flex-col gap-1.5"><i className="block h-0.5 w-5 bg-current" /><i className="block h-0.5 w-5 bg-current" /><i className="block h-0.5 w-5 bg-current" /></span>
         </button>
-        <span className="py-3 text-lg font-bold text-teal-300">نبض</span>
+        <span className="py-3 text-lg font-bold text-teal-300">نبض بلس</span>
         {canSeeAlerts ? <AlertsBell className="ms-auto" /> : null}
       </header>
       {drawerOpen ? <div className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden" aria-hidden="true" data-testid="nav-backdrop" onClick={closeNav} /> : null}
@@ -346,7 +394,7 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
       >
         <div className="flex items-start justify-between border-b border-slate-800 px-6 pb-6 pt-[max(24px,env(safe-area-inset-top))]">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-wide text-teal-300">نبض</h1>
+            <h1 className="text-2xl font-bold tracking-wide text-teal-300">نبض بلس</h1>
             <p className="mt-1 text-sm text-slate-400">مركز التحكم المؤسسي</p>
             <p className="mt-3 truncate text-xs text-slate-500">{session.user.full_name || session.user.email || session.user.id}</p>
           </div>
@@ -388,6 +436,22 @@ export const AdminGuard = ({ children }: { children: React.ReactNode }) => {
               ))}
             </div>
           </div>
+          {served.length ? (
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs text-slate-400">سوق العرض</span>
+              <select
+                aria-label="سوق العرض"
+                value={market ?? ''}
+                onChange={(e) => { const v = e.target.value || null; setMarketSelection(v, served.find((m) => m.id === v)?.currencyCode); setMarket(v); router.reload(); }}
+                className="min-h-11 max-w-40 rounded bg-slate-800 px-2 py-1 text-xs text-white"
+              >
+                <option value="">الافتراضي</option>
+                {served.map((m) => (
+                  <option key={m.id} value={m.id}>{m.country} ({m.id})</option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <button onClick={logout} className="min-h-11 w-full rounded-lg px-3 py-2 text-start text-sm text-red-200 hover:bg-slate-900">
             تسجيل الخروج
           </button>

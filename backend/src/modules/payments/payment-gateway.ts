@@ -50,7 +50,8 @@ export interface PaymentGateway {
   readonly name: PaymentProvider;
   createIntent(req: CreateIntentRequest): Promise<CreateIntentResult>;
   verify(intentId: string): Promise<VerifyResult>;
-  refund(chargeId: string, amount?: number): Promise<RefundOutcome>;
+  /** `amount` is in major units of `currency` (default: the deployment default currency); adapters convert by that currency's ISO 4217 exponent, never a hardcoded x100. */
+  refund(chargeId: string, amount?: number, currency?: string): Promise<RefundOutcome>;
 }
 
 /**
@@ -75,6 +76,9 @@ const REQUIRED_KEY: Partial<Record<PaymentProvider, string>> = {
   moyasar: 'MOYASAR_API_KEY',
   hyperpay: 'HYPERPAY_API_KEY',
 };
+
+/** Every selectable provider id, in the auto-selection order selectGateway uses. */
+export const PAYMENT_PROVIDER_IDS = Object.keys(REQUIRED_KEY) as PaymentProvider[];
 
 export function isProviderConfigured(provider: PaymentProvider): boolean {
   const key = REQUIRED_KEY[provider];

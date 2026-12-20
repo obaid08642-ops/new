@@ -9,7 +9,7 @@ import rx from "@/components-next/pharmacy/rx.module.css";
 import styles from "@/components-next/consult/consult.module.css";
 
 type Method = "card" | "apple-pay" | "google-pay";
-type Capabilities = { booking_id: string; amount: number; currency: "SAR"; purpose: "consultation_card_payment"; methods: Array<{ id: Method; kind: "online" }> };
+type Capabilities = { booking_id: string; amount: number; currency: string; purpose: "consultation_card_payment"; methods: Array<{ id: Method; kind: "online" }> };
 
 export function ConsultationPaymentAction({ appointmentId }: { appointmentId: string }) {
   const t = useTranslations("ConsultClient");

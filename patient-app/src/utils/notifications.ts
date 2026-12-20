@@ -24,7 +24,7 @@ Notifications.setNotificationHandler({
  */
 export async function registerForPushNotificationsAsync(): Promise<string | null> {
   if (!Device.isDevice) {
-    console.log('Must use physical device for Push Notifications');
+    if (__DEV__) console.log('Must use physical device for Push Notifications');
     return null;
   }
 
@@ -47,7 +47,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
           provider = 'fcm';
         }
       } catch (e) {
-        console.warn('Native FCM token unavailable, falling back to Expo token:', e);
+        if (__DEV__) console.warn('Native FCM token unavailable, falling back to Expo token:', e);
       }
     }
     if (!token) {
@@ -55,14 +55,14 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       // Skip Expo push token when no valid EAS projectId is configured (Expo Go / local dev)
       const uuidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
       if (!projectId || !uuidRe.test(projectId)) {
-        console.log('No valid EAS projectId configured — skipping Expo push token (Expo Go/dev).');
+        if (__DEV__) console.log('No valid EAS projectId configured — skipping Expo push token (Expo Go/dev).');
         return null;
       }
       let tokenData;
       try {
         tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
       } catch (e) {
-        console.warn('Could not get push token:', e);
+        if (__DEV__) console.warn('Could not get push token:', e);
         return null;
       }
       token = tokenData?.data;
@@ -81,7 +81,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       }),
     });
 
-    console.log('Push token registered successfully:', token);
+    if (__DEV__) console.log('Push token registered successfully:', token);
 
     // Set up Android notification channel for calls
     if (Platform.OS === 'android') {

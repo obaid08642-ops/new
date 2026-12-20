@@ -8,6 +8,26 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
+# SEC-2-BEGIN: seed_admin.js (below) throws unless LIVE_ADMIN_PASSWORD and LIVE_OWNER_PASSWORD are
+# exported (no committed fallback), and native-e2e.yml sets neither because the seed call is hidden
+# inside this script — the same latent failure scale-rehearsal/run.sh had until #3076. Generate
+# ephemeral per-run values when the caller did not supply them (throwaway test database only, never
+# printed, masked in CI). Generated values are also appended to $GITHUB_ENV: later workflow steps
+# (tools/native/seed.py -> j_admin.login() for provider approval) run in separate processes and must
+# sign in with the password this script seeds. Caller-supplied values are preserved untouched.
+for _pw in LIVE_ADMIN_PASSWORD LIVE_OWNER_PASSWORD; do
+  if [ -z "${!_pw:-}" ]; then
+    printf -v "$_pw" '%s' "$(openssl rand -hex 24)"
+    export "$_pw"
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+      echo "::add-mask::${!_pw}"
+      [ -n "${GITHUB_ENV:-}" ] && echo "$_pw=${!_pw}" >> "$GITHUB_ENV"
+    fi
+  fi
+done
+unset _pw
+# SEC-2-END
+
 if command -v docker >/dev/null 2>&1; then
   docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
   MONGOSH() { docker exec mongo mongosh --quiet --eval "$1"; }

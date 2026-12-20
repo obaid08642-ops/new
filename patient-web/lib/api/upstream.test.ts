@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callPatientApi, patientApiUrl } from "./upstream";
+import { callPatientApi } from "./upstream";
+import { patientApiUrl } from "./patient-api-url";
 
 describe("patient upstream BFF boundary", () => {
   afterEach(() => vi.unstubAllGlobals());

@@ -4,13 +4,15 @@ import Constants from 'expo-constants';
 import { useLocalSearchParams } from 'expo-router';
 
 import { Card } from '../../../../packages/ui-native/src';
-import { Gate, Section, Sheet } from '../consult/ConsultKit';
+import { Gate, RX_TONE, Section, Sheet } from '../consult/ConsultKit';
 import { Notice, Panel, Row, bodyOf, rowsOf, useRemote } from '../health/HealthKit';
 import { step as scale, useScreenUi } from '../screen/ScreenKit';
 import { apiFetch } from '../../utils/api';
 import { logError } from '../../utils/logger';
 import { PolicyCard } from './PolicyText';
 import { LegalDocumentBody, type PolicyKey } from '../legal/LegalKit';
+import { config } from '../../core/config';
+import { policyAnswersChoice } from '../legal/legalMarket';
 
 /**
  * The About and Legal tabs of the one Help and policies screen (HelpView, `?tab=about` and `?tab=legal`): the app and its version, the
@@ -19,13 +21,13 @@ import { LegalDocumentBody, type PolicyKey } from '../legal/LegalKit';
  */
 
 /** The two patient documents shown as sections of the legal tab; `?doc=` opens one (the old screens redirect with it). */
-const SECTIONS: { key: PolicyKey; title: string; icon: 'arrows-left-right' | 'video-camera'; tone: 'amber' | 'blue' }[] = [
-  { key: 'refund_policy', title: 'legal.refund.title', icon: 'arrows-left-right', tone: 'amber' },
-  { key: 'telehealth_consent', title: 'legal.telehealth.title', icon: 'video-camera', tone: 'blue' },
+const SECTIONS: { key: PolicyKey; title: string; icon: 'arrows-left-right' | 'video-camera'; tone: typeof RX_TONE }[] = [
+  { key: 'refund_policy', title: 'legal.refund.title', icon: 'arrows-left-right', tone: RX_TONE },
+  { key: 'telehealth_consent', title: 'legal.telehealth.title', icon: 'video-camera', tone: RX_TONE },
 ];
 
-interface PolicyListItem { key: string; title_ar?: string; title_en?: string; version?: string | number }
-interface PolicyDoc { title?: string; version?: string | number; content?: string }
+interface PolicyListItem { key: string; title_ar?: string; title_en?: string; version?: string | number; market_id?: string | null }
+interface PolicyDoc { title?: string; version?: string | number; content?: string; market_id?: string | null }
 
 export function AboutTab() {
   const { k, theme, t, c, flow } = useScreenUi();
@@ -48,7 +50,8 @@ export function LegalTab() {
   const [doc, setDoc] = useState<PolicyDoc | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const rows = list.data ?? [];
+  // A-48: with an explicit choice, only that market's documents are listed or opened.
+  const rows = (list.data ?? []).filter((row) => policyAnswersChoice(row, config.marketChoice));
   const { doc: docParam } = useLocalSearchParams<{ doc?: string }>();
   const [openDoc, setOpenDoc] = useState<string | null>(SECTIONS.some((x) => x.key === docParam) ? (docParam as string) : null);
 
@@ -58,7 +61,9 @@ export function LegalTab() {
     setFailed(false);
     setLoading(true);
     try {
-      setDoc(bodyOf<PolicyDoc>(await apiFetch(`/legal/policy/${encodeURIComponent(key)}?lang=${lang === 'ar' ? 'ar' : 'en'}`)));
+      const openedDoc = bodyOf<PolicyDoc>(await apiFetch(`/legal/policy/${encodeURIComponent(key)}?lang=${lang === 'ar' ? 'ar' : 'en'}`));
+      if (!policyAnswersChoice(openedDoc, config.marketChoice)) throw new Error('legal_policy_wrong_market');
+      setDoc(openedDoc);
     } catch (e) {
       logError('settings:legal-policy', e);
       setFailed(true);
@@ -89,7 +94,7 @@ export function LegalTab() {
           ) : (
             <Panel testID="legal-documents">
               {rows.map((row, i) => (
-                <Row key={row.key} icon="file-text" tone="violet" title={title(row)} subtitle={row.version ? k('set.legal.version', { version: row.version }) : undefined} onPress={() => void open(row.key)} last={i === rows.length - 1} testID={`legal-${row.key}`} />
+                <Row key={row.key} icon="file-text" tone={RX_TONE} title={title(row)} subtitle={row.version ? k('set.legal.version', { version: row.version }) : undefined} onPress={() => void open(row.key)} last={i === rows.length - 1} testID={`legal-${row.key}`} />
               ))}
             </Panel>
           )}

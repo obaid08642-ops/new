@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsDateString, IsDefined, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsDefined, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested, Matches } from 'class-validator';
 import { AllocationItemAction } from './schemas/pharmacy.schema';
 import { Type } from 'class-transformer';
 import { AttributionDto } from '../../common/attribution';
@@ -50,6 +50,12 @@ export class CreateDto {
   @IsOptional()
   @IsBoolean()
   refund_policy_accepted?: boolean;
+
+  /** The hash of the refund policy the patient's screen showed (GET /refund-policy/summary); a table changed since then is refused with 409 refund_policy_changed. Optional: old clients do not send it. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  refund_policy_hash?: string;
 
   /** Owner decision 1: the family member this is FOR (the caller stays the booker and payer); checked server-side, see common/family-member.ts. */
   @IsOptional()
@@ -357,6 +363,11 @@ export class OfferItemDto {
   @IsString()
   order_item_id: string;
 
+  /** A line the pharmacist entered from the patient's prescription/photo (offer service gates it). */
+  @IsOptional()
+  @IsBoolean()
+  entered?: boolean;
+
   @IsDefined()
   @IsIn(['available', 'unavailable', 'substitute'])
   availability: 'available' | 'unavailable' | 'substitute';
@@ -600,12 +611,6 @@ export class PharmacyCodSettingDto {
   @IsBoolean() enabled: boolean;
 }
 
-/** D-12 (issue 331): the admin closes a price review: the catalogue price was updated, or the offered price was confirmed. */
-export class ResolvePriceReviewDto {
-  @IsIn(['catalogue_updated', 'price_confirmed']) resolution: 'catalogue_updated' | 'price_confirmed';
-  @IsOptional() @IsString() @MaxLength(500) note?: string;
-}
-
 /** PUT /admin/pharmacy/broadcasts/config: stop widening once this many live offers exist (0 = never stop). */
 export class BroadcastConfigDto {
   @IsDefined()
@@ -620,4 +625,10 @@ export class RefillDto {
   @IsOptional()
   @IsBoolean()
   refund_policy_accepted?: boolean;
+
+  /** The hash of the refund policy the patient's screen showed (GET /refund-policy/summary); a table changed since then is refused with 409 refund_policy_changed. Optional: old clients do not send it. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  refund_policy_hash?: string;
 }

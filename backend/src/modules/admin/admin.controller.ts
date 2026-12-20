@@ -1,5 +1,7 @@
 import { StepUp } from '../../common/step-up.guard';
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards, BadRequestException, ForbiddenException, Optional, ServiceUnavailableException, ConflictException } from '@nestjs/common';
+import { Response } from 'express';
+import { sendReportsCsv } from './enterprise/report-export.helpers';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -11,10 +13,13 @@ import { User, UserDocument } from '../../schemas/user.schema';
 import { ProviderDelta } from '../provider/schemas/provider-delta.schema';
 import { CreateSubAdminDto, UpdateSubAdminDto, CreateProviderDto, CleanupOrphansDto } from './admin.dto';
 import { Permission, RequirePermissions } from '../../common/permissions';
+import { recordAudit } from '../../common/audit-record';
 import { ProviderErasureService } from './provider-erasure.service';
+import { applyReportsMarketScope, resolveReportsMarketScope } from '../markets/reports-market-scope';
 
 import { ownerEmail } from '../../common/effective-permissions';
 import { enforcePasswordPolicy } from '../../common/password-security.service';
+import { isLicenceLapsed } from '../../common/provider-licence';
 /** Provider roles an admin may create accounts for (never staff/admin roles). */
 const PROVIDER_CREATABLE_ROLES = [
   UserRole.DOCTOR, UserRole.PHARMACY, UserRole.HOSPITAL, UserRole.LAB,
@@ -47,6 +52,7 @@ export class AdminController {
    * points paid out, top referrers, and the latest invites — all from the
    * real referral_invites / loyalty_transactions collections.
    */
+  @RequirePermissions(Permission.CRM_READ)
   @Get('referrals/report')
   async referralReport() {
     const invites = this.connection.db.collection('referral_invites');
@@ -108,17 +114,21 @@ export class AdminController {
   }
 
   /** Loyalty program overview: balances, tiers, top earners, latest movements. */
+  @RequirePermissions(Permission.CRM_READ)
   @Get('loyalty/overview')
   async loyaltyOverview() {
     const accounts = this.connection.db.collection('loyalty_accounts');
     const tx = this.connection.db.collection('loyalty_transactions');
     const users = this.connection.db.collection('users');
 
+    // M-05: loyalty_accounts + loyalty_transactions are market-stamped collections, so the
+    // overview totals the request's resolved market only (context-less calls stay global).
+    const scopeMatch = applyReportsMarketScope({} as Record<string, any>, resolveReportsMarketScope());
     const [totals, tiers, top, recent] = await Promise.all([
-      accounts.aggregate([{ $group: { _id: null, accounts: { $sum: 1 }, balance: { $sum: '$points' }, lifetime: { $sum: '$lifetime_points' } } }]).toArray(),
-      accounts.aggregate([{ $group: { _id: '$tier', count: { $sum: 1 } } }]).toArray(),
-      accounts.find({}).sort({ lifetime_points: -1 }).limit(15).toArray(),
-      tx.find({}).sort({ createdAt: -1 }).limit(20).toArray(),
+      accounts.aggregate([{ $match: scopeMatch }, { $group: { _id: null, accounts: { $sum: 1 }, balance: { $sum: '$points' }, lifetime: { $sum: '$lifetime_points' } } }]).toArray(),
+      accounts.aggregate([{ $match: scopeMatch }, { $group: { _id: '$tier', count: { $sum: 1 } } }]).toArray(),
+      accounts.find({ ...scopeMatch }).sort({ lifetime_points: -1 }).limit(15).toArray(),
+      tx.find({ ...scopeMatch }).sort({ createdAt: -1 }).limit(20).toArray(),
     ]);
     const named = await users.find(
       { id: { $in: [...new Set([...top.map((t: any) => t.user_id), ...recent.map((r: any) => r.user_id)])] } },
@@ -147,6 +157,7 @@ export class AdminController {
    * identity/status, registered devices, request history (appointments),
    * provider profile-change audit (deltas). All live DB reads.
    */
+  @RequirePermissions(Permission.USER_READ)
   @Get('users/:userId/overview')
   async userOverview(@Param('userId') userId: string, @Query('days') daysQ?: string): Promise<any> {
     // Users are addressed by uuid `id`; fall back to legacy Mongo `_id` (never throws).
@@ -250,6 +261,55 @@ export class AdminController {
    * User directory for the admin dashboard (users-management page):
    * paginated, filterable by role and free-text search (name/phone/email).
    */
+  /** The listUsers filter (role + free-text search), shared with the CSV export so both see the same rows. */
+  private userDirectoryFilter(role?: string, q?: string): any {
+    const filter: any = {};
+    if (role) filter.role = role;
+    if (q?.trim()) {
+      const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ full_name: rx }, { phone: rx }, { email: rx }];
+    }
+    return filter;
+  }
+
+  /**
+   * FP-A-39 (E-14): users CSV export — same filter as the directory list,
+   * CSV shape = the reports shape (shared helper). Capped at 5,000 rows;
+   * password/OTP material never leaves (same projection as the list).
+   * Reviewer hardening (PR #2907): a bulk PII dump needs more than the
+   * ADMIN role — the dedicated data.export permission, a fresh @StepUp()
+   * token, and one audit entry per execution (non-PII metadata only: the
+   * raw search term is never recorded, only that a search was applied).
+   */
+  @StepUp()
+  @RequirePermissions(Permission.DATA_EXPORT)
+  @Get('users/export')
+  async exportUsers(@Query('role') role: string | undefined, @Query('q') q: string | undefined, @Res() res: Response, @CurrentUser() u: any) {
+    const items: any[] = await this.userModel
+      .find(this.userDirectoryFilter(role, q), { password_hash: 0, otp_codes: 0 })
+      .sort({ createdAt: -1 })
+      .limit(5000)
+      .lean();
+    const rows = items.map((u) => ({
+      id: u.id || String(u._id || ''),
+      full_name: u.full_name || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: u.role || '',
+      active: u.active !== false,
+      verified: !!u.verified,
+      city: u.city || '',
+      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : '',
+      last_login_at: u.last_login_at ? new Date(u.last_login_at).toISOString() : '',
+    }));
+    await recordAudit(this.connection, {
+      action: 'admin_users_exported', user_id: u?.id, role: u?.role, resource_kind: 'bulk_export', resource_id: 'users', severity: 'warn',
+      details: { format: 'csv', rows: rows.length, role_filter: role ?? null, search_applied: !!q?.trim() },
+    });
+    sendReportsCsv(res, 'users', rows);
+  }
+
+  @RequirePermissions(Permission.USER_READ)
   @Get('users')
   async listUsers(
     @Query('page') page = '1',
@@ -260,12 +320,7 @@ export class AdminController {
   ) {
     const p = Math.max(1, parseInt(page, 10) || 1);
     const l = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
-    const filter: any = {};
-    if (role) filter.role = role;
-    if (q?.trim()) {
-      const rx = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ full_name: rx }, { phone: rx }, { email: rx }];
-    }
+    const filter = this.userDirectoryFilter(role, q);
     const sortMap: Record<string, any> = {
       activity: { last_login_at: -1, createdAt: -1 }, // most recently active first
       newest: { createdAt: -1 },
@@ -308,6 +363,7 @@ export class AdminController {
   }
 
   /** Per-role counts for the dashboard filter chips (patients/doctors/…). */
+  @RequirePermissions(Permission.USER_READ)
   @Get('users/stats')
   async userStats() {
     const rows = await this.userModel.aggregate([
@@ -331,6 +387,7 @@ export class AdminController {
 
   // ── Sub-admin management (owner-only) ────────────────────────
 
+  @RequirePermissions(Permission.USER_READ)
   @Get('sub-admins')
   async listSubAdmins(@CurrentUser() by: any) {
     this.assertOwner(by, await this.resolveUser(by));
@@ -374,7 +431,7 @@ export class AdminController {
       permissions,
       active: true,
       is_guest: false,
-    });
+    } as never);
     try { this.events?.emit('admin.user_updated', { admin_id: by?.id, target_user_id: doc.id, action: 'sub_admin_created' }); } catch {}
     return { ok: true, id: doc.id, email, initial_password: body?.password ? undefined : password };
   }
@@ -461,7 +518,7 @@ export class AdminController {
       suspended: false,
       active: true,
       is_guest: false,
-    });
+    } as never);
     try { this.events?.emit('admin.provider_created', { admin_id: by?.id, provider_id: doc.id, role }); } catch {}
     return { ok: true, id: doc.id, role, email, phone, initial_password: body?.password ? undefined : password };
   }
@@ -628,19 +685,31 @@ export class AdminController {
     const dryRun = body?.dry_run !== false;
     const db = this.userModel.db;
     const profiles = await db.collection('provider_profiles').find({}, { projection: { user_id: 1, status: 1, public_eligibility: 1 } }).toArray().catch(() => []);
+    // A-28 (D-8): the owners for the whole scan are read in ONE query (was one
+    // findOne per profile) and the suspensions written in ONE bulkWrite (was
+    // one updateOne per ghost). Counts, sample and dry-run semantics unchanged.
+    const ownerIds = [...new Set(profiles.map((p: any) => p.user_id).filter(Boolean))];
+    const owners = ownerIds.length
+      ? await db.collection('users').find({ id: { $in: ownerIds } }, { projection: { id: 1, active: 1, suspended: 1 } }).toArray().catch(() => [])
+      : [];
+    const ownerById = new Map(owners.map((o: any) => [o.id, o]));
     let fixed = 0;
     const sample: any[] = [];
+    const suspendOps: any[] = [];
     for (const p of profiles) {
-      const owner: any = await db.collection('users').findOne({ id: p.user_id }, { projection: { active: 1, suspended: 1 } }).catch(() => null);
+      const owner: any = ownerById.get(p.user_id) ?? null;
       const bad = !owner || owner.active === false || owner.suspended === true;
       const visible = p.status === 'ACTIVE' && p.public_eligibility !== false;
       if (bad && visible) {
         if (!dryRun) {
-          await db.collection('provider_profiles').updateOne({ user_id: p.user_id }, { $set: { status: 'SUSPENDED', public_eligibility: false } }).catch(() => null);
+          suspendOps.push({ updateOne: { filter: { user_id: p.user_id }, update: { $set: { status: 'SUSPENDED', public_eligibility: false } } } });
         }
         fixed++;
         if (sample.length < 20) sample.push({ user_id: p.user_id, had_status: p.status });
       }
+    }
+    if (suspendOps.length) {
+      await db.collection('provider_profiles').bulkWrite(suspendOps, { ordered: false }).catch(() => null);
     }
     return { ok: true, dry_run: dryRun, ghost_fixed: fixed, scanned: profiles.length, sample };
   }
@@ -659,7 +728,18 @@ export class AdminController {
     if (![UserRole.DOCTOR, UserRole.PHARMACY].includes(user.role)) {
       throw new BadRequestException('user_not_a_provider');
     }
-    
+    // Owner model 2026-12-11 (platform-only): this legacy switch must not
+    // bypass licence review. `verified` flips only for a provider whose
+    // profile already passed moderation (medical review approved, licence
+    // verified, not lapsed); everyone else goes through
+    // POST /admin/providers/:id/approve, which checks the complete file.
+    const profile: any = await this.userModel.db.collection('provider_profiles')
+      .findOne({ user_id: user.id }, { projection: { medical_review_status: 1, license_verified: 1, license_expiry_date: 1 } })
+      .catch(() => null);
+    if (!profile || profile.medical_review_status !== 'approved' || profile.license_verified !== true
+      || isLicenceLapsed(profile.license_expiry_date)) {
+      throw new ConflictException({ message: 'licence_review_incomplete', code: 'licence_review_incomplete', missing: ['provider_not_licence_reviewed'] });
+    }
     user.verified = true;
     await user.save();
     try { this.events?.emit('admin.provider_approved', { admin_id: by?.id, provider_id: user.id || userId }); } catch {}
@@ -678,6 +758,14 @@ export class AdminController {
     user.suspended = true;
     user.verified = false;
     await user.save();
+    // A suspended provider vanishes from patients at once (same visibility
+    // sync as ban): the profile flags, not only the login row.
+    try {
+      await this.userModel.db.collection('provider_profiles').updateMany(
+        { user_id: user.id },
+        { $set: { status: 'suspended', public_eligibility: false, indexing_eligibility: false, medical_review_status: 'suspended' } },
+      );
+    } catch {}
     try { this.events?.emit('admin.provider_rejected', { admin_id: by?.id, provider_id: user.id || userId, action: 'suspend' }); } catch {}
     return { ok: true, message: 'provider_suspended' };
   }

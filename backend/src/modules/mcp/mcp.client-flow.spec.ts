@@ -119,7 +119,7 @@ describe('MCP client flow over HTTP (AI ordering)', () => {
     ['hold_radiology', { service_id: 'xr', provider_account_id: 'ctr', scheduled_at: '2099-01-01T07:00:00.000Z' }, '/ar/diagnostics/bookings/radiology/rad-1'],
     ['hold_nursing', { service_id: 'inj', scheduled_at: '2099-01-01T07:00:00.000Z' }, '/ar/nursing/visits/nur-1'],
   ])('%s returns a Nabd checkout link and takes no payment', async (tool, args, path) => {
-    const res = await rpc(tool, { ...args, idempotency_key: `k-${tool}` }).expect(200);
+    const res = await rpc(tool, { ...args, patient_explicit_approval: true, idempotency_key: `k-${tool}` }).expect(200);
     const out = res.body.result.structuredContent;
     expect(out.checkout_url).toBe(`https://nabd.plus${path}`);
     expect(JSON.stringify(out)).not.toMatch(/paid|card_number|moyasar/i);
@@ -127,7 +127,7 @@ describe('MCP client flow over HTTP (AI ordering)', () => {
 
   it('a retry with the same idempotency key creates no second order', async () => {
     const before = deps.pharmacyOrders.create.mock.calls.length;
-    const again = await rpc('create_pharmacy_request', { items: [{ medicine_id: 'med-otc', qty: 2 }], idempotency_key: 'k-create_pharmacy_request' }).expect(200);
+    const again = await rpc('create_pharmacy_request', { items: [{ medicine_id: 'med-otc', qty: 2 }], patient_explicit_approval: true, idempotency_key: 'k-create_pharmacy_request' }).expect(200);
     expect(again.body.result.structuredContent.order_id).toBe('ord-1');
     expect(deps.pharmacyOrders.create.mock.calls.length).toBe(before);
   });

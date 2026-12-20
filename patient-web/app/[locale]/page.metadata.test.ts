@@ -23,6 +23,6 @@ describe("public landing metadata", () => {
       "x-default": "https://nabd.plus/ar"
     });
     expect(metadata.openGraph).toMatchObject({ type: "website", url: "https://nabd.plus/en" });
-    expect(metadata.twitter).toMatchObject({ card: "summary" });
+    expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
   });
 });

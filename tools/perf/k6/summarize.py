@@ -4,7 +4,7 @@ In k6's summary export a threshold value of true means the threshold FAILED.
 Exits 1 when the first (lightest) step has failed requests or is missing: then the scenario itself is broken, not slow."""
 import json, os, sys
 
-TARGETS = [('public_api', 'public reads', 300), ('logged_in_api', 'logged-in reads', 500), ('chat', 'chat', 500),
+TARGETS = [('public_api', 'public reads', 300), ('logged_in_api', 'logged-in reads', 500), ('provider_api', 'provider reads', 500), ('chat', 'chat', 500),
            ('call_join', 'call join', 500), ('checkout', 'add to cart', 800), ('booking', 'booking', 800),
            ('payment_webhook', 'payment webhook', 800)]
 

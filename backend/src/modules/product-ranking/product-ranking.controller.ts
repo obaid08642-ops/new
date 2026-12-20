@@ -9,11 +9,14 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Request } from 'express';
 import { IsString, IsNotEmpty, IsOptional, IsNumber, IsObject } from 'class-validator';
-import { Public } from '../../common/auth.guard';
+import { JwtAuthGuard, Public, Roles } from '../../common/auth.guard';
+import { UserRole } from '../../common/enums';
+import { Permission, RequirePermissions } from '../../common/permissions';
 import { ShedOnOverload } from '../../common/load-shedding.guard';
 import { ProductRankingEventService, RankingEventType } from './product-ranking-event.service';
 import { ProductRankingService } from './product-ranking.service';
@@ -91,6 +94,13 @@ export class ProductRankingController {
     };
   }
 
+  // F-B2-9: ranking internals (rank position + score breakdown per scope)
+  // were readable by ANY caller — the route had no guard at all while its
+  // sibling analytics surfaces require ADMIN + ANALYTICS_READ (risk
+  // controller pattern). The event POST above stays public by design.
+  @UseGuards(JwtAuthGuard)
+  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ANALYTICS_READ)
   @Get('telemetry/:drugId')
   @ApiOperation({ summary: 'Inspect live ranking telemetry and score calculation for a product' })
   async getTelemetry(

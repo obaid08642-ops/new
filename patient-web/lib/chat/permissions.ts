@@ -4,6 +4,8 @@
  * counts a window itself. A thread that is not a consultation booking answers without `emergency_line`, `can_voice` or
  * `online`, so a missing flag reads as "not allowed" and the emergency line falls back to the national number.
  */
+import { SA_MARKET_DEFAULTS } from "@/lib/market/market-defaults";
+
 export type WindowStatus = 'upcoming' | 'active' | 'follow_up' | 'closed';
 
 export interface ThreadPermissions {
@@ -19,14 +21,15 @@ export interface ThreadPermissions {
   followUp: { doctorId?: string; doctorUserId?: string; specialty?: string } | null;
 }
 
-export const DEFAULT_EMERGENCY_LINE = '997';
+/** The launch market's ambulance number; callers pass the resolved market's as the fallback. */
+export const DEFAULT_EMERGENCY_LINE = SA_MARKET_DEFAULTS.emergency_numbers.ambulance;
 const STATUSES: readonly WindowStatus[] = ['upcoming', 'active', 'follow_up', 'closed'];
 
 const asObject = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Reads the answer (bare or wrapped in `data`); null when it is not a permissions answer, so the caller keeps its own rules. */
-export function parseThreadPermissions(raw: unknown): ThreadPermissions | null {
+export function parseThreadPermissions(raw: unknown, fallbackLine: string = DEFAULT_EMERGENCY_LINE): ThreadPermissions | null {
   const root = asObject(raw);
   const o = asObject(root?.data) ?? root;
   if (!o || typeof o.can_chat !== 'boolean') return null;
@@ -45,7 +48,7 @@ export function parseThreadPermissions(raw: unknown): ThreadPermissions | null {
     remainingHours: hours,
     readOnly: o.read_only === true,
     // Only a plain phone number may reach a tel: link.
-    emergencyLine: line && /^\d{2,6}$/.test(line) ? line : DEFAULT_EMERGENCY_LINE,
+    emergencyLine: line && /^\d{2,6}$/.test(line) ? line : (/^\d{2,6}$/.test(fallbackLine) ? fallbackLine : DEFAULT_EMERGENCY_LINE),
     followUp: fu && fu.action === 'book_follow_up' ? { doctorId: str(fu.doctor_id), doctorUserId: str(fu.doctor_user_id), specialty: str(fu.specialty) } : null,
   };
 }

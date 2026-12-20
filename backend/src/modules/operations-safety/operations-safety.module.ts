@@ -141,6 +141,7 @@ export class OperationsSafetyService {
 @Roles(UserRole.ADMIN)
 export class OperationsSafetyController {
   constructor(private svc: OperationsSafetyService) {}
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('sla') sla() { return this.svc.slaReport(); }
   @RequirePermissions(Permission.ORDER_SLA_EXTEND)
   @Post('escalate') escalate(@Body() b: EscalateDto) { return this.svc.escalate(b); }
@@ -148,6 +149,7 @@ export class OperationsSafetyController {
   @Post('penalty/assess') assess(@Body() b: AssessDto) { return this.svc.assessPenalty(b); }
   @RequirePermissions(Permission.ORDER_REASSIGN)
   @Post('fallback') fallback(@Body() b: FallbackDto) { return this.svc.fallback(b); }
+  @RequirePermissions(Permission.SYSTEM_LOGS_VIEW)
   @Get('penalties') penalties(@Query() q: any) { return this.svc.listPenalties(q); }
 }
 

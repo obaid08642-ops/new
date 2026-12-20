@@ -2,12 +2,13 @@ import React from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 
-import { Card, FIcon, ProgressRing, SERVICE_ICONS, Screen, useTabBarHeight, type ServiceTone } from '../../../packages/ui-native/src';
+import { Card, FIcon, ProgressRing, SERVICE_ICONS, Screen, useTabBarHeight, type FillIconName, type ServiceTone } from '../../../packages/ui-native/src';
 import { COLUMN, step as scale, useScreenUi } from '../../src/components/screen/ScreenKit';
 import { CARE_TONE, RX_TONE, Chevron, Gate, Section, useConsultFormat } from '../../src/components/consult/ConsultKit';
 import { Glyph } from '../../src/components/pharmacy/PharmacyKit';
 import { DoseMark, MetricGrid, MetricTile, Notice, Panel, Pill, Row, rowsOf, useRemote, vitalLook } from '../../src/components/health/HealthKit';
 import { featureFlags } from '../../src/services/FeatureFlags';
+import { useModules } from '../../src/context/ModulesContext';
 import { apiFetch } from '../../src/utils/api';
 
 /**
@@ -38,6 +39,10 @@ export default function HealthHub() {
   const { theme, t, c, dir, flow, k, num } = useScreenUi();
   // wearables are a feature that may not be switched on: hidden, not labelled "soon"
   const wearablesOn = featureFlags.isEnabled('wearables_enabled');
+  // switched-off modules (#953) lose their hub row too, as on home/services/search/account:
+  // family, nursing, articles and loyalty are server module switches, so a row drawn while
+  // its module is off only leads to the route gate's "service unavailable" overlay.
+  const { isHidden } = useModules();
   const fmt = useConsultFormat();
   const barHeight = useTabBarHeight();
   const [refreshing, setRefreshing] = React.useState(false);
@@ -86,9 +91,9 @@ export default function HealthHub() {
           </Pressable>
         </View>
 
-        <Card theme={theme} tint="blue">
+        <Card theme={theme} tint={RX_TONE}>
           <Pressable accessibilityRole="button" accessibilityLabel={k('health.hub.profile')} onPress={go('/health/profile')} testID="hub-profile" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 }}>
-            <FIcon icon="identification-card" tone="blue" chip="solid" size={52} theme={theme} />
+            <FIcon icon="identification-card" tone={RX_TONE} chip="solid" size={52} theme={theme} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Text style={{ ...scale(t, 'bodyStrong', 'bold'), color: c.text.primary, ...flow }}>{k('health.hub.profile')}</Text>
               <Text style={{ ...scale(t, 'meta', 'regular'), color: c.text.secondary, ...flow }}>{k('health.hub.profileHint')}</Text>
@@ -189,12 +194,18 @@ export default function HealthHub() {
         </Panel>
 
         <Panel>
-          <Row icon="users-three" tone="peach" title={k('health.hub.family')} subtitle={k('health.hub.familyHint')} onPress={go('/family')} />
-          <Row icon="chat-circle-text" tone="blue" title={k('health.hub.familyChat')} subtitle={k('health.hub.familyChatHint')} onPress={go('/family/chat')} />
-          <Row icon="first-aid-kit" tone={CARE_TONE} title={k('health.hub.nursing')} subtitle={k('health.hub.nursingHint')} onPress={go('/(tabs)/nursing')} />
-          <Row icon="clipboard-text" tone={CARE_TONE} title={k('health.hub.programs')} subtitle={k('health.hub.programsHint')} onPress={go('/programs/active')} testID="hub-programs" />
-          <Row icon="clipboard-text" tone={NUTRITION_TONE} title={k('health.hub.articles')} subtitle={k('health.hub.articlesHint')} onPress={go('/articles')} />
-          <Row icon="star" tone="amber" title={k('health.hub.challenges')} subtitle={k('health.hub.challengesHint')} onPress={go('/loyalty/hub')} last />
+          {([
+            { icon: 'users-three', tone: 'peach', title: k('health.hub.family'), subtitle: k('health.hub.familyHint'), route: '/family' },
+            { icon: 'chat-circle-text', tone: 'blue', title: k('health.hub.familyChat'), subtitle: k('health.hub.familyChatHint'), route: '/family/chat' },
+            { icon: 'first-aid-kit', tone: CARE_TONE, title: k('health.hub.nursing'), subtitle: k('health.hub.nursingHint'), route: '/(tabs)/nursing' },
+            { icon: 'clipboard-text', tone: CARE_TONE, title: k('health.hub.programs'), subtitle: k('health.hub.programsHint'), route: '/programs/active', testID: 'hub-programs' },
+            { icon: 'clipboard-text', tone: NUTRITION_TONE, title: k('health.hub.articles'), subtitle: k('health.hub.articlesHint'), route: '/articles' },
+            { icon: 'star', tone: 'amber', title: k('health.hub.challenges'), subtitle: k('health.hub.challengesHint'), route: '/loyalty/hub' },
+          ] as { icon: FillIconName; tone: ServiceTone; title: string; subtitle: string; route: string; testID?: string }[])
+            .filter((row) => !isHidden(row.route))
+            .map((row, i, rows) => (
+              <Row key={row.route} icon={row.icon} tone={row.tone} title={row.title} subtitle={row.subtitle} onPress={go(row.route)} last={i === rows.length - 1} testID={row.testID} />
+            ))}
         </Panel>
       </View>
     </Screen>
