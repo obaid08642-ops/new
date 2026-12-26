@@ -111,7 +111,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build release APK (x86_64, test backend)
         run: bash tools/native/build_android.sh ${{ matrix.app }}-app
       # No push key and no device needed: the merged manifest of the APK must declare the call ConnectionService and the call permissions
@@ -330,7 +330,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         if: steps.cfg.outputs.ok == 'true'
       - name: Build release APK (arm64-v8a, real devices)
         if: steps.cfg.outputs.ok == 'true'
