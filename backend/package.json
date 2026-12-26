@@ -82,7 +82,7 @@
     "@types/express": "^5.0.0",
     "@types/jest": "^29.5.13",
     "@types/multer": "^2.1.0",
-    "@types/node": "^22.7.5",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.1",
     "@types/opossum": "^8.1.9",
     "@types/pdfkit": "^0.17.7",
