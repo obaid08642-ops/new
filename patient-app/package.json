@@ -121,7 +121,7 @@
     "knip": "6.51.1",
     "react-test-renderer": "^19.3.0",
     "test-renderer": "^1.2.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   },
   "private": true,
   "overrides": {
