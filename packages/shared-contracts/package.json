@@ -11,6 +11,6 @@
     "test": "node scripts/verify-contracts.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   }
 }
